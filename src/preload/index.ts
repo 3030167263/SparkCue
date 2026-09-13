@@ -1,0 +1,90 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import type {
+  AppApi,
+  GenerateAnswerRequest,
+  PersistedState,
+  StreamChunk
+} from '../shared/types'
+
+const api: AppApi = {
+  state: {
+    load: () => ipcRenderer.invoke('state:load'),
+    save: (state: PersistedState) => ipcRenderer.invoke('state:save', state)
+  },
+  secrets: {
+    set: (providerId, value) => ipcRenderer.invoke('secrets:set', providerId, value),
+    has: (providerId) => ipcRenderer.invoke('secrets:has', providerId),
+    remove: (providerId) => ipcRenderer.invoke('secrets:remove', providerId)
+  },
+  documents: {
+    pickAndIngest: () => ipcRenderer.invoke('documents:pickAndIngest'),
+    ocrStatus: () => ipcRenderer.invoke('documents:ocrStatus'),
+    prepareOcr: (update) => ipcRenderer.invoke('documents:prepareOcr', update),
+    sourceStatus: (filePath) => ipcRenderer.invoke('documents:sourceStatus', filePath),
+    openOriginal: (filePath) => ipcRenderer.invoke('documents:openOriginal', filePath),
+    onOcrStatus: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, payload: Parameters<typeof callback>[0]): void => callback(payload)
+      ipcRenderer.on('documents:ocrStatusEvent', listener)
+      return () => ipcRenderer.removeListener('documents:ocrStatusEvent', listener)
+    },
+    onProgress: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, payload: Parameters<typeof callback>[0]): void => callback(payload)
+      ipcRenderer.on('documents:progressEvent', listener)
+      return () => ipcRenderer.removeListener('documents:progressEvent', listener)
+    }
+  },
+  llm: {
+    generate: (request: GenerateAnswerRequest) => ipcRenderer.invoke('llm:generate', request),
+    cancel: (requestId) => ipcRenderer.invoke('llm:cancel', requestId),
+    test: (provider) => ipcRenderer.invoke('llm:test', provider),
+    onChunk: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, chunk: StreamChunk): void => callback(chunk)
+      ipcRenderer.on('llm:chunk', listener)
+      return () => ipcRenderer.removeListener('llm:chunk', listener)
+    }
+  },
+  sessions: {
+    export: (session, format) => ipcRenderer.invoke('sessions:export', session, format)
+  },
+  media: {
+    selectSystemSource: () => ipcRenderer.invoke('media:selectSystemSource'),
+    setAlwaysOnTop: (value) => ipcRenderer.invoke('media:setAlwaysOnTop', value),
+    setOpacity: (value) => ipcRenderer.invoke('media:setOpacity', value),
+    setCompactMode: (value) => ipcRenderer.invoke('media:setCompactMode', value)
+  },
+  display: {
+    isLargeSurface: () => ipcRenderer.invoke('display:isLargeSurface'),
+    onLargeSurface: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, large: boolean): void => callback(large)
+      ipcRenderer.on('display:largeSurfaceEvent', listener)
+      return () => ipcRenderer.removeListener('display:largeSurfaceEvent', listener)
+    }
+  },
+  asr: {
+    transcribeCloud: (input) => ipcRenderer.invoke('asr:transcribeCloud', input),
+    openRealtime: (input) => ipcRenderer.invoke('asr:realtimeOpen', input),
+    sendRealtime: (sessionId, data) => ipcRenderer.send('asr:realtimeSend', sessionId, data),
+    setRealtimePaused: (sessionId, paused) => ipcRenderer.invoke('asr:realtimePause', sessionId, paused),
+    closeRealtime: (sessionId) => ipcRenderer.invoke('asr:realtimeClose', sessionId),
+    onRealtimeEvent: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, payload: Parameters<typeof callback>[0]): void => callback(payload)
+      ipcRenderer.on('asr:realtimeEvent', listener)
+      return () => ipcRenderer.removeListener('asr:realtimeEvent', listener)
+    }
+  },
+  localAsr: {
+    status: (endpoint, device) => ipcRenderer.invoke('localAsr:status', endpoint, device),
+    check: (input) => ipcRenderer.invoke('localAsr:check', input),
+    prepare: (input) => ipcRenderer.invoke('localAsr:prepare', input),
+    prewarm: (input) => ipcRenderer.invoke('localAsr:prewarm', input),
+    start: (input) => ipcRenderer.invoke('localAsr:start', input),
+    stop: () => ipcRenderer.invoke('localAsr:stop'),
+    onStatus: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, payload: Parameters<typeof callback>[0]): void => callback(payload)
+      ipcRenderer.on('localAsr:statusEvent', listener)
+      return () => ipcRenderer.removeListener('localAsr:statusEvent', listener)
+    }
+  }
+}
+
+contextBridge.exposeInMainWorld('interviewApi', api)

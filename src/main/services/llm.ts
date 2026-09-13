@@ -1,0 +1,396 @@
+import type { BrowserWindow } from 'electron'
+import type {
+  GenerateAnswerRequest,
+  ProviderProfile,
+  ProviderTestResult,
+  StreamChunk
+} from '../../shared/types'
+import { groundingGuidance } from '../../shared/grounding'
+import { normalizeProviderProfile } from '../../shared/providerNormalization'
+import { getSecret, loadState } from './storage'
+
+const activeRequests = new Map<string, AbortController>()
+
+function emit(window: BrowserWindow, chunk: StreamChunk): void {
+  if (!window.isDestroyed()) window.webContents.send('llm:chunk', chunk)
+}
+
+function clampTemperature(value: number): number {
+  return Math.min(2, Math.max(0, Number.isFinite(value) ? value : 0.25))
+}
+
+function clampMaxTokens(value: number): number {
+  return Math.min(8192, Math.max(64, Math.round(Number.isFinite(value) ? value : 900)))
+}
+
+function outputTokens(provider: ProviderProfile, request: GenerateAnswerRequest): number {
+  return request.stage === 'outline'
+    ? Math.min(250, clampMaxTokens(provider.maxOutputTokens))
+    : clampMaxTokens(provider.maxOutputTokens)
+}
+
+function openAiTokenLimit(provider: ProviderProfile, value: number): Record<string, number> {
+  return provider.id === 'openai'
+    ? { max_completion_tokens: value }
+    : { max_tokens: value }
+}
+
+function latencyTuning(provider: ProviderProfile): Record<string, unknown> {
+  if (provider.id === 'deepseek' || provider.id === 'minimax' || provider.id === 'kimi') {
+    return { thinking: { type: 'disabled' } }
+  }
+  if (provider.id === 'qwen') return { reasoning_effort: 'none' }
+  return {}
+}
+
+export function buildPrompt(request: GenerateAnswerRequest): string {
+  const grounding = groundingGuidance(request.groundingLevel)
+  const candidateFacts = request.candidateContext?.facts?.filter((item) => item.trim()).slice(0, 16) ?? []
+  const candidateIdentity = request.candidateContext?.name?.trim()
+  const candidateContext = candidateFacts.length
+    ? [
+        '已在面试开始前扫描并绑定的候选人简历事实（均来自本机资料）：',
+        ...(candidateIdentity ? [`候选人姓名：${candidateIdentity}`] : []),
+        ...candidateFacts.map((fact, index) => `${index + 1}. ${fact}`)
+      ].join('\n')
+    : '未提取到可直接使用的候选人事实；不得猜测姓名、公司、项目或成绩。'
+  const evidence = request.evidence.length
+    ? request.evidence.map((item, index) => `[资料${index + 1}] [${item.documentName}] ${item.quote}`).join('\n')
+    : '没有找到与问题直接相关的用户资料。请给出通用参考答案，并明确提醒用户按真实经历修改。'
+  const length = request.answerLength === 'brief'
+    ? '只输出 3 到 5 条简短要点'
+    : request.answerLength === 'standard'
+      ? '输出约 30 秒可口述答案'
+      : '输出约 60 秒可口述答案'
+  const framework = request.framework === 'star'
+    ? request.language === 'en'
+      ? 'Use an explicit STAR structure with S (Situation), T (Task), A (Action), R (Result), then one short Reflection. Keep Action focused on the candidate’s personal contribution.'
+      : '使用明确的 STAR 结构：S（情境）、T（任务）、A（行动）、R（结果），最后补充一句复盘；行动部分重点说明求职者个人贡献。'
+    : request.language === 'en'
+      ? 'Use a direct structure: conclusion first, supporting reasoning or a real example second, then relevance to the role.'
+      : '使用直接回答结构：先给结论，再给理由或真实案例，最后说明与目标岗位的关联。'
+  const stage = request.stage === 'outline'
+    ? `仅输出回答骨架，最多 6 条，每条一句话，不要写完整答案。结构要求：${framework}`
+    : `${length}。结构要求：${framework}`
+
+  const customInstructions = request.customInstructions.trim()
+    ? `用户补充要求：${request.customInstructions.trim()}\n仅在不编造经历、不违背真实性要求的前提下遵守。`
+    : '用户没有提供额外表达要求。'
+
+  const languageRule = request.language === 'en'
+    ? 'The interviewer asked primarily in English. Answer in natural spoken English.'
+    : '面试官主要使用中文提问，请使用自然、可口述的中文回答。'
+  const groundingRule = grounding.policy === 'evidence-required'
+    ? '资料约束：严格。任何第一人称经历、公司、项目、职责、数字或结果都必须由下方资料直接支持并添加对应 [资料N]；资料未覆盖时直接说明“资料中没有相关依据”，不要补写。'
+    : grounding.policy === 'evidence-priority'
+      ? '资料约束：资料优先。优先引用下方资料；没有直接依据时可以给通用思路，但必须与用户事实分开表达，绝不能把合理推测写成用户真实经历。'
+      : '资料约束：通用练习优先。没有资料依据的内容必须以“【通用参考】”开头，并使用假设或建议语气；绝不能虚构用户的公司、项目、职责、数据、业绩或第一人称经历。'
+
+  return [
+    '你是面试回答辅助工具。内容必须自然、诚实、第一人称、方便口述。',
+    languageRule,
+    '禁止编造用户不存在的公司、项目、职责、数据或业绩。',
+    candidateIdentity
+      ? `候选人姓名已由绑定简历明确提供：${candidateIdentity}。当问题是自我介绍或需要姓名时，直接使用这个姓名，绝不能使用“某某某”“候选人”或占位符。`
+      : '简历没有明确提供姓名时，不要使用“某某某”或任何姓名占位符；直接从经历和能力开始作答。',
+    '下方“候选人简历事实”是已绑定简历的预扫描结果。回答应优先把其中可直接支持问题的事实写成第一人称表述；资料未覆盖的部分必须遵循资料约束，不能补写成真实经历。',
+    groundingRule,
+    request.evidence.length
+      ? '使用资料中的具体事实时，必须在对应句末添加 [资料N]，N 必须对应下方资料编号；通用建议不要伪造资料标记。'
+      : '当前没有资料依据，不要输出任何 [资料N] 标记。',
+    stage,
+    customInstructions,
+    `目标岗位：${request.role || '未填写'}`,
+    `面试官问题：${request.question}`,
+    `最近对话：${request.transcriptContext || '无'}`,
+    `候选人简历事实：\n${candidateContext}`,
+    `可用资料：\n${evidence}`
+  ].join('\n\n')
+}
+
+async function streamMock(window: BrowserWindow, request: GenerateAnswerRequest, signal: AbortSignal): Promise<void> {
+  const citation = request.evidence.length ? '[资料1]' : ''
+  const candidateName = request.candidateContext?.name?.trim()
+  const candidateFact = request.candidateContext?.facts?.find((fact) => fact.trim())?.replace(/^[^：:]+[：:]\s*/u, '').trim()
+  const selfIntroduction = /自我介绍|介绍(?:一下)?(?:自己|你自己)|introduce yourself|tell me about yourself/iu.test(request.question)
+  const factualLead = candidateName
+    ? `我叫${candidateName}${candidateFact ? `，${candidateFact}` : ''}`
+    : candidateFact
+      ? `结合我的简历，${candidateFact}`
+      : ''
+  const genericPrefix = request.groundingLevel >= 7 && !request.evidence.length && !candidateFact
+    ? request.language === 'en' ? '[General practice] ' : '【通用参考】'
+    : ''
+  const text = genericPrefix + (request.language === 'en'
+    ? request.stage === 'outline'
+      ? request.framework === 'star'
+        ? '• S — Set the relevant context\n• T — Define my responsibility\n• A — Explain my personal actions\n• R — Close with a measurable result\n• Reflection — Add what I learned'
+        : '• Clarify my understanding of the question\n• State my conclusion\n• Support it with a real example\n• Connect the answer to this role\n• Add what I learned'
+      : request.framework === 'star'
+        ? `S — I would choose the most relevant situation from my actual background${citation}.\nT — I would explain the outcome I personally owned without overstating the team’s work.\nA — I clarified the goal, broke the work into testable steps, aligned the relevant people, and adjusted priorities as new information appeared.\nR — I would state only the result supported by my records, and replace this sentence with the exact metric before using it.\nReflection — The experience improved how I communicate, make trade-offs, and stay focused on outcomes.`
+        : `I would answer this with a concrete example from my actual experience${citation}. The goal was to solve a high-priority business problem under a tight timeline. I clarified the expected outcome, broke the work into testable steps, and kept the relevant people aligned on progress and risks. When new information appeared, I adjusted the priorities without losing sight of the main objective. I would state only results that I can verify, then connect what I learned to the needs of this role. That approach helps me communicate, make trade-offs, and stay focused on outcomes.`
+    : request.stage === 'outline'
+      ? request.framework === 'star'
+        ? '• S 情境：交代与问题最相关的背景\n• T 任务：说明自己承担的目标和责任\n• A 行动：突出个人采取的关键行动\n• R 结果：只写可核验的结果或数据\n• 复盘：补充学到什么'
+        : '• 先说明对问题的理解\n• 直接给出结论\n• 用真实案例或理由支撑\n• 关联目标岗位\n• 补充复盘与成长'
+      : request.framework === 'star'
+        ? `S（情境）：我会选择自己真实经历中与问题最相关的场景${citation}。\nT（任务）：我会说明当时由我个人承担的目标和责任，不把团队成果全部归于自己。\nA（行动）：我先明确目标和优先级，把任务拆成可验证的步骤，并持续同步进展与风险。\nR（结果）：这里只陈述资料能够支持的结果；正式使用前，我会替换成自己可以核验的真实数据。\n复盘：这段经历让我更重视目标对齐、及时沟通和过程复盘。`
+        : selfIntroduction && factualLead
+          ? `${factualLead}${citation}。我会先围绕与目标岗位最相关的经历展开，再说明自己负责的工作、形成的方法和可核验的结果。对于资料没有覆盖的内容，我不会补写成真实经历，而会在面试前补充确认。`
+          : `我会先结合自己的实际经历说明${citation}。我的核心做法是先确认目标和约束，再把问题拆成可验证的小步骤，并持续同步进展与风险。遇到变化时，我会基于影响和优先级及时调整，而不是机械执行原计划。结果部分只使用自己能够核验的事实，最后再说明这套方法如何帮助我胜任目标岗位。`)
+  for (const part of text.match(/[\s\S]{1,10}/gu) ?? [text]) {
+    if (signal.aborted) return
+    emit(window, { requestId: request.requestId, text: part, done: false })
+    await new Promise((resolve) => setTimeout(resolve, 28))
+  }
+}
+
+async function parseSse(
+  response: Response,
+  signal: AbortSignal,
+  onData: (data: string) => void
+): Promise<void> {
+  if (!response.ok) throw new Error(`模型请求失败：${response.status} ${await response.text()}`)
+  if (!response.body) throw new Error('模型没有返回流式内容')
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  while (!signal.aborted) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    const events = buffer.split('\n\n')
+    buffer = events.pop() ?? ''
+    for (const event of events) {
+      for (const line of event.split('\n')) {
+        if (line.startsWith('data:')) onData(line.slice(5).trim())
+      }
+    }
+  }
+}
+
+async function streamOpenAi(
+  window: BrowserWindow,
+  provider: ProviderProfile,
+  apiKey: string,
+  request: GenerateAnswerRequest,
+  signal: AbortSignal
+): Promise<void> {
+  const response = await fetch(provider.endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model: provider.model,
+      stream: true,
+      temperature: clampTemperature(provider.temperature),
+      messages: [{ role: 'user', content: buildPrompt(request) }],
+      ...openAiTokenLimit(provider, outputTokens(provider, request)),
+      ...latencyTuning(provider)
+    }),
+    signal
+  })
+  await parseSse(response, signal, (data) => {
+    if (!data || data === '[DONE]') return
+    try {
+      const parsed = JSON.parse(data) as { choices?: Array<{ delta?: { content?: string } }> }
+      const text = parsed.choices?.[0]?.delta?.content
+      if (text) emit(window, { requestId: request.requestId, text, done: false })
+    } catch {
+      // Ignore provider keep-alive events.
+    }
+  })
+}
+
+async function streamAnthropic(
+  window: BrowserWindow,
+  provider: ProviderProfile,
+  apiKey: string,
+  request: GenerateAnswerRequest,
+  signal: AbortSignal
+): Promise<void> {
+  const response = await fetch(provider.endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01'
+    },
+    body: JSON.stringify({
+      model: provider.model,
+      max_tokens: outputTokens(provider, request),
+      temperature: clampTemperature(provider.temperature),
+      stream: true,
+      messages: [{ role: 'user', content: buildPrompt(request) }]
+    }),
+    signal
+  })
+  await parseSse(response, signal, (data) => {
+    try {
+      const parsed = JSON.parse(data) as { type?: string; delta?: { text?: string } }
+      if (parsed.type === 'content_block_delta' && parsed.delta?.text) {
+        emit(window, { requestId: request.requestId, text: parsed.delta.text, done: false })
+      }
+    } catch {
+      // Ignore provider keep-alive events.
+    }
+  })
+}
+
+async function streamGemini(
+  window: BrowserWindow,
+  provider: ProviderProfile,
+  apiKey: string,
+  request: GenerateAnswerRequest,
+  signal: AbortSignal
+): Promise<void> {
+  const endpoint = `${provider.endpoint}/models/${provider.model}:streamGenerateContent?alt=sse`
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: buildPrompt(request) }] }],
+      generationConfig: {
+        temperature: clampTemperature(provider.temperature),
+        maxOutputTokens: outputTokens(provider, request)
+      }
+    }),
+    signal
+  })
+  await parseSse(response, signal, (data) => {
+    try {
+      const parsed = JSON.parse(data) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
+      }
+      const text = parsed.candidates?.[0]?.content?.parts?.[0]?.text
+      if (text) emit(window, { requestId: request.requestId, text, done: false })
+    } catch {
+      // Ignore provider keep-alive events.
+    }
+  })
+}
+
+export async function generateAnswer(window: BrowserWindow, request: GenerateAnswerRequest): Promise<void> {
+  const state = await loadState()
+  const configuredProvider = state.providers.find((item) => item.id === request.providerId)
+  if (!configuredProvider) throw new Error('没有找到所选模型配置')
+  const provider = normalizeProviderProfile(configuredProvider).provider
+  const controller = new AbortController()
+  activeRequests.set(request.requestId, controller)
+
+  try {
+    const apiKey = provider.kind === 'mock' ? '' : await getSecret(provider.id)
+    if (provider.kind !== 'mock' && !apiKey) throw new Error(`请先为 ${provider.name} 配置 API Key`)
+    if (provider.kind === 'mock') await streamMock(window, request, controller.signal)
+    else if (provider.kind === 'anthropic') await streamAnthropic(window, provider, apiKey, request, controller.signal)
+    else if (provider.kind === 'gemini') await streamGemini(window, provider, apiKey, request, controller.signal)
+    else await streamOpenAi(window, provider, apiKey, request, controller.signal)
+    if (!controller.signal.aborted) emit(window, { requestId: request.requestId, text: '', done: true })
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      emit(window, {
+        requestId: request.requestId,
+        text: '',
+        done: true,
+        error: error instanceof Error ? error.message : '生成失败'
+      })
+    }
+  } finally {
+    activeRequests.delete(request.requestId)
+  }
+}
+
+export function cancelAnswer(requestId: string): void {
+  activeRequests.get(requestId)?.abort()
+  activeRequests.delete(requestId)
+}
+
+async function checkedJsonResponse(response: Response, provider?: ProviderProfile): Promise<unknown> {
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 500)
+    const deepSeekHint = provider?.id === 'deepseek' && response.status === 404
+      ? '。DeepSeek 官方地址应为 https://api.deepseek.com/chat/completions'
+      : ''
+    throw new Error(`连接失败：${response.status}${detail ? ` ${detail}` : ''}${deepSeekHint}`)
+  }
+  return response.json()
+}
+
+async function testOpenAi(provider: ProviderProfile, apiKey: string, signal: AbortSignal): Promise<void> {
+  const response = await fetch(provider.endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model: provider.model,
+      stream: false,
+      temperature: clampTemperature(provider.temperature),
+      messages: [{ role: 'user', content: 'Reply only with OK.' }],
+      ...openAiTokenLimit(provider, 16),
+      ...latencyTuning(provider)
+    }),
+    signal
+  })
+  await checkedJsonResponse(response, provider)
+}
+
+async function testAnthropic(provider: ProviderProfile, apiKey: string, signal: AbortSignal): Promise<void> {
+  const response = await fetch(provider.endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01'
+    },
+    body: JSON.stringify({
+      model: provider.model,
+      max_tokens: 16,
+      temperature: clampTemperature(provider.temperature),
+      messages: [{ role: 'user', content: 'Reply only with OK.' }]
+    }),
+    signal
+  })
+  await checkedJsonResponse(response)
+}
+
+async function testGemini(provider: ProviderProfile, apiKey: string, signal: AbortSignal): Promise<void> {
+  const endpoint = `${provider.endpoint}/models/${provider.model}:generateContent`
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: 'Reply only with OK.' }] }],
+      generationConfig: { temperature: clampTemperature(provider.temperature), maxOutputTokens: 16 }
+    }),
+    signal
+  })
+  await checkedJsonResponse(response)
+}
+
+export async function testProvider(provider: ProviderProfile): Promise<ProviderTestResult> {
+  const normalization = normalizeProviderProfile(provider)
+  const requestProvider = normalization.provider
+  const startedAt = Date.now()
+  if (requestProvider.kind === 'mock') return { ok: true, latencyMs: 0, message: '演示模型可用' }
+  if (!requestProvider.endpoint.trim() || !requestProvider.model.trim()) {
+    return { ok: false, latencyMs: 0, message: '请先填写 API 地址和模型名称' }
+  }
+  const apiKey = await getSecret(requestProvider.id)
+  if (!apiKey) return { ok: false, latencyMs: 0, message: `请先为 ${requestProvider.name} 保存 API Key` }
+
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 15_000)
+  try {
+    if (requestProvider.kind === 'anthropic') await testAnthropic(requestProvider, apiKey, controller.signal)
+    else if (requestProvider.kind === 'gemini') await testGemini(requestProvider, apiKey, controller.signal)
+    else await testOpenAi(requestProvider, apiKey, controller.signal)
+    const latencyMs = Date.now() - startedAt
+    const corrected = normalization.changes.length ? `；已自动校正：${normalization.changes.join('；')}` : ''
+    return { ok: true, latencyMs, message: `连接成功，测试请求耗时 ${latencyMs} ms${corrected}` }
+  } catch (error) {
+    const message = controller.signal.aborted
+      ? '连接超时（15 秒），请检查网络、接口地址和服务区域'
+      : error instanceof Error ? error.message : '模型连接失败'
+    return { ok: false, latencyMs: Date.now() - startedAt, message }
+  } finally {
+    clearTimeout(timeout)
+  }
+}

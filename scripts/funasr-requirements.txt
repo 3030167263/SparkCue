@@ -1,0 +1,6 @@
+funasr>=1.2.0,<2
+kaldi-native-fbank>=1.20,<2
+modelscope>=1.20.0,<2
+websockets>=12,<16
+numpy>=1.26,<3
+soundfile>=0.12,<1

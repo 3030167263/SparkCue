@@ -1,0 +1,194 @@
+import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell } from 'electron'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import type { GenerateAnswerRequest, PersistedState } from '../shared/types'
+import { transcribeCloud } from './services/asr'
+import { DocumentService } from './services/documents'
+import { LocalAsrManager } from './services/localAsrManager'
+import { OcrManager } from './services/ocrManager'
+import { cancelAnswer, generateAnswer, testProvider } from './services/llm'
+import { exportSession } from './services/sessionExport'
+import { RealtimeAsrManager } from './services/realtimeAsr'
+import {
+  hasSecret,
+  loadState,
+  removeSecret,
+  saveState,
+  setSecret
+} from './services/storage'
+
+if (process.env.INTERVIEW_COPILOT_USER_DATA) {
+  app.setPath('userData', process.env.INTERVIEW_COPILOT_USER_DATA)
+}
+
+const currentDirectory = path.dirname(fileURLToPath(import.meta.url))
+let mainWindow: BrowserWindow | null = null
+let selectedSourceId = ''
+let expandedBounds: Electron.Rectangle | null = null
+const realtimeAsr = new RealtimeAsrManager((event) => mainWindow?.webContents.send('asr:realtimeEvent', event))
+const localAsr = new LocalAsrManager((status) => mainWindow?.webContents.send('localAsr:statusEvent', status))
+const ocr = new OcrManager((status) => mainWindow?.webContents.send('documents:ocrStatusEvent', status))
+const documents = new DocumentService(ocr, (progress) => mainWindow?.webContents.send('documents:progressEvent', progress))
+
+function isLargeSurface(): boolean {
+  return Boolean(mainWindow?.isMaximized() || mainWindow?.isFullScreen())
+}
+
+function publishLargeSurface(): void {
+  mainWindow?.webContents.send('display:largeSurfaceEvent', isLargeSurface())
+}
+
+async function prewarmLocalAsrOnLaunch(): Promise<void> {
+  const saved = await loadState()
+  const asr = saved.settings.asr
+  // Cloud and demo users should not receive a large local runtime download.
+  // When local FunASR is selected, preparation and first model loading begin
+  // immediately after application startup, without blocking the first view.
+  if (asr.mode !== 'local-funasr') return
+  void localAsr.prewarm({
+    endpoint: asr.localEndpoint,
+    device: asr.localDevice,
+    autoRestart: asr.localAutoRestart
+  }).catch((error) => console.error('Local FunASR prewarm failed:', error))
+}
+
+async function configureDisplayCapture(): Promise<void> {
+  session.defaultSession.setDisplayMediaRequestHandler(async (_request, callback) => {
+    const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] })
+    const source = sources.find((item) => item.id === selectedSourceId) ?? sources[0]
+    if (!source) {
+      callback({})
+      return
+    }
+    callback({ video: source, audio: 'loopback' })
+  })
+}
+
+function registerIpc(): void {
+  ipcMain.handle('state:load', () => loadState())
+  ipcMain.handle('state:save', (_event, state: PersistedState) => saveState(state))
+  ipcMain.handle('secrets:set', (_event, providerId: string, value: string) => setSecret(providerId, value))
+  ipcMain.handle('secrets:has', (_event, providerId: string) => hasSecret(providerId))
+  ipcMain.handle('secrets:remove', (_event, providerId: string) => removeSecret(providerId))
+  ipcMain.handle('documents:pickAndIngest', () => documents.pickAndIngest())
+  ipcMain.handle('documents:ocrStatus', () => ocr.status())
+  ipcMain.handle('documents:prepareOcr', (_event, update: boolean) => ocr.prepare(update))
+  ipcMain.handle('documents:sourceStatus', (_event, filePath?: string) => documents.sourceStatus(filePath))
+  ipcMain.handle('documents:openOriginal', (_event, filePath?: string) => documents.openOriginal(filePath))
+  ipcMain.handle('llm:generate', (_event, request: GenerateAnswerRequest) => {
+    if (!mainWindow) throw new Error('应用窗口尚未准备好')
+    void generateAnswer(mainWindow, request)
+  })
+  ipcMain.handle('llm:cancel', (_event, requestId: string) => cancelAnswer(requestId))
+  ipcMain.handle('llm:test', (_event, provider) => testProvider(provider))
+  ipcMain.handle('media:selectSystemSource', async () => {
+    const sources = await desktopCapturer.getSources({ types: ['screen'] })
+    const source = sources[0]
+    if (!source) return null
+    selectedSourceId = source.id
+    return { id: source.id, name: source.name }
+  })
+  ipcMain.handle('media:setAlwaysOnTop', (_event, value: boolean) => {
+    mainWindow?.setAlwaysOnTop(value, 'floating')
+  })
+  ipcMain.handle('media:setOpacity', (_event, value: number) => {
+    const opacity = Math.min(1, Math.max(0.45, Number.isFinite(value) ? value : 1))
+    mainWindow?.setOpacity(opacity)
+  })
+  ipcMain.handle('media:setCompactMode', (_event, value: boolean) => {
+    if (!mainWindow) return
+    if (value) {
+      expandedBounds = mainWindow.getBounds()
+      mainWindow.setMinimumSize(460, 360)
+      mainWindow.setSize(560, 640, true)
+    } else {
+      mainWindow.setMinimumSize(900, 620)
+      if (expandedBounds) mainWindow.setBounds(expandedBounds, true)
+      expandedBounds = null
+    }
+  })
+  ipcMain.handle('display:isLargeSurface', () => isLargeSurface())
+  ipcMain.handle('asr:transcribeCloud', (_event, input) => transcribeCloud(input))
+  ipcMain.handle('sessions:export', (_event, sessionData, format) => {
+    if (!mainWindow) throw new Error('应用窗口尚未准备完成')
+    return exportSession(mainWindow, sessionData, format)
+  })
+  ipcMain.handle('asr:realtimeOpen', (_event, input) => realtimeAsr.open(input))
+  ipcMain.on('asr:realtimeSend', (_event, sessionId: string, data: ArrayBuffer) => realtimeAsr.sendAudio(sessionId, data))
+  ipcMain.handle('asr:realtimePause', (_event, sessionId: string, paused: boolean) => realtimeAsr.setPaused(sessionId, paused))
+  ipcMain.handle('asr:realtimeClose', (_event, sessionId: string) => realtimeAsr.close(sessionId))
+  ipcMain.handle('localAsr:status', (_event, endpoint, device) => localAsr.status(endpoint, device))
+  ipcMain.handle('localAsr:check', (_event, input) => localAsr.check(input))
+  ipcMain.handle('localAsr:prepare', (_event, input) => localAsr.prepare(input))
+  ipcMain.handle('localAsr:prewarm', (_event, input) => localAsr.prewarm(input))
+  ipcMain.handle('localAsr:start', (_event, input) => localAsr.start(input))
+  ipcMain.handle('localAsr:stop', () => localAsr.stop())
+}
+
+function createWindow(): void {
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    minWidth: 900,
+    minHeight: 620,
+    backgroundColor: '#0b1020',
+    titleBarStyle: 'hiddenInset',
+    autoHideMenuBar: true,
+    show: false,
+    webPreferences: {
+      preload: path.join(currentDirectory, '../preload/index.cjs'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false
+    }
+  })
+
+  mainWindow.once('ready-to-show', () => mainWindow?.show())
+  mainWindow.on('maximize', publishLargeSurface)
+  mainWindow.on('unmaximize', publishLargeSurface)
+  mainWindow.on('enter-full-screen', publishLargeSurface)
+  mainWindow.on('leave-full-screen', publishLargeSurface)
+  // Some Windows display drivers do not consistently surface the native
+  // fullscreen events. Resize is emitted for those transitions, so publish
+  // the same small state update as a second signal.
+  mainWindow.on('resize', publishLargeSurface)
+  mainWindow.webContents.on('preload-error', (_event, preloadPath, error) => {
+    console.error('Preload failed:', preloadPath, error)
+  })
+  mainWindow.webContents.on('console-message', (_event, level, message) => {
+    if (level >= 2) console.error('Renderer:', message)
+  })
+  mainWindow.setAlwaysOnTop(true, 'floating')
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith('file://') && !url.startsWith('http://localhost')) event.preventDefault()
+  })
+
+  if (process.env.ELECTRON_RENDERER_URL) {
+    void mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL)
+  } else {
+    void mainWindow.loadFile(path.join(currentDirectory, '../renderer/index.html'))
+  }
+}
+
+app.whenReady().then(async () => {
+  await configureDisplayCapture()
+  registerIpc()
+  createWindow()
+  void prewarmLocalAsrOnLaunch().catch((error) => console.error('Unable to schedule Local FunASR prewarm:', error))
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  })
+})
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit()
+})
+
+app.on('before-quit', () => {
+  void realtimeAsr.closeAll()
+  void localAsr.stop()
+})

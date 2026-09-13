@@ -1,0 +1,403 @@
+import { create } from 'zustand'
+import { createDefaultState } from '../../../shared/defaults'
+import { fingerprintContent, formatDocumentShortId } from '../../../shared/documentIdentity'
+import { bindingDocumentIds, createBindingSnapshot, validateInterviewBinding } from '../../../shared/interviewBinding'
+import { inferJobDescriptionMetadata, parseDocumentStructure } from '../../../shared/documentStructure'
+import { createEmptyUserProfile, refreshUserProfile, restoreUserProfileRevision, setUserProfileManualNotes } from '../../../shared/userProfile'
+import type {
+  AnswerComparison,
+  AnswerRecord,
+  AppSettings,
+  DocumentImportFeedback,
+  InterviewSession,
+  InterviewBinding,
+  KnowledgeDocument,
+  PersistedState,
+  ProviderProfile,
+  TranscriptSegment
+} from '../../../shared/types'
+
+export interface InterviewRuntimeUi {
+  isRunning: boolean
+  status: string
+  transcriptionPaused: boolean
+  autoGeneratePaused: boolean
+  audioLevel: number
+  audioSpectrum: number[]
+}
+
+const idleInterviewRuntime: InterviewRuntimeUi = {
+  isRunning: false,
+  status: 'idle',
+  transcriptionPaused: false,
+  autoGeneratePaused: false,
+  audioLevel: 0,
+  audioSpectrum: []
+}
+
+interface AppStore extends PersistedState {
+  hydrated: boolean
+  activeSessionId?: string
+  interviewRuntime: InterviewRuntimeUi
+  hydrate(): Promise<void>
+  persist(): Promise<void>
+  setSettings(settings: Partial<AppSettings>): void
+  setAsrSettings(settings: Partial<AppSettings['asr']>): void
+  updateProvider(id: string, patch: Partial<ProviderProfile>): void
+  addDocuments(documents: KnowledgeDocument[], feedback?: DocumentImportFeedback[]): void
+  updateDocument(id: string, patch: Partial<KnowledgeDocument>): void
+  removeDocument(id: string, mode?: 'library-only' | 'everywhere'): void
+  createDocumentRevision(id: string, patch: Pick<KnowledgeDocument, 'name' | 'content'>): KnowledgeDocument | undefined
+  updateUserProfileSettings(patch: Pick<PersistedState['userProfile'], 'autoUpdateFromResumes' | 'autoUpdateFromReviews'>): void
+  setUserProfileManualNotes(notes: string[]): void
+  refreshUserProfile(reason?: 'resume' | 'review' | 'manual'): void
+  restoreUserProfileRevision(revision: number): void
+  clearUserProfile(): void
+  startSession(
+    role: string,
+    selection: string[] | InterviewBinding,
+    metadata?: Pick<InterviewSession, 'asrMode' | 'providerId' | 'providerName' | 'modelName'>
+  ): InterviewSession
+  endSession(): void
+  deleteSession(sessionId: string): void
+  appendTranscript(segment: TranscriptSegment): void
+  upsertPartialTranscript(segment: TranscriptSegment): void
+  addAnswer(answer: AnswerRecord): void
+  updateAnswerComparison(answerId: string, comparison: AnswerComparison): void
+  toggleAnswerImportant(sessionId: string, answerId: string): void
+  setInterviewRuntime(patch: Partial<InterviewRuntimeUi>): void
+}
+
+const defaults = createDefaultState()
+
+export const useAppStore = create<AppStore>((set, get) => ({
+  ...defaults,
+  hydrated: false,
+  interviewRuntime: idleInterviewRuntime,
+
+  async hydrate() {
+    const state = await window.interviewApi.state.load()
+    set({ ...state, hydrated: true })
+    await window.interviewApi.media.setAlwaysOnTop(state.settings.alwaysOnTop)
+    await window.interviewApi.media.setOpacity(state.settings.panelOpacity)
+    await window.interviewApi.media.setCompactMode(state.settings.compactMode)
+    if (state.settings.asr.mode === 'local-funasr' && state.settings.asr.localAutoStart) {
+      void window.interviewApi.localAsr.start({
+        endpoint: state.settings.asr.localEndpoint,
+        device: state.settings.asr.localDevice,
+        autoRestart: state.settings.asr.localAutoRestart
+      }).catch(() => undefined)
+    }
+  },
+
+  async persist() {
+    const { settings, providers, documents, importFeedback, sessions, userProfile } = get()
+    await window.interviewApi.state.save({ settings, providers, documents, importFeedback, sessions, userProfile })
+  },
+
+  setSettings(patch) {
+    set((state) => ({ settings: { ...state.settings, ...patch } }))
+    void get().persist()
+  },
+
+  setAsrSettings(patch) {
+    set((state) => ({ settings: { ...state.settings, asr: { ...state.settings.asr, ...patch } } }))
+    void get().persist()
+  },
+
+  updateProvider(id, patch) {
+    set((state) => ({ providers: state.providers.map((provider) => provider.id === id ? { ...provider, ...patch } : provider) }))
+    void get().persist()
+  },
+
+  addDocuments(newDocuments, feedback = []) {
+    set((state) => {
+      const used = new Set(state.documents.map((document) => document.shortId).filter(Boolean))
+      const normalized = newDocuments.map((document) => {
+        const base = document.shortId || formatDocumentShortId(document.type, document.createdAt, document.id)
+        let shortId = base
+        let suffix = 2
+        while (used.has(shortId)) { shortId = `${base}-${suffix}`; suffix += 1 }
+        used.add(shortId)
+        return {
+          ...document,
+          rootId: document.rootId || document.id,
+          version: document.version || 1,
+          shortId,
+          contentHash: document.contentHash || fingerprintContent(document.content)
+        }
+      })
+      const documents = [...normalized, ...state.documents]
+      return {
+        documents,
+        importFeedback: [...feedback, ...state.importFeedback].slice(0, 40),
+        userProfile: normalized.some((document) => document.type === 'resume') && state.userProfile.autoUpdateFromResumes
+          ? refreshUserProfile(state.userProfile, documents, state.sessions, 'resume')
+          : state.userProfile
+      }
+    })
+    void get().persist()
+  },
+
+  updateDocument(id, patch) {
+    set((state) => {
+      const source = state.documents.find((document) => document.id === id)
+      const documents = state.documents.map((document) => document.id === id ? { ...document, ...patch } : document)
+      return {
+        documents,
+        userProfile: source?.type === 'resume' && state.userProfile.autoUpdateFromResumes
+          ? refreshUserProfile(state.userProfile, documents, state.sessions, 'resume')
+          : state.userProfile
+      }
+    })
+    void get().persist()
+  },
+
+  removeDocument(id, mode = 'library-only') {
+    set((state) => {
+      const source = state.documents.find((document) => document.id === id)
+      const documents = state.documents.filter((document) => document.id !== id)
+      const sessions = mode === 'everywhere' ? state.sessions.map((session) => ({
+        ...session,
+        documentIds: session.documentIds.filter((documentId) => documentId !== id),
+        binding: session.binding && bindingDocumentIds(session.binding).includes(id)
+          ? { ...session.binding, status: 'blocked' as const, issues: ['关联资料已被完全删除。'] }
+          : session.binding,
+        bindingSnapshot: session.bindingSnapshot && [
+          session.bindingSnapshot.primaryResume.id,
+          ...session.bindingSnapshot.supplementaryResumes.map((document) => document.id),
+          session.bindingSnapshot.jobDescription.id
+        ].includes(id) ? undefined : session.bindingSnapshot
+      })) : state.sessions
+      return {
+        documents,
+        importFeedback: state.importFeedback.filter((item) => item.documentId !== id),
+        sessions,
+        userProfile: source?.type === 'resume' && state.userProfile.autoUpdateFromResumes
+          ? refreshUserProfile(state.userProfile, documents, sessions, 'resume')
+          : state.userProfile
+      }
+    })
+    void get().persist()
+  },
+
+  createDocumentRevision(id, patch) {
+    const source = get().documents.find((document) => document.id === id)
+    if (!source) return undefined
+    const createdAt = Date.now()
+    const revisionId = globalThis.crypto?.randomUUID?.() ?? `${createdAt}-${Math.random().toString(36).slice(2, 10)}`
+    const rootId = source.rootId || source.id
+    const version = Math.max(...get().documents.filter((document) => (document.rootId || document.id) === rootId).map((document) => document.version || 1)) + 1
+    const used = new Set(get().documents.map((document) => document.shortId).filter(Boolean))
+    const baseShortId = formatDocumentShortId(source.type, createdAt, revisionId)
+    let shortId = baseShortId
+    let suffix = 2
+    while (used.has(shortId)) { shortId = `${baseShortId}-${suffix}`; suffix += 1 }
+    const structure = parseDocumentStructure(patch.content, source.type, createdAt)
+    const revision: KnowledgeDocument = {
+      ...source,
+      ...patch,
+      id: revisionId,
+      rootId,
+      supersedesId: source.id,
+      version,
+      shortId,
+      contentHash: fingerprintContent(patch.content),
+      metadata: {
+        ...source.metadata,
+        ...(source.type === 'job-description' ? { jobDescription: inferJobDescriptionMetadata(patch.name, patch.content, source.metadata?.jobDescription, structure) } : {}),
+        structure
+      },
+      path: undefined,
+      createdAt
+    }
+    set((state) => {
+      const documents = [revision, ...state.documents]
+      return {
+        documents,
+        userProfile: revision.type === 'resume' && state.userProfile.autoUpdateFromResumes
+          ? refreshUserProfile(state.userProfile, documents, state.sessions, 'resume')
+          : state.userProfile
+      }
+    })
+    void get().persist()
+    return revision
+  },
+
+  startSession(role, selection, metadata) {
+    const binding = Array.isArray(selection) ? undefined : selection
+    const validation = binding ? validateInterviewBinding(get().documents, binding) : undefined
+    if (validation && !validation.ok) throw new Error(validation.issues.join(' '))
+    const documentIds: string[] = Array.isArray(selection) ? selection : bindingDocumentIds(selection)
+    const session: InterviewSession = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      title: `${role || '未命名岗位'}面试`,
+      targetRole: role,
+      documentIds,
+      ...(binding && validation ? { binding: { ...binding, status: 'ready', analyzedAt: Date.now(), issues: [] }, bindingSnapshot: createBindingSnapshot(validation) } : {}),
+      transcripts: [],
+      answers: [],
+      startedAt: Date.now(),
+      ...metadata
+    }
+    set((state) => ({ sessions: [session, ...state.sessions], activeSessionId: session.id }))
+    void get().persist()
+    return session
+  },
+
+  endSession() {
+    const activeId = get().activeSessionId
+    if (!activeId) return
+    set((state) => {
+      const sessions = state.sessions.map((session) => session.id === activeId ? { ...session, endedAt: Date.now() } : session)
+      return {
+        sessions,
+        activeSessionId: undefined,
+        userProfile: state.userProfile.autoUpdateFromReviews
+          ? refreshUserProfile(state.userProfile, state.documents, sessions, 'review')
+          : state.userProfile
+      }
+    })
+    void get().persist()
+  },
+
+  deleteSession(sessionId) {
+    set((state) => ({
+      sessions: state.sessions.filter((session) => session.id !== sessionId),
+      activeSessionId: state.activeSessionId === sessionId ? undefined : state.activeSessionId
+    }))
+    void get().persist()
+  },
+
+  updateUserProfileSettings(patch) {
+    set((state) => ({ userProfile: { ...state.userProfile, ...patch } }))
+    void get().persist()
+  },
+
+  setUserProfileManualNotes(notes) {
+    set((state) => ({ userProfile: setUserProfileManualNotes(state.userProfile, notes) }))
+    void get().persist()
+  },
+
+  refreshUserProfile(reason = 'manual') {
+    set((state) => ({ userProfile: refreshUserProfile(state.userProfile, state.documents, state.sessions, reason) }))
+    void get().persist()
+  },
+
+  restoreUserProfileRevision(revision) {
+    set((state) => {
+      const userProfile = restoreUserProfileRevision(state.userProfile, revision)
+      return userProfile ? { userProfile } : state
+    })
+    void get().persist()
+  },
+
+  clearUserProfile() {
+    set({ userProfile: createEmptyUserProfile() })
+    void get().persist()
+  },
+
+  appendTranscript(segment) {
+    const activeId = get().activeSessionId
+    if (!activeId) return
+    set((state) => ({
+      sessions: state.sessions.map((session) => session.id === activeId
+        ? {
+            ...session,
+            transcripts: [
+              ...session.transcripts.filter((item) => {
+                if (item.kind !== 'partial') return true
+                return segment.sourceSpeaker ? item.sourceSpeaker !== segment.sourceSpeaker : item.speaker !== segment.speaker
+              }),
+              segment
+            ]
+          }
+        : session)
+    }))
+    if (segment.kind === 'final') void get().persist()
+  },
+
+  upsertPartialTranscript(segment) {
+    const activeId = get().activeSessionId
+    if (!activeId) return
+    set((state) => ({
+      sessions: state.sessions.map((session) => session.id === activeId
+        ? {
+            ...session,
+            transcripts: [
+              ...session.transcripts.filter((item) => !(item.kind === 'partial' && item.speaker === segment.speaker)),
+              segment
+            ]
+          }
+        : session)
+    }))
+  },
+
+  addAnswer(answer) {
+    const activeId = get().activeSessionId
+    if (!activeId) return
+    set((state) => ({
+      sessions: state.sessions.map((session) => session.id === activeId
+        ? (() => {
+            const previous = session.groundingSummary
+            const answerCount = (previous?.answerCount ?? 0) + 1
+            const evidencePercent = Math.round(((previous?.evidencePercent ?? 0) * (answerCount - 1) + (answer.sourceMix?.evidencePercent ?? 0)) / answerCount)
+            return {
+              ...session,
+              answers: [...session.answers, answer],
+              ...(answer.groundingLevel && answer.groundingPolicy ? {
+                groundingSummary: {
+                  answerCount,
+                  latestLevel: answer.groundingLevel,
+                  latestPolicy: answer.groundingPolicy,
+                  evidencePercent,
+                  generalPercent: 100 - evidencePercent
+                }
+              } : {})
+            }
+          })()
+        : session)
+    }))
+    void get().persist()
+  },
+
+  updateAnswerComparison(answerId, comparison) {
+    set((state) => ({
+      sessions: state.sessions.map((session) => ({
+        ...session,
+        answers: session.answers.map((answer) => answer.id === answerId
+          ? {
+              ...answer,
+              comparisons: [
+                ...(answer.comparisons ?? []).filter((item) => item.providerId !== comparison.providerId),
+                comparison
+              ]
+            }
+          : answer)
+      }))
+    }))
+    void get().persist()
+  },
+
+  toggleAnswerImportant(sessionId, answerId) {
+    set((state) => ({
+      sessions: state.sessions.map((session) => session.id === sessionId
+        ? {
+            ...session,
+            answers: session.answers.map((answer) => answer.id === answerId
+              ? { ...answer, important: !answer.important }
+              : answer)
+          }
+        : session)
+    }))
+    void get().persist()
+  },
+
+  setInterviewRuntime(patch) {
+    set((state) => ({ interviewRuntime: { ...state.interviewRuntime, ...patch } }))
+  }
+}))
+
+export function currentSession(state: AppStore): InterviewSession | undefined {
+  return state.sessions.find((session) => session.id === state.activeSessionId)
+}

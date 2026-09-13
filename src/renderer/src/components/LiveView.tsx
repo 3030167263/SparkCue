@@ -1,0 +1,1417 @@
+import {
+  AlertCircle,
+  ArrowRight,
+  BadgeCheck,
+  BrainCircuit,
+  CheckCircle2,
+  ChevronDown,
+  ChevronsDown,
+  ChevronsUp,
+  CircleStop,
+  Columns3,
+  FileSearch,
+  LoaderCircle,
+  Languages,
+  Mic,
+  Maximize2,
+  Minimize2,
+  Pause,
+  Play,
+  RefreshCw,
+  MessageCircleQuestion,
+  Quote,
+  Send,
+  Sparkles,
+  Volume2,
+  X
+} from 'lucide-react'
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
+import type {
+  AnswerCitation,
+  AnswerComparison,
+  AnswerFramework,
+  AnswerLength,
+  AnswerLanguage,
+  AnswerRecord,
+  EvidenceItem,
+  GenerateAnswerRequest,
+  GroundingLevel,
+  InterviewBinding,
+  ProviderProfile,
+  StreamChunk,
+  TranscriptSegment
+} from '../../../shared/types'
+import {
+  detectAnswerFramework,
+  extractAnswerCitations,
+  frameworkLabel,
+  predictFollowUpQuestions
+} from '../../../shared/answerEnhancements'
+import { groundingGuidance } from '../../../shared/grounding'
+import { analyzeInterviewBinding, bindingDocumentIds, findDocumentByReference, validateInterviewBinding } from '../../../shared/interviewBinding'
+import { speakerRouteLabel } from '../../../shared/audioRouting'
+import {
+  captureMicrophone,
+  captureSystemAudio,
+  clearLocalVoiceprint,
+  createDemoAudioFrame,
+  enrollLocalVoiceprint,
+  observeAudioSignal,
+  startCloudAsr,
+  startDemoAsr,
+  startFunAsr,
+  startRealtimeCloudAsr,
+  warmLocalVoiceprint,
+  type AsrMessage,
+  type AudioVisualFrame,
+  type LocalAsrDiagnostic,
+  type LocalVoiceprintEnrollment,
+  type LocalVoiceprintEvent,
+  type AsrRuntime
+} from '../services/audio'
+import { LiquidAudioSignal } from './LiquidAudioSignal'
+import { rankEvidence, scoreAnswerBasis } from '../services/knowledge'
+import { LanguageTracker, languageDecisionLabel, realtimeLanguages } from '../services/language'
+import { QuestionMachine, questionConfidence as calculateQuestionConfidence, type QuestionState } from '../services/questionMachine'
+import { isLikelyCrossChannelEcho, retainRecentSpeech, type FinalSpeechSource } from '../services/speakerGuard'
+import { currentSession, useAppStore } from '../store/appStore'
+
+const STATUS_LABELS: Record<QuestionState, string> = {
+  idle: '尚未开始',
+  listening: '正在听取面试官',
+  'possible-question': '识别到可能的问题',
+  preparing: '正在检索资料',
+  'candidate-pause': '正在准备答案骨架',
+  finalizing: '正在确认问题结束',
+  generating: '正在生成完整回答',
+  updating: '面试官继续讲话，正在更新',
+  'transcription-paused': '转写已暂停',
+  'generation-paused': '自动生成已暂停'
+}
+
+interface RequestMeta {
+  question: string
+  evidence: EvidenceItem[]
+  answerLength: AnswerLength
+  language: AnswerLanguage
+  questionConfidence: number
+  framework: AnswerFramework
+  providerId: string
+  groundingLevel: GroundingLevel
+}
+
+interface ComparisonView extends AnswerComparison {
+  requestId: string
+  status: 'pending' | 'streaming' | 'done' | 'error'
+}
+
+interface ComparisonRequestMeta {
+  provider: ProviderProfile
+  evidence: EvidenceItem[]
+  buffer: string
+  startedAt: number
+}
+
+const makeId = (prefix: string): string => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+type SignalMode = 'ready' | 'listening' | 'capturing' | 'generating' | 'paused'
+type AsrServiceState = 'idle' | 'connecting' | 'connected' | 'error'
+type AudioInputState = 'disabled' | 'waiting' | 'receiving' | 'no-signal' | 'unavailable'
+type AudioChannel = 'interviewer' | 'candidate' | 'phone'
+const EMPTY_AUDIO_FRAME: AudioVisualFrame = { level: 0, spectrum: Array.from({ length: 28 }, () => 0) }
+const EMPTY_AUDIO_INPUTS: Record<AudioChannel, AudioInputState> = { interviewer: 'disabled', candidate: 'disabled', phone: 'disabled' }
+type LocalAsrDiagnostics = Partial<Record<AudioChannel, LocalAsrDiagnostic>>
+type LocalAsrLatency = Partial<Record<AudioChannel, { partialMs?: number; finalMs?: number }>>
+type PhoneVoiceprintStage = 'idle' | 'connecting' | LocalVoiceprintEvent['status']
+
+interface PhoneVoiceprintState {
+  stage: PhoneVoiceprintStage
+  detail: string
+  collectedMs?: number
+  requiredMs?: number
+  similarity?: number
+  speaker?: AsrMessage['speaker']
+}
+
+const INITIAL_PHONE_VOICEPRINT: PhoneVoiceprintState = {
+  stage: 'idle',
+  detail: '尚未注册本人声纹'
+}
+
+function settleCleanup(task: Promise<void>, timeoutMs = 750): Promise<void> {
+  return new Promise((resolve) => {
+    let settled = false
+    const finish = (): void => {
+      if (settled) return
+      settled = true
+      window.clearTimeout(timer)
+      resolve()
+    }
+    const timer = window.setTimeout(finish, timeoutMs)
+    void task.then(finish, finish)
+  })
+}
+
+function signalModeFor(
+  running: boolean,
+  status: QuestionState,
+  transcriptionPaused: boolean,
+  autoGeneratePaused: boolean
+): SignalMode {
+  if (!running) return 'ready'
+  if (transcriptionPaused || autoGeneratePaused) return 'paused'
+  if (status === 'possible-question' || status === 'finalizing') return 'capturing'
+  if (status === 'preparing' || status === 'candidate-pause' || status === 'generating' || status === 'updating') return 'generating'
+  return 'listening'
+}
+
+function sourceMixFor(answer: string): { evidencePercent: number; generalPercent: number } {
+  const units = answer.split(/[。！？!?\n]+/u).map((item) => item.trim()).filter(Boolean)
+  if (!units.length) return { evidencePercent: 0, generalPercent: 100 }
+  const sourced = units.filter((unit) => /\[资料\d+\]/u.test(unit)).length
+  const evidencePercent = Math.round(sourced / units.length * 100)
+  return { evidencePercent, generalPercent: 100 - evidencePercent }
+}
+
+function hasRecognizableTranscript(text: string): boolean {
+  // FunASR can emit punctuation-only placeholders when an input stream is
+  // silent or at the wrong sample rate. They must not appear as a transcript
+  // or wake the answer generator.
+  return /[\p{L}\p{N}]/u.test(text)
+}
+
+function audioInputLabel(channel: AudioChannel, state: AudioInputState): string {
+  const source = channel === 'interviewer' ? '系统音频' : channel === 'candidate' ? '麦克风' : '手机通话音频'
+  if (state === 'receiving') return `${source}：已检测到声音`
+  if (state === 'waiting') return `${source}：已连接，等待声音`
+  if (state === 'no-signal') return `${source}：未检测到声音`
+  if (state === 'unavailable') return `${source}：不可用`
+  return channel === 'candidate' ? '麦克风：未启用' : channel === 'phone' ? '手机通话音频：未启动' : `${source}：未启动`
+}
+
+function localVadLabel(channel: AudioChannel, diagnostic?: LocalAsrDiagnostic): string {
+  const source = channel === 'interviewer' ? '系统音频' : channel === 'candidate' ? '麦克风' : '手机通话音频'
+  if (!diagnostic) return `${source} VAD：等待本地服务诊断`
+  const state = diagnostic.vadState === 'speech' ? '有效语音' : '未越过语音门限'
+  return `${source} VAD：${state} · RMS ${Math.round(diagnostic.rms)} / 门限 ${Math.round(diagnostic.threshold)}`
+}
+
+function localRuntimeLabel(diagnostic?: LocalAsrDiagnostic): string {
+  if (!diagnostic?.runtimeDevice) return '本地运行设备：等待服务确认'
+  return diagnostic.runtimeDevice === 'gpu' ? '本地运行设备：GPU · CUDA 已启用' : '本地运行设备：CPU · 兼容模式'
+}
+
+function localLatencyLabel(channel: AudioChannel, latency?: { partialMs?: number; finalMs?: number }): string {
+  const source = channel === 'interviewer' ? '系统音频' : channel === 'candidate' ? '麦克风' : '手机通话音频'
+  if (latency?.partialMs !== undefined) return `${source} 首次增量文字：${latency.partialMs} ms`
+  if (latency?.finalMs !== undefined) return `${source} 终稿回传：${latency.finalMs} ms`
+  return `${source} 时延：等待首段文字`
+}
+
+interface LiveViewProps {
+  isForeground?: boolean
+}
+
+export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
+  const store = useAppStore()
+  const setInterviewRuntime = useAppStore((state) => state.setInterviewRuntime)
+  const session = currentSession(store)
+  const documents = store.documents
+  const settings = store.settings
+  const providers = store.providers
+  const activeProvider = providers.find((item) => item.id === settings.activeProviderId) ?? providers[0]
+  const [role, setRole] = useState('')
+  const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>(documents.map((item) => item.id))
+  const [primaryResumeReference, setPrimaryResumeReference] = useState('')
+  const [jobDescriptionReference, setJobDescriptionReference] = useState('')
+  const [supplementaryResumeIds, setSupplementaryResumeIds] = useState<string[]>([])
+  const [analyzedBinding, setAnalyzedBinding] = useState<InterviewBinding | null>(null)
+  const [analyzingBinding, setAnalyzingBinding] = useState(false)
+  const [running, setRunning] = useState(false)
+  const [status, setStatus] = useState<QuestionState>('idle')
+  const [outline, setOutline] = useState('')
+  const [answer, setAnswer] = useState('')
+  const [currentQuestion, setCurrentQuestion] = useState('')
+  const [evidence, setEvidence] = useState<EvidenceItem[]>([])
+  const [scores, setScores] = useState({ evidenceScore: 0, confidenceScore: 0 })
+  const [error, setError] = useState('')
+  const [manualQuestion, setManualQuestion] = useState('')
+  const [questionLanguageStatus, setQuestionLanguageStatus] = useState('自动 · 中文')
+  const [answerLanguage, setAnswerLanguage] = useState<AnswerLanguage>('zh')
+  const [detectedQuestionConfidence, setDetectedQuestionConfidence] = useState(0)
+  const [transcriptionPaused, setTranscriptionPaused] = useState(false)
+  const [autoGeneratePaused, setAutoGeneratePaused] = useState(false)
+  const [detailsCollapsed, setDetailsCollapsed] = useState(false)
+  const [answerFramework, setAnswerFramework] = useState<AnswerFramework>('direct')
+  const [citations, setCitations] = useState<AnswerCitation[]>([])
+  const [followUpQuestions, setFollowUpQuestions] = useState<string[]>([])
+  const [comparisonOpen, setComparisonOpen] = useState(false)
+  const [selectedComparisonProviderIds, setSelectedComparisonProviderIds] = useState<string[]>([])
+  const [comparisonResults, setComparisonResults] = useState<ComparisonView[]>([])
+  const [currentAnswerProviderId, setCurrentAnswerProviderId] = useState(settings.activeProviderId)
+  const [questionCaptureSequence, setQuestionCaptureSequence] = useState(0)
+  const [asrServiceState, setAsrServiceState] = useState<AsrServiceState>('idle')
+  const [audioInputs, setAudioInputs] = useState<Record<AudioChannel, AudioInputState>>(EMPTY_AUDIO_INPUTS)
+  const [localAsrDiagnostics, setLocalAsrDiagnostics] = useState<LocalAsrDiagnostics>({})
+  const [localAsrLatency, setLocalAsrLatency] = useState<LocalAsrLatency>({})
+  const [phoneVoiceprint, setPhoneVoiceprint] = useState<PhoneVoiceprintState>(INITIAL_PHONE_VOICEPRINT)
+  const [phoneVoiceprintProfile, setPhoneVoiceprintProfile] = useState<LocalVoiceprintEnrollment | null>(null)
+  const [audioFrame, setAudioFrame] = useState<AudioVisualFrame>(EMPTY_AUDIO_FRAME)
+  const runtimesRef = useRef<AsrRuntime[]>([])
+  const transcriptionPausedRef = useRef(false)
+  const autoGeneratePausedRef = useRef(false)
+  const machineRef = useRef<QuestionMachine | null>(null)
+  const outlineRequestRef = useRef('')
+  const finalRequestRef = useRef('')
+  const requestMetaRef = useRef<Record<string, RequestMeta>>({})
+  const comparisonRequestsRef = useRef<Record<string, ComparisonRequestMeta>>({})
+  const currentAnswerIdRef = useRef('')
+  const languageTrackerRef = useRef(new LanguageTracker(settings.asr.languageMode))
+  const lastCapturedQuestionRef = useRef('')
+  const exitTimerRef = useRef<number>()
+  const audioMeterStopRef = useRef<(() => void)>()
+  const demoSignalTimerRef = useRef<number>()
+  const recentFinalSpeechRef = useRef<FinalSpeechSource[]>([])
+  const candidateDelayTimersRef = useRef<number[]>([])
+  const audioInputWatchRef = useRef<number>()
+  const audioInputStartedAtRef = useRef<Record<AudioChannel, number>>({ interviewer: 0, candidate: 0, phone: 0 })
+  const audioInputLastSignalAtRef = useRef<Record<AudioChannel, number>>({ interviewer: 0, candidate: 0, phone: 0 })
+  const stoppingRef = useRef(false)
+  const signalMode = signalModeFor(running, status, transcriptionPaused, autoGeneratePaused)
+  const resumes = useMemo(() => documents.filter((document) => document.type === 'resume'), [documents])
+  const jobDescriptions = useMemo(() => documents.filter((document) => document.type === 'job-description'), [documents])
+  const primaryResume = useMemo(() => findDocumentByReference(documents, primaryResumeReference), [documents, primaryResumeReference])
+  const jobDescription = useMemo(() => findDocumentByReference(documents, jobDescriptionReference), [documents, jobDescriptionReference])
+  const bindingDraft = useMemo<InterviewBinding>(() => ({
+    primaryResumeId: primaryResume?.id || primaryResumeReference.trim(),
+    supplementaryResumeIds,
+    jobDescriptionId: jobDescription?.id || jobDescriptionReference.trim(),
+    status: 'not-started'
+  }), [jobDescription?.id, jobDescriptionReference, primaryResume?.id, primaryResumeReference, supplementaryResumeIds])
+  const bindingValidation = useMemo(() => validateInterviewBinding(documents, bindingDraft), [bindingDraft, documents])
+  const bindingSignature = useMemo(() => [
+    bindingDraft.primaryResumeId,
+    ...bindingDraft.supplementaryResumeIds,
+    bindingDraft.jobDescriptionId,
+    ...documents.map((document) => `${document.id}:${document.contentHash || document.content.length}:${document.metadata?.jobDescription?.companyName || ''}:${document.metadata?.jobDescription?.jobRequirements || ''}`)
+  ].join('|'), [bindingDraft, documents])
+  const bindingReady = Boolean(analyzedBinding?.status === 'ready'
+    && analyzedBinding.primaryResumeId === bindingDraft.primaryResumeId
+    && analyzedBinding.jobDescriptionId === bindingDraft.jobDescriptionId
+    && analyzedBinding.supplementaryResumeIds.join('|') === bindingDraft.supplementaryResumeIds.join('|'))
+  const grounding = groundingGuidance(settings.groundingLevel)
+  const phoneAudioMode = settings.asr.audioRouting === 'phone'
+  const phoneVoiceprintRequired = phoneAudioMode && settings.asr.mode === 'local-funasr' && settings.asr.phoneVoiceprintEnabled
+
+  const setAudioInputState = (channel: AudioChannel, next: AudioInputState): void => {
+    setAudioInputs((current) => current[channel] === next ? current : { ...current, [channel]: next })
+  }
+
+  const clearAudioInputWatch = (): void => {
+    if (audioInputWatchRef.current) window.clearInterval(audioInputWatchRef.current)
+    audioInputWatchRef.current = undefined
+  }
+
+  const beginAudioInputWatch = (enabledChannels: Partial<Record<AudioChannel, boolean>>): void => {
+    clearAudioInputWatch()
+    const startedAt = Date.now()
+    audioInputStartedAtRef.current = {
+      interviewer: enabledChannels.interviewer ? startedAt : 0,
+      candidate: enabledChannels.candidate ? startedAt : 0,
+      phone: enabledChannels.phone ? startedAt : 0
+    }
+    audioInputLastSignalAtRef.current = { interviewer: 0, candidate: 0, phone: 0 }
+    setAudioInputs({
+      interviewer: enabledChannels.interviewer ? 'waiting' : 'disabled',
+      candidate: enabledChannels.candidate ? 'waiting' : 'disabled',
+      phone: enabledChannels.phone ? 'waiting' : 'disabled'
+    })
+    audioInputWatchRef.current = window.setInterval(() => {
+      const now = Date.now()
+      for (const channel of (['interviewer', 'candidate', 'phone'] as AudioChannel[])) {
+        if (!audioInputStartedAtRef.current[channel]) continue
+        const lastSignalAt = audioInputLastSignalAtRef.current[channel]
+        const waitingLongEnough = now - audioInputStartedAtRef.current[channel] >= 4_000
+        if (lastSignalAt && now - lastSignalAt < 2_600) setAudioInputState(channel, 'receiving')
+        else if (waitingLongEnough) setAudioInputState(channel, 'no-signal')
+        else setAudioInputState(channel, 'waiting')
+      }
+    }, 450)
+  }
+
+  const reportAudioInput = (channel: AudioChannel, level: number): void => {
+    // Keep this intentionally above browser dither/noise while accepting a
+    // quiet remote meeting stream.
+    if (level < .004) return
+    audioInputLastSignalAtRef.current[channel] = Date.now()
+    setAudioInputState(channel, 'receiving')
+  }
+
+  const reportLocalAsrDiagnostic = (channel: AudioChannel, diagnostic: LocalAsrDiagnostic): void => {
+    setLocalAsrDiagnostics((current) => ({ ...current, [channel]: diagnostic }))
+  }
+
+  const reportLocalAsrLatency = (message: AsrMessage): void => {
+    if (settings.asr.mode !== 'local-funasr' || message.processingLatencyMs === undefined) return
+    const sourceSpeaker = message.sourceSpeaker ?? message.speaker
+    const channel: AudioChannel = sourceSpeaker === 'mixed' ? 'phone' : sourceSpeaker
+    setLocalAsrLatency((current) => ({
+      ...current,
+      [channel]: { ...current[channel], [message.final ? 'finalMs' : 'partialMs']: Math.max(0, Math.round(message.processingLatencyMs ?? 0)) }
+    }))
+  }
+
+  useEffect(() => {
+    setSelectedDocumentIds((current) => {
+      const valid = current.filter((id) => documents.some((document) => document.id === id))
+      return valid.length || !documents.length ? valid : documents.map((document) => document.id)
+    })
+  }, [documents])
+
+  useEffect(() => {
+    setAnalyzedBinding(null)
+  }, [bindingSignature])
+
+  useEffect(() => window.interviewApi.llm.onChunk((chunk) => handleChunk(chunk)), [])
+
+  useEffect(() => {
+    document.body.classList.toggle('interview-in-progress', running)
+    return () => document.body.classList.remove('interview-in-progress')
+  }, [running])
+
+  useEffect(() => {
+    setInterviewRuntime({
+      isRunning: running,
+      status,
+      transcriptionPaused,
+      autoGeneratePaused,
+      audioLevel: audioFrame.level,
+      audioSpectrum: audioFrame.spectrum
+    })
+  }, [audioFrame, autoGeneratePaused, running, setInterviewRuntime, status, transcriptionPaused])
+
+  useEffect(() => () => {
+    if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current)
+    if (demoSignalTimerRef.current) window.clearInterval(demoSignalTimerRef.current)
+    candidateDelayTimersRef.current.forEach((timer) => window.clearTimeout(timer))
+    clearAudioInputWatch()
+    audioMeterStopRef.current?.()
+  }, [])
+
+  useEffect(() => {
+    languageTrackerRef.current.setMode(settings.asr.languageMode)
+  }, [settings.asr.languageMode])
+
+  useEffect(() => {
+    if (phoneVoiceprintRequired) return
+    if (phoneVoiceprintProfile) void clearLocalVoiceprint(settings.asr.localEndpoint, phoneVoiceprintProfile.profileId)
+    setPhoneVoiceprintProfile(null)
+    setPhoneVoiceprint(INITIAL_PHONE_VOICEPRINT)
+  }, [phoneVoiceprintProfile, phoneVoiceprintRequired, settings.asr.localEndpoint])
+
+  useEffect(() => {
+    if (!phoneVoiceprintRequired || phoneVoiceprintProfile) return
+    let cancelled = false
+    const prewarm = async (): Promise<void> => {
+      setPhoneVoiceprint({ stage: 'connecting', detail: '正在后台准备本地声纹模型…' })
+      try {
+        const localStatus = await window.interviewApi.localAsr.start({
+          endpoint: settings.asr.localEndpoint,
+          device: settings.asr.localDevice,
+          autoRestart: settings.asr.localAutoRestart
+        })
+        if (localStatus.device !== settings.asr.localDevice) useAppStore.getState().setAsrSettings({ localDevice: localStatus.device })
+        if (localStatus.state !== 'running') throw new Error(localStatus.message)
+        await warmLocalVoiceprint(settings.asr.localEndpoint, (event) => {
+          if (cancelled) return
+          setPhoneVoiceprint({
+            stage: event.status,
+            detail: event.message || (event.status === 'ready' ? '本地声纹模型已预热，等待注册本人声音。' : '正在后台准备本地声纹模型…')
+          })
+        })
+      } catch (prewarmError) {
+        if (cancelled) return
+        setPhoneVoiceprint({ stage: 'error', detail: prewarmError instanceof Error ? prewarmError.message : '无法预热本地声纹模型' })
+      }
+    }
+    void prewarm()
+    return () => { cancelled = true }
+  }, [phoneVoiceprintProfile, phoneVoiceprintRequired, settings.asr.localAutoRestart, settings.asr.localDevice, settings.asr.localEndpoint])
+
+  const selectedDocuments = useMemo(
+    () => documents.filter((document) => selectedDocumentIds.includes(document.id)),
+    [documents, selectedDocumentIds]
+  )
+  // Answers must use the exact resume/JD set that passed the pre-interview
+  // analysis, never whichever documents happened to be open in the library.
+  const boundDocuments = useMemo(() => {
+    const ids = new Set(bindingDocumentIds(bindingDraft))
+    return documents.filter((document) => ids.has(document.id))
+  }, [bindingDraft, documents])
+  const candidateContext = useMemo(() => {
+    const analysis = analyzedBinding?.analysis
+    if (!analysis) return undefined
+    return {
+      ...(analysis.candidateName ? { name: analysis.candidateName } : {}),
+      facts: analysis.candidateFacts ?? [],
+      sourceDocumentIds: boundDocuments.filter((document) => document.type === 'resume').map((document) => document.id)
+    }
+  }, [analyzedBinding?.analysis, boundDocuments])
+
+  const analyzeBinding = async (): Promise<void> => {
+    setError('')
+    stoppingRef.current = false
+    setAnalyzingBinding(true)
+    try {
+      // Yield once so the user sees that the required pre-interview recognition is running.
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 80))
+      const result = analyzeInterviewBinding(documents, bindingDraft)
+      setAnalyzedBinding(result.binding)
+      if (!result.validation.ok) setError(result.validation.issues.join(' '))
+      else if (!role.trim() && result.binding.analysis?.jobTitle) setRole(result.binding.analysis.jobTitle)
+    } finally {
+      setAnalyzingBinding(false)
+    }
+  }
+
+  const toggleSupplementaryResume = (id: string): void => {
+    setSupplementaryResumeIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])
+  }
+
+  const transcriptContext = (): string => {
+    const active = currentSession(useAppStore.getState())
+    return (active?.transcripts ?? []).slice(-10).map((item) => `${item.speaker === 'interviewer' ? '面试官' : item.speaker === 'candidate' ? '我' : '手机通话未分角色'}：${item.text}`).join('\n')
+  }
+
+  function handleChunk(chunk: StreamChunk): void {
+    const comparisonMeta = comparisonRequestsRef.current[chunk.requestId]
+    if (comparisonMeta) {
+      if (chunk.text) comparisonMeta.buffer += chunk.text
+      setComparisonResults((items) => items.map((item) => item.requestId === chunk.requestId
+        ? {
+            ...item,
+            answer: comparisonMeta.buffer,
+            status: chunk.error ? 'error' : chunk.done ? 'done' : 'streaming',
+            error: chunk.error,
+            latencyMs: chunk.done ? Date.now() - comparisonMeta.startedAt : item.latencyMs,
+            citations: chunk.done ? extractAnswerCitations(comparisonMeta.buffer, comparisonMeta.evidence) : item.citations
+          }
+        : item))
+      if (chunk.done) {
+        const comparison: AnswerComparison = {
+          providerId: comparisonMeta.provider.id,
+          providerName: comparisonMeta.provider.name,
+          model: comparisonMeta.provider.model,
+          answer: comparisonMeta.buffer,
+          latencyMs: Date.now() - comparisonMeta.startedAt,
+          citations: extractAnswerCitations(comparisonMeta.buffer, comparisonMeta.evidence),
+          ...(chunk.error ? { error: chunk.error } : {})
+        }
+        if (currentAnswerIdRef.current) useAppStore.getState().updateAnswerComparison(currentAnswerIdRef.current, comparison)
+        delete comparisonRequestsRef.current[chunk.requestId]
+      }
+      return
+    }
+    if (chunk.requestId === outlineRequestRef.current) {
+      if (chunk.error) setError(chunk.error)
+      else if (chunk.text) {
+        outlineBufferRef.current += chunk.text
+        setOutline(outlineBufferRef.current)
+      }
+      if (chunk.done) outlineRequestRef.current = ''
+    }
+    if (chunk.requestId === finalRequestRef.current) {
+      if (chunk.error) setError(chunk.error)
+      else if (chunk.text) {
+        answerBufferRef.current += chunk.text
+        setAnswer(answerBufferRef.current)
+      }
+      if (chunk.done) {
+        const meta = requestMetaRef.current[chunk.requestId]
+        const completedAnswer = useAppStore.getState()
+        if (meta && !chunk.error) {
+          const latestSession = currentSession(completedAnswer)
+          const finalText = answerBufferRef.current
+          const answerCitations = extractAnswerCitations(finalText, meta.evidence)
+          const predictedFollowUps = predictFollowUpQuestions({
+            question: meta.question,
+            answer: finalText,
+            language: meta.language,
+            framework: meta.framework,
+            evidence: meta.evidence
+          })
+          setCitations(answerCitations)
+          setFollowUpQuestions(predictedFollowUps)
+          const basis = meta.evidence.length ? (meta.evidence[0].score > 0.45 ? 'documents' : 'mixed') : 'general'
+          const score = scoreAnswerBasis(meta.evidence)
+          const answerId = makeId('answer')
+          const record: AnswerRecord = {
+            id: answerId,
+            question: meta.question,
+            outline: outlineBufferRef.current,
+            answer: finalText,
+            answerLength: meta.answerLength,
+            evidence: meta.evidence,
+            evidenceScore: score.evidenceScore,
+            confidenceScore: score.confidenceScore,
+            basis,
+            language: meta.language,
+            questionConfidence: meta.questionConfidence,
+            framework: meta.framework,
+            citations: answerCitations,
+            followUpQuestions: predictedFollowUps,
+            groundingLevel: meta.groundingLevel,
+            groundingPolicy: groundingGuidance(meta.groundingLevel).policy,
+            sourceMix: sourceMixFor(finalText),
+            createdAt: Date.now()
+          }
+          if (latestSession && finalText.trim()) {
+            currentAnswerIdRef.current = answerId
+            completedAnswer.addAnswer(record)
+          }
+        }
+        delete requestMetaRef.current[chunk.requestId]
+        finalRequestRef.current = ''
+        setStatus('listening')
+      }
+    }
+  }
+
+  const outlineBufferRef = useRef('')
+  const answerBufferRef = useRef('')
+
+  const prepare = (question: string): { ranked: EvidenceItem[]; language: AnswerLanguage; confidence: number; framework: AnswerFramework } => {
+    if (question !== lastCapturedQuestionRef.current) {
+      lastCapturedQuestionRef.current = question
+      setQuestionCaptureSequence((sequence) => sequence + 1)
+    }
+    setCurrentQuestion(question)
+    const ranked = rankEvidence(question, boundDocuments.length ? boundDocuments : selectedDocuments)
+    const languageDecision = languageTrackerRef.current.decideQuestion(question)
+    const language = languageDecision.language
+    const confidence = calculateQuestionConfidence(question)
+    const framework = detectAnswerFramework(question)
+    setEvidence(ranked)
+    setScores(scoreAnswerBasis(ranked))
+    setQuestionLanguageStatus(languageDecisionLabel(languageDecision, settings.asr.languageMode))
+    setAnswerLanguage(language)
+    setDetectedQuestionConfidence(confidence)
+    setAnswerFramework(framework)
+    return { ranked, language, confidence, framework }
+  }
+
+  const generate = async (stage: 'outline' | 'final', question: string): Promise<void> => {
+    const prepared = prepare(question)
+    const ranked = prepared.ranked
+    const requestId = makeId(stage)
+    if (stage === 'outline') {
+      if (outlineRequestRef.current) await window.interviewApi.llm.cancel(outlineRequestRef.current)
+      outlineRequestRef.current = requestId
+      setOutline('')
+      outlineBufferRef.current = ''
+    } else {
+      if (outlineRequestRef.current) void window.interviewApi.llm.cancel(outlineRequestRef.current)
+      outlineRequestRef.current = ''
+      if (finalRequestRef.current) await window.interviewApi.llm.cancel(finalRequestRef.current)
+      finalRequestRef.current = requestId
+      setAnswer('')
+      setCitations([])
+      setFollowUpQuestions([])
+      setComparisonOpen(false)
+      setComparisonResults([])
+      setSelectedComparisonProviderIds([])
+      currentAnswerIdRef.current = ''
+      setCurrentAnswerProviderId(settings.activeProviderId)
+      answerBufferRef.current = ''
+      requestMetaRef.current[requestId] = {
+        question,
+        evidence: ranked,
+        answerLength: settings.answerLength,
+        language: prepared.language,
+        questionConfidence: prepared.confidence,
+        framework: prepared.framework,
+        providerId: settings.activeProviderId,
+        groundingLevel: settings.groundingLevel
+      }
+    }
+    const request: GenerateAnswerRequest = {
+      requestId,
+      providerId: settings.activeProviderId,
+      stage,
+      question,
+      role,
+      answerLength: settings.answerLength,
+      groundingLevel: settings.groundingLevel,
+      transcriptContext: transcriptContext(),
+      evidence: ranked,
+      candidateContext,
+      customInstructions: settings.customInstructions,
+      language: prepared.language,
+      framework: prepared.framework
+    }
+    await window.interviewApi.llm.generate(request)
+  }
+
+  const cancelActiveGeneration = (): void => {
+    if (outlineRequestRef.current) void window.interviewApi.llm.cancel(outlineRequestRef.current)
+    if (finalRequestRef.current) void window.interviewApi.llm.cancel(finalRequestRef.current)
+    outlineRequestRef.current = ''
+    finalRequestRef.current = ''
+    for (const requestId of Object.keys(comparisonRequestsRef.current)) {
+      void window.interviewApi.llm.cancel(requestId)
+      delete comparisonRequestsRef.current[requestId]
+    }
+    setComparisonResults((items) => items.map((item) => item.status === 'pending' || item.status === 'streaming'
+      ? { ...item, status: 'error', error: '问题已更新，对比生成已停止' }
+      : item))
+    setStatus('updating')
+  }
+
+  const openComparison = (): void => {
+    const fallback = providers.find((provider) => provider.id !== currentAnswerProviderId)
+    setSelectedComparisonProviderIds([currentAnswerProviderId, ...(fallback ? [fallback.id] : [])])
+    setComparisonResults([])
+    setComparisonOpen(true)
+  }
+
+  const toggleComparisonProvider = (providerId: string): void => {
+    setSelectedComparisonProviderIds((current) => current.includes(providerId)
+      ? current.filter((id) => id !== providerId)
+      : current.length < 3 ? [...current, providerId] : current)
+  }
+
+  const runComparison = (): void => {
+    if (!currentQuestion || !answer || selectedComparisonProviderIds.length < 2) return
+    for (const requestId of Object.keys(comparisonRequestsRef.current)) {
+      void window.interviewApi.llm.cancel(requestId)
+      delete comparisonRequestsRef.current[requestId]
+    }
+    const prepared = prepare(currentQuestion)
+    const sourceProvider = providers.find((provider) => provider.id === currentAnswerProviderId)
+    const rows: ComparisonView[] = selectedComparisonProviderIds.flatMap((providerId) => {
+      const provider = providers.find((item) => item.id === providerId)
+      if (!provider) return []
+      const sourceAnswer = providerId === currentAnswerProviderId
+      return [{
+        requestId: sourceAnswer ? 'current-answer' : makeId(`compare-${providerId}`),
+        providerId,
+        providerName: provider.name,
+        model: provider.model,
+        answer: sourceAnswer ? answer : '',
+        latencyMs: 0,
+        citations: sourceAnswer ? citations : [],
+        status: sourceAnswer ? 'done' : 'pending'
+      }]
+    })
+    setComparisonResults(rows)
+
+    if (sourceProvider && currentAnswerIdRef.current) {
+      store.updateAnswerComparison(currentAnswerIdRef.current, {
+        providerId: sourceProvider.id,
+        providerName: sourceProvider.name,
+        model: sourceProvider.model,
+        answer,
+        latencyMs: 0,
+        citations
+      })
+    }
+
+    for (const row of rows.filter((item) => item.providerId !== currentAnswerProviderId)) {
+      const provider = providers.find((item) => item.id === row.providerId)
+      if (!provider) continue
+      comparisonRequestsRef.current[row.requestId] = {
+        provider,
+        evidence: prepared.ranked,
+        buffer: '',
+        startedAt: Date.now()
+      }
+      const request: GenerateAnswerRequest = {
+        requestId: row.requestId,
+        providerId: provider.id,
+        stage: 'final',
+        question: currentQuestion,
+        role,
+        answerLength: settings.answerLength,
+        groundingLevel: settings.groundingLevel,
+        transcriptContext: transcriptContext(),
+        evidence: prepared.ranked,
+        candidateContext,
+        customInstructions: settings.customInstructions,
+        language: prepared.language,
+        framework: prepared.framework
+      }
+      void window.interviewApi.llm.generate(request)
+    }
+  }
+
+  const commitAsrMessage = (message: AsrMessage): void => {
+    if (transcriptionPausedRef.current) return
+    const text = message.text.replace(/\s+/gu, ' ').trim()
+    if (!hasRecognizableTranscript(text)) {
+      if (message.final) setError('语音模型没有返回有效文字。请查看“音频链路”状态，确认系统音频或麦克风已有声音输入。')
+      return
+    }
+    message = { ...message, text }
+    reportLocalAsrLatency(message)
+    const now = Date.now()
+    if (message.final && settings.asr.speakerEchoSuppression) {
+      const source = { speaker: message.speaker, text: message.text, timestamp: now }
+      const recent = retainRecentSpeech(recentFinalSpeechRef.current, now)
+      if (isLikelyCrossChannelEcho(source, recent, now)) {
+        recentFinalSpeechRef.current = recent
+        return
+      }
+      recentFinalSpeechRef.current = [...recent, source]
+    }
+    const languageDecision = message.speaker === 'interviewer'
+      ? languageTrackerRef.current.observe(message.text, {
+          hint: message.languageHint,
+          hintConfidence: message.languageConfidence,
+          final: message.final
+        })
+      : undefined
+    const segment: TranscriptSegment = {
+      id: message.final ? makeId(message.speaker) : `partial-${message.speaker}`,
+      speaker: message.speaker,
+      sourceSpeaker: message.sourceSpeaker,
+      text: message.text,
+      kind: message.final ? 'final' : 'partial',
+      timestamp: now,
+      language: languageDecision?.language,
+      languageConfidence: languageDecision?.confidence
+    }
+    if (message.final) store.appendTranscript(segment)
+    else store.upsertPartialTranscript(segment)
+    if (message.speaker === 'interviewer' && !autoGeneratePausedRef.current) {
+      machineRef.current?.push(message.text, message.final)
+    }
+  }
+
+  const onAsrMessage = (message: AsrMessage): void => {
+    // Candidate final records wait briefly so the system-audio interviewer
+    // result can arrive first. That makes cross-channel echo suppression
+    // deterministic without delaying interviewer questions or answer output.
+    if (settings.asr.mode === 'local-funasr' && settings.asr.audioRouting !== 'phone' && message.speaker === 'candidate' && message.final) {
+      const timer = window.setTimeout(() => {
+        candidateDelayTimersRef.current = candidateDelayTimersRef.current.filter((item) => item !== timer)
+        commitAsrMessage(message)
+      }, 1_200)
+      candidateDelayTimersRef.current.push(timer)
+      return
+    }
+    commitAsrMessage(message)
+  }
+
+  const createMachine = (): QuestionMachine => new QuestionMachine(settings.triggerMode, {
+    onState: setStatus,
+    onPrepare: (question) => { prepare(question) },
+    onOutline: (question) => { void generate('outline', question) },
+    onFinal: (question) => { void generate('final', question) },
+    onConfidence: (_question, confidence) => setDetectedQuestionConfidence(confidence),
+    onSpeechResumed: cancelActiveGeneration
+  })
+
+  const applyPauseState = (pauseTranscription: boolean, pauseGeneration: boolean): void => {
+    if (!running) return
+    if (pauseTranscription || pauseGeneration) {
+      machineRef.current?.stop()
+      cancelActiveGeneration()
+      setStatus(pauseTranscription ? 'transcription-paused' : 'generation-paused')
+    } else {
+      machineRef.current?.start()
+    }
+  }
+
+  const toggleTranscriptionPause = async (): Promise<void> => {
+    const next = !transcriptionPausedRef.current
+    transcriptionPausedRef.current = next
+    setTranscriptionPaused(next)
+    for (const runtime of runtimesRef.current) {
+      if (next) await runtime.pause()
+      else await runtime.resume()
+    }
+    applyPauseState(next, autoGeneratePausedRef.current)
+  }
+
+  const toggleAutoGeneratePause = (): void => {
+    const next = !autoGeneratePausedRef.current
+    autoGeneratePausedRef.current = next
+    setAutoGeneratePaused(next)
+    applyPauseState(transcriptionPausedRef.current, next)
+  }
+
+  const toggleCompactMode = (): void => {
+    const next = !settings.compactMode
+    store.setSettings({ compactMode: next })
+    void window.interviewApi.media.setCompactMode(next)
+  }
+
+  const stopAudioVisual = (): void => {
+    if (demoSignalTimerRef.current) {
+      window.clearInterval(demoSignalTimerRef.current)
+      demoSignalTimerRef.current = undefined
+    }
+    audioMeterStopRef.current?.()
+    audioMeterStopRef.current = undefined
+    setAudioFrame(EMPTY_AUDIO_FRAME)
+  }
+
+  const startDemoAudioVisual = (): void => {
+    const startedAt = performance.now()
+    const update = (): void => setAudioFrame(createDemoAudioFrame(performance.now() - startedAt))
+    update()
+    demoSignalTimerRef.current = window.setInterval(update, 74)
+  }
+
+  const updatePhoneVoiceprint = (event: LocalVoiceprintEvent): void => {
+    const similarity = event.confidence
+    const progress = event.collectedMs !== undefined && event.requiredMs !== undefined
+      ? `已采集 ${Math.min(event.collectedMs, event.requiredMs)} / ${event.requiredMs} ms 有效人声`
+      : undefined
+    const classified = event.status === 'classified'
+      ? event.speaker === 'candidate'
+        ? `本人声纹匹配${similarity !== undefined ? ` · 相似度 ${similarity.toFixed(2)}` : ''}`
+        : event.speaker === 'interviewer'
+          ? `非本人声纹，标记为面试官${similarity !== undefined ? ` · 相似度 ${similarity.toFixed(2)}` : ''}`
+          : `声纹不确定，保留待确认${similarity !== undefined ? ` · 相似度 ${similarity.toFixed(2)}` : ''}`
+      : undefined
+    setPhoneVoiceprint({
+      stage: event.status,
+      detail: classified ?? progress ?? event.message ?? (event.status === 'ready' ? '声纹验证已就绪，等待有效语音。' : '正在处理本机声纹。'),
+      collectedMs: event.collectedMs,
+      requiredMs: event.requiredMs,
+      similarity,
+      speaker: event.speaker
+    })
+    if (event.status === 'missing') {
+      setPhoneVoiceprintProfile(null)
+      setError('本机声纹资料已失效（服务可能重启）。请在开始面试前重新注册本人声纹。')
+    }
+    if (event.status === 'error') setError(event.message || '本机声纹判定失败；为避免误判，当前语句不会自动触发回答。')
+  }
+
+  const registerPhoneVoiceprint = async (): Promise<void> => {
+    if (settings.asr.mode !== 'local-funasr' || settings.asr.audioRouting !== 'phone') {
+      setError('本人声纹验证仅支持“本地 FunASR + 手机/电话单麦克风”模式。')
+      return
+    }
+    setError('')
+    if (phoneVoiceprintProfile) await clearLocalVoiceprint(settings.asr.localEndpoint, phoneVoiceprintProfile.profileId)
+    setPhoneVoiceprintProfile(null)
+    setPhoneVoiceprint({ stage: 'connecting', detail: '正在确认本地 FunASR 与声纹模型环境…' })
+    try {
+      const localStatus = await window.interviewApi.localAsr.start({
+        endpoint: settings.asr.localEndpoint,
+        device: settings.asr.localDevice,
+        autoRestart: settings.asr.localAutoRestart
+      })
+      if (localStatus.device !== settings.asr.localDevice) store.setAsrSettings({ localDevice: localStatus.device })
+      if (localStatus.state !== 'running') throw new Error(localStatus.message)
+      setPhoneVoiceprint({ stage: 'recording', detail: '请保持与面试时相近的距离，连续朗读约 11 秒。' })
+      const profile = await enrollLocalVoiceprint(settings.asr.localEndpoint, updatePhoneVoiceprint)
+      setPhoneVoiceprintProfile(profile)
+      setPhoneVoiceprint({
+        stage: 'enrolled',
+        detail: `本人声纹已就绪 · 样本一致度 ${Math.round(profile.confidence * 100)}% · 仅本次面试有效`,
+        similarity: profile.confidence
+      })
+    } catch (registrationError) {
+      const detail = registrationError instanceof Error ? registrationError.message : '无法注册本人声纹'
+      setPhoneVoiceprintProfile(null)
+      setPhoneVoiceprint({ stage: 'error', detail })
+      setError(`声纹注册未完成：${detail}`)
+    }
+  }
+
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent): void => {
+      if (!event.ctrlKey || !event.shiftKey) return
+      if (event.code === 'KeyM') {
+        event.preventDefault()
+        toggleCompactMode()
+      } else if (event.code === 'Space' && running) {
+        event.preventDefault()
+        toggleAutoGeneratePause()
+      }
+    }
+    window.addEventListener('keydown', onShortcut)
+    return () => window.removeEventListener('keydown', onShortcut)
+  }, [running, settings.compactMode])
+
+  const start = async (): Promise<void> => {
+    if (!bindingReady || !analyzedBinding) {
+      setError(bindingValidation.ok ? '请先点击“识别并校验资料”，确认绑定资料准备就绪后再开始面试。' : bindingValidation.issues.join(' '))
+      return
+    }
+    const latestBindingValidation = validateInterviewBinding(documents, analyzedBinding)
+    if (!latestBindingValidation.ok) {
+      setAnalyzedBinding(null)
+      setError(latestBindingValidation.issues.join(' '))
+      return
+    }
+    if (phoneVoiceprintRequired && !phoneVoiceprintProfile) {
+      setError('手机单麦克风已开启本人声纹验证。请先完成声纹注册；未通过验证的混合音频不会自动生成回答。')
+      return
+    }
+    setError('')
+    setAsrServiceState('connecting')
+    clearAudioInputWatch()
+    setAudioInputs(EMPTY_AUDIO_INPUTS)
+    setLocalAsrDiagnostics({})
+    setLocalAsrLatency({})
+    setOutline('')
+    setAnswer('')
+    setCurrentQuestion('')
+    setCitations([])
+    setFollowUpQuestions([])
+    setAnswerFramework('direct')
+    setComparisonOpen(false)
+    setComparisonResults([])
+    setSelectedComparisonProviderIds([])
+    currentAnswerIdRef.current = ''
+    lastCapturedQuestionRef.current = ''
+    languageTrackerRef.current.setMode(settings.asr.languageMode)
+    languageTrackerRef.current.reset()
+    recentFinalSpeechRef.current = []
+    candidateDelayTimersRef.current.forEach((timer) => window.clearTimeout(timer))
+    candidateDelayTimersRef.current = []
+    const initialLanguage = settings.asr.languageMode === 'en' ? 'en' : 'zh'
+    setAnswerLanguage(initialLanguage)
+    setQuestionLanguageStatus(settings.asr.languageMode === 'auto' ? '自动 · 中文' : `锁定 · ${initialLanguage === 'en' ? 'English' : '中文'}`)
+    setDetectedQuestionConfidence(0)
+    transcriptionPausedRef.current = false
+    autoGeneratePausedRef.current = false
+    setTranscriptionPaused(false)
+    setAutoGeneratePaused(false)
+    stopAudioVisual()
+    const resolvedRole = role.trim() || analyzedBinding.analysis?.jobTitle || jobDescription?.metadata?.jobDescription?.jobTitle || '未命名岗位'
+    if (!role.trim()) setRole(resolvedRole)
+    setSelectedDocumentIds(bindingDocumentIds(analyzedBinding))
+    store.startSession(resolvedRole, analyzedBinding, {
+      asrMode: settings.asr.mode,
+      providerId: activeProvider.id,
+      providerName: activeProvider.name,
+      modelName: activeProvider.model
+    })
+    const machine = createMachine()
+    machineRef.current = machine
+    machine.start()
+    setRunning(true)
+
+    try {
+      if (settings.asr.mode === 'demo') {
+        startDemoAudioVisual()
+        runtimesRef.current = [startDemoAsr(onAsrMessage)]
+        setAsrServiceState('connected')
+        return
+      }
+      if (settings.asr.mode === 'local-funasr') {
+        const localStatus = settings.asr.localAutoStart
+          ? await window.interviewApi.localAsr.start({
+              endpoint: settings.asr.localEndpoint,
+              device: settings.asr.localDevice,
+              autoRestart: settings.asr.localAutoRestart
+            })
+          : await window.interviewApi.localAsr.status(settings.asr.localEndpoint, settings.asr.localDevice)
+        if (localStatus.device !== settings.asr.localDevice) store.setAsrSettings({ localDevice: localStatus.device })
+        if (localStatus.state !== 'running') throw new Error(localStatus.message)
+      }
+      const startRuntime = settings.asr.mode === 'local-funasr'
+        ? (stream: MediaStream, speaker: AsrMessage['speaker']) => startFunAsr(
+            stream,
+            settings.asr.localEndpoint,
+            speaker,
+            onAsrMessage,
+            (asrError) => {
+              setAsrServiceState('error')
+              setError(asrError.message)
+            },
+            settings.asr.languageMode,
+            (input) => reportAudioInput(speaker === 'mixed' ? 'phone' : speaker, input.level),
+            (diagnostic) => reportLocalAsrDiagnostic(speaker === 'mixed' ? 'phone' : speaker, diagnostic),
+            speaker === 'mixed' && phoneVoiceprintRequired && phoneVoiceprintProfile
+              ? { profileId: phoneVoiceprintProfile.profileId, onEvent: updatePhoneVoiceprint }
+              : undefined
+          )
+        : settings.asr.mode === 'cloud-realtime'
+          ? (stream: MediaStream, speaker: AsrMessage['speaker']) => startRealtimeCloudAsr(stream, speaker, {
+              providerId: settings.asr.cloudProviderId,
+              endpoint: settings.asr.realtimeEndpoint,
+              model: settings.asr.realtimeModel,
+              protocol: settings.asr.realtimeProtocol,
+              delay: settings.asr.realtimeDelay,
+              vadSilenceMs: settings.asr.realtimeVadSilenceMs,
+              languages: realtimeLanguages(settings.asr.languageMode)
+            }, onAsrMessage, (asrError) => setError(asrError.message))
+          : (stream: MediaStream, speaker: AsrMessage['speaker']) => startCloudAsr(stream, speaker, {
+            providerId: settings.asr.cloudProviderId,
+            endpoint: settings.asr.cloudEndpoint,
+            model: settings.asr.cloudModel,
+            languageMode: settings.asr.languageMode
+          }, onAsrMessage, (asrError) => setError(asrError.message))
+      if (settings.asr.audioRouting === 'phone') {
+        // A phone on speaker reaches this computer through one microphone.
+        // With opt-in local voiceprint, only a high-confidence match is tagged
+        // as the candidate; uncertain audio remains mixed instead of guessed.
+        try {
+          const phoneStream = await captureMicrophone()
+          audioMeterStopRef.current = observeAudioSignal(phoneStream, (frame) => {
+            setAudioFrame(frame)
+            reportAudioInput('phone', frame.level)
+          })
+          runtimesRef.current.push(await startRuntime(phoneStream, 'mixed'))
+          beginAudioInputWatch({ phone: true })
+        } catch (phoneError) {
+          setAudioInputState('phone', 'unavailable')
+          throw new Error(`手机通话音频未接入：${phoneError instanceof Error ? phoneError.message : '未知错误'}`)
+        }
+      } else {
+        const systemStream = await captureSystemAudio()
+        audioMeterStopRef.current = observeAudioSignal(systemStream, (frame) => {
+          setAudioFrame(frame)
+          reportAudioInput('interviewer', frame.level)
+        })
+        runtimesRef.current.push(await startRuntime(systemStream, 'interviewer'))
+        const captureCandidate = settings.asr.transcribeCandidate
+        let candidateStarted = false
+        if (captureCandidate) {
+          try {
+            runtimesRef.current.push(await startRuntime(await captureMicrophone(), 'candidate'))
+            candidateStarted = true
+          } catch (candidateError) {
+            setAudioInputState('candidate', 'unavailable')
+            setError(`面试官声音已开始转写，但麦克风不可用：${candidateError instanceof Error ? candidateError.message : '未知错误'}`)
+          }
+        }
+        beginAudioInputWatch({ interviewer: true, candidate: candidateStarted })
+        if (captureCandidate && !candidateStarted) setAudioInputState('candidate', 'unavailable')
+      }
+      setAsrServiceState('connected')
+    } catch (startError) {
+      setAsrServiceState('error')
+      setError(startError instanceof Error ? startError.message : '无法启动实时转写')
+      await stop(false)
+    }
+  }
+
+  const stop = async (openReview = true): Promise<void> => {
+    if (stoppingRef.current) return
+    stoppingRef.current = true
+    if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current)
+    exitTimerRef.current = undefined
+    // Persist the local session immediately. Browser capture streams may take
+    // time to close, but they must never keep the user behind a blocking
+    // "organizing interview" layer.
+    stopAudioVisual()
+    clearAudioInputWatch()
+    setAudioInputs(EMPTY_AUDIO_INPUTS)
+    setLocalAsrDiagnostics({})
+    setLocalAsrLatency({})
+    if (phoneVoiceprintProfile) {
+      void clearLocalVoiceprint(settings.asr.localEndpoint, phoneVoiceprintProfile.profileId)
+      setPhoneVoiceprintProfile(null)
+      setPhoneVoiceprint(INITIAL_PHONE_VOICEPRINT)
+    }
+    setAsrServiceState('idle')
+    // Browser audio shutdown can occasionally stall while a conferencing app
+    // releases its capture stream. Start all cleanup immediately, cap each
+    // wait, and never make the review handoff depend on it.
+    const cleanupTasks = runtimesRef.current.splice(0).map((runtime) => settleCleanup(runtime.stop()))
+    machineRef.current?.stop()
+    machineRef.current = null
+    cancelActiveGeneration()
+    recentFinalSpeechRef.current = []
+    candidateDelayTimersRef.current.forEach((timer) => window.clearTimeout(timer))
+    candidateDelayTimersRef.current = []
+    store.endSession()
+    setRunning(false)
+    transcriptionPausedRef.current = false
+    autoGeneratePausedRef.current = false
+    setTranscriptionPaused(false)
+    setAutoGeneratePaused(false)
+    setStatus('idle')
+    void Promise.all(cleanupTasks).catch(() => undefined)
+    if (openReview) {
+      exitTimerRef.current = window.setTimeout(() => {
+        exitTimerRef.current = undefined
+        window.dispatchEvent(new Event('interview-ended'))
+      }, 0)
+    } else {
+      stoppingRef.current = false
+    }
+  }
+
+  const submitManual = (): void => {
+    const question = manualQuestion.trim()
+    if (!question) return
+    if (!running) {
+      setError('请先开始一场面试，再输入测试问题。')
+      return
+    }
+    onAsrMessage({ speaker: 'interviewer', text: question, final: true })
+    setManualQuestion('')
+  }
+
+  const markMixedAsInterviewerQuestion = (text: string): void => {
+    if (!running || autoGeneratePausedRef.current) return
+    // Phone/speakerphone audio is deliberately not diarized. The user makes
+    // the one decision the microphone cannot truthfully make, then the same
+    // question pipeline is used without duplicating the transcript.
+    machineRef.current?.push(text, true)
+  }
+
+  const transcripts = session?.transcripts ?? []
+  const asrEngineLabel = settings.asr.mode === 'local-funasr' ? 'FunASR' : settings.asr.mode === 'cloud-realtime' ? '实时 ASR' : '云端 ASR'
+  const interviewerInputNeedsAttention = (phoneAudioMode ? audioInputs.phone : audioInputs.interviewer) === 'no-signal'
+  const candidateInputEnabled = !phoneAudioMode && settings.asr.transcribeCandidate
+
+  return (
+    <div className={`live-page ${running ? 'live-running' : 'live-ready'} ${!isForeground ? 'live-backgrounded' : ''}`} data-signal={signalMode}>
+      <header className="live-toolbar">
+        {!running ? <>
+          <div className="role-input"><span>目标岗位</span><input value={role} placeholder="例如：产品经理" onChange={(event) => setRole(event.target.value)} /></div>
+          <label className="toolbar-select">模型<select value={settings.activeProviderId} onChange={(event) => store.setSettings({ activeProviderId: event.target.value })}>{providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}</select><ChevronDown size={14} /></label>
+          <label className="toolbar-select">回答<select value={settings.answerLength} onChange={(event) => store.setSettings({ answerLength: event.target.value as AnswerLength })}><option value="brief">简短提示</option><option value="standard">标准 · 30秒</option><option value="detailed">详细 · 60秒</option></select><ChevronDown size={14} /></label>
+          <GroundingControl level={settings.groundingLevel} onChange={(groundingLevel) => store.setSettings({ groundingLevel })} />
+          <button className="compact-toggle mini-control" title="Ctrl+Shift+M" onClick={toggleCompactMode}>{settings.compactMode ? <Maximize2 size={14} /> : <Minimize2 size={14} />}{settings.compactMode ? '完整面板' : '极简面板'}</button>
+          <button className="primary-button" disabled={!bindingReady || analyzingBinding || (phoneVoiceprintRequired && !phoneVoiceprintProfile)} title={!bindingReady ? '需先绑定简历和 JD，并完成资料识别' : phoneVoiceprintRequired && !phoneVoiceprintProfile ? '手机声纹验证已开启，请先注册本人声纹' : '资料与声纹（如启用）已准备就绪'} onClick={() => void start()}><Play size={17} />开始面试</button>
+        </> : <>
+          <div className="live-presence">
+            <span className="listening-mark"><Volume2 size={15} /></span>
+            <div>
+              <strong>{transcriptionPaused ? '实时转写已暂停' : autoGeneratePaused ? 'AI 建议已暂停' : '正在聆听面试官'}</strong>
+              <div className="presence-detail"><SignalFlow mode={signalMode} level={audioFrame.level} spectrum={audioFrame.spectrum} /><small>{settings.asr.mode === 'demo' ? '演示音轨正在驱动信号；真实面试会读取系统音频' : interviewerInputNeedsAttention ? `未检测到${phoneAudioMode ? '手机通话音频' : '系统音频'}，请查看音频链路提示` : audioInputLabel(phoneAudioMode ? 'phone' : 'interviewer', phoneAudioMode ? audioInputs.phone : audioInputs.interviewer)}</small></div>
+            </div>
+          </div>
+          <div className="live-model-meta">
+            <span>{activeProvider.name}</span>
+            {answer && <button className="icon-button" title="多模型回答对比" onClick={openComparison}><Columns3 size={14} /></button>}
+            <button className="icon-button" title={detailsCollapsed ? '展开回答详情' : '收起回答详情'} onClick={() => setDetailsCollapsed((value) => !value)}>{detailsCollapsed ? <ChevronsDown size={14} /> : <ChevronsUp size={14} />}</button>
+          </div>
+          <GroundingControl level={settings.groundingLevel} onChange={(groundingLevel) => store.setSettings({ groundingLevel })} compact />
+          <button className="compact-toggle mini-control" title="Ctrl+Shift+M" onClick={toggleCompactMode}>{settings.compactMode ? <Maximize2 size={14} /> : <Minimize2 size={14} />}{settings.compactMode ? '完整面板' : '极简面板'}</button>
+        </>}
+      </header>
+
+      {!running && <InterviewBindingSetup
+        resumes={resumes}
+        jobDescriptions={jobDescriptions}
+        primaryReference={primaryResumeReference}
+        jobDescriptionReference={jobDescriptionReference}
+        primaryResume={primaryResume}
+        jobDescription={jobDescription}
+        supplementaryResumeIds={supplementaryResumeIds}
+        validationIssues={bindingValidation.issues}
+        analyzedBinding={analyzedBinding}
+        analyzing={analyzingBinding}
+        grounding={grounding}
+        onPrimaryReferenceChange={(value) => {
+          setPrimaryResumeReference(value)
+          const selected = findDocumentByReference(documents, value)
+          if (selected) setSupplementaryResumeIds((current) => current.filter((id) => id !== selected.id))
+        }}
+        onJobDescriptionReferenceChange={setJobDescriptionReference}
+        onToggleSupplementary={toggleSupplementaryResume}
+        onAnalyze={() => void analyzeBinding()}
+      />}
+
+      {!running && phoneVoiceprintRequired && <PhoneVoiceprintSetup
+        state={phoneVoiceprint}
+        registered={Boolean(phoneVoiceprintProfile)}
+        onRegister={() => void registerPhoneVoiceprint()}
+      />}
+
+      {error && <div className="error-banner"><AlertCircle size={16} />{error}<button onClick={() => setError('')}>关闭</button></div>}
+
+      <div className="live-grid">
+        {currentQuestion && questionCaptureSequence > 0 && (
+          <div className="question-capture-flight" key={`${questionCaptureSequence}-${currentQuestion}`} aria-hidden="true">
+            <span>{currentQuestion}</span><i><ArrowRight size={20} /></i>
+          </div>
+        )}
+        <section className="transcript-panel panel">
+          <div className="panel-header"><div><span className={`live-dot ${running ? 'on' : ''}`} />实时转写</div><span>{settings.asr.mode === 'demo' ? '演示' : settings.asr.mode === 'local-funasr' ? '本地 FunASR' : settings.asr.mode === 'cloud-realtime' ? '云端实时流' : '云端分片兼容'}{running && settings.asr.mode !== 'demo' ? ` · ${phoneAudioMode ? phoneVoiceprintRequired ? '手机单麦克风 · 本人声纹验证' : '手机单麦克风 · 手动分人' : candidateInputEnabled ? '系统音频 + 麦克风' : '仅系统音频'}` : ''}</span></div>
+          <div className="transcript-list">
+            {running && settings.asr.mode !== 'demo' && <div className="asr-health-strip" role="status" aria-live="polite">
+              <span className={`asr-health-chip ${asrServiceState}`}>{asrEngineLabel}：{asrServiceState === 'connected' ? '已连接' : asrServiceState === 'connecting' ? '连接中' : asrServiceState === 'error' ? '连接异常' : '未启动'}</span>
+              {phoneAudioMode
+                ? <span className={`asr-health-chip ${audioInputs.phone}`}>{audioInputLabel('phone', audioInputs.phone)}</span>
+                : <><span className={`asr-health-chip ${audioInputs.interviewer}`}>{audioInputLabel('interviewer', audioInputs.interviewer)}</span><span className={`asr-health-chip ${audioInputs.candidate}`}>{audioInputLabel('candidate', audioInputs.candidate)}</span></>}
+              {settings.asr.mode === 'local-funasr' && (phoneAudioMode
+                ? <span className={`asr-health-chip ${localAsrDiagnostics.phone?.vadState === 'speech' ? 'vad-speech' : 'vad-silence'}`}>{localVadLabel('phone', localAsrDiagnostics.phone)}</span>
+                : <><span className={`asr-health-chip ${localAsrDiagnostics.interviewer?.vadState === 'speech' ? 'vad-speech' : 'vad-silence'}`}>{localVadLabel('interviewer', localAsrDiagnostics.interviewer)}</span>{candidateInputEnabled && <span className={`asr-health-chip ${localAsrDiagnostics.candidate?.vadState === 'speech' ? 'vad-speech' : 'vad-silence'}`}>{localVadLabel('candidate', localAsrDiagnostics.candidate)}</span>}</>)}
+              {settings.asr.mode === 'local-funasr' && <span className={`asr-health-chip ${phoneAudioMode ? localAsrDiagnostics.phone?.runtimeDevice ?? 'runtime-pending' : localAsrDiagnostics.interviewer?.runtimeDevice ?? 'runtime-pending'}`}>{localRuntimeLabel(phoneAudioMode ? localAsrDiagnostics.phone : localAsrDiagnostics.interviewer)}</span>}
+              {settings.asr.mode === 'local-funasr' && (phoneAudioMode
+                ? <span className="asr-health-chip latency">{localLatencyLabel('phone', localAsrLatency.phone)}</span>
+                : <><span className="asr-health-chip latency">{localLatencyLabel('interviewer', localAsrLatency.interviewer)}</span>{candidateInputEnabled && <span className="asr-health-chip latency">{localLatencyLabel('candidate', localAsrLatency.candidate)}</span>}</>)}
+              {phoneVoiceprintRequired && <span className={`asr-health-chip voiceprint ${phoneVoiceprint.stage}`}>本人声纹：{phoneVoiceprint.detail}</span>}
+              {phoneAudioMode && !phoneVoiceprintRequired && <p>手机外放与本人声音进入同一支麦克风，工具不会猜测说话人。点击某段“作为面试官问题”后才会生成建议。</p>}
+              {phoneVoiceprintRequired && <p>声纹只在本地服务内存中用于本场验证：高相似度才标为“我”，低相似度标为面试官，中间区间保持待确认且不自动生成回答。</p>}
+              {!phoneAudioMode && <p>本场路由：系统音频固定标记为面试官；麦克风（如已启用）固定标记为本人。该区分来自输入通道，不依赖音色猜测。</p>}
+              {settings.asr.mode === 'local-funasr' && <p>“已检测到声音”表示浏览器采到音频；VAD 才表示本地模型已把该音频判为有效语音。若两者长期不一致，请将 RMS/门限信息连同本地运行日志反馈。</p>}
+              {interviewerInputNeedsAttention && <p>{phoneAudioMode ? '请确认手机正外放且靠近电脑麦克风；若持续无声音，请检查 Windows 麦克风权限与输入设备。' : '请确认会议声音正从本机默认输出设备播放；若持续无声音，可结束后重新开始以重建系统音频通道。'}</p>}
+            </div>}
+            {!transcripts.length && <div className="panel-placeholder"><Volume2 size={27} /><p>{interviewerInputNeedsAttention ? `尚未收到${phoneAudioMode ? '手机通话音频' : '系统音频'}，FunASR 不会在无声音时生成文字。` : '开始后，这里会边说边显示文字。'}</p><small>{settings.asr.mode === 'demo' ? '演示模式无需麦克风或模型服务。' : '“已连接”只表示服务可用；“已检测到声音”才表示音频已送入识别链路。'}</small></div>}
+            {transcripts.map((segment) => {
+              const captured = segment.speaker === 'interviewer' && segment.text === currentQuestion && questionCaptureSequence > 0
+              return (
+                <div className={`transcript-item ${segment.speaker} ${segment.kind} ${captured ? 'captured' : ''}`} key={segment.id}>
+                  <span className="speaker-badge">{segment.speaker === 'interviewer' ? <Volume2 size={13} /> : <Mic size={13} />}{phoneVoiceprintRequired && segment.sourceSpeaker === 'mixed'
+                    ? segment.speaker === 'candidate' ? '我 · 声纹匹配' : segment.speaker === 'interviewer' ? '面试官 · 声纹排除' : '待确认 · 声纹不足'
+                    : speakerRouteLabel(segment.speaker)}</span>
+                  <p>{segment.text}{segment.kind === 'partial' && <span className="typing-caret" />}</p>
+                  {segment.speaker === 'mixed' && segment.kind === 'final' && <button className="mixed-question-button" onClick={() => markMixedAsInterviewerQuestion(segment.text)}><MessageCircleQuestion size={13} />作为面试官问题</button>}
+                </div>
+              )
+            })}
+          </div>
+          <div className="manual-question"><input value={manualQuestion} placeholder="输入测试问题…" onKeyDown={(event) => { if (event.key === 'Enter') submitManual() }} onChange={(event) => setManualQuestion(event.target.value)} /><button onClick={submitManual} title="提交测试问题"><Send size={16} /></button></div>
+        </section>
+
+        <section className="answer-panel panel">
+          <div className="panel-header"><div><BrainCircuit size={16} />AI 回答建议</div><div className="panel-actions">{!running && <><span className="model-badge">{activeProvider.name}</span><button className="icon-button" title={detailsCollapsed ? '展开回答详情' : '收起回答详情'} onClick={() => setDetailsCollapsed((value) => !value)}>{detailsCollapsed ? <ChevronsDown size={14} /> : <ChevronsUp size={14} />}</button></>}</div></div>
+          <div className="status-strip" data-signal={signalMode}><span className={`status-icon ${running ? 'active' : ''}`}>{status === 'generating' || status === 'preparing' ? <LoaderCircle size={14} className="spin" /> : status === 'listening' ? <Mic size={14} /> : <CheckCircle2 size={14} />}</span><span>{STATUS_LABELS[status]}</span></div>
+          <div className="answer-content">
+            {!currentQuestion && <div className="panel-placeholder"><Sparkles size={28} /><p>识别到问题后会提前检索资料，并先显示答案骨架。</p></div>}
+            {currentQuestion && <div className="question-card" key={`${questionCaptureSequence}-${currentQuestion}`}><div className="question-meta"><span>当前问题</span><span><Languages size={12} />{questionLanguageStatus}</span><span>问题置信度 {Math.round(detectedQuestionConfidence * 100)}%</span></div><strong>{currentQuestion}</strong>{(answer || outline) && <div className="answer-badges"><div className={`basis-badge ${evidence.length ? 'documents' : 'general'}`}>{evidence.length ? evidenceSourceLabel(evidence[0].documentType) : '通用参考答案'}</div><div className={`framework-badge ${answerFramework}`}><BadgeCheck size={12} />{frameworkLabel(answerFramework, answerLanguage)}</div></div>}</div>}
+            {(answer || outline) && !currentQuestion && <div className="answer-badges"><div className={`basis-badge ${evidence.length ? 'documents' : 'general'}`}>{evidence.length ? evidenceSourceLabel(evidence[0].documentType) : '通用参考答案'}</div><div className={`framework-badge ${answerFramework}`}><BadgeCheck size={12} />{frameworkLabel(answerFramework, answerLanguage)}</div></div>}
+            {outline && !detailsCollapsed && <div className="outline-card"><div className="content-label"><FileSearch size={14} />回答骨架</div><div className="generated-text">{outline}</div></div>}
+            {answer && <div className="final-answer"><div className="content-label"><Sparkles size={14} />完整回答</div><div className="generated-text answer-text">{answer}</div></div>}
+            {citations.length > 0 && !detailsCollapsed && <div className="citation-card"><div className="content-label"><Quote size={14} />回答中的资料标记</div><div className="citation-chips">{citations.map((citation) => <button key={citation.marker} className="citation-chip" title={`查看 ${citation.documentName} 中的引用原文`} onClick={() => window.dispatchEvent(new CustomEvent('open-document-preview', { detail: { documentId: citation.documentId, quote: citation.quote } }))}><b>{citation.marker}</b>{citation.documentName}</button>)}</div></div>}
+            {followUpQuestions.length > 0 && !detailsCollapsed && <div className="follow-up-card"><div className="content-label"><MessageCircleQuestion size={14} />面试官可能继续追问</div><ol>{followUpQuestions.map((question) => <li key={question}>{question}</li>)}</ol></div>}
+            {comparisonOpen && !detailsCollapsed && <div className="comparison-panel"><div className="comparison-header"><div><Columns3 size={15} /><strong>多模型回答对比</strong><span>最多选择 3 个；单个模型失败不会影响其他结果。</span></div><button className="icon-button" title="关闭模型对比" onClick={() => setComparisonOpen(false)}><X size={14} /></button></div><div className="comparison-provider-list">{providers.map((provider) => <label key={provider.id} className={selectedComparisonProviderIds.includes(provider.id) ? 'selected' : ''}><input type="checkbox" checked={selectedComparisonProviderIds.includes(provider.id)} disabled={!selectedComparisonProviderIds.includes(provider.id) && selectedComparisonProviderIds.length >= 3} onChange={() => toggleComparisonProvider(provider.id)} /><span><strong>{provider.name}</strong><small>{provider.kind === 'mock' || provider.hasApiKey ? provider.model : `${provider.model} · 未配置密钥`}</small></span></label>)}</div><button className="secondary-button compare-run" disabled={selectedComparisonProviderIds.length < 2} onClick={runComparison}><Play size={13} />开始对比</button>{comparisonResults.length > 0 && <div className="comparison-grid">{comparisonResults.map((result) => <article key={result.providerId} className={`comparison-result ${result.status}`}><header><div><strong>{result.providerName}</strong><span>{result.model}</span></div><small>{result.status === 'pending' ? '等待中' : result.status === 'streaming' ? '生成中…' : result.status === 'error' ? '失败' : result.latencyMs ? `${result.latencyMs} ms` : '当前答案'}</small></header>{result.error ? <p className="comparison-error">{result.error}</p> : <div className="comparison-answer">{result.answer || '正在等待模型返回…'}</div>}</article>)}</div>}</div>}
+            {(answer || outline) && !detailsCollapsed && (
+              <div className="score-row">
+                <Score label="资料依据" value={scores.evidenceScore} />
+                <Score label="可信度" value={scores.confidenceScore} />
+                <button className="icon-button" title="重新生成" onClick={() => currentQuestion && void generate('final', currentQuestion)}><RefreshCw size={15} /></button>
+              </div>
+            )}
+            {evidence.length > 0 && !detailsCollapsed && <details className="evidence-list"><summary>查看 {evidence.length} 条资料依据</summary>{evidence.map((item) => <blockquote key={item.documentId}><strong>{evidenceSourceLabel(item.documentType)} · {item.documentName}</strong><span>{item.quote}</span></blockquote>)}</details>}
+            {currentQuestion && !evidence.length && <div className="general-warning"><AlertCircle size={14} />资料中没有直接依据，当前回答为通用参考，请按真实经历修改。</div>}
+          </div>
+        </section>
+      </div>
+      {running && <footer className="live-action-dock" data-signal={signalMode}>
+        <div className="dock-status"><span className={`live-dot ${!transcriptionPaused && !autoGeneratePaused ? 'on' : ''}`} /><div><strong>{transcriptionPaused ? '转写已暂停，可随时恢复' : autoGeneratePaused ? 'AI 建议已暂停，可随时恢复' : '实时面试进行中'}</strong><small>当前会话仅在本机保存</small></div></div>
+        <div className="dock-actions">
+          <button className={`mini-control dock-control ${transcriptionPaused ? 'paused' : ''}`} onClick={() => void toggleTranscriptionPause()}>
+            {transcriptionPaused ? <Play size={18} /> : <Pause size={18} />}
+            <span className="dock-button-copy"><b>{transcriptionPaused ? '恢复转写' : '暂停转写'}</b><small aria-hidden="true">{transcriptionPaused ? '语音识别已暂停' : '点击后暂停语音识别'}</small></span>
+          </button>
+          <button className={`mini-control dock-control ${autoGeneratePaused ? 'paused' : ''}`} title="Ctrl+Shift+Space" onClick={toggleAutoGeneratePause}>
+            {autoGeneratePaused ? <Play size={18} /> : <Pause size={18} />}
+            <span className="dock-button-copy"><b>{autoGeneratePaused ? '恢复生成' : '暂停生成'}</b><small aria-hidden="true">{autoGeneratePaused ? 'AI 生成已暂停' : '点击后暂停 AI 生成'}</small></span>
+          </button>
+          <button className="stop-button dock-control" onClick={() => void stop()}>
+            <CircleStop size={19} /><span className="dock-button-copy"><b>结束面试</b><small aria-hidden="true">结束后保存至本地复盘</small></span>
+          </button>
+        </div>
+      </footer>}
+    </div>
+  )
+}
+
+function GroundingControl({ level, onChange, compact = false }: { level: GroundingLevel; onChange: (level: GroundingLevel) => void; compact?: boolean }): JSX.Element {
+  const guidance = groundingGuidance(level)
+  return <label className={`grounding-control ${compact ? 'compact' : ''}`} title={guidance.description}>
+    <span>资料约束</span><b>{level}/10 · {guidance.shortLabel}</b><input aria-label="资料约束强度" type="range" min="1" max="10" step="1" value={level} onChange={(event) => onChange(Number(event.target.value) as GroundingLevel)} />
+  </label>
+}
+
+function InterviewBindingSetup({
+  resumes,
+  jobDescriptions,
+  primaryReference,
+  jobDescriptionReference,
+  primaryResume,
+  jobDescription,
+  supplementaryResumeIds,
+  validationIssues,
+  analyzedBinding,
+  analyzing,
+  grounding,
+  onPrimaryReferenceChange,
+  onJobDescriptionReferenceChange,
+  onToggleSupplementary,
+  onAnalyze
+}: {
+  resumes: import('../../../shared/types').KnowledgeDocument[]
+  jobDescriptions: import('../../../shared/types').KnowledgeDocument[]
+  primaryReference: string
+  jobDescriptionReference: string
+  primaryResume?: import('../../../shared/types').KnowledgeDocument
+  jobDescription?: import('../../../shared/types').KnowledgeDocument
+  supplementaryResumeIds: string[]
+  validationIssues: string[]
+  analyzedBinding: InterviewBinding | null
+  analyzing: boolean
+  grounding: ReturnType<typeof groundingGuidance>
+  onPrimaryReferenceChange: (value: string) => void
+  onJobDescriptionReferenceChange: (value: string) => void
+  onToggleSupplementary: (id: string) => void
+  onAnalyze: () => void
+}): JSX.Element {
+  const isReady = analyzedBinding?.status === 'ready'
+  return (
+    <section className="interview-binding-setup panel" data-testid="interview-binding-setup">
+      <header><div><span className="eyebrow">开始前必须完成</span><h2>绑定本场简历与 JD</h2><p>输入、粘贴或选择资料短编号。必须绑定 1 份主简历与 1 份 JD；可添加多份补充简历。</p></div><div className={`binding-ready-state ${isReady ? 'ready' : ''}`}><BadgeCheck size={16} /><span>{isReady ? '资料已准备就绪' : analyzing ? '正在识别资料…' : '等待绑定与识别'}</span></div></header>
+      <div className="binding-fields">
+        <label>主简历 <em>必填</em><input aria-label="主简历编号" list="resume-short-id-options" value={primaryReference} onChange={(event) => onPrimaryReferenceChange(event.target.value)} placeholder="例如：CV-20260904-A8F3" /><small>{primaryResume ? `${primaryResume.shortId} · V${primaryResume.version || 1} · ${primaryResume.name}` : '请输入或从建议中选择简历短编号'}</small></label>
+        <label>本场 JD <em>必填</em><input aria-label="JD 编号" list="jd-short-id-options" value={jobDescriptionReference} onChange={(event) => onJobDescriptionReferenceChange(event.target.value)} placeholder="例如：JD-20260904-B2C8" /><small>{jobDescription ? `${jobDescription.shortId} · ${jobDescription.metadata?.jobDescription?.companyName || '待补充公司名称'} · ${jobDescription.metadata?.jobDescription?.jobTitle || '岗位名称选填'}` : '请输入或从建议中选择 JD 短编号'}</small></label>
+        <datalist id="resume-short-id-options">{resumes.map((document) => <option key={document.id} value={document.shortId || document.id}>{document.name} · V{document.version || 1}</option>)}</datalist>
+        <datalist id="jd-short-id-options">{jobDescriptions.map((document) => <option key={document.id} value={document.shortId || document.id}>{document.metadata?.jobDescription?.companyName || '待补充公司'} · {document.name}</option>)}</datalist>
+      </div>
+      <div className="supplementary-resumes"><strong>补充简历 <small>选填</small></strong><div>{resumes.length ? resumes.map((document) => <label key={document.id} className={document.id === primaryResume?.id ? 'disabled' : ''}><input type="checkbox" checked={supplementaryResumeIds.includes(document.id)} disabled={document.id === primaryResume?.id} onChange={() => onToggleSupplementary(document.id)} /><span><b>{document.shortId || document.id}</b>{document.name} · V{document.version || 1}</span></label>) : <p>资料库中还没有“简历”类型资料。</p>}</div></div>
+      <div className="binding-analysis-row"><div><strong>{grounding.label} · {grounding.description}</strong>{grounding.needsWarning && <span className="grounding-warning">宽松模式只会显示带标记的通用练习表达，仍不会编造成你的经历。</span>}</div><button className="primary-button" disabled={analyzing} onClick={onAnalyze}>{analyzing ? <LoaderCircle className="spin" size={15} /> : <FileSearch size={15} />}{analyzing ? '正在识别…' : '识别并校验资料'}</button></div>
+      {validationIssues.length > 0 && !isReady && <ul className="binding-issues">{validationIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
+      {isReady && analyzedBinding.analysis && <div className="binding-analysis-result"><strong>本机资料识别完成</strong><span>{analyzedBinding.analysis.notes[0]}</span><span>技能线索 {analyzedBinding.analysis.resumeSkills.length} · 项目线索 {analyzedBinding.analysis.resumeProjects.length} · JD 关键词 {analyzedBinding.analysis.jobKeywords.length}</span>{analyzedBinding.analysis.pendingItems.length > 0 && <small>待确认：{analyzedBinding.analysis.pendingItems.slice(0, 3).join('；')}</small>}</div>}
+    </section>
+  )
+}
+
+function PhoneVoiceprintSetup({
+  state,
+  registered,
+  onRegister
+}: {
+  state: PhoneVoiceprintState
+  registered: boolean
+  onRegister: () => void
+}): JSX.Element {
+  const busy = state.stage === 'connecting' || state.stage === 'recording' || state.stage === 'analyzing'
+  const progress = state.requiredMs && state.collectedMs !== undefined
+    ? Math.max(0, Math.min(100, Math.round(state.collectedMs / state.requiredMs * 100)))
+    : 0
+  return (
+    <section className={`phone-voiceprint-setup panel ${registered ? 'ready' : ''}`} data-testid="phone-voiceprint-setup">
+      <div className="phone-voiceprint-copy">
+        <span className="eyebrow">手机/电话单麦克风</span>
+        <h2><Mic size={17} />注册本人声纹</h2>
+        <p>请用面试时相近的设备、距离和音量连续朗读约 11 秒。音频特征只在本机服务内存保存，结束本场面试后自动清除。</p>
+        <strong className={`phone-voiceprint-status ${state.stage}`}>{busy && <LoaderCircle className="spin" size={14} />}{registered ? '已就绪' : state.stage === 'error' ? '未完成' : busy ? '处理中' : '待注册'} · {state.detail}</strong>
+        {state.stage === 'recording' && <div className="phone-voiceprint-progress"><span>有效人声采样</span><progress value={progress} max="100" /><b>{progress}%</b></div>}
+      </div>
+      <button className="primary-button" disabled={busy} onClick={onRegister}>{busy ? <LoaderCircle className="spin" size={15} /> : <Mic size={15} />}{registered ? '重新注册' : '开始注册'}</button>
+    </section>
+  )
+}
+
+function Score({ label, value }: { label: string; value: number }): JSX.Element {
+  return <div className="score"><span>{label}</span><div><i style={{ width: `${value}%` }} /></div><strong>{value}</strong></div>
+}
+
+function SignalFlow({ mode, level, spectrum }: { mode: SignalMode; level: number; spectrum: number[] }): JSX.Element {
+  return (
+    <span className={`signal-flow ${mode}`} aria-label="声音状态信号">
+      <LiquidAudioSignal mode={mode} level={level} spectrum={spectrum} />
+    </span>
+  )
+}
+
+function evidenceSourceLabel(type: EvidenceItem['documentType']): string {
+  if (type === 'resume') return '来自我的简历'
+  if (type === 'project') return '来自项目资料'
+  if (type === 'job-description') return '来自职位描述'
+  if (type === 'portfolio') return '来自作品集'
+  return '来自补充资料'
+}

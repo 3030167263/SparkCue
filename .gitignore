@@ -1,0 +1,13 @@
+node_modules/
+__pycache__/
+out/
+dist/
+.runtime/
+work/
+*.log
+.env
+.env.*
+!.env.example
+provider-secrets.json
+interview-state.json
+.DS_Store

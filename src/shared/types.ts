@@ -1,0 +1,553 @@
+/** `mixed` is a single physical microphone source such as a phone on speaker.
+ * Its speakers are intentionally not guessed. */
+export type Speaker = 'interviewer' | 'candidate' | 'mixed'
+export type TranscriptKind = 'partial' | 'final'
+export type AnswerLength = 'brief' | 'standard' | 'detailed'
+export type TriggerMode = 'fast' | 'balanced' | 'stable'
+export type AsrMode = 'demo' | 'local-funasr' | 'cloud-realtime' | 'cloud'
+export type StreamingAsrProtocol = 'openai-realtime' | 'dashscope-paraformer' | 'custom-json'
+export type CloudAsrPresetId = 'openai-fast' | 'openai-accurate' | 'groq-fast' | 'groq-accurate' | 'siliconflow-sensevoice' | 'siliconflow-telespeech' | 'custom'
+export type RealtimeAsrPresetId = 'openai-live' | 'dashscope-paraformer' | 'custom'
+export type RealtimeAsrDelay = 'low' | 'medium' | 'high'
+export type LocalAsrDevice = 'cpu' | 'gpu'
+export type AudioRoutingMode = 'speakers' | 'headphones' | 'phone'
+export type LocalAsrState = 'not-ready' | 'ready' | 'starting' | 'running' | 'stopped' | 'port-conflict' | 'error'
+export type ProviderKind = 'mock' | 'openai-compatible' | 'anthropic' | 'gemini'
+export type AnswerLanguage = 'zh' | 'en'
+export type AnswerFramework = 'star' | 'direct'
+export type LanguageMode = 'auto' | 'zh' | 'en'
+export type OcrState = 'not-ready' | 'preparing' | 'ready' | 'error'
+export type GroundingLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10
+export type KnowledgeDocumentType = 'resume' | 'job-description' | 'project' | 'portfolio' | 'other'
+export type ResumeSectionKind = 'overview' | 'skills' | 'work' | 'internship' | 'projects' | 'education' | 'awards' | 'pending'
+export type JobDescriptionSectionKind = 'company' | 'role' | 'responsibilities' | 'requirements' | 'bonus' | 'other'
+export type DocumentSectionKind = ResumeSectionKind | JobDescriptionSectionKind
+
+export interface TranscriptSegment {
+  id: string
+  speaker: Speaker
+  /** Physical input route, retained when local phone voiceprint resolves a
+   * mixed microphone into a verified role. */
+  sourceSpeaker?: Speaker
+  text: string
+  kind: TranscriptKind
+  timestamp: number
+  language?: AnswerLanguage
+  languageConfidence?: number
+}
+
+export interface DocumentStructuredBlock {
+  id: string
+  kind: DocumentSectionKind
+  title: string
+  text: string
+  sourceStart: number
+  sourceEnd: number
+  sourcePages: number[]
+  confidence: number
+  needsReview: boolean
+}
+
+export interface DocumentStructure {
+  /** Bumped when local structure rules change so stored documents are rebuilt safely. */
+  schemaVersion: 2
+  generatedAt: number
+  classifier: 'local-rules'
+  blocks: DocumentStructuredBlock[]
+}
+
+export interface JobDescriptionMetadata {
+  companyName: string
+  jobRequirements: string
+  jobTitle?: string
+  responsibilities?: string
+  bonus?: string
+  other?: string
+  department?: string
+  seniority?: string
+  location?: string
+  salary?: string
+  source?: string
+}
+
+export interface DocumentMetadata {
+  displayName?: string
+  jobDescription?: JobDescriptionMetadata
+  structure?: DocumentStructure
+}
+
+export interface KnowledgeDocument {
+  id: string
+  name: string
+  type: KnowledgeDocumentType
+  content: string
+  path?: string
+  createdAt: number
+  /** Internal version chain. Optional only so pre-P3 local state remains readable before migration. */
+  rootId?: string
+  version?: number
+  supersedesId?: string
+  /** Short code shown to the user, for example CV-20260904-A8F3. */
+  shortId?: string
+  contentHash?: string
+  metadata?: DocumentMetadata
+  extraction?: {
+    method: 'native' | 'ocr' | 'mixed'
+    pageCount: number
+    ocrPages: number[]
+    cachedPages: number[]
+    failedPages: number[]
+    averageConfidence?: number
+    engine?: 'PP-OCRv5-mobile'
+  }
+}
+
+export type DocumentReadiness = 'ready' | 'attention' | 'needs-review'
+
+export interface DocumentAssessment {
+  readiness: DocumentReadiness
+  label: string
+  summary: string
+  reasons: string[]
+}
+
+export type DocumentImportStatus = 'success' | 'warning' | 'error'
+
+export interface DocumentImportFeedback {
+  id: string
+  fileName: string
+  documentId?: string
+  status: DocumentImportStatus
+  summary: string
+  details: string[]
+  createdAt: number
+}
+
+export interface DocumentSourceStatus {
+  state: 'available' | 'missing' | 'untracked'
+  message: string
+}
+
+export interface DocumentOpenResult {
+  opened: boolean
+  message: string
+}
+
+export interface ProviderProfile {
+  id: string
+  name: string
+  kind: ProviderKind
+  endpoint: string
+  model: string
+  enabled: boolean
+  temperature: number
+  maxOutputTokens: number
+  hasApiKey?: boolean
+}
+
+export interface AsrSettings {
+  mode: AsrMode
+  localEndpoint: string
+  localDevice: LocalAsrDevice
+  localAutoStart: boolean
+  localAutoRestart: boolean
+  cloudEndpoint: string
+  cloudModel: string
+  cloudProviderId: string
+  cloudPresetId: CloudAsrPresetId
+  realtimeEndpoint: string
+  realtimeModel: string
+  realtimeProtocol: StreamingAsrProtocol
+  realtimePresetId: RealtimeAsrPresetId
+  realtimeDelay: RealtimeAsrDelay
+  realtimeVadSilenceMs: number
+  /** External speakers are more prone to echo; source routing plus optional echo suppression keeps the channels distinct. */
+  audioRouting: AudioRoutingMode
+  /** Enables explicit, session-only candidate voiceprint verification for the phone single-microphone route. */
+  phoneVoiceprintEnabled: boolean
+  transcribeCandidate: boolean
+  speakerEchoSuppression: boolean
+  languageMode: LanguageMode
+}
+
+export interface RealtimeAsrOpenInput {
+  providerId: string
+  endpoint: string
+  model: string
+  protocol: StreamingAsrProtocol
+  delay: RealtimeAsrDelay
+  vadSilenceMs: number
+  languages: string[]
+  speaker: Speaker
+}
+
+export interface RealtimeAsrEvent {
+  sessionId: string
+  type: 'status' | 'partial' | 'final' | 'error'
+  status?: 'connecting' | 'connected' | 'reconnecting' | 'closed'
+  speaker?: Speaker
+  text?: string
+  itemId?: string
+  message?: string
+  reconnectAttempt?: number
+  language?: AnswerLanguage
+  languageConfidence?: number
+}
+
+export interface LocalAsrStatus {
+  state: LocalAsrState
+  installed: boolean
+  managed: boolean
+  endpoint: string
+  device: LocalAsrDevice
+  pid?: number
+  message: string
+  progress?: LocalAsrProgress
+  updatedAt: number
+}
+
+export type LocalAsrProgressPhase =
+  | 'idle'
+  | 'checking-service'
+  | 'checking-runtime'
+  | 'checking-device'
+  | 'preparing-environment'
+  | 'installing-dependencies'
+  | 'installing-pytorch'
+  | 'verifying-runtime'
+  | 'preparing-models'
+  | 'loading-models'
+  | 'complete'
+  | 'error'
+
+export interface LocalAsrProgress {
+  phase: LocalAsrProgressPhase
+  current: number
+  total: number
+}
+
+export interface OcrStatus {
+  state: OcrState
+  installed: boolean
+  message: string
+  updatedAt: number
+}
+
+export interface OcrProgress {
+  fileName: string
+  stage: 'detecting' | 'native-text' | 'cache' | 'ocr' | 'complete' | 'error'
+  current: number
+  total: number
+  message: string
+}
+
+export interface AppSettings {
+  activeProviderId: string
+  answerLength: AnswerLength
+  triggerMode: TriggerMode
+  alwaysOnTop: boolean
+  compactMode: boolean
+  panelOpacity: number
+  customInstructions: string
+  /** 1 means evidence-only; 10 means generic practice guidance without invented first-person claims. */
+  groundingLevel: GroundingLevel
+  asr: AsrSettings
+}
+
+export interface InterviewBinding {
+  primaryResumeId: string
+  supplementaryResumeIds: string[]
+  jobDescriptionId: string
+  status: 'not-started' | 'analyzing' | 'ready' | 'blocked'
+  analyzedAt?: number
+  issues?: string[]
+  analysis?: InterviewContextAnalysis
+}
+
+export interface InterviewContextAnalysis {
+  engine: 'local-structured-v1'
+  sourceFingerprint: string
+  readyAt: number
+  /** Exact name extracted from bound resume text when the source labels it. */
+  candidateName?: string
+  /** Compact, traceable facts prepared from all bound resumes before the interview starts. */
+  candidateFacts: string[]
+  resumeSkills: string[]
+  resumeProjects: string[]
+  resumeHighlights: string[]
+  jobCompany: string
+  jobTitle?: string
+  jobKeywords: string[]
+  pendingItems: string[]
+  notes: string[]
+}
+
+export interface DocumentSessionSnapshot {
+  id: string
+  rootId: string
+  shortId: string
+  version: number
+  name: string
+  type: KnowledgeDocumentType
+  contentHash: string
+  content: string
+  metadata?: KnowledgeDocument['metadata']
+}
+
+export interface InterviewBindingSnapshot {
+  primaryResume: DocumentSessionSnapshot
+  supplementaryResumes: DocumentSessionSnapshot[]
+  jobDescription: DocumentSessionSnapshot
+  capturedAt: number
+}
+
+export interface InterviewSession {
+  id: string
+  title: string
+  targetRole: string
+  documentIds: string[]
+  binding?: InterviewBinding
+  bindingSnapshot?: InterviewBindingSnapshot
+  groundingSummary?: {
+    answerCount: number
+    latestLevel: GroundingLevel
+    latestPolicy: 'evidence-required' | 'evidence-priority' | 'generic-marked'
+    evidencePercent: number
+    generalPercent: number
+  }
+  transcripts: TranscriptSegment[]
+  answers: AnswerRecord[]
+  startedAt: number
+  endedAt?: number
+  asrMode?: AsrMode
+  providerId?: string
+  providerName?: string
+  modelName?: string
+}
+
+export interface EvidenceItem {
+  documentId: string
+  documentName: string
+  documentType?: KnowledgeDocumentType
+  quote: string
+  score: number
+}
+
+export interface AnswerRecord {
+  id: string
+  question: string
+  outline: string
+  answer: string
+  answerLength: AnswerLength
+  evidence: EvidenceItem[]
+  evidenceScore: number
+  confidenceScore: number
+  basis: 'documents' | 'general' | 'mixed'
+  language?: AnswerLanguage
+  questionConfidence?: number
+  framework?: AnswerFramework
+  citations?: AnswerCitation[]
+  followUpQuestions?: string[]
+  comparisons?: AnswerComparison[]
+  important?: boolean
+  groundingLevel?: GroundingLevel
+  groundingPolicy?: 'evidence-required' | 'evidence-priority' | 'generic-marked'
+  sourceMix?: { evidencePercent: number; generalPercent: number }
+  createdAt: number
+}
+
+export interface SessionReview {
+  overallScore: number
+  coverageScore: number
+  evidenceScore: number
+  structureScore: number
+  transcriptionScore: number
+  strengths: string[]
+  improvements: string[]
+  preparationItems: string[]
+  lowEvidenceQuestions: string[]
+  disclaimer: string
+}
+
+export interface ProfileFact {
+  id: string
+  text: string
+  category: 'skills' | 'experience' | 'project' | 'education' | 'other'
+  sourceDocumentId: string
+  sourceShortId: string
+  sourceVersion: number
+  sourceRange: { start: number; end: number }
+}
+
+export interface ProfileInference {
+  id: string
+  text: string
+  basis: string[]
+}
+
+export interface ProfileRevisionSnapshot {
+  revision: number
+  updatedAt: number
+  documentedFacts: ProfileFact[]
+  inferences: ProfileInference[]
+  trainingSignals: string[]
+  manualNotes: string[]
+  reason: 'resume' | 'review' | 'manual' | 'restore'
+}
+
+export interface UserProfile {
+  id: string
+  revision: number
+  updatedAt: number
+  autoUpdateFromResumes: boolean
+  autoUpdateFromReviews: boolean
+  documentedFacts: ProfileFact[]
+  inferences: ProfileInference[]
+  trainingSignals: string[]
+  manualNotes: string[]
+  revisions: ProfileRevisionSnapshot[]
+}
+
+export interface SessionExportResult {
+  canceled: boolean
+  path?: string
+}
+
+export interface AnswerCitation {
+  marker: string
+  evidenceIndex: number
+  documentId: string
+  documentName: string
+  documentType?: KnowledgeDocument['type']
+  quote: string
+}
+
+export interface AnswerComparison {
+  providerId: string
+  providerName: string
+  model: string
+  answer: string
+  latencyMs: number
+  citations: AnswerCitation[]
+  error?: string
+}
+
+export interface PersistedState {
+  settings: AppSettings
+  providers: ProviderProfile[]
+  documents: KnowledgeDocument[]
+  importFeedback: DocumentImportFeedback[]
+  sessions: InterviewSession[]
+  userProfile: UserProfile
+}
+
+export interface GenerateAnswerRequest {
+  requestId: string
+  providerId: string
+  stage: 'outline' | 'final'
+  question: string
+  role: string
+  answerLength: AnswerLength
+  groundingLevel: GroundingLevel
+  transcriptContext: string
+  evidence: EvidenceItem[]
+  /** Local pre-interview facts from the exact resume versions bound to this session. */
+  candidateContext?: {
+    name?: string
+    facts: string[]
+    sourceDocumentIds: string[]
+  }
+  customInstructions: string
+  language: AnswerLanguage
+  framework: AnswerFramework
+}
+
+export interface ProviderTestResult {
+  ok: boolean
+  latencyMs: number
+  message: string
+}
+
+export interface StreamChunk {
+  requestId: string
+  text: string
+  done: boolean
+  error?: string
+}
+
+export interface IngestResult {
+  documents: KnowledgeDocument[]
+  errors: Array<{ path: string; message: string }>
+  warnings: Array<{ path: string; message: string; pages?: number[] }>
+  importFeedback: DocumentImportFeedback[]
+}
+
+export interface AppApi {
+  state: {
+    load(): Promise<PersistedState>
+    save(state: PersistedState): Promise<void>
+  }
+  secrets: {
+    set(providerId: string, value: string): Promise<void>
+    has(providerId: string): Promise<boolean>
+    remove(providerId: string): Promise<void>
+  }
+  documents: {
+    pickAndIngest(): Promise<IngestResult>
+    ocrStatus(): Promise<OcrStatus>
+    prepareOcr(update?: boolean): Promise<OcrStatus>
+    sourceStatus(path?: string): Promise<DocumentSourceStatus>
+    openOriginal(path?: string): Promise<DocumentOpenResult>
+    onOcrStatus(callback: (status: OcrStatus) => void): () => void
+    onProgress(callback: (progress: OcrProgress) => void): () => void
+  }
+  llm: {
+    generate(request: GenerateAnswerRequest): Promise<void>
+    cancel(requestId: string): Promise<void>
+    test(provider: ProviderProfile): Promise<ProviderTestResult>
+    onChunk(callback: (chunk: StreamChunk) => void): () => void
+  }
+  sessions: {
+    export(session: InterviewSession, format: 'markdown' | 'text'): Promise<SessionExportResult>
+  }
+  media: {
+    selectSystemSource(): Promise<{ id: string; name: string } | null>
+    setAlwaysOnTop(value: boolean): Promise<void>
+    setOpacity(value: number): Promise<void>
+    setCompactMode(value: boolean): Promise<void>
+  }
+  display: {
+    isLargeSurface(): Promise<boolean>
+    onLargeSurface(callback: (large: boolean) => void): () => void
+  }
+  asr: {
+    transcribeCloud(input: {
+      providerId: string
+      endpoint: string
+      model: string
+      mimeType: string
+      data: ArrayBuffer
+      languageMode: LanguageMode
+    }): Promise<{ text: string; language?: AnswerLanguage; languageConfidence?: number }>
+    openRealtime(input: RealtimeAsrOpenInput): Promise<{ sessionId: string }>
+    sendRealtime(sessionId: string, data: ArrayBuffer): void
+    setRealtimePaused(sessionId: string, paused: boolean): Promise<void>
+    closeRealtime(sessionId: string): Promise<void>
+    onRealtimeEvent(callback: (event: RealtimeAsrEvent) => void): () => void
+  }
+  localAsr: {
+    status(endpoint: string, device: LocalAsrDevice): Promise<LocalAsrStatus>
+    check(input: { endpoint: string; device: LocalAsrDevice }): Promise<LocalAsrStatus>
+    prepare(input: { endpoint: string; device: LocalAsrDevice; update?: boolean }): Promise<LocalAsrStatus>
+    prewarm(input: { endpoint: string; device: LocalAsrDevice; autoRestart: boolean }): Promise<LocalAsrStatus>
+    start(input: { endpoint: string; device: LocalAsrDevice; autoRestart: boolean }): Promise<LocalAsrStatus>
+    stop(): Promise<LocalAsrStatus>
+    onStatus(callback: (status: LocalAsrStatus) => void): () => void
+  }
+}
+
+declare global {
+  interface Window {
+    interviewApi: AppApi
+  }
+}

@@ -1,0 +1,236 @@
+import type { TriggerMode } from '../../../shared/types'
+
+export type QuestionState =
+  | 'idle'
+  | 'listening'
+  | 'possible-question'
+  | 'preparing'
+  | 'candidate-pause'
+  | 'finalizing'
+  | 'generating'
+  | 'updating'
+  | 'transcription-paused'
+  | 'generation-paused'
+
+export interface QuestionMachineHandlers {
+  onState(state: QuestionState): void
+  onPrepare(question: string): void
+  onOutline(question: string): void
+  onFinal(question: string): void
+  onConfidence?(question: string, confidence: number): void
+  onSpeechResumed?(): void
+}
+
+export const QUESTION_COOLDOWN_MS = 2_000
+export const QUESTION_DUPLICATE_WINDOW_MS = 12_000
+
+const TRIGGER_DELAYS: Record<TriggerMode, number> = {
+  fast: 500,
+  balanced: 800,
+  stable: 1200
+}
+
+// This starts a cancellable evidence lookup / answer outline while the
+// interviewer is still talking. It does not finalise an answer early.
+const OUTLINE_DELAYS: Record<TriggerMode, number> = {
+  fast: 120,
+  balanced: 180,
+  stable: 260
+}
+
+const QUESTION_PATTERNS = [
+  /[？?]/,
+  /^(请|能否|可以|麻烦).*(介绍|说明|分享|讲讲|谈谈)/,
+  /(为什么|怎么样|怎么做|如何|是什么|有哪些|是否|多久|多少|哪一个|哪个)/,
+  /(遇到过|负责过|做过|处理过|解决过).*(吗|呢)?$/,
+  /(你认为|你觉得|你会|你是如何|你的优势|你的缺点)/,
+  /\b(what|why|how|when|where|who|which|would|could|can|did|do|have)\b/i,
+  /\b(tell me|describe|explain|walk me through|give me an example)\b/i
+]
+
+// Interviewers often give an instruction instead of phrasing it as a question,
+// for example: “直接讲你最近两段实习经历”。 These must be eligible for the
+// low-latency answer path even without a question mark.
+const INTERVIEW_DIRECTIVE_PATTERNS = [
+  /(?:先|重点|直接|主要|可以|麻烦).{0,16}(?:介绍|讲讲|讲一讲|说说|分享|谈谈|说明|聊聊|展开)/,
+  /(?:请你|你).{0,22}(?:介绍|讲讲|讲一讲|说说|分享|谈谈|说明|聊聊|展开)/,
+  /(?:先|重点|直接|主要).{0,12}(?:自我介绍|实习经历|项目经历|职业规划|优势|缺点)/,
+  // Spoken interview instructions are often short and begin with a greeting
+  // or filler, for example: “哎你好，请做自我介绍”。 The earlier rules only
+  // matched “请介绍” / “请你介绍”, which left this very common instruction in
+  // the listening state even after speaker classification was correct.
+  /(?:请|麻烦|先|可以|你|咱们)?(?:做|来|先做|先来|简单做|简单来)?(?:一下|一[个段]|个)?(?:自我介绍|介绍(?:一下)?(?:自己|你自己))/,
+  /\b(?:start by|focus on|walk me through|tell me about|talk about)\b/i
+]
+
+// A real interviewer's second and third questions are often calm declarative
+// follow-ups rather than textbook interrogatives: “那这部分再展开一点” or
+// “我想再了解你当时的具体角色”。 These rules deliberately require both a
+// follow-up cue and interview-relevant content, so ordinary conversation does
+// not wake the generation pipeline.
+const FOLLOW_UP_PATTERNS = [
+  /(?:我|我们)(?:还|想|再|更想|比较想).{0,12}(?:了解|知道|听听|确认|看看).{0,42}(?:你|当时|这个|这段|项目|经历|细节|角色|原因|过程|结果|贡献|职责)/,
+  /(?:那|这|刚才|你刚才|刚刚).{0,34}(?:再|继续|具体|展开|细说|讲清|说明|补充).{0,18}(?:一下|一些|说|讲|聊|展开)?/,
+  /(?:举个例子|具体一点|展开一点|细一点|详细一点|再说说|继续说|说具体点|聊具体点)/,
+  /(?:你刚才|刚才你).{0,38}(?:提到|说到|讲到).{0,26}(?:怎么|如何|具体|为什么|角色|负责|结果|处理|推进)/,
+  /(?:我想).{0,14}(?:听听|了解|知道).{0,40}(?:你|项目|经历|角色|过程|结果|贡献|职责)/,
+  /^(?:那|然后|接下来|再).{0,18}(?:你|当时|这个项目).{0,42}(?:负责|承担|参与|推进|处理|解决|做了|贡献|结果|角色|细节|过程)/,
+  /\b(?:go deeper|expand on that|tell me more|be more specific|walk me through that)\b/i
+]
+
+const INCOMPLETE_ENDINGS = /(然后|因为|所以说|以及|还有|比如|包括|主要是|一个是|另外|首先|其次|如果)$/
+
+const INTERVIEW_TERMS = /(自我介绍|介绍自己|项目|经历|岗位|优势|缺点|挑战|冲突|团队|离职|应聘|薪资|project|experience|role|strength|weakness|challenge|conflict|team|apply|salary)/i
+
+export function questionConfidence(text: string): number {
+  const normalized = text.trim()
+  if (normalized.length < 5) return 0
+  let score = 0.1
+  if (/[？?]/.test(normalized)) score += 0.24
+  const patternHits = QUESTION_PATTERNS.filter((pattern) => pattern.test(normalized)).length
+  score += Math.min(0.52, patternHits * 0.3)
+  const directiveHits = INTERVIEW_DIRECTIVE_PATTERNS.filter((pattern) => pattern.test(normalized)).length
+  score += Math.min(0.46, directiveHits * 0.34)
+  const followUpHits = FOLLOW_UP_PATTERNS.filter((pattern) => pattern.test(normalized)).length
+  score += Math.min(0.46, followUpHits * 0.36)
+  if (INTERVIEW_TERMS.test(normalized)) score += 0.16
+  if (normalized.length >= 10) score += 0.08
+  if (INCOMPLETE_ENDINGS.test(normalized)) score -= 0.18
+  return Math.round(Math.min(0.99, Math.max(0, score)) * 100) / 100
+}
+
+export function isLikelyQuestion(text: string): boolean {
+  return questionConfidence(text) >= 0.48
+}
+
+export function isSemanticallyComplete(text: string): boolean {
+  const normalized = text.trim()
+  if (normalized.length < 6 || INCOMPLETE_ENDINGS.test(normalized)) return false
+  return isLikelyQuestion(normalized) || /[。！？?]$/.test(normalized)
+}
+
+function normalizeQuestion(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/gu, '')
+}
+
+export function areDuplicateQuestions(left: string, right: string): boolean {
+  const first = normalizeQuestion(left)
+  const second = normalizeQuestion(right)
+  if (!first || !second) return false
+  if (first === second) return true
+  const shorter = first.length <= second.length ? first : second
+  const longer = first.length > second.length ? first : second
+  return longer.includes(shorter) && shorter.length / longer.length >= 0.88
+}
+
+export class QuestionMachine {
+  private mode: TriggerMode
+  private handlers: QuestionMachineHandlers
+  private current = ''
+  private outlineTimer?: ReturnType<typeof setTimeout>
+  private finalTimer?: ReturnType<typeof setTimeout>
+  private preparedQuestion = ''
+  private active = false
+  private lastTriggeredQuestion = ''
+  private lastTriggeredAt = 0
+
+  constructor(mode: TriggerMode, handlers: QuestionMachineHandlers) {
+    this.mode = mode
+    this.handlers = handlers
+  }
+
+  setMode(mode: TriggerMode): void {
+    this.mode = mode
+  }
+
+  start(): void {
+    this.active = true
+    this.handlers.onState('listening')
+  }
+
+  stop(): void {
+    this.active = false
+    this.clearTimers()
+    this.current = ''
+    this.preparedQuestion = ''
+    this.handlers.onState('idle')
+  }
+
+  push(text: string, isFinal: boolean): void {
+    if (!this.active || !text.trim()) return
+    const next = text.trim()
+    const changed = next !== this.current
+    if (!changed && !isFinal) return
+    if (this.outlineTimer || this.finalTimer) this.handlers.onSpeechResumed?.()
+    this.clearTimers()
+    this.current = next
+
+    if (!isLikelyQuestion(next)) {
+      this.handlers.onState('listening')
+      return
+    }
+
+    const confidence = questionConfidence(next)
+    this.handlers.onConfidence?.(next, confidence)
+    const sinceLastTrigger = Date.now() - this.lastTriggeredAt
+    if (sinceLastTrigger < QUESTION_DUPLICATE_WINDOW_MS && areDuplicateQuestions(next, this.lastTriggeredQuestion)) {
+      this.handlers.onState('listening')
+      return
+    }
+    if (sinceLastTrigger < QUESTION_COOLDOWN_MS) {
+      this.handlers.onState('listening')
+      return
+    }
+
+    this.handlers.onState('possible-question')
+    if (this.preparedQuestion !== next) {
+      this.preparedQuestion = next
+      this.handlers.onState('preparing')
+      this.handlers.onPrepare(next)
+    }
+
+    // The local ASR final result already represents an end-of-turn decision.
+    // Waiting for another 0.5–1.2 seconds here only adds avoidable latency.
+    if (isFinal) {
+      this.lastTriggeredQuestion = next
+      this.lastTriggeredAt = Date.now()
+      this.handlers.onState('finalizing')
+      this.handlers.onFinal(next)
+      this.handlers.onState('generating')
+      return
+    }
+
+    const finalDelay = TRIGGER_DELAYS[this.mode]
+    const outlineDelay = OUTLINE_DELAYS[this.mode]
+    this.outlineTimer = setTimeout(() => {
+      this.handlers.onState('candidate-pause')
+      this.handlers.onOutline(this.current)
+    }, outlineDelay)
+    this.finalTimer = setTimeout(() => {
+      if (!isSemanticallyComplete(this.current) && !isFinal) {
+        this.handlers.onState('listening')
+        return
+      }
+      this.handlers.onState('finalizing')
+      this.lastTriggeredQuestion = this.current
+      this.lastTriggeredAt = Date.now()
+      this.handlers.onFinal(this.current)
+      this.handlers.onState('generating')
+    }, finalDelay)
+  }
+
+  private clearTimers(): void {
+    if (this.outlineTimer) clearTimeout(this.outlineTimer)
+    if (this.finalTimer) clearTimeout(this.finalTimer)
+    this.outlineTimer = undefined
+    this.finalTimer = undefined
+  }
+}
+
+export function triggerDelay(mode: TriggerMode): number {
+  return TRIGGER_DELAYS[mode]
+}
+
+export function outlineTriggerDelay(mode: TriggerMode): number {
+  return OUTLINE_DELAYS[mode]
+}
