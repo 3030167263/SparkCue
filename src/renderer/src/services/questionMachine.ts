@@ -1,10 +1,12 @@
 import type { TriggerMode } from '../../../shared/types'
+import { classifyInterviewerTurn, type DialogueClassification, type DialogueContext } from './dialogueState'
 
 export type QuestionState =
   | 'idle'
   | 'listening'
   | 'possible-question'
   | 'preparing'
+  | 'chatting'
   | 'candidate-pause'
   | 'finalizing'
   | 'generating'
@@ -14,14 +16,19 @@ export type QuestionState =
 
 export interface QuestionMachineHandlers {
   onState(state: QuestionState): void
-  onPrepare(question: string): void
-  onOutline(question: string): void
-  onFinal(question: string): void
+  onPrepare(question: string, classification: DialogueClassification): void
+  onOutline(question: string, classification: DialogueClassification): void
+  onFinal(question: string, classification: DialogueClassification): void
   onConfidence?(question: string, confidence: number): void
+  onDialogue?(classification: DialogueClassification): void
   onSpeechResumed?(): void
 }
 
-export const QUESTION_COOLDOWN_MS = 2_000
+export interface QuestionMachineOptions {
+  /** See AppSettings.turnMergeGapMs. Kept bounded to preserve a responsive UI. */
+  mergeGapMs?: number
+}
+
 export const QUESTION_DUPLICATE_WINDOW_MS = 12_000
 
 const TRIGGER_DELAYS: Record<TriggerMode, number> = {
@@ -109,6 +116,56 @@ export function isSemanticallyComplete(text: string): boolean {
   return isLikelyQuestion(normalized) || /[。！？?]$/.test(normalized)
 }
 
+function compact(text: string): string {
+  return text.replace(/\s+/gu, '').trim()
+}
+
+function longestSharedPrefix(left: string, right: string): number {
+  const limit = Math.min(left.length, right.length)
+  let index = 0
+  while (index < limit && left[index] === right[index]) index += 1
+  return index
+}
+
+function longestSuffixPrefix(left: string, right: string): number {
+  const limit = Math.min(left.length, right.length)
+  for (let length = limit; length >= 2; length -= 1) {
+    if (left.slice(-length) === right.slice(0, length)) return length
+  }
+  return 0
+}
+
+/**
+ * ASR partials are commonly cumulative, while separate final fragments can
+ * overlap at a connector or be emitted as a corrected revision. Keep only
+ * the newest complete wording where possible and append genuinely new speech.
+ */
+export function mergeTranscriptFragments(previous: string, incoming: string): string {
+  const left = previous.replace(/\s+/gu, ' ').trim()
+  const right = incoming.replace(/\s+/gu, ' ').trim()
+  if (!left) return right
+  if (!right) return left
+  const compactLeft = compact(left)
+  const compactRight = compact(right)
+  if (!compactLeft) return right
+  if (!compactRight) return left
+  if (compactRight.includes(compactLeft)) return right
+  if (compactLeft.includes(compactRight)) return left
+
+  // A long common beginning usually means the recognizer revised its prior
+  // partial instead of the interviewer starting a new sentence.
+  const commonPrefix = longestSharedPrefix(compactLeft, compactRight)
+  if (commonPrefix >= 4 && commonPrefix / Math.min(compactLeft.length, compactRight.length) >= .45) return right
+
+  const overlap = longestSuffixPrefix(compactLeft, compactRight)
+  if (overlap) {
+    const spacedOverlap = longestSuffixPrefix(left, right)
+    return spacedOverlap ? `${left}${right.slice(spacedOverlap)}` : `${left}${compactRight.slice(overlap)}`
+  }
+  const separator = /[a-z0-9]$/iu.test(left) && /^[a-z0-9]/iu.test(right) ? ' ' : ''
+  return `${left}${separator}${right}`
+}
+
 function normalizeQuestion(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/gu, '')
 }
@@ -126,6 +183,7 @@ export function areDuplicateQuestions(left: string, right: string): boolean {
 export class QuestionMachine {
   private mode: TriggerMode
   private handlers: QuestionMachineHandlers
+  private mergeGapMs: number
   private current = ''
   private outlineTimer?: ReturnType<typeof setTimeout>
   private finalTimer?: ReturnType<typeof setTimeout>
@@ -133,14 +191,21 @@ export class QuestionMachine {
   private active = false
   private lastTriggeredQuestion = ''
   private lastTriggeredAt = 0
+  private lastInputAt = 0
+  private currentClassification?: DialogueClassification
 
-  constructor(mode: TriggerMode, handlers: QuestionMachineHandlers) {
+  constructor(mode: TriggerMode, handlers: QuestionMachineHandlers, options: QuestionMachineOptions = {}) {
     this.mode = mode
     this.handlers = handlers
+    this.mergeGapMs = normalizeMergeGap(options.mergeGapMs)
   }
 
   setMode(mode: TriggerMode): void {
     this.mode = mode
+  }
+
+  setMergeGapMs(value: number): void {
+    this.mergeGapMs = normalizeMergeGap(value)
   }
 
   start(): void {
@@ -153,20 +218,32 @@ export class QuestionMachine {
     this.clearTimers()
     this.current = ''
     this.preparedQuestion = ''
+    this.lastInputAt = 0
+    this.currentClassification = undefined
     this.handlers.onState('idle')
   }
 
-  push(text: string, isFinal: boolean): void {
+  push(text: string, isFinal: boolean, context?: DialogueContext): void {
     if (!this.active || !text.trim()) return
-    const next = text.trim()
+    const now = Date.now()
+    // A later, unrelated utterance must never be appended to a held partial.
+    if (this.lastInputAt && now - this.lastInputAt > Math.max(2_000, this.mergeGapMs * 3)) {
+      this.current = ''
+      this.preparedQuestion = ''
+    }
+    this.lastInputAt = now
+    const next = mergeTranscriptFragments(this.current, text)
     const changed = next !== this.current
     if (!changed && !isFinal) return
     if (this.outlineTimer || this.finalTimer) this.handlers.onSpeechResumed?.()
     this.clearTimers()
     this.current = next
 
-    if (!isLikelyQuestion(next)) {
-      this.handlers.onState('listening')
+    const classification = classifyInterviewerTurn(next, context)
+    this.currentClassification = classification
+    this.handlers.onDialogue?.(classification)
+    if (classification.mode === 'chat') {
+      this.handleChatTurn(isFinal, classification)
       return
     }
 
@@ -177,45 +254,38 @@ export class QuestionMachine {
       this.handlers.onState('listening')
       return
     }
-    if (sinceLastTrigger < QUESTION_COOLDOWN_MS) {
-      this.handlers.onState('listening')
-      return
-    }
-
     this.handlers.onState('possible-question')
     if (this.preparedQuestion !== next) {
       this.preparedQuestion = next
       this.handlers.onState('preparing')
-      this.handlers.onPrepare(next)
+      this.handlers.onPrepare(next, classification)
     }
 
-    // The local ASR final result already represents an end-of-turn decision.
-    // Waiting for another 0.5–1.2 seconds here only adds avoidable latency.
-    if (isFinal) {
-      this.lastTriggeredQuestion = next
-      this.lastTriggeredAt = Date.now()
-      this.handlers.onState('finalizing')
-      this.handlers.onFinal(next)
-      this.handlers.onState('generating')
-      return
-    }
-
-    const finalDelay = TRIGGER_DELAYS[this.mode]
+    // A final event only closes this ASR fragment. Keep a short configurable
+    // merge window so calm, segmented follow-ups are treated as one turn.
+    // This preserves early outline generation while avoiding an avoidable
+    // second answer for connector-ending or corrected fragments.
+    const finalDelay = isFinal ? this.mergeGapMs : TRIGGER_DELAYS[this.mode]
     const outlineDelay = OUTLINE_DELAYS[this.mode]
     this.outlineTimer = setTimeout(() => {
       this.handlers.onState('candidate-pause')
-      this.handlers.onOutline(this.current)
+      this.handlers.onOutline(this.current, this.currentClassification ?? classification)
     }, outlineDelay)
     this.finalTimer = setTimeout(() => {
-      if (!isSemanticallyComplete(this.current) && !isFinal) {
+      const incompletePartial = this.current.trim().length < 6 || INCOMPLETE_ENDINGS.test(this.current.trim())
+      if (incompletePartial && !isFinal) {
         this.handlers.onState('listening')
         return
       }
       this.handlers.onState('finalizing')
       this.lastTriggeredQuestion = this.current
       this.lastTriggeredAt = Date.now()
-      this.handlers.onFinal(this.current)
+      this.handlers.onFinal(this.current, this.currentClassification ?? classification)
       this.handlers.onState('generating')
+      this.current = ''
+      this.preparedQuestion = ''
+      this.lastInputAt = 0
+      this.currentClassification = undefined
     }, finalDelay)
   }
 
@@ -225,6 +295,38 @@ export class QuestionMachine {
     this.outlineTimer = undefined
     this.finalTimer = undefined
   }
+
+  private handleChatTurn(isFinal: boolean, classification: DialogueClassification): void {
+    if (!classification.shouldGenerate) {
+      this.handlers.onState('listening')
+      if (isFinal) {
+        this.current = ''
+        this.preparedQuestion = ''
+        this.lastInputAt = 0
+        this.currentClassification = undefined
+      }
+      return
+    }
+    this.handlers.onState('chatting')
+    const finalDelay = isFinal ? this.mergeGapMs : TRIGGER_DELAYS[this.mode]
+    this.finalTimer = setTimeout(() => {
+      const current = this.current
+      const currentClassification = this.currentClassification ?? classification
+      if (!current || currentClassification.mode !== 'chat') return
+      this.handlers.onFinal(current, currentClassification)
+      this.handlers.onState('generating')
+      this.current = ''
+      this.preparedQuestion = ''
+      this.lastInputAt = 0
+      this.currentClassification = undefined
+    }, finalDelay)
+  }
+}
+
+export function normalizeMergeGap(value: number | undefined): number {
+  const numeric = Number(value)
+  if (!Number.isFinite(numeric)) return 600
+  return Math.round(Math.min(1_500, Math.max(250, numeric)) / 50) * 50
 }
 
 export function triggerDelay(mode: TriggerMode): number {

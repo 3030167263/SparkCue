@@ -1,6 +1,7 @@
 import { Check, Cloud, Cpu, Download, Eye, KeyRound, LoaderCircle, Minimize2, Play, RefreshCw, Save, ShieldCheck, SlidersHorizontal, Square, Wifi, Zap } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { CLOUD_ASR_PRESETS, REALTIME_ASR_PRESETS, cloudPresetPatch, realtimePresetPatch } from '../../../shared/asrPresets'
+import { normalizeMergeGap } from '../services/questionMachine'
 import { deepSeekConfigurationHint, normalizeProviderProfile } from '../../../shared/providerNormalization'
 import type { AsrMode, AudioRoutingMode, CloudAsrPresetId, LanguageMode, LocalAsrProgress, LocalAsrStatus, RealtimeAsrPresetId, StreamingAsrProtocol, TriggerMode } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
@@ -366,6 +367,10 @@ export function SettingsView(): JSX.Element {
             <button key={value} className={`choice-card ${settings.triggerMode === value ? 'selected' : ''}`} onClick={() => setSettings({ triggerMode: value })}><strong>{title}</strong><span>{description}</span>{settings.triggerMode === value && <Check className="choice-check" size={15} />}</button>
           ))}
         </div>
+        <label className="range-setting">
+          <div><strong>发言自动拼接间隔</strong><span>相邻识别片段在此间隔内会合并为一轮发言，避免连接词、重复修正或短暂停顿被拆成多题；不影响回答骨架的提前准备。</span></div>
+          <div className="range-control"><input aria-label="发言自动拼接间隔" type="range" min="250" max="1500" step="50" value={settings.turnMergeGapMs} onChange={(event) => setSettings({ turnMergeGapMs: normalizeMergeGap(Number(event.target.value)) })} /><strong>{(settings.turnMergeGapMs / 1000).toFixed(settings.turnMergeGapMs % 1000 ? 2 : 0)} 秒</strong></div>
+        </label>
         <label className="toggle-row"><div><strong>窗口始终置顶</strong><span>方便在会议窗口旁查看实时提示</span></div><input type="checkbox" checked={settings.alwaysOnTop} onChange={(event) => toggleAlwaysOnTop(event.target.checked)} /></label>
         <label className="toggle-row"><div><strong><Minimize2 size={14} />极简面板</strong><span>只保留当前问题、状态和完整回答；Ctrl+Shift+M 可随时切换</span></div><input type="checkbox" checked={settings.compactMode} onChange={(event) => toggleCompactMode(event.target.checked)} /></label>
         <label className="range-setting"><div><strong><Eye size={14} />窗口透明度</strong><span>降低透明度可减少遮挡，最低保留 45% 可见度</span></div><div className="range-control"><input aria-label="窗口透明度" type="range" min="45" max="100" step="5" value={Math.round(settings.panelOpacity * 100)} onChange={(event) => updateOpacity(Number(event.target.value) / 100)} /><strong>{Math.round(settings.panelOpacity * 100)}%</strong></div></label>

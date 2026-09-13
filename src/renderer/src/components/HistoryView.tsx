@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { frameworkLabel } from '../../../shared/answerEnhancements'
-import { buildSessionRounds, reviewSession, unassignedReviewTranscripts, type SessionInterviewRound } from '../../../shared/sessionReview'
+import { buildSessionRounds, chatAssistanceRecords, reviewSession, unassignedReviewTranscripts, type SessionInterviewRound } from '../../../shared/sessionReview'
 import type { InterviewSession, SessionReview } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
 
@@ -57,6 +57,7 @@ export function HistoryView(): JSX.Element {
     return matches.length ? matches : rounds
   }, [search, selected])
   const unassignedTranscripts = useMemo(() => selected ? unassignedReviewTranscripts(selected) : [], [selected])
+  const chatSuggestions = useMemo(() => selected ? chatAssistanceRecords(selected) : [], [selected])
 
   const exportRecord = async (format: 'markdown' | 'text'): Promise<void> => {
     if (!selected) return
@@ -156,11 +157,22 @@ export function HistoryView(): JSX.Element {
               </div>
             </section>
 
+            {chatSuggestions.length > 0 && <section className="history-section">
+              <div className="history-section-title"><MessageSquareText size={17} /><div><h2>聊天辅助记录</h2><p>这是系统基于资料给出的透明表达建议，不代表系统替你发言，也不等同于你的实际回答。</p></div></div>
+              <div className="history-answer-list">
+                {chatSuggestions.map((item, index) => <article className="panel history-answer" key={item.id}>
+                  <header><div><span>交流 {index + 1} · {item.dialogueAct ?? 'chat'}</span><strong>{item.question}</strong></div></header>
+                  <div className="history-turn-block interviewer"><span>面试官表达</span><p>{item.question}</p></div>
+                  <div className="history-turn-block ai"><span>AI 聊天辅助建议（请核实后自行表达）</span><div className="history-answer-text">{item.answer}</div>{item.evidence.length > 0 && <details><summary>资料依据（{item.evidence.length}）</summary>{item.evidence.map((evidence, evidenceIndex) => <blockquote key={evidence.documentId}><strong>[资料{evidenceIndex + 1}] {evidence.documentName}</strong><span>{evidence.quote}</span></blockquote>)}</details>}</div>
+                </article>)}
+              </div>
+            </section>}
+
             {unassignedTranscripts.length > 0 && <section className="history-section">
               <div className="history-section-title"><FileText size={17} /><div><h2>未归档转写</h2><p>未能可靠归入问答回合的文本保留在这里，供手动核对。</p></div></div>
               <div className="panel history-transcript">
                 {unassignedTranscripts.map((segment) => (
-                  <div key={segment.id}><span>{new Date(segment.timestamp).toLocaleTimeString()} · {segment.speaker === 'candidate' ? '我' : '手机通话 · 未分角色'}</span><p>{segment.text}</p></div>
+                  <div key={segment.id}><span>{new Date(segment.timestamp).toLocaleTimeString()} · {segment.speaker === 'candidate' ? '我' : segment.speaker === 'interviewer' ? '面试官 · 聊天交流' : '手机通话 · 未分角色'}</span><p>{segment.text}</p></div>
                 ))}
               </div>
             </section>}

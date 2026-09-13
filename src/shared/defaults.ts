@@ -109,6 +109,7 @@ export const createDefaultState = (): PersistedState => ({
     activeProviderId: 'mock',
     answerLength: 'detailed',
     triggerMode: 'balanced',
+    turnMergeGapMs: 600,
     alwaysOnTop: true,
     compactMode: false,
     panelOpacity: 1,

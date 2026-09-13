@@ -4,6 +4,9 @@ export type Speaker = 'interviewer' | 'candidate' | 'mixed'
 export type TranscriptKind = 'partial' | 'final'
 export type AnswerLength = 'brief' | 'standard' | 'detailed'
 export type TriggerMode = 'fast' | 'balanced' | 'stable'
+/** The local, explainable dialogue classification used to choose an assistance flow. */
+export type DialogueAct = 'question' | 'directive' | 'follow-up' | 'challenge' | 'clarification' | 'chat' | 'feedback'
+export type InteractionMode = 'question' | 'chat'
 export type AsrMode = 'demo' | 'local-funasr' | 'cloud-realtime' | 'cloud'
 export type StreamingAsrProtocol = 'openai-realtime' | 'dashscope-paraformer' | 'custom-json'
 export type CloudAsrPresetId = 'openai-fast' | 'openai-accurate' | 'groq-fast' | 'groq-accurate' | 'siliconflow-sensevoice' | 'siliconflow-telespeech' | 'custom'
@@ -34,6 +37,9 @@ export interface TranscriptSegment {
   timestamp: number
   language?: AnswerLanguage
   languageConfidence?: number
+  /** Persisted local classification for review; absent on records created before 0.5. */
+  interactionMode?: InteractionMode
+  dialogueAct?: DialogueAct
 }
 
 export interface DocumentStructuredBlock {
@@ -245,6 +251,12 @@ export interface AppSettings {
   activeProviderId: string
   answerLength: AnswerLength
   triggerMode: TriggerMode
+  /**
+   * Merge adjacent final ASR fragments before deciding that the interviewer
+   * has completed one turn. This prevents short endpoint pauses and ASR
+   * revisions from turning one follow-up into several incomplete questions.
+   */
+  turnMergeGapMs: number
   alwaysOnTop: boolean
   compactMode: boolean
   panelOpacity: number
@@ -336,6 +348,9 @@ export interface EvidenceItem {
 export interface AnswerRecord {
   id: string
   question: string
+  /** Question flow or transparent chat-assistance flow that produced this suggestion. */
+  interactionMode?: InteractionMode
+  dialogueAct?: DialogueAct
   outline: string
   answer: string
   answerLength: AnswerLength
@@ -445,6 +460,8 @@ export interface GenerateAnswerRequest {
   requestId: string
   providerId: string
   stage: 'outline' | 'final'
+  interactionMode?: InteractionMode
+  dialogueAct?: DialogueAct
   question: string
   role: string
   answerLength: AnswerLength

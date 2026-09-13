@@ -3,6 +3,8 @@ import {
   areDuplicateQuestions,
   isLikelyQuestion,
   isSemanticallyComplete,
+  mergeTranscriptFragments,
+  normalizeMergeGap,
   questionConfidence,
   QuestionMachine,
   outlineTriggerDelay,
@@ -43,6 +45,15 @@ describe('question detection', () => {
   it('uses 800ms as balanced trigger delay', () => {
     expect(triggerDelay('balanced')).toBe(800)
     expect(outlineTriggerDelay('fast')).toBe(120)
+    expect(normalizeMergeGap(712)).toBe(700)
+    expect(normalizeMergeGap(10_000)).toBe(1500)
+  })
+
+  it('merges cumulative ASR text, overlap and a corrected revision without duplicating words', () => {
+    expect(mergeTranscriptFragments('请介绍一下', '请介绍一下你最近的项目')).toBe('请介绍一下你最近的项目')
+    expect(mergeTranscriptFragments('你刚才提到项目', '项目的结果，可以')).toBe('你刚才提到项目的结果，可以')
+    expect(mergeTranscriptFragments('I want to hear about', 'about your project')).toBe('I want to hear about your project')
+    expect(mergeTranscriptFragments('我想了解你的项目', '我想了解您在项目中的角色')).toBe('我想了解您在项目中的角色')
   })
 
   it('prepares and outlines an in-progress question before the final transcript arrives', () => {
@@ -99,7 +110,8 @@ describe('question detection', () => {
     expect(events).toContain('final')
   })
 
-  it('sends an ASR final question to generation without another trigger delay', () => {
+  it('waits only for the configured merge gap after an ASR final question', () => {
+    vi.useFakeTimers()
     const events: string[] = []
     const machine = new QuestionMachine('balanced', {
       onState: (state) => events.push(`state:${state}`),
@@ -110,8 +122,47 @@ describe('question detection', () => {
     machine.start()
     machine.push('直接讲你最近两段实习经历就好', true)
     expect(events).toContain('prepare')
+    expect(events).not.toContain('final')
+    vi.advanceTimersByTime(599)
+    expect(events).not.toContain('final')
+    vi.advanceTimersByTime(1)
     expect(events).toContain('final')
-    expect(events).not.toContain('outline')
+  })
+
+  it('keeps adjacent final fragments in one turn for the selected merge interval', () => {
+    vi.useFakeTimers()
+    const finals: string[] = []
+    const machine = new QuestionMachine('balanced', {
+      onState: () => undefined,
+      onPrepare: () => undefined,
+      onOutline: () => undefined,
+      onFinal: (question) => finals.push(question)
+    }, { mergeGapMs: 700 })
+    machine.start()
+    machine.push('你刚才提到这个结果，', true)
+    vi.advanceTimersByTime(500)
+    machine.push('但我更想了解你个人具体解决了什么问题', true)
+    vi.advanceTimersByTime(699)
+    expect(finals).toEqual([])
+    vi.advanceTimersByTime(1)
+    expect(finals).toEqual(['你刚才提到这个结果，但我更想了解你个人具体解决了什么问题'])
+  })
+
+  it('routes a chat turn through the final handler but skips bare feedback', () => {
+    vi.useFakeTimers()
+    const finals: string[] = []
+    const machine = new QuestionMachine('balanced', {
+      onState: () => undefined,
+      onPrepare: () => undefined,
+      onOutline: () => undefined,
+      onFinal: (text, classification) => finals.push(`${classification.mode}:${text}`)
+    }, { mergeGapMs: 600 })
+    machine.start()
+    machine.push('我们团队平时比较重视跨部门协作。', true)
+    vi.advanceTimersByTime(600)
+    machine.push('好的。', true)
+    vi.advanceTimersByTime(600)
+    expect(finals).toEqual(['chat:我们团队平时比较重视跨部门协作。'])
   })
 
   it('does not trigger the same finalized question twice in the duplicate window', () => {
@@ -128,5 +179,22 @@ describe('question detection', () => {
     machine.push('你为什么想加入我们', true)
     vi.advanceTimersByTime(1_000)
     expect(finals).toHaveLength(1)
+  })
+
+  it('does not suppress a different rapid follow-up just because another question was recent', () => {
+    vi.useFakeTimers()
+    const finals: string[] = []
+    const machine = new QuestionMachine('fast', {
+      onState: () => undefined,
+      onPrepare: () => undefined,
+      onOutline: () => undefined,
+      onFinal: (question) => finals.push(question)
+    }, { mergeGapMs: 250 })
+    machine.start()
+    machine.push('请介绍一下你最近的项目。', true)
+    vi.advanceTimersByTime(250)
+    machine.push('那你在其中具体负责什么？', true)
+    vi.advanceTimersByTime(250)
+    expect(finals).toEqual(['请介绍一下你最近的项目。', '那你在其中具体负责什么？'])
   })
 })

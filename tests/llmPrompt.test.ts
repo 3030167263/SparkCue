@@ -58,4 +58,24 @@ describe('LLM prompt', () => {
     expect(prompt).toContain('CV-TEST · 项目经历')
     expect(prompt).toContain('绝不能使用“某某某”')
   })
+
+  it('uses an explicitly transparent, grounded prompt for chat assistance', () => {
+    const prompt = buildPrompt({
+      ...request,
+      language: 'zh',
+      question: '我们团队很重视跨部门协作。',
+      interactionMode: 'chat',
+      dialogueAct: 'chat',
+      candidateContext: {
+        name: '陈昌强',
+        facts: ['CV-TEST · 项目经历：负责跨团队需求对齐。'],
+        sourceDocumentIds: ['resume']
+      }
+    })
+    expect(prompt).toContain('透明的面试聊天辅助')
+    expect(prompt).toContain('不会代替候选人发言')
+    expect(prompt).toContain('请核实后自行说出')
+    expect(prompt).toContain('不要把建议伪装')
+    expect(prompt).toContain('跨团队需求对齐')
+  })
 })

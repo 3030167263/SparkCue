@@ -26,6 +26,8 @@ function clampMaxTokens(value: number): number {
 function outputTokens(provider: ProviderProfile, request: GenerateAnswerRequest): number {
   return request.stage === 'outline'
     ? Math.min(250, clampMaxTokens(provider.maxOutputTokens))
+    : request.interactionMode === 'chat'
+      ? Math.min(320, clampMaxTokens(provider.maxOutputTokens))
     : clampMaxTokens(provider.maxOutputTokens)
 }
 
@@ -86,6 +88,34 @@ export function buildPrompt(request: GenerateAnswerRequest): string {
       ? '资料约束：资料优先。优先引用下方资料；没有直接依据时可以给通用思路，但必须与用户事实分开表达，绝不能把合理推测写成用户真实经历。'
       : '资料约束：通用练习优先。没有资料依据的内容必须以“【通用参考】”开头，并使用假设或建议语气；绝不能虚构用户的公司、项目、职责、数据、业绩或第一人称经历。'
 
+  if (request.interactionMode === 'chat') {
+    const chatStage = request.stage === 'outline'
+      ? '仅输出 2 到 4 条聊天回应要点，每条一句话；不要输出完整口述稿。'
+      : request.language === 'en'
+        ? 'Output one concise, clearly labelled optional expression that the user must verify and say themselves. Do not send, speak, or act as the user.'
+        : '输出一段简短且明确标注“可选表达（请核实后自行说出）”的建议。它仅供用户核实后自行组织和说出，绝不代替用户发送、播放或发言。'
+    return [
+      '你是透明的面试聊天辅助，不是候选人，也不会代替候选人发言。',
+      languageRule,
+      '本轮属于面试聊天、寒暄、工作方式或岗位匹配交流。请帮助用户组织真实、自然、专业的回应；不要把建议伪装成候选人已经说出的内容。',
+      '禁止编造用户不存在的公司、项目、职责、数据、业绩、价值观或个人偏好。没有资料依据时，只能提供清晰标记的通用回应思路，不能写成用户真实经历。',
+      candidateIdentity
+        ? `候选人姓名已由绑定简历提供：${candidateIdentity}。仅在确有必要时可作为资料事实引用，不要用占位符。`
+        : '简历没有明确提供姓名；不要使用“某某某”或任何姓名占位符。',
+      groundingRule,
+      request.evidence.length
+        ? '引用具体资料事实时，在对应句末添加 [资料N]；不要为通用表达伪造资料标记。'
+        : '当前没有直接资料依据，不要输出任何 [资料N] 标记，并提示用户按真实情况确认。',
+      chatStage,
+      customInstructions,
+      `目标岗位：${request.role || '未填写'}`,
+      `面试官表达：${request.question}`,
+      `最近对话：${request.transcriptContext || '无'}`,
+      `候选人简历事实：\n${candidateContext}`,
+      `可用资料：\n${evidence}`
+    ].join('\n\n')
+  }
+
   return [
     '你是面试回答辅助工具。内容必须自然、诚实、第一人称、方便口述。',
     languageRule,
@@ -121,7 +151,16 @@ async function streamMock(window: BrowserWindow, request: GenerateAnswerRequest,
   const genericPrefix = request.groundingLevel >= 7 && !request.evidence.length && !candidateFact
     ? request.language === 'en' ? '[General practice] ' : '【通用参考】'
     : ''
-  const text = genericPrefix + (request.language === 'en'
+  const chatText = request.language === 'en'
+    ? request.stage === 'outline'
+      ? '• Acknowledge the interviewer’s point\n• Connect only a verified strength or experience\n• Ask a natural follow-up if appropriate'
+      : `Optional expression (verify and say it yourself): I appreciate that context. I would connect it to a real example from my background${citation || ''}, keep the claim specific, and explain how I would work with the team. I would replace anything not supported by my records before saying it.`
+    : request.stage === 'outline'
+      ? '• 先自然回应对方的交流重点\n• 只连接已核实的简历事实或岗位匹配点\n• 必要时用一个简短追问保持交流'
+      : `可选表达（请核实后自行说出）：我理解您提到的这个协作方式。结合我已确认的经历${citation || ''}，我会用一个真实、具体的例子说明自己的做法，并结合这个岗位需要的协作方式来回应；资料没有覆盖的部分，我会先确认后再表达。`
+  const text = request.interactionMode === 'chat'
+    ? genericPrefix + chatText
+    : genericPrefix + (request.language === 'en'
     ? request.stage === 'outline'
       ? request.framework === 'star'
         ? '• S — Set the relevant context\n• T — Define my responsibility\n• A — Explain my personal actions\n• R — Close with a measurable result\n• Reflection — Add what I learned'

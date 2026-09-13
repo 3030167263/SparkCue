@@ -26,6 +26,13 @@ export interface SessionInterviewRound {
   candidateResponses: TranscriptSegment[]
 }
 
+/** Transparent conversation suggestions are stored separately from Q&A rounds. */
+export function chatAssistanceRecords(session: InterviewSession): AnswerRecord[] {
+  return [...session.answers]
+    .filter((answer) => answer.interactionMode === 'chat' && answer.answer.trim())
+    .sort((left, right) => left.createdAt - right.createdAt)
+}
+
 function normalizedForMatch(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/gu, '')
 }
@@ -50,7 +57,7 @@ function questionMatchScore(left: string, right: string): number {
 export function buildSessionRounds(session: InterviewSession): SessionInterviewRound[] {
   const finalSegments = session.transcripts.filter((segment) => segment.kind === 'final').sort((left, right) => left.timestamp - right.timestamp)
   const rounds: SessionInterviewRound[] = finalSegments
-    .filter((segment) => segment.speaker === 'interviewer')
+    .filter((segment) => segment.speaker === 'interviewer' && segment.interactionMode !== 'chat')
     .map((segment) => ({
       id: `question-${segment.id}`,
       question: segment.text,
@@ -59,7 +66,9 @@ export function buildSessionRounds(session: InterviewSession): SessionInterviewR
       candidateResponses: []
     }))
 
-  for (const answer of [...session.answers].filter((item) => item.answer.trim()).sort((left, right) => left.createdAt - right.createdAt)) {
+  for (const answer of [...session.answers]
+    .filter((item) => item.interactionMode !== 'chat' && item.answer.trim())
+    .sort((left, right) => left.createdAt - right.createdAt)) {
     const available = rounds.filter((round) => !round.aiAnswer)
     const matched = available
       .map((round) => ({
@@ -74,6 +83,10 @@ export function buildSessionRounds(session: InterviewSession): SessionInterviewR
     const target = matched && matched.similarity >= .42 ? matched.round : fallback
     if (target) {
       target.aiAnswer = answer
+      // The answer record comes from the merge-aware dialogue machine, while
+      // ASR may persist individual final fragments. Prefer the full merged
+      // turn for the human-facing review without inventing any new speech.
+      target.question = answer.question
       continue
     }
     rounds.push({
@@ -97,14 +110,16 @@ export function buildSessionRounds(session: InterviewSession): SessionInterviewR
 export function unassignedReviewTranscripts(session: InterviewSession, rounds = buildSessionRounds(session)): TranscriptSegment[] {
   const assignedCandidateIds = new Set(rounds.flatMap((round) => round.candidateResponses.map((segment) => segment.id)))
   return session.transcripts.filter((segment) => segment.kind === 'final' && (
-    segment.speaker === 'mixed' || (segment.speaker === 'candidate' && !assignedCandidateIds.has(segment.id))
+    segment.speaker === 'mixed'
+    || (segment.speaker === 'candidate' && !assignedCandidateIds.has(segment.id))
+    || (segment.speaker === 'interviewer' && segment.interactionMode === 'chat')
   ))
 }
 
 export function reviewSession(session: InterviewSession): SessionReview {
   const interviewerTurns = session.transcripts.filter((item) => item.kind === 'final' && item.speaker === 'interviewer')
   const candidateTurns = session.transcripts.filter((item) => item.kind === 'final' && item.speaker === 'candidate')
-  const answers = session.answers.filter((answer) => answer.answer.trim())
+  const answers = session.answers.filter((answer) => answer.interactionMode !== 'chat' && answer.answer.trim())
   const expectedQuestions = Math.max(interviewerTurns.length, answers.length, 1)
   const coverageScore = clampScore((answers.length / expectedQuestions) * 100)
   const evidenceScore = clampScore(average(answers.map((answer) => answer.evidenceScore), 0))
@@ -254,6 +269,26 @@ export function formatSessionMarkdown(session: InterviewSession): string {
       ? round.candidateResponses.map((segment) => segment.text).join('\n\n')
       : '本回合未记录到求职者语音；不会把 AI 建议当作实际回答。', '')
   })
+
+  const chats = chatAssistanceRecords(session)
+  if (chats.length) {
+    lines.push('## 聊天辅助记录', '', '以下为透明的聊天辅助建议，不是系统代替候选人发送、播放或实际作答的内容。', '')
+    chats.forEach((chat, index) => {
+      lines.push(
+        `### 交流 ${index + 1}${chat.dialogueAct ? ` · ${chat.dialogueAct}` : ''}`,
+        '',
+        '#### 面试官表达',
+        '',
+        chat.question,
+        '',
+        '#### AI 聊天辅助建议（请核实后自行表达）',
+        '',
+        chat.answer,
+        ''
+      )
+      if (chat.evidence.length) lines.push('##### 资料依据', '', ...chat.evidence.map((item, evidenceIndex) => `- [资料${evidenceIndex + 1}] ${item.documentName}：${item.quote}`), '')
+    })
+  }
 
   const unassigned = unassignedReviewTranscripts(session, rounds)
   if (unassigned.length) {

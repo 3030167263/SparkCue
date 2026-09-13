@@ -5,6 +5,7 @@ describe('default product decisions', () => {
   it('starts in balanced, local-safe demo mode', () => {
     const state = createDefaultState()
     expect(state.settings.triggerMode).toBe('balanced')
+    expect(state.settings.turnMergeGapMs).toBe(600)
     expect(state.settings.asr.localEndpoint).toContain('10095')
     expect(state.settings.asr.localDevice).toBe('gpu')
     expect(state.settings.asr.audioRouting).toBe('speakers')

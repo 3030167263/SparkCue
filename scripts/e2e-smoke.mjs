@@ -205,6 +205,19 @@ try {
   await page.getByTitle('提交测试问题').click()
   await page.getByText('恢复转写验证文本', { exact: true }).waitFor({ timeout: 3_000 })
   assert(await page.getByText('恢复转写验证文本', { exact: true }).isVisible(), '恢复转写后未继续写入文本')
+  await page.waitForTimeout(700)
+  await page.getByPlaceholder('输入测试问题…').fill('我们团队平时比较重视跨部门协作。')
+  await page.getByTitle('提交测试问题').click()
+  await page.getByText('AI 聊天辅助', { exact: true }).waitFor({ timeout: 5_000 })
+  await page.locator('.chat-assistance-notice').waitFor({ state: 'visible', timeout: 5_000 })
+  await page.getByText('聊天辅助建议（请核实后自行表达）', { exact: true }).waitFor({ timeout: 10_000 })
+  await page.waitForFunction(
+    () => document.querySelector('.final-answer .answer-text')?.textContent?.includes('可选表达（请核实后自行说出）') ?? false,
+    undefined,
+    { timeout: 10_000 }
+  )
+  assert((await page.locator('.final-answer .answer-text').textContent())?.includes('可选表达（请核实后自行说出）'), '聊天状态未生成透明表达建议')
+  assert(!(await page.locator('.outline-card').isVisible()), '聊天状态错误保留了上一题的答案骨架')
   assert((await page.locator('.basis-badge').count()) > 0, '缺少回答来源标签')
   await page.getByTitle('收起回答详情').click()
   assert(!(await page.locator('.outline-card').isVisible()), '回答详情折叠未生效')
@@ -386,7 +399,7 @@ try {
   process.stdout.write(JSON.stringify({
     passed: true,
     answerCharacters: answerText.length,
-    checked: ['应用启动', '放大窗口静态背景降级', '原生全屏静态背景降级', '演示转写', '液态声音信号绘制', '跨 Tab 面试悬浮窗与会话恢复', '问题识别', '中英文混说与三档锁定', '问题置信度', '暂停转写与生成', 'STAR 与直接回答结构', '追问预测', '多模型并行与独立失败', '流式答案', '依据提示与评分', '来源标签', '回答详情折叠', '极简面板与快捷键', '历史搜索与重点标记', '面试后评分与边界说明', 'Markdown/TXT 导出入口', '窗口透明度', '模型参数与连接测试', '更多 ASR 预设与 Paraformer', '手机通话单麦克风模式与本人声纹开关', '设置页', 'OCR 状态与资料库']
+    checked: ['应用启动', '放大窗口静态背景降级', '原生全屏静态背景降级', '演示转写', '液态声音信号绘制', '跨 Tab 面试悬浮窗与会话恢复', '问题识别', '中英文混说与三档锁定', '0.5 对话状态与透明聊天辅助', '问题置信度', '暂停转写与生成', 'STAR 与直接回答结构', '追问预测', '多模型并行与独立失败', '流式答案', '依据提示与评分', '来源标签', '回答详情折叠', '极简面板与快捷键', '历史搜索与重点标记', '面试后评分与边界说明', 'Markdown/TXT 导出入口', '窗口透明度', '模型参数与连接测试', '更多 ASR 预设与 Paraformer', '手机通话单麦克风模式与本人声纹开关', '设置页', 'OCR 状态与资料库']
   }, null, 2))
 } finally {
   if (application) await application.close().catch(() => undefined)

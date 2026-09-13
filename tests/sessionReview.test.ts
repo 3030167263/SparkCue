@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildSessionRounds, formatSessionMarkdown, formatSessionText, reviewSession } from '../src/shared/sessionReview'
+import { buildSessionRounds, formatSessionMarkdown, formatSessionText, reviewSession, unassignedReviewTranscripts } from '../src/shared/sessionReview'
 import { safeSessionFileName } from '../src/main/services/sessionExport'
 import type { InterviewSession } from '../src/shared/types'
 
@@ -98,5 +98,37 @@ describe('session review and export', () => {
     expect(text).not.toContain('# 产品经理面试')
     expect(text).toContain('[重点]')
     expect(safeSessionFileName('产品经理：一面 / 复盘?.')).toBe('产品经理：一面 复盘')
+  })
+
+  it('keeps transparent chat assistance out of question rounds while preserving it in exports', () => {
+    const withChat = {
+      ...session,
+      transcripts: [...session.transcripts, {
+        id: 'chat-transcript', speaker: 'interviewer' as const, text: '我们团队比较看重跨部门协作。', kind: 'final' as const, timestamp: 3,
+        interactionMode: 'chat' as const, dialogueAct: 'chat' as const
+      }],
+      answers: [...session.answers, {
+        ...session.answers[0],
+        id: 'chat-1',
+        question: '我们团队比较看重跨部门协作。',
+        answer: '可选表达（请核实后自行说出）：我会用真实项目协作方式回应。',
+        interactionMode: 'chat' as const,
+        dialogueAct: 'chat' as const,
+        createdAt: 4
+      }]
+    }
+    expect(buildSessionRounds(withChat)).toHaveLength(1)
+    expect(unassignedReviewTranscripts(withChat).map((item) => item.id)).toContain('chat-transcript')
+    expect(formatSessionMarkdown(withChat)).toContain('## 聊天辅助记录')
+    expect(formatSessionMarkdown(withChat)).toContain('不是系统代替候选人发送、播放或实际作答')
+  })
+
+  it('uses the merge-aware generated question when ASR persisted multiple final fragments', () => {
+    const fragmented = {
+      ...session,
+      transcripts: [{ id: 'fragment', speaker: 'interviewer' as const, text: '但我更想了解你的个人贡献。', kind: 'final' as const, timestamp: 1 }],
+      answers: [{ ...session.answers[0], question: '你刚才提到这个结果，但我更想了解你的个人贡献。' }]
+    }
+    expect(buildSessionRounds(fragmented)[0]?.question).toBe('你刚才提到这个结果，但我更想了解你的个人贡献。')
   })
 })

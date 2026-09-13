@@ -33,10 +33,12 @@ import type {
   AnswerLength,
   AnswerLanguage,
   AnswerRecord,
+  DialogueAct,
   EvidenceItem,
   GenerateAnswerRequest,
   GroundingLevel,
   InterviewBinding,
+  InteractionMode,
   ProviderProfile,
   StreamChunk,
   TranscriptSegment
@@ -73,6 +75,7 @@ import { LiquidAudioSignal } from './LiquidAudioSignal'
 import { rankEvidence, scoreAnswerBasis } from '../services/knowledge'
 import { LanguageTracker, languageDecisionLabel, realtimeLanguages } from '../services/language'
 import { QuestionMachine, questionConfidence as calculateQuestionConfidence, type QuestionState } from '../services/questionMachine'
+import { classifyInterviewerTurn, type DialogueClassification, type DialogueContext } from '../services/dialogueState'
 import { isLikelyCrossChannelEcho, retainRecentSpeech, type FinalSpeechSource } from '../services/speakerGuard'
 import { currentSession, useAppStore } from '../store/appStore'
 
@@ -81,6 +84,7 @@ const STATUS_LABELS: Record<QuestionState, string> = {
   listening: '正在听取面试官',
   'possible-question': '识别到可能的问题',
   preparing: '正在检索资料',
+  chatting: '正在识别聊天交流',
   'candidate-pause': '正在准备答案骨架',
   finalizing: '正在确认问题结束',
   generating: '正在生成完整回答',
@@ -91,6 +95,8 @@ const STATUS_LABELS: Record<QuestionState, string> = {
 
 interface RequestMeta {
   question: string
+  interactionMode: InteractionMode
+  dialogueAct?: DialogueAct
   evidence: EvidenceItem[]
   answerLength: AnswerLength
   language: AnswerLanguage
@@ -161,6 +167,7 @@ function signalModeFor(
   if (transcriptionPaused || autoGeneratePaused) return 'paused'
   if (status === 'possible-question' || status === 'finalizing') return 'capturing'
   if (status === 'preparing' || status === 'candidate-pause' || status === 'generating' || status === 'updating') return 'generating'
+  if (status === 'chatting') return 'capturing'
   return 'listening'
 }
 
@@ -231,6 +238,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const [outline, setOutline] = useState('')
   const [answer, setAnswer] = useState('')
   const [currentQuestion, setCurrentQuestion] = useState('')
+  const [activeInteractionMode, setActiveInteractionMode] = useState<InteractionMode>('question')
+  const [activeDialogue, setActiveDialogue] = useState<DialogueClassification | null>(null)
   const [evidence, setEvidence] = useState<EvidenceItem[]>([])
   const [scores, setScores] = useState({ evidenceScore: 0, confidenceScore: 0 })
   const [error, setError] = useState('')
@@ -301,6 +310,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const grounding = groundingGuidance(settings.groundingLevel)
   const phoneAudioMode = settings.asr.audioRouting === 'phone'
   const phoneVoiceprintRequired = phoneAudioMode && settings.asr.mode === 'local-funasr' && settings.asr.phoneVoiceprintEnabled
+  const isChatAssistance = activeInteractionMode === 'chat'
 
   const setAudioInputState = (channel: AudioChannel, next: AudioInputState): void => {
     setAudioInputs((current) => current[channel] === next ? current : { ...current, [channel]: next })
@@ -482,6 +492,16 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     return (active?.transcripts ?? []).slice(-10).map((item) => `${item.speaker === 'interviewer' ? '面试官' : item.speaker === 'candidate' ? '我' : '手机通话未分角色'}：${item.text}`).join('\n')
   }
 
+  const dialogueContext = (): DialogueContext => {
+    const active = currentSession(useAppStore.getState())
+    return {
+      recentTurns: (active?.transcripts ?? [])
+        .filter((item) => item.kind === 'final')
+        .slice(-12)
+        .map((item) => ({ speaker: item.speaker, text: item.text }))
+    }
+  }
+
   function handleChunk(chunk: StreamChunk): void {
     const comparisonMeta = comparisonRequestsRef.current[chunk.requestId]
     if (comparisonMeta) {
@@ -532,13 +552,15 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           const latestSession = currentSession(completedAnswer)
           const finalText = answerBufferRef.current
           const answerCitations = extractAnswerCitations(finalText, meta.evidence)
-          const predictedFollowUps = predictFollowUpQuestions({
-            question: meta.question,
-            answer: finalText,
-            language: meta.language,
-            framework: meta.framework,
-            evidence: meta.evidence
-          })
+          const predictedFollowUps = meta.interactionMode === 'question'
+            ? predictFollowUpQuestions({
+                question: meta.question,
+                answer: finalText,
+                language: meta.language,
+                framework: meta.framework,
+                evidence: meta.evidence
+              })
+            : []
           setCitations(answerCitations)
           setFollowUpQuestions(predictedFollowUps)
           const basis = meta.evidence.length ? (meta.evidence[0].score > 0.45 ? 'documents' : 'mixed') : 'general'
@@ -547,6 +569,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           const record: AnswerRecord = {
             id: answerId,
             question: meta.question,
+            interactionMode: meta.interactionMode,
+            dialogueAct: meta.dialogueAct,
             outline: outlineBufferRef.current,
             answer: finalText,
             answerLength: meta.answerLength,
@@ -577,19 +601,29 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   }
 
   const outlineBufferRef = useRef('')
+  const outlineForRef = useRef('')
+  const outlineInteractionModeRef = useRef<InteractionMode>('question')
   const answerBufferRef = useRef('')
 
-  const prepare = (question: string): { ranked: EvidenceItem[]; language: AnswerLanguage; confidence: number; framework: AnswerFramework } => {
+  const prepare = (
+    question: string,
+    interactionMode: InteractionMode = 'question',
+    dialogue?: DialogueClassification
+  ): { ranked: EvidenceItem[]; language: AnswerLanguage; confidence: number; framework: AnswerFramework } => {
     if (question !== lastCapturedQuestionRef.current) {
       lastCapturedQuestionRef.current = question
       setQuestionCaptureSequence((sequence) => sequence + 1)
     }
     setCurrentQuestion(question)
+    setActiveInteractionMode(interactionMode)
+    if (dialogue) setActiveDialogue(dialogue)
     const ranked = rankEvidence(question, boundDocuments.length ? boundDocuments : selectedDocuments)
     const languageDecision = languageTrackerRef.current.decideQuestion(question)
     const language = languageDecision.language
-    const confidence = calculateQuestionConfidence(question)
-    const framework = detectAnswerFramework(question)
+    const confidence = interactionMode === 'question'
+      ? Math.max(calculateQuestionConfidence(question), dialogue?.confidence ?? 0)
+      : dialogue?.confidence ?? .58
+    const framework = interactionMode === 'question' ? detectAnswerFramework(question) : 'direct'
     setEvidence(ranked)
     setScores(scoreAnswerBasis(ranked))
     setQuestionLanguageStatus(languageDecisionLabel(languageDecision, settings.asr.languageMode))
@@ -599,8 +633,13 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     return { ranked, language, confidence, framework }
   }
 
-  const generate = async (stage: 'outline' | 'final', question: string): Promise<void> => {
-    const prepared = prepare(question)
+  const generate = async (
+    stage: 'outline' | 'final',
+    question: string,
+    interactionMode: InteractionMode = 'question',
+    dialogue?: DialogueClassification
+  ): Promise<void> => {
+    const prepared = prepare(question, interactionMode, dialogue)
     const ranked = prepared.ranked
     const requestId = makeId(stage)
     if (stage === 'outline') {
@@ -608,9 +647,16 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       outlineRequestRef.current = requestId
       setOutline('')
       outlineBufferRef.current = ''
+      outlineForRef.current = question
+      outlineInteractionModeRef.current = interactionMode
     } else {
       if (outlineRequestRef.current) void window.interviewApi.llm.cancel(outlineRequestRef.current)
       outlineRequestRef.current = ''
+      if (outlineForRef.current !== question || outlineInteractionModeRef.current !== interactionMode) {
+        setOutline('')
+        outlineBufferRef.current = ''
+        outlineForRef.current = ''
+      }
       if (finalRequestRef.current) await window.interviewApi.llm.cancel(finalRequestRef.current)
       finalRequestRef.current = requestId
       setAnswer('')
@@ -624,6 +670,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       answerBufferRef.current = ''
       requestMetaRef.current[requestId] = {
         question,
+        interactionMode,
+        dialogueAct: dialogue?.act,
         evidence: ranked,
         answerLength: settings.answerLength,
         language: prepared.language,
@@ -637,6 +685,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       requestId,
       providerId: settings.activeProviderId,
       stage,
+      interactionMode,
+      dialogueAct: dialogue?.act,
       question,
       role,
       answerLength: settings.answerLength,
@@ -685,7 +735,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       void window.interviewApi.llm.cancel(requestId)
       delete comparisonRequestsRef.current[requestId]
     }
-    const prepared = prepare(currentQuestion)
+    const prepared = prepare(currentQuestion, activeInteractionMode, activeDialogue ?? undefined)
     const sourceProvider = providers.find((provider) => provider.id === currentAnswerProviderId)
     const rows: ComparisonView[] = selectedComparisonProviderIds.flatMap((providerId) => {
       const provider = providers.find((item) => item.id === providerId)
@@ -728,6 +778,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         requestId: row.requestId,
         providerId: provider.id,
         stage: 'final',
+        interactionMode: activeInteractionMode,
+        dialogueAct: activeDialogue?.act,
         question: currentQuestion,
         role,
         answerLength: settings.answerLength,
@@ -762,6 +814,9 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       }
       recentFinalSpeechRef.current = [...recent, source]
     }
+    const currentDialogue = message.speaker === 'interviewer'
+      ? classifyInterviewerTurn(message.text, dialogueContext())
+      : undefined
     const languageDecision = message.speaker === 'interviewer'
       ? languageTrackerRef.current.observe(message.text, {
           hint: message.languageHint,
@@ -777,12 +832,14 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       kind: message.final ? 'final' : 'partial',
       timestamp: now,
       language: languageDecision?.language,
-      languageConfidence: languageDecision?.confidence
+      languageConfidence: languageDecision?.confidence,
+      interactionMode: currentDialogue?.mode,
+      dialogueAct: currentDialogue?.act
     }
     if (message.final) store.appendTranscript(segment)
     else store.upsertPartialTranscript(segment)
     if (message.speaker === 'interviewer' && !autoGeneratePausedRef.current) {
-      machineRef.current?.push(message.text, message.final)
+      machineRef.current?.push(message.text, message.final, dialogueContext())
     }
   }
 
@@ -803,12 +860,16 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
 
   const createMachine = (): QuestionMachine => new QuestionMachine(settings.triggerMode, {
     onState: setStatus,
-    onPrepare: (question) => { prepare(question) },
-    onOutline: (question) => { void generate('outline', question) },
-    onFinal: (question) => { void generate('final', question) },
+    onPrepare: (question, dialogue) => { prepare(question, dialogue.mode, dialogue) },
+    onOutline: (question, dialogue) => { void generate('outline', question, dialogue.mode, dialogue) },
+    onFinal: (question, dialogue) => { void generate('final', question, dialogue.mode, dialogue) },
     onConfidence: (_question, confidence) => setDetectedQuestionConfidence(confidence),
+    onDialogue: (dialogue) => {
+      setActiveInteractionMode(dialogue.mode)
+      setActiveDialogue(dialogue)
+    },
     onSpeechResumed: cancelActiveGeneration
-  })
+  }, { mergeGapMs: settings.turnMergeGapMs })
 
   const applyPauseState = (pauseTranscription: boolean, pauseGeneration: boolean): void => {
     if (!running) return
@@ -1268,14 +1329,14 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         </section>
 
         <section className="answer-panel panel">
-          <div className="panel-header"><div><BrainCircuit size={16} />AI 回答建议</div><div className="panel-actions">{!running && <><span className="model-badge">{activeProvider.name}</span><button className="icon-button" title={detailsCollapsed ? '展开回答详情' : '收起回答详情'} onClick={() => setDetailsCollapsed((value) => !value)}>{detailsCollapsed ? <ChevronsDown size={14} /> : <ChevronsUp size={14} />}</button></>}</div></div>
-          <div className="status-strip" data-signal={signalMode}><span className={`status-icon ${running ? 'active' : ''}`}>{status === 'generating' || status === 'preparing' ? <LoaderCircle size={14} className="spin" /> : status === 'listening' ? <Mic size={14} /> : <CheckCircle2 size={14} />}</span><span>{STATUS_LABELS[status]}</span></div>
+          <div className="panel-header"><div><BrainCircuit size={16} />{isChatAssistance ? 'AI 聊天辅助' : 'AI 回答建议'}</div><div className="panel-actions">{!running && <><span className="model-badge">{activeProvider.name}</span><button className="icon-button" title={detailsCollapsed ? '展开回答详情' : '收起回答详情'} onClick={() => setDetailsCollapsed((value) => !value)}>{detailsCollapsed ? <ChevronsDown size={14} /> : <ChevronsUp size={14} />}</button></>}</div></div>
+          <div className="status-strip" data-signal={signalMode}><span className={`status-icon ${running ? 'active' : ''}`}>{status === 'generating' || status === 'preparing' ? <LoaderCircle size={14} className="spin" /> : status === 'listening' || status === 'chatting' ? <Mic size={14} /> : <CheckCircle2 size={14} />}</span><span>{STATUS_LABELS[status]}</span></div>
           <div className="answer-content">
-            {!currentQuestion && <div className="panel-placeholder"><Sparkles size={28} /><p>识别到问题后会提前检索资料，并先显示答案骨架。</p></div>}
-            {currentQuestion && <div className="question-card" key={`${questionCaptureSequence}-${currentQuestion}`}><div className="question-meta"><span>当前问题</span><span><Languages size={12} />{questionLanguageStatus}</span><span>问题置信度 {Math.round(detectedQuestionConfidence * 100)}%</span></div><strong>{currentQuestion}</strong>{(answer || outline) && <div className="answer-badges"><div className={`basis-badge ${evidence.length ? 'documents' : 'general'}`}>{evidence.length ? evidenceSourceLabel(evidence[0].documentType) : '通用参考答案'}</div><div className={`framework-badge ${answerFramework}`}><BadgeCheck size={12} />{frameworkLabel(answerFramework, answerLanguage)}</div></div>}</div>}
+            {!currentQuestion && <div className="panel-placeholder"><Sparkles size={28} /><p>识别到问题后会提前检索资料并准备回答；聊天交流会给出需本人核实的表达建议。</p></div>}
+            {currentQuestion && <div className="question-card" key={`${questionCaptureSequence}-${currentQuestion}`}><div className="question-meta"><span>{isChatAssistance ? '当前聊天话题' : '当前问题'}</span><span><Languages size={12} />{questionLanguageStatus}</span><span>{activeDialogue?.label ?? (isChatAssistance ? '聊天交流' : '问题判断')} {Math.round(detectedQuestionConfidence * 100)}%</span></div><strong>{currentQuestion}</strong>{isChatAssistance && <p className="chat-assistance-notice"><AlertCircle size={14} />聊天辅助仅组织可由已绑定简历和 JD 支持的表达建议；不会发送、播放或代替你发言。</p>}{(answer || outline) && <div className="answer-badges"><div className={`basis-badge ${evidence.length ? 'documents' : 'general'}`}>{evidence.length ? evidenceSourceLabel(evidence[0].documentType) : isChatAssistance ? '需本人核实的通用表达' : '通用参考答案'}</div><div className={`framework-badge ${answerFramework}`}><BadgeCheck size={12} />{frameworkLabel(answerFramework, answerLanguage)}</div></div>}</div>}
             {(answer || outline) && !currentQuestion && <div className="answer-badges"><div className={`basis-badge ${evidence.length ? 'documents' : 'general'}`}>{evidence.length ? evidenceSourceLabel(evidence[0].documentType) : '通用参考答案'}</div><div className={`framework-badge ${answerFramework}`}><BadgeCheck size={12} />{frameworkLabel(answerFramework, answerLanguage)}</div></div>}
-            {outline && !detailsCollapsed && <div className="outline-card"><div className="content-label"><FileSearch size={14} />回答骨架</div><div className="generated-text">{outline}</div></div>}
-            {answer && <div className="final-answer"><div className="content-label"><Sparkles size={14} />完整回答</div><div className="generated-text answer-text">{answer}</div></div>}
+            {outline && !detailsCollapsed && <div className="outline-card"><div className="content-label"><FileSearch size={14} />{isChatAssistance ? '聊天表达要点' : '回答骨架'}</div><div className="generated-text">{outline}</div></div>}
+            {answer && <div className="final-answer"><div className="content-label"><Sparkles size={14} />{isChatAssistance ? '聊天辅助建议（请核实后自行表达）' : '完整回答'}</div><div className="generated-text answer-text">{answer}</div></div>}
             {citations.length > 0 && !detailsCollapsed && <div className="citation-card"><div className="content-label"><Quote size={14} />回答中的资料标记</div><div className="citation-chips">{citations.map((citation) => <button key={citation.marker} className="citation-chip" title={`查看 ${citation.documentName} 中的引用原文`} onClick={() => window.dispatchEvent(new CustomEvent('open-document-preview', { detail: { documentId: citation.documentId, quote: citation.quote } }))}><b>{citation.marker}</b>{citation.documentName}</button>)}</div></div>}
             {followUpQuestions.length > 0 && !detailsCollapsed && <div className="follow-up-card"><div className="content-label"><MessageCircleQuestion size={14} />面试官可能继续追问</div><ol>{followUpQuestions.map((question) => <li key={question}>{question}</li>)}</ol></div>}
             {comparisonOpen && !detailsCollapsed && <div className="comparison-panel"><div className="comparison-header"><div><Columns3 size={15} /><strong>多模型回答对比</strong><span>最多选择 3 个；单个模型失败不会影响其他结果。</span></div><button className="icon-button" title="关闭模型对比" onClick={() => setComparisonOpen(false)}><X size={14} /></button></div><div className="comparison-provider-list">{providers.map((provider) => <label key={provider.id} className={selectedComparisonProviderIds.includes(provider.id) ? 'selected' : ''}><input type="checkbox" checked={selectedComparisonProviderIds.includes(provider.id)} disabled={!selectedComparisonProviderIds.includes(provider.id) && selectedComparisonProviderIds.length >= 3} onChange={() => toggleComparisonProvider(provider.id)} /><span><strong>{provider.name}</strong><small>{provider.kind === 'mock' || provider.hasApiKey ? provider.model : `${provider.model} · 未配置密钥`}</small></span></label>)}</div><button className="secondary-button compare-run" disabled={selectedComparisonProviderIds.length < 2} onClick={runComparison}><Play size={13} />开始对比</button>{comparisonResults.length > 0 && <div className="comparison-grid">{comparisonResults.map((result) => <article key={result.providerId} className={`comparison-result ${result.status}`}><header><div><strong>{result.providerName}</strong><span>{result.model}</span></div><small>{result.status === 'pending' ? '等待中' : result.status === 'streaming' ? '生成中…' : result.status === 'error' ? '失败' : result.latencyMs ? `${result.latencyMs} ms` : '当前答案'}</small></header>{result.error ? <p className="comparison-error">{result.error}</p> : <div className="comparison-answer">{result.answer || '正在等待模型返回…'}</div>}</article>)}</div>}</div>}
@@ -1283,11 +1344,11 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
               <div className="score-row">
                 <Score label="资料依据" value={scores.evidenceScore} />
                 <Score label="可信度" value={scores.confidenceScore} />
-                <button className="icon-button" title="重新生成" onClick={() => currentQuestion && void generate('final', currentQuestion)}><RefreshCw size={15} /></button>
+                <button className="icon-button" title="重新生成" onClick={() => currentQuestion && void generate('final', currentQuestion, activeInteractionMode, activeDialogue ?? undefined)}><RefreshCw size={15} /></button>
               </div>
             )}
             {evidence.length > 0 && !detailsCollapsed && <details className="evidence-list"><summary>查看 {evidence.length} 条资料依据</summary>{evidence.map((item) => <blockquote key={item.documentId}><strong>{evidenceSourceLabel(item.documentType)} · {item.documentName}</strong><span>{item.quote}</span></blockquote>)}</details>}
-            {currentQuestion && !evidence.length && <div className="general-warning"><AlertCircle size={14} />资料中没有直接依据，当前回答为通用参考，请按真实经历修改。</div>}
+            {currentQuestion && !evidence.length && <div className="general-warning"><AlertCircle size={14} />资料中没有直接依据，{isChatAssistance ? '当前聊天建议仅供核实后自行组织，不会补写为你的真实经历。' : '当前回答为通用参考，请按真实经历修改。'}</div>}
           </div>
         </section>
       </div>
