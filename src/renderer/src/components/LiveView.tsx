@@ -1,6 +1,5 @@
 import {
   AlertCircle,
-  ArrowRight,
   BadgeCheck,
   BrainCircuit,
   CheckCircle2,
@@ -50,6 +49,7 @@ import {
   predictFollowUpQuestions
 } from '../../../shared/answerEnhancements'
 import { groundingGuidance } from '../../../shared/grounding'
+import { buildAsrHotwordList } from '../../../shared/asrHotwords'
 import { analyzeInterviewBinding, bindingDocumentIds, findDocumentByReference, validateInterviewBinding } from '../../../shared/interviewBinding'
 import { speakerRouteLabel } from '../../../shared/audioRouting'
 import {
@@ -116,6 +116,12 @@ interface ComparisonRequestMeta {
   evidence: EvidenceItem[]
   buffer: string
   startedAt: number
+}
+
+interface GroundingFeedback {
+  level: GroundingLevel
+  state: 'ready' | 'refreshing'
+  message: string
 }
 
 const makeId = (prefix: string): string => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
@@ -257,7 +263,6 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const [selectedComparisonProviderIds, setSelectedComparisonProviderIds] = useState<string[]>([])
   const [comparisonResults, setComparisonResults] = useState<ComparisonView[]>([])
   const [currentAnswerProviderId, setCurrentAnswerProviderId] = useState(settings.activeProviderId)
-  const [questionCaptureSequence, setQuestionCaptureSequence] = useState(0)
   const [asrServiceState, setAsrServiceState] = useState<AsrServiceState>('idle')
   const [audioInputs, setAudioInputs] = useState<Record<AudioChannel, AudioInputState>>(EMPTY_AUDIO_INPUTS)
   const [localAsrDiagnostics, setLocalAsrDiagnostics] = useState<LocalAsrDiagnostics>({})
@@ -265,6 +270,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const [phoneVoiceprint, setPhoneVoiceprint] = useState<PhoneVoiceprintState>(INITIAL_PHONE_VOICEPRINT)
   const [phoneVoiceprintProfile, setPhoneVoiceprintProfile] = useState<LocalVoiceprintEnrollment | null>(null)
   const [audioFrame, setAudioFrame] = useState<AudioVisualFrame>(EMPTY_AUDIO_FRAME)
+  const [groundingFeedback, setGroundingFeedback] = useState<GroundingFeedback | null>(null)
   const runtimesRef = useRef<AsrRuntime[]>([])
   const transcriptionPausedRef = useRef(false)
   const autoGeneratePausedRef = useRef(false)
@@ -275,7 +281,6 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const comparisonRequestsRef = useRef<Record<string, ComparisonRequestMeta>>({})
   const currentAnswerIdRef = useRef('')
   const languageTrackerRef = useRef(new LanguageTracker(settings.asr.languageMode))
-  const lastCapturedQuestionRef = useRef('')
   const exitTimerRef = useRef<number>()
   const audioMeterStopRef = useRef<(() => void)>()
   const demoSignalTimerRef = useRef<number>()
@@ -285,6 +290,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const audioInputStartedAtRef = useRef<Record<AudioChannel, number>>({ interviewer: 0, candidate: 0, phone: 0 })
   const audioInputLastSignalAtRef = useRef<Record<AudioChannel, number>>({ interviewer: 0, candidate: 0, phone: 0 })
   const stoppingRef = useRef(false)
+  const groundingRefreshTimerRef = useRef<number>()
+  const previousGroundingLevelRef = useRef(settings.groundingLevel)
   const signalMode = signalModeFor(running, status, transcriptionPaused, autoGeneratePaused)
   const resumes = useMemo(() => documents.filter((document) => document.type === 'resume'), [documents])
   const jobDescriptions = useMemo(() => documents.filter((document) => document.type === 'job-description'), [documents])
@@ -403,6 +410,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current)
     if (demoSignalTimerRef.current) window.clearInterval(demoSignalTimerRef.current)
     candidateDelayTimersRef.current.forEach((timer) => window.clearTimeout(timer))
+    if (groundingRefreshTimerRef.current) window.clearTimeout(groundingRefreshTimerRef.current)
     clearAudioInputWatch()
     audioMeterStopRef.current?.()
   }, [])
@@ -410,6 +418,48 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   useEffect(() => {
     languageTrackerRef.current.setMode(settings.asr.languageMode)
   }, [settings.asr.languageMode])
+
+  // The slider must be more than a cosmetic label. A level change becomes
+  // visible immediately, and while an interview answer is on screen it
+  // cancels the old stream and requests a replacement after a short debounce.
+  // Debouncing lets the user drag across all ten levels without making ten
+  // competing model calls.
+  useEffect(() => {
+    const previous = previousGroundingLevelRef.current
+    if (previous === settings.groundingLevel) return
+    previousGroundingLevelRef.current = settings.groundingLevel
+    const nextGuidance = groundingGuidance(settings.groundingLevel)
+    if (groundingRefreshTimerRef.current) window.clearTimeout(groundingRefreshTimerRef.current)
+
+    if (!running || !currentQuestion || autoGeneratePausedRef.current) {
+      setGroundingFeedback({
+        level: settings.groundingLevel,
+        state: 'ready',
+        message: autoGeneratePausedRef.current
+          ? 'AI 建议已暂停；恢复后或下一次生成会使用此策略。'
+          : '下一次生成与手动重新生成都会使用此策略。'
+      })
+      return
+    }
+
+    const question = currentQuestion
+    const interactionMode = activeInteractionMode
+    const dialogue = activeDialogue ?? undefined
+    setGroundingFeedback({
+      level: settings.groundingLevel,
+      state: 'refreshing',
+      message: `已切换为“${nextGuidance.label}”；正在按新策略更新当前建议。`
+    })
+    groundingRefreshTimerRef.current = window.setTimeout(() => {
+      if (autoGeneratePausedRef.current || !machineRef.current) return
+      cancelActiveGeneration()
+      setStatus('generating')
+      void generate('final', question, interactionMode, dialogue)
+    }, 320)
+    return () => {
+      if (groundingRefreshTimerRef.current) window.clearTimeout(groundingRefreshTimerRef.current)
+    }
+  }, [settings.groundingLevel])
 
   useEffect(() => {
     if (phoneVoiceprintRequired) return
@@ -466,6 +516,13 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       sourceDocumentIds: boundDocuments.filter((document) => document.type === 'resume').map((document) => document.id)
     }
   }, [analyzedBinding?.analysis, boundDocuments])
+  // Keep the bounded hotword set visible and deterministic for the whole
+  // interview. It comes only from the exact resume/JD analysis that unlocked
+  // the Start button, never from arbitrary open documents.
+  const localAsrHotwords = useMemo(
+    () => buildAsrHotwordList(analyzedBinding?.analysis),
+    [analyzedBinding?.analysis]
+  )
 
   const analyzeBinding = async (): Promise<void> => {
     setError('')
@@ -592,6 +649,13 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             currentAnswerIdRef.current = answerId
             completedAnswer.addAnswer(record)
           }
+          setGroundingFeedback((current) => current?.level === meta.groundingLevel && current.state === 'refreshing'
+            ? {
+                ...current,
+                state: 'ready',
+                message: '当前建议已按此资料约束更新完成；后续生成会继续沿用。'
+              }
+            : current)
         }
         delete requestMetaRef.current[chunk.requestId]
         finalRequestRef.current = ''
@@ -610,10 +674,6 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     interactionMode: InteractionMode = 'question',
     dialogue?: DialogueClassification
   ): { ranked: EvidenceItem[]; language: AnswerLanguage; confidence: number; framework: AnswerFramework } => {
-    if (question !== lastCapturedQuestionRef.current) {
-      lastCapturedQuestionRef.current = question
-      setQuestionCaptureSequence((sequence) => sequence + 1)
-    }
     setCurrentQuestion(question)
     setActiveInteractionMode(interactionMode)
     if (dialogue) setActiveDialogue(dialogue)
@@ -1029,7 +1089,6 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     setComparisonResults([])
     setSelectedComparisonProviderIds([])
     currentAnswerIdRef.current = ''
-    lastCapturedQuestionRef.current = ''
     languageTrackerRef.current.setMode(settings.asr.languageMode)
     languageTrackerRef.current.reset()
     recentFinalSpeechRef.current = []
@@ -1039,6 +1098,11 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     setAnswerLanguage(initialLanguage)
     setQuestionLanguageStatus(settings.asr.languageMode === 'auto' ? '自动 · 中文' : `锁定 · ${initialLanguage === 'en' ? 'English' : '中文'}`)
     setDetectedQuestionConfidence(0)
+    setGroundingFeedback({
+      level: settings.groundingLevel,
+      state: 'ready',
+      message: '本场后续回答会按此资料约束策略生成。'
+    })
     transcriptionPausedRef.current = false
     autoGeneratePausedRef.current = false
     setTranscriptionPaused(false)
@@ -1091,7 +1155,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             (diagnostic) => reportLocalAsrDiagnostic(speaker === 'mixed' ? 'phone' : speaker, diagnostic),
             speaker === 'mixed' && phoneVoiceprintRequired && phoneVoiceprintProfile
               ? { profileId: phoneVoiceprintProfile.profileId, onEvent: updatePhoneVoiceprint }
-              : undefined
+              : undefined,
+            localAsrHotwords
           )
         : settings.asr.mode === 'cloud-realtime'
           ? (stream: MediaStream, speaker: AsrMessage['speaker']) => startRealtimeCloudAsr(stream, speaker, {
@@ -1284,11 +1349,6 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       {error && <div className="error-banner"><AlertCircle size={16} />{error}<button onClick={() => setError('')}>关闭</button></div>}
 
       <div className="live-grid">
-        {currentQuestion && questionCaptureSequence > 0 && (
-          <div className="question-capture-flight" key={`${questionCaptureSequence}-${currentQuestion}`} aria-hidden="true">
-            <span>{currentQuestion}</span><i><ArrowRight size={20} /></i>
-          </div>
-        )}
         <section className="transcript-panel panel">
           <div className="panel-header"><div><span className={`live-dot ${running ? 'on' : ''}`} />实时转写</div><span>{settings.asr.mode === 'demo' ? '演示' : settings.asr.mode === 'local-funasr' ? '本地 FunASR' : settings.asr.mode === 'cloud-realtime' ? '云端实时流' : '云端分片兼容'}{running && settings.asr.mode !== 'demo' ? ` · ${phoneAudioMode ? phoneVoiceprintRequired ? '手机单麦克风 · 本人声纹验证' : '手机单麦克风 · 手动分人' : candidateInputEnabled ? '系统音频 + 麦克风' : '仅系统音频'}` : ''}</span></div>
           <div className="transcript-list">
@@ -1304,6 +1364,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
               {settings.asr.mode === 'local-funasr' && (phoneAudioMode
                 ? <span className="asr-health-chip latency">{localLatencyLabel('phone', localAsrLatency.phone)}</span>
                 : <><span className="asr-health-chip latency">{localLatencyLabel('interviewer', localAsrLatency.interviewer)}</span>{candidateInputEnabled && <span className="asr-health-chip latency">{localLatencyLabel('candidate', localAsrLatency.candidate)}</span>}</>)}
+              {settings.asr.mode === 'local-funasr' && <span className="asr-health-chip hotwords" title={localAsrHotwords.join('、') || '未从绑定资料中提取到可用术语'}>本场术语热词：{localAsrHotwords.length} 个</span>}
               {phoneVoiceprintRequired && <span className={`asr-health-chip voiceprint ${phoneVoiceprint.stage}`}>本人声纹：{phoneVoiceprint.detail}</span>}
               {phoneAudioMode && !phoneVoiceprintRequired && <p>手机外放与本人声音进入同一支麦克风，工具不会猜测说话人。点击某段“作为面试官问题”后才会生成建议。</p>}
               {phoneVoiceprintRequired && <p>声纹只在本地服务内存中用于本场验证：高相似度才标为“我”，低相似度标为面试官，中间区间保持待确认且不自动生成回答。</p>}
@@ -1313,9 +1374,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             </div>}
             {!transcripts.length && <div className="panel-placeholder"><Volume2 size={27} /><p>{interviewerInputNeedsAttention ? `尚未收到${phoneAudioMode ? '手机通话音频' : '系统音频'}，FunASR 不会在无声音时生成文字。` : '开始后，这里会边说边显示文字。'}</p><small>{settings.asr.mode === 'demo' ? '演示模式无需麦克风或模型服务。' : '“已连接”只表示服务可用；“已检测到声音”才表示音频已送入识别链路。'}</small></div>}
             {transcripts.map((segment) => {
-              const captured = segment.speaker === 'interviewer' && segment.text === currentQuestion && questionCaptureSequence > 0
               return (
-                <div className={`transcript-item ${segment.speaker} ${segment.kind} ${captured ? 'captured' : ''}`} key={segment.id}>
+                <div className={`transcript-item ${segment.speaker} ${segment.kind}`} key={segment.id}>
                   <span className="speaker-badge">{segment.speaker === 'interviewer' ? <Volume2 size={13} /> : <Mic size={13} />}{phoneVoiceprintRequired && segment.sourceSpeaker === 'mixed'
                     ? segment.speaker === 'candidate' ? '我 · 声纹匹配' : segment.speaker === 'interviewer' ? '面试官 · 声纹排除' : '待确认 · 声纹不足'
                     : speakerRouteLabel(segment.speaker)}</span>
@@ -1332,8 +1392,12 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           <div className="panel-header"><div><BrainCircuit size={16} />{isChatAssistance ? 'AI 聊天辅助' : 'AI 回答建议'}</div><div className="panel-actions">{!running && <><span className="model-badge">{activeProvider.name}</span><button className="icon-button" title={detailsCollapsed ? '展开回答详情' : '收起回答详情'} onClick={() => setDetailsCollapsed((value) => !value)}>{detailsCollapsed ? <ChevronsDown size={14} /> : <ChevronsUp size={14} />}</button></>}</div></div>
           <div className="status-strip" data-signal={signalMode}><span className={`status-icon ${running ? 'active' : ''}`}>{status === 'generating' || status === 'preparing' ? <LoaderCircle size={14} className="spin" /> : status === 'listening' || status === 'chatting' ? <Mic size={14} /> : <CheckCircle2 size={14} />}</span><span>{STATUS_LABELS[status]}</span></div>
           <div className="answer-content">
+            {running && <div className={`grounding-live-feedback ${groundingFeedback?.state ?? 'ready'}`} role="status" aria-live="polite">
+              <strong>资料约束已生效：{settings.groundingLevel}/10 · {grounding.shortLabel}</strong>
+              <span>{groundingFeedback?.message ?? grounding.description}</span>
+            </div>}
             {!currentQuestion && <div className="panel-placeholder"><Sparkles size={28} /><p>识别到问题后会提前检索资料并准备回答；聊天交流会给出需本人核实的表达建议。</p></div>}
-            {currentQuestion && <div className="question-card" key={`${questionCaptureSequence}-${currentQuestion}`}><div className="question-meta"><span>{isChatAssistance ? '当前聊天话题' : '当前问题'}</span><span><Languages size={12} />{questionLanguageStatus}</span><span>{activeDialogue?.label ?? (isChatAssistance ? '聊天交流' : '问题判断')} {Math.round(detectedQuestionConfidence * 100)}%</span></div><strong>{currentQuestion}</strong>{isChatAssistance && <p className="chat-assistance-notice"><AlertCircle size={14} />聊天辅助仅组织可由已绑定简历和 JD 支持的表达建议；不会发送、播放或代替你发言。</p>}{(answer || outline) && <div className="answer-badges"><div className={`basis-badge ${evidence.length ? 'documents' : 'general'}`}>{evidence.length ? evidenceSourceLabel(evidence[0].documentType) : isChatAssistance ? '需本人核实的通用表达' : '通用参考答案'}</div><div className={`framework-badge ${answerFramework}`}><BadgeCheck size={12} />{frameworkLabel(answerFramework, answerLanguage)}</div></div>}</div>}
+            {currentQuestion && <div className="question-card"><div className="question-meta"><span>{isChatAssistance ? '当前聊天话题' : '当前问题 · 实时更新'}</span><span><Languages size={12} />{questionLanguageStatus}</span><span>{activeDialogue?.label ?? (isChatAssistance ? '聊天交流' : '问题判断')} {Math.round(detectedQuestionConfidence * 100)}%</span></div><strong aria-live="polite">{currentQuestion}</strong>{isChatAssistance && <p className="chat-assistance-notice"><AlertCircle size={14} />聊天辅助仅组织可由已绑定简历和 JD 支持的表达建议；不会发送、播放或代替你发言。</p>}{(answer || outline) && <div className="answer-badges"><div className={`basis-badge ${evidence.length ? 'documents' : 'general'}`}>{evidence.length ? evidenceSourceLabel(evidence[0].documentType) : isChatAssistance ? '需本人核实的通用表达' : '通用参考答案'}</div><div className={`framework-badge ${answerFramework}`}><BadgeCheck size={12} />{frameworkLabel(answerFramework, answerLanguage)}</div></div>}</div>}
             {(answer || outline) && !currentQuestion && <div className="answer-badges"><div className={`basis-badge ${evidence.length ? 'documents' : 'general'}`}>{evidence.length ? evidenceSourceLabel(evidence[0].documentType) : '通用参考答案'}</div><div className={`framework-badge ${answerFramework}`}><BadgeCheck size={12} />{frameworkLabel(answerFramework, answerLanguage)}</div></div>}
             {outline && !detailsCollapsed && <div className="outline-card"><div className="content-label"><FileSearch size={14} />{isChatAssistance ? '聊天表达要点' : '回答骨架'}</div><div className="generated-text">{outline}</div></div>}
             {answer && <div className="final-answer"><div className="content-label"><Sparkles size={14} />{isChatAssistance ? '聊天辅助建议（请核实后自行表达）' : '完整回答'}</div><div className="generated-text answer-text">{answer}</div></div>}

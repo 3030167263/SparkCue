@@ -1,4 +1,5 @@
 import type { AnswerLanguage, LanguageMode, RealtimeAsrOpenInput, Speaker } from '../../../shared/types'
+import { serializeAsrHotwords } from '../../../shared/asrHotwords'
 
 export interface AsrMessage {
   speaker: Speaker
@@ -211,7 +212,9 @@ export async function startFunAsr(
   languageMode: LanguageMode = 'auto',
   onAudioInput?: (input: AsrAudioInput) => void,
   onDiagnostic?: (diagnostic: LocalAsrDiagnostic) => void,
-  voiceprint?: { profileId: string; onEvent?: (event: LocalVoiceprintEvent) => void }
+  voiceprint?: { profileId: string; onEvent?: (event: LocalVoiceprintEvent) => void },
+  /** Bound resume/JD terminology, prepared locally before this session starts. */
+  hotwords: string[] = []
 ): Promise<AsrRuntime> {
   const socket = new WebSocket(endpoint, 'binary')
   socket.binaryType = 'arraybuffer'
@@ -249,7 +252,9 @@ export async function startFunAsr(
     // answer-triggering system-audio path behind it.
     streaming: speaker === 'interviewer' || Boolean(voiceprint?.profileId),
     is_speaking: true,
-    hotwords: '{}',
+    // Paraformer receives these for both online partials and final correction.
+    // An empty string is intentionally neutral; no generic vocabulary is added.
+    hotwords: serializeAsrHotwords(hotwords),
     itn: true,
     language: languageMode,
     diagnostics: true,

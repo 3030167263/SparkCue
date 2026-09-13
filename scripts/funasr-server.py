@@ -16,7 +16,7 @@ from websockets.exceptions import ConnectionClosed
 # Read by the desktop manager and emitted to the renderer diagnostics. This
 # makes it obvious when an existing AppData runtime is older than the packaged
 # low-latency implementation.
-RUNTIME_REVISION = "2026-09-13-realtime-v3"
+RUNTIME_REVISION = "2026-09-13-realtime-v4"
 VOICEPRINT_MODEL = "iic/speech_eres2netv2_sv_zh-cn_16k-common"
 VOICEPRINT_MIN_ENROLL_MS = 5000
 VOICEPRINT_VERIFY_WINDOW_MS = 1200
@@ -92,25 +92,60 @@ def result_text(result):
     return ""
 
 
+def normalized_hotwords(value):
+    """Keep client-provided bound terminology compatible with old runtimes.
+
+    The renderer sends a whitespace-separated string. Accept a list too so a
+    manually upgraded local service cannot fail just because it serializes the
+    same vocabulary differently. Empty values remain a neutral decoder input.
+    """
+    if isinstance(value, (list, tuple)):
+        return " ".join(str(item).strip() for item in value if str(item).strip())
+    return str(value or "").strip()
+
+
 def recognize_online(audio, state, is_final=False):
+    options = {
+        "cache": state["cache"],
+        "is_final": is_final,
+        "chunk_size": state["chunk_size"],
+        "encoder_chunk_look_back": state["encoder_chunk_look_back"],
+        "decoder_chunk_look_back": state["decoder_chunk_look_back"],
+    }
+    hotwords = normalized_hotwords(state.get("hotwords"))
+    if hotwords and state.get("online_hotword_supported", True):
+        options["hotword"] = hotwords
     with online_model_lock:
-        result = online_model.generate(
-            input=audio,
-            cache=state["cache"],
-            is_final=is_final,
-            chunk_size=state["chunk_size"],
-            encoder_chunk_look_back=state["encoder_chunk_look_back"],
-            decoder_chunk_look_back=state["decoder_chunk_look_back"],
-        )
+        try:
+            result = online_model.generate(input=audio, **options)
+        except Exception:
+            # Some older locally cached streaming runtimes predate online
+            # hotword support. Retry once without the bias instead of dropping
+            # a latency-critical partial transcript.
+            if "hotword" not in options:
+                raise
+            state["online_hotword_supported"] = False
+            options.pop("hotword", None)
+            print("Streaming model does not support hotwords; final correction keeps them enabled.", flush=True)
+            result = online_model.generate(input=audio, **options)
     return result_text(result)
 
 
 def recognize_offline(audio, hotwords):
     options = {"batch_size_s": 120}
+    hotwords = normalized_hotwords(hotwords)
     if hotwords:
         options["hotword"] = hotwords
     with offline_model_lock:
-        result = offline_model.generate(input=audio, **options)
+        try:
+            result = offline_model.generate(input=audio, **options)
+        except Exception:
+            # Preserve a usable final correction on legacy local runtimes even
+            # if their AutoModel lacks contextual hotword decoding.
+            if "hotword" not in options:
+                raise
+            options.pop("hotword", None)
+            result = offline_model.generate(input=audio, **options)
     return result_text(result)
 
 
@@ -215,6 +250,7 @@ def new_state():
         "online_parts": [],
         "prebuffer": deque(maxlen=3),
         "hotwords": "",
+        "online_hotword_supported": True,
         "wav_name": "interview",
         # Diagnostics are compact and sent at most twice a second. They report
         # what the Python VAD actually sees, rather than merely whether the

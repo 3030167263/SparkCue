@@ -1041,60 +1041,8 @@ select { appearance: none; }
 .status-strip[data-signal='capturing'] { color: #c2b7ff; }
 .status-strip[data-signal='generating'] { color: #9cc9ff; }
 
-.transcript-item.captured p {
-  border: 1px solid rgba(167, 130, 255, .62);
-  color: #e8e3ff;
-  box-shadow: 0 0 0 4px rgba(153, 112, 255, .09), 0 0 26px rgba(119, 87, 245, .17);
-  animation: transcript-captured .74s cubic-bezier(.2, .8, .2, 1) both;
-}
-.question-capture-flight {
-  position: absolute;
-  z-index: 8;
-  top: 122px;
-  left: 4%;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: min(260px, 26%);
-  color: #ede9ff;
-  pointer-events: none;
-  opacity: 0;
-  animation: question-flight .9s cubic-bezier(.18, .8, .22, 1) both;
-}
-.question-capture-flight span {
-  display: block;
-  overflow: hidden;
-  padding: 8px 10px;
-  border: 1px solid rgba(178, 147, 255, .7);
-  border-radius: 10px;
-  background: rgba(48, 30, 100, .74);
-  box-shadow: 0 0 30px rgba(127, 93, 255, .34);
-  font-size: 10px;
-  line-height: 1.45;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.question-capture-flight i {
-  display: block;
-  width: 38px;
-  height: 1px;
-  background: #8ff4e2;
-  box-shadow: 0 0 14px rgba(112, 242, 222, .9);
-}
 .question-card {
   position: relative;
-  overflow: hidden;
-  animation: question-arrival .56s cubic-bezier(.2, .8, .2, 1) both;
-}
-.question-card::after {
-  position: absolute;
-  inset: 0;
-  border: 1px solid rgba(127, 239, 221, .35);
-  border-radius: inherit;
-  content: '';
-  opacity: 0;
-  animation: question-scan .72s ease-out both;
-  pointer-events: none;
 }
 
 .live-action-dock { transition: transform .32s cubic-bezier(.2, .8, .2, 1), border-color .26s ease, background-color .26s ease, box-shadow .26s ease; }
@@ -1139,31 +1087,6 @@ select { appearance: none; }
   0% { transform: scaleY(.28); opacity: .38; }
   56% { transform: scaleY(1); opacity: 1; }
   100% { transform: scaleY(.5); opacity: .64; }
-}
-
-@keyframes transcript-captured {
-  0% { transform: translateX(0) scale(1); }
-  46% { transform: translateX(4px) scale(1.014); }
-  100% { transform: translateX(0) scale(1); }
-}
-
-@keyframes question-flight {
-  0% { opacity: 0; transform: translate3d(0, 12px, 0) scale(.96); }
-  16% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  44% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  78% { opacity: 1; transform: translate3d(334px, -192px, 0) scale(.78); }
-  100% { opacity: 0; transform: translate3d(408px, -210px, 0) scale(.42); }
-}
-
-@keyframes question-arrival {
-  0% { opacity: 0; transform: translate3d(0, 10px, 0) scale(.985); }
-  65% { opacity: 1; transform: translate3d(0, -2px, 0) scale(1.006); }
-  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-}
-
-@keyframes question-scan {
-  0% { opacity: .82; transform: scale(.97); }
-  100% { opacity: 0; transform: scale(1.03); }
 }
 
 @keyframes dock-paused {
@@ -1739,34 +1662,6 @@ select { appearance: none; }
   outline: 2px solid rgba(127, 241, 230, .84);
   outline-offset: 3px;
 }
-.live-running .question-capture-flight {
-  top: 348px;
-  left: 43px;
-  gap: 0;
-  width: 370px;
-  animation-duration: 1.15s;
-}
-.live-running .question-capture-flight span {
-  flex: 0 0 280px;
-  box-sizing: border-box;
-  min-height: 68px;
-  padding: 12px 14px;
-  white-space: normal;
-  text-overflow: clip;
-  line-height: 1.55;
-}
-.live-running .question-capture-flight i {
-  display: flex;
-  flex: 0 0 90px;
-  align-items: center;
-  justify-content: flex-end;
-  width: 90px;
-  color: #f0eaff;
-  background: linear-gradient(90deg, #a785ff, #eee9ff);
-  box-shadow: 0 0 16px rgba(172, 133, 255, .78);
-}
-.live-running .question-capture-flight i svg { filter: drop-shadow(0 0 7px rgba(184, 158, 255, .95)); }
-
 /* Global legibility baseline: cards keep their visual hierarchy, but no
    supporting copy or form text is rendered below 12px on the dark backdrop. */
 .app-shell {
@@ -1931,10 +1826,27 @@ select { appearance: none; }
 .asr-health-chip.no-signal, .asr-health-chip.unavailable, .asr-health-chip.error { color: #f1bc87; border-color: rgba(233, 158, 79, .28); background: rgba(174, 106, 32, .1); }
 .asr-health-chip.vad-silence { color: #f1bc87; border-color: rgba(233, 158, 79, .28); background: rgba(174, 106, 32, .1); }
 .asr-health-chip.latency { color: #bfc9ff; border-color: rgba(132, 146, 248, .28); background: rgba(75, 85, 183, .12); }
+.asr-health-chip.hotwords { color: #a8d9f5; border-color: rgba(94, 179, 231, .28); background: rgba(49, 116, 162, .12); cursor: help; }
 .asr-health-chip.voiceprint { max-width: 100%; color: #b9dcd2; border-color: rgba(93, 204, 166, .25); background: rgba(36, 132, 99, .10); white-space: normal; }
 .asr-health-chip.voiceprint.enrolled, .asr-health-chip.voiceprint.ready, .asr-health-chip.voiceprint.classified { color: #86e3b7; }
 .asr-health-chip.voiceprint.error, .asr-health-chip.voiceprint.missing { color: #f1bc87; border-color: rgba(233, 158, 79, .28); background: rgba(174, 106, 32, .1); }
 .asr-health-strip p { flex-basis: 100%; margin: 2px 0 0; color: #f1bc87; font-size: 12px; line-height: 1.5; }
+
+/* The live slider needs an explicit, quiet confirmation that changes affect
+   generation. It intentionally has no entrance, pulse or transform motion. */
+.grounding-live-feedback {
+  display: grid;
+  gap: 3px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(112, 206, 191, .28);
+  border-radius: 11px;
+  background: rgba(24, 99, 91, .13);
+}
+.grounding-live-feedback strong { color: #9aeee0; font-size: 12px; line-height: 1.35; }
+.grounding-live-feedback span { color: #bed5e4; font-size: 11px; line-height: 1.5; }
+.grounding-live-feedback.refreshing { border-color: rgba(148, 136, 255, .42); background: rgba(76, 65, 163, .17); }
+.grounding-live-feedback.refreshing strong { color: #c8c0ff; }
 
 /* A maximized/full-screen Electron surface is much larger than the normal
    overlay. Chromium's combination of animated masks, blend modes, filters
