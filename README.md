@@ -67,9 +67,9 @@ npm run dist:win
 
 ## 迭代与交付约定
 
-- 日常开发完成一个经过测试的功能区块后，默认创建本地 Git 提交；提交记录是开发版本的主要依据，不默认生成新的 EXE。
+- 每个完成并通过测试的可验收版本，默认同时生成 Windows x64 便携 EXE，并创建对应的本地 Git 提交；EXE 是用户测试入口，Git 用于版本追溯与回退。
 - 只有在明确需要安装测试、人工验收或正式发布时，才运行 `npm run dist:win` 生成 Windows 便携版。
-- 继续使用同一份已安装的应用时，FunASR/PaddleOCR 的运行环境、下载模型、资料和设置都保留在 Windows `userData` 目录，不会因为 Git 提交而重新准备。
+- 继续使用同一应用标识的新版 EXE 时，FunASR/PaddleOCR 的运行环境、下载模型、资料和设置都保留在 Windows `userData` 目录；打包不会主动清除这些本地数据。
 - 不将 API Key、`provider-secrets.json`、`interview-state.json`、本地模型、打包产物或缓存提交到 Git；需要保留本地模型时，不要删除下方说明的数据目录。
 
 ## 数据位置
