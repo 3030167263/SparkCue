@@ -45,6 +45,7 @@ export function SettingsView(): JSX.Element {
   const [asrKeyConfigured, setAsrKeyConfigured] = useState(false)
   const [asrKeySaved, setAsrKeySaved] = useState(false)
   const [asrKeyError, setAsrKeyError] = useState('')
+  const [settingsSection, setSettingsSection] = useState<'speech' | 'model' | 'runtime'>('speech')
   const localRuntimeBusy = Boolean(localBusy) || localStatus?.state === 'starting'
   const localPreparationActive = localStatus?.state === 'starting' && localStatus.progress?.total === 6
 
@@ -225,11 +226,16 @@ export function SettingsView(): JSX.Element {
         <div>
           <span className="eyebrow">配置中心</span>
           <h1>模型与语音</h1>
-          <p>选择本地或云端语音识别，并配置回答模型。密钥由 Windows 安全存储加密。</p>
+          <p>{settingsSection === 'speech' ? '选择语音识别方式、语言、音频来源和本地运行组件。' : settingsSection === 'model' ? '配置回答模型、密钥、输出长度与表达偏好。' : '管理问题触发节奏、自动拼接和窗口显示方式。'}</p>
+          <div className="page-section-tabs" role="tablist" aria-label="设置入口">
+            <button role="tab" aria-selected={settingsSection === 'speech'} className={settingsSection === 'speech' ? 'active' : ''} onClick={() => setSettingsSection('speech')}>语音与设备</button>
+            <button role="tab" aria-selected={settingsSection === 'model'} className={settingsSection === 'model' ? 'active' : ''} onClick={() => setSettingsSection('model')}>模型与回答</button>
+            <button role="tab" aria-selected={settingsSection === 'runtime'} className={settingsSection === 'runtime' ? 'active' : ''} onClick={() => setSettingsSection('runtime')}>实时控制</button>
+          </div>
         </div>
       </header>
 
-      <section className="settings-section panel">
+      {settingsSection === 'speech' && <section className="settings-section panel">
         <div className="section-title"><Cpu size={19} /><div><h2>语音识别方式</h2><p>实时流延迟最低；分片模式用于兼容暂不支持 WebSocket 的服务。</p></div></div>
         <div className="choice-grid four">
           {([
@@ -328,9 +334,9 @@ export function SettingsView(): JSX.Element {
         <label className="toggle-row"><div><strong>手机模式本人声纹验证</strong><span>{settings.asr.audioRouting !== 'phone' ? '请先选择“手机/电话 · 单麦克风”。' : settings.asr.mode !== 'local-funasr' ? '声纹特征仅支持本地 FunASR；请选择本地识别方式后开启。' : '开始面试前需朗读约 11 秒注册本人声纹。匹配不足时不会猜测身份，也不会自动触发回答；特征仅存本机服务内存并在面试结束后清除。'}</span></div><input aria-label="手机模式本人声纹验证" type="checkbox" disabled={settings.asr.audioRouting !== 'phone' || settings.asr.mode !== 'local-funasr'} checked={settings.asr.phoneVoiceprintEnabled} onChange={(event) => setAsrSettings({ phoneVoiceprintEnabled: event.target.checked })} /></label>
         <label className="toggle-row"><div><strong>转写求职者声音</strong><span>{settings.asr.audioRouting === 'phone' ? '手机/电话模式只有一条混合麦克风通道，无法可靠地区分说话人，因此不启用“我”通道。' : settings.asr.audioRouting === 'speakers' ? '电脑外放中也可启用麦克风“我”通道。建议保留串音抑制；若同一句话被双方重复记录，可关闭此项仅保留面试官系统音频。' : '耳机双通道中：本地 FunASR 优先实时处理面试官；求职者声音在自然停顿后写入，不抢占回答触发。'}</span></div><input type="checkbox" disabled={settings.asr.audioRouting === 'phone'} checked={settings.asr.transcribeCandidate} onChange={(event) => setAsrSettings({ transcribeCandidate: event.target.checked })} /></label>
         <label className="toggle-row"><div><strong>双通道串音抑制（推荐）</strong><span>{settings.asr.audioRouting === 'phone' ? '手机/电话模式仅有一条混合音频，串音抑制不适用。' : settings.asr.audioRouting === 'speakers' ? '外放时系统音频固定标为面试官、麦克风固定标为本人；5 秒内的近似重复会保留先到的一条，避免扬声器回录形成重复转写。' : '系统音频固定标为面试官、麦克风固定标为本人；5 秒内检测到跨通道近似重复时保留先到的一条。此功能不使用声纹猜测。'}</span></div><input type="checkbox" disabled={settings.asr.audioRouting === 'phone'} checked={settings.asr.speakerEchoSuppression} onChange={(event) => setAsrSettings({ speakerEchoSuppression: event.target.checked })} /></label>
-      </section>
+      </section>}
 
-      <section className="settings-section panel">
+      {settingsSection === 'model' && <><section className="settings-section panel">
         <div className="section-title"><KeyRound size={19} /><div><h2>回答模型</h2><p>首版内置国内外主流模型和自定义兼容接口。</p></div></div>
         <div className="form-grid">
           <label className="field"><span>当前提供商</span><select value={provider.id} onChange={(event) => { setSettings({ activeProviderId: event.target.value }); setTestResult(null); setKeyError('') }}>{providers.map((item) => <option key={item.id} value={item.id}>{item.name}{item.hasApiKey ? ' · 已配置' : ''}</option>)}</select></label>
@@ -354,9 +360,9 @@ export function SettingsView(): JSX.Element {
         <div className="section-title"><SlidersHorizontal size={19} /><div><h2>回答偏好</h2><p>补充表达风格或岗位重点；真实性规则始终优先。</p></div></div>
         <label className="field"><span>自定义指令</span><textarea rows={4} value={settings.customInstructions} placeholder="例如：回答更直接，优先使用 STAR 结构，技术名词保留英文。" onChange={(event) => setSettings({ customInstructions: event.target.value.slice(0, 2000) })} /></label>
         <div className="security-note">自定义指令保存在本机，会随问题和资料一起发送给所选回答模型。</div>
-      </section>
+      </section></>}
 
-      <section className="settings-section panel">
+      {settingsSection === 'runtime' && <section className="settings-section panel">
         <div className="section-title"><SettingsIcon /><div><h2>实时触发</h2><p>默认平衡模式：面试官停顿约 0.8 秒后确认问题。</p></div></div>
         <div className="choice-grid three">
           {([
@@ -374,7 +380,7 @@ export function SettingsView(): JSX.Element {
         <label className="toggle-row"><div><strong>窗口始终置顶</strong><span>方便在会议窗口旁查看实时提示</span></div><input type="checkbox" checked={settings.alwaysOnTop} onChange={(event) => toggleAlwaysOnTop(event.target.checked)} /></label>
         <label className="toggle-row"><div><strong><Minimize2 size={14} />极简面板</strong><span>只保留当前问题、状态和完整回答；Ctrl+Shift+M 可随时切换</span></div><input type="checkbox" checked={settings.compactMode} onChange={(event) => toggleCompactMode(event.target.checked)} /></label>
         <label className="range-setting"><div><strong><Eye size={14} />窗口透明度</strong><span>降低透明度可减少遮挡，最低保留 45% 可见度</span></div><div className="range-control"><input aria-label="窗口透明度" type="range" min="45" max="100" step="5" value={Math.round(settings.panelOpacity * 100)} onChange={(event) => updateOpacity(Number(event.target.value) / 100)} /><strong>{Math.round(settings.panelOpacity * 100)}%</strong></div></label>
-      </section>
+      </section>}
     </div>
   )
 }

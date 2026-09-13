@@ -377,11 +377,21 @@ export interface SessionReview {
   evidenceScore: number
   structureScore: number
   transcriptionScore: number
+  /** Each conclusion is tied to one recorded interview turn, never a vague session-only claim. */
+  rounds: SessionRoundReview[]
   strengths: string[]
   improvements: string[]
   preparationItems: string[]
   lowEvidenceQuestions: string[]
   disclaimer: string
+}
+
+export interface SessionRoundReview {
+  roundId: string
+  question: string
+  strengths: string[]
+  improvements: string[]
+  preparationItems: string[]
 }
 
 export interface ProfileFact {

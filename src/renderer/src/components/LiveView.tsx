@@ -25,6 +25,7 @@ import {
   X
 } from 'lucide-react'
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type {
   AnswerCitation,
   AnswerComparison,
@@ -284,6 +285,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const [audioFrame, setAudioFrame] = useState<AudioVisualFrame>(EMPTY_AUDIO_FRAME)
   const [groundingFeedback, setGroundingFeedback] = useState<GroundingFeedback | null>(null)
   const [answerLengthFeedback, setAnswerLengthFeedback] = useState<AnswerLengthFeedback | null>(null)
+  const [groundingDetailsOpen, setGroundingDetailsOpen] = useState(false)
   const runtimesRef = useRef<AsrRuntime[]>([])
   const transcriptionPausedRef = useRef(false)
   const autoGeneratePausedRef = useRef(false)
@@ -1373,7 +1375,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           <div className="role-input"><span>目标岗位</span><input value={role} placeholder="例如：产品经理" onChange={(event) => setRole(event.target.value)} /></div>
           <label className="toolbar-select">模型<select value={settings.activeProviderId} onChange={(event) => store.setSettings({ activeProviderId: event.target.value })}>{providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}</select><ChevronDown size={14} /></label>
           <AnswerLengthControl value={settings.answerLength} onChange={(answerLength) => store.setSettings({ answerLength })} />
-          <GroundingControl level={settings.groundingLevel} onChange={(groundingLevel) => store.setSettings({ groundingLevel })} />
+          <GroundingControl level={settings.groundingLevel} onChange={(groundingLevel) => store.setSettings({ groundingLevel })} onOpenDetails={() => setGroundingDetailsOpen(true)} />
           <button className="compact-toggle mini-control" title="Ctrl+Shift+M" onClick={toggleCompactMode}>{settings.compactMode ? <Maximize2 size={14} /> : <Minimize2 size={14} />}{settings.compactMode ? '完整面板' : '极简面板'}</button>
           <button className="primary-button" disabled={!bindingReady || analyzingBinding || (phoneVoiceprintRequired && !phoneVoiceprintProfile)} title={!bindingReady ? '需先绑定简历和 JD，并完成资料识别' : phoneVoiceprintRequired && !phoneVoiceprintProfile ? '手机声纹验证已开启，请先注册本人声纹' : '资料与声纹（如启用）已准备就绪'} onClick={() => void start()}><Play size={17} />开始面试</button>
         </> : <>
@@ -1390,7 +1392,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             <button className="icon-button" title={detailsCollapsed ? '展开回答详情' : '收起回答详情'} onClick={() => setDetailsCollapsed((value) => !value)}>{detailsCollapsed ? <ChevronsDown size={14} /> : <ChevronsUp size={14} />}</button>
           </div>
           <AnswerLengthControl value={settings.answerLength} onChange={(answerLength) => store.setSettings({ answerLength })} compact />
-          <GroundingControl level={settings.groundingLevel} onChange={(groundingLevel) => store.setSettings({ groundingLevel })} compact />
+          <GroundingControl level={settings.groundingLevel} onChange={(groundingLevel) => store.setSettings({ groundingLevel })} compact onOpenDetails={() => setGroundingDetailsOpen(true)} />
           <button className="compact-toggle mini-control" title="Ctrl+Shift+M" onClick={toggleCompactMode}>{settings.compactMode ? <Maximize2 size={14} /> : <Minimize2 size={14} />}{settings.compactMode ? '完整面板' : '极简面板'}</button>
         </>}
       </header>
@@ -1425,7 +1427,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
 
       {error && <div className="error-banner"><AlertCircle size={16} />{error}<button onClick={() => setError('')}>关闭</button></div>}
 
-      <div className="live-grid">
+      {running && <div className="live-grid">
         <section className="transcript-panel panel">
           <div className="panel-header"><div><span className={`live-dot ${running ? 'on' : ''}`} />实时转写</div><span>{settings.asr.mode === 'demo' ? '演示' : settings.asr.mode === 'local-funasr' ? '本地 FunASR' : settings.asr.mode === 'cloud-realtime' ? '云端实时流' : '云端分片兼容'}{running && settings.asr.mode !== 'demo' ? ` · ${phoneAudioMode ? phoneVoiceprintRequired ? '手机单麦克风 · 本人声纹验证' : '手机单麦克风 · 手动分人' : candidateInputEnabled ? '系统音频 + 麦克风' : '仅系统音频'}` : ''}</span></div>
           <div className="transcript-list">
@@ -1496,7 +1498,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             {currentQuestion && !evidence.length && <div className="general-warning"><AlertCircle size={14} />资料中没有直接依据，{isChatAssistance ? '当前聊天建议仅供核实后自行组织，不会补写为你的真实经历。' : '当前回答为通用参考，请按真实经历修改。'}</div>}
           </div>
         </section>
-      </div>
+      </div>}
       {running && <footer className="live-action-dock" data-signal={signalMode}>
         <div className="dock-status"><span className={`live-dot ${!transcriptionPaused && !autoGeneratePaused ? 'on' : ''}`} /><div><strong>{transcriptionPaused ? '转写已暂停，可随时恢复' : autoGeneratePaused ? 'AI 建议已暂停，可随时恢复' : '实时面试进行中'}</strong><small>当前会话仅在本机保存</small></div></div>
         <div className="dock-actions">
@@ -1513,6 +1515,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           </button>
         </div>
       </footer>}
+      {groundingDetailsOpen && <GroundingStrategyDialog currentLevel={settings.groundingLevel} onClose={() => setGroundingDetailsOpen(false)} />}
     </div>
   )
 }
@@ -1533,11 +1536,34 @@ function AnswerLengthControl({ value, onChange, compact = false }: { value: Answ
   </label>
 }
 
-function GroundingControl({ level, onChange, compact = false }: { level: GroundingLevel; onChange: (level: GroundingLevel) => void; compact?: boolean }): JSX.Element {
+function GroundingControl({ level, onChange, compact = false, onOpenDetails }: { level: GroundingLevel; onChange: (level: GroundingLevel) => void; compact?: boolean; onOpenDetails?: () => void }): JSX.Element {
   const guidance = groundingGuidance(level)
-  return <label className={`grounding-control ${compact ? 'compact' : ''}`} title={guidance.description}>
-    <span>资料约束</span><b>{level}/10 · {guidance.shortLabel}</b><input aria-label="资料约束强度" type="range" min="1" max="10" step="1" value={level} onChange={(event) => onChange(Number(event.target.value) as GroundingLevel)} />
-  </label>
+  return <div className={`grounding-control ${compact ? 'compact' : ''}`} title={guidance.description}>
+    <label><span>资料约束</span><b>{level}/10 · {guidance.shortLabel}</b><input aria-label="资料约束强度" type="range" min="1" max="10" step="1" value={level} onChange={(event) => onChange(Number(event.target.value) as GroundingLevel)} /></label>
+    {onOpenDetails && <button type="button" className="grounding-details-button" aria-label="查看 10 档资料约束策略" title="查看 10 档资料约束策略" onClick={onOpenDetails}>10档说明</button>}
+  </div>
+}
+
+function GroundingStrategyDialog({ currentLevel, onClose }: { currentLevel: GroundingLevel; onClose: () => void }): JSX.Element {
+  const strategies = Array.from({ length: 10 }, (_, index) => {
+    const level = (index + 1) as GroundingLevel
+    return { level, guidance: groundingGuidance(level) }
+  })
+  return createPortal(
+    <div className="document-preview-layer grounding-strategy-layer" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) onClose() }}>
+      <aside className="profile-revision-dialog grounding-strategy-dialog" role="dialog" aria-modal="true" aria-label="10 档资料约束策略">
+        <header><div><span className="eyebrow">回答策略透明说明</span><h2>10 档资料约束</h2><p>这里展示每档实际影响回答的预设生成策略。它会随本场请求传给模型；无论哪一档，都不会把没有资料依据的内容伪装成真实经历。</p></div><button className="icon-button" title="关闭资料约束策略" aria-label="关闭资料约束策略" onClick={onClose}><X size={17} /></button></header>
+        <div className="grounding-strategy-list">
+          {strategies.map(({ level, guidance }) => <article className={level === currentLevel ? 'active' : ''} key={level}>
+            <div className="grounding-strategy-heading"><span>{level}/10</span><strong>{guidance.label}</strong><small>{guidance.policy === 'evidence-required' ? '资料必需' : guidance.policy === 'evidence-priority' ? '资料优先' : '通用表达需标记'}</small>{level === currentLevel && <b>当前使用</b>}</div>
+            <p>{guidance.description}</p>
+            <div><span>预设生成策略</span><strong>{guidance.answerDirective}</strong></div>
+          </article>)}
+        </div>
+      </aside>
+    </div>,
+    globalThis.document.body
+  )
 }
 
 function InterviewBindingSetup({

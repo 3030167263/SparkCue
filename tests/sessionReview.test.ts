@@ -52,6 +52,12 @@ describe('session review and export', () => {
     expect(review.overallScore).toBeGreaterThan(70)
     expect(review.structureScore).toBe(100)
     expect(review.improvements.some((item) => item.includes('无法评价实际表达'))).toBe(true)
+    expect(review.rounds).toHaveLength(1)
+    expect(review.rounds[0]).toMatchObject({
+      question: '请说说项目挑战。',
+      improvements: expect.arrayContaining([expect.stringContaining('无法评价实际表达')]),
+      preparationItems: expect.arrayContaining([expect.stringContaining('可能追问')])
+    })
     expect(review.disclaimer).toContain('不代表面试表现')
   })
 
@@ -79,6 +85,7 @@ describe('session review and export', () => {
     expect(rounds[0]).toMatchObject({ question: '请说说项目挑战。', aiAnswer: { id: 'a' } })
     expect(rounds[0].candidateResponses.map((item) => item.text)).toEqual(['当时我先拆解了延迟链路，再和研发逐段验证。'])
     expect(formatSessionMarkdown(withCandidate)).toContain('#### 我的实际回答')
+    expect(formatSessionMarkdown(withCandidate)).toContain('#### 本题复盘')
   })
 
   it('exports metadata, review, evidence, follow-ups and important markers', () => {

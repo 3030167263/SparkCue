@@ -1,4 +1,4 @@
-import type { AnswerRecord, InterviewSession, SessionReview, TranscriptSegment } from './types'
+import type { AnswerRecord, InterviewSession, SessionReview, SessionRoundReview, TranscriptSegment } from './types'
 
 const clampScore = (value: number): number => Math.round(Math.min(100, Math.max(0, value)))
 
@@ -116,6 +116,63 @@ export function unassignedReviewTranscripts(session: InterviewSession, rounds = 
   ))
 }
 
+function hasMetric(text: string): boolean {
+  return /\d+(?:\.\d+)?%?|百分之|提升|降低|增长|节省/iu.test(text)
+}
+
+/**
+ * Produces conclusions for exactly one question. This is deliberately based
+ * only on persisted ASR and suggestion records, so the review cannot claim an
+ * unrecorded spoken answer or silently merge feedback between questions.
+ */
+function reviewRound(round: SessionInterviewRound): SessionRoundReview {
+  const answer = round.aiAnswer
+  const strengths: string[] = []
+  const improvements: string[] = []
+  const preparationItems: string[] = []
+  const candidateText = round.candidateResponses.map((segment) => segment.text).join(' ')
+
+  if (!answer) {
+    improvements.push('本题未保存 AI 回答建议，无法核对资料依据或回答结构。')
+    preparationItems.push('根据真实经历补写一版可核验的回答，并标注使用的资料依据。')
+  } else {
+    if (answer.evidenceScore >= 70) strengths.push(`AI 建议资料依据评分 ${answer.evidenceScore}/100，已有可追溯资料支撑。`)
+    if (answer.framework !== 'star' || starComplete(answer)) strengths.push(`AI 建议结构${answer.framework === 'star' ? '完整覆盖 STAR' : '清晰完整'}，可作为本题表达提纲。`)
+    if (answer.evidenceScore < 55) {
+      improvements.push(`AI 建议资料依据仅 ${answer.evidenceScore}/100，缺少能直接支撑本题的真实经历或数据。`)
+      preparationItems.push('补充与本题直接相关的真实项目、职责、过程和结果；确认每项数据均可核验。')
+    }
+    if (answer.framework === 'star' && !starComplete(answer)) {
+      improvements.push('AI 建议的 STAR 结构不完整，缺少情境、任务、行动或结果中的至少一项。')
+      preparationItems.push('按“情境—任务—行动—结果”补齐本题案例。')
+    }
+    if (answer.framework === 'star' && !hasMetric(answer.answer)) {
+      improvements.push('AI 建议中没有可量化的结果；不要临时编造数字。')
+      preparationItems.push('准备一个真实、可解释的结果指标；若没有数字，说明可观察到的实际影响。')
+    }
+    for (const followUp of answer.followUpQuestions ?? []) preparationItems.push(`可能追问：${followUp}`)
+  }
+
+  if (round.candidateResponses.length) {
+    strengths.push(`已记录 ${round.candidateResponses.length} 段本题实际回答，可回听或逐句核对。`)
+    const fillerCount = candidateText.match(/呃|嗯|然后呢|就是说|其实吧|\b(?:um|uh|like)\b/giu)?.length ?? 0
+    if (fillerCount >= 3) improvements.push(`本题实际回答出现 ${fillerCount} 次重复语气词，建议先说结论再展开。`)
+    if (candidateText.length > 220) improvements.push('本题实际回答较长，建议拆成结论、行动和结果三段表达。')
+  } else {
+    improvements.push('本题未记录到求职者实际回答；不会把 AI 建议当作你的真实作答，也无法评价实际表达。')
+    preparationItems.push('下次练习时保留本人语音转写，便于针对本题回看表达、停顿和遗漏。')
+  }
+
+  if (!strengths.length) strengths.push('本题已保留问题记录，可据此补充真实案例后再次练习。')
+  return {
+    roundId: round.id,
+    question: round.question,
+    strengths: [...new Set(strengths)],
+    improvements: [...new Set(improvements)],
+    preparationItems: [...new Set(preparationItems)]
+  }
+}
+
 export function reviewSession(session: InterviewSession): SessionReview {
   const interviewerTurns = session.transcripts.filter((item) => item.kind === 'final' && item.speaker === 'interviewer')
   const candidateTurns = session.transcripts.filter((item) => item.kind === 'final' && item.speaker === 'candidate')
@@ -134,37 +191,18 @@ export function reviewSession(session: InterviewSession): SessionReview {
     coverageScore * 0.3 + evidenceScore * 0.28 + structureScore * 0.27 + transcriptionScore * 0.15
   )
 
-  const strengths: string[] = []
-  if (coverageScore >= 80) strengths.push('大部分已识别问题都有完整的 AI 回答建议。')
-  if (evidenceScore >= 70) strengths.push('回答与简历或项目资料的关联度较高。')
-  if (structureScore >= 80) strengths.push('回答结构完整，行为题能够覆盖 STAR 关键环节。')
-  if (interviewerTurns.length >= 3) strengths.push('面试官问题转写较完整，便于后续逐题复盘。')
-  if (!strengths.length) strengths.push('已保留问题和回答记录，可以据此继续补充真实案例。')
+  const rounds = buildSessionRounds(session)
+  const roundReviews = rounds.map(reviewRound)
+  const prefixRound = (round: SessionRoundReview, item: string): string => `“${round.question}”：${item}`
+  const strengths = roundReviews.flatMap((round) => round.strengths.map((item) => prefixRound(round, item)))
+  const improvements = roundReviews.flatMap((round) => round.improvements.map((item) => prefixRound(round, item)))
+  const preparationItems = roundReviews.flatMap((round) => round.preparationItems.map((item) => prefixRound(round, item)))
+  const lowEvidenceQuestions = answers.filter((answer) => answer.evidenceScore < 55).map((answer) => answer.question)
 
-  const lowEvidenceQuestions = answers
-    .filter((answer) => answer.evidenceScore < 55)
-    .map((answer) => answer.question)
-  const improvements: string[] = []
-  if (coverageScore < 80) improvements.push('部分识别到的问题没有形成完整回答，建议逐题补充。')
-  if (lowEvidenceQuestions.length) improvements.push(`${lowEvidenceQuestions.length} 个问题缺少充分资料依据，需要补充真实经历或数据。`)
-  if (structureScore < 80) improvements.push('部分回答结构不完整，行为题需要补齐情境、任务、行动和结果。')
-  const starWithoutMetrics = answers.filter((answer) => answer.framework === 'star' && !/\d+(?:\.\d+)?%?|百分之|提升|降低|增长|节省/iu.test(answer.answer))
-  if (starWithoutMetrics.length) improvements.push(`${starWithoutMetrics.length} 个 STAR 回答尚无可量化结果，使用前应替换为可核验数据。`)
-  if (!candidateTurns.length) {
-    improvements.push('没有求职者语音转写，当前版本无法评价实际表达、语速或口头完整度。')
-  } else {
-    const candidateText = candidateTurns.map((turn) => turn.text).join(' ')
-    const fillerCount = candidateText.match(/呃|嗯|然后呢|就是说|其实吧|\b(?:um|uh|like)\b/giu)?.length ?? 0
-    if (fillerCount >= 3) improvements.push('求职者转写中重复语气词较多，建议缩短停顿填充并先说结论。')
-    if (candidateTurns.some((turn) => turn.text.length > 220)) improvements.push('部分口头回答单段较长，建议拆成结论、行动和结果三段表达。')
-    if (!improvements.some((item) => item.includes('口头'))) improvements.push('已记录求职者转写，建议回听原音进一步核对语速、停顿和语气。')
+  if (!roundReviews.length) {
+    improvements.push('未形成可复盘的问答回合；请检查面试官问题是否成功转写。')
+    preparationItems.push('下一场面试开始前确认音频链路与资料绑定均已就绪。')
   }
-
-  const preparationItems = [...new Set([
-    ...answers.flatMap((answer) => answer.followUpQuestions ?? []),
-    ...lowEvidenceQuestions.map((question) => `为“${question}”准备一个有真实依据的案例。`)
-  ])].slice(0, 8)
-  if (!preparationItems.length) preparationItems.push('复核每个回答中的事实和数据，确认均可由真实经历支持。')
 
   return {
     overallScore,
@@ -172,6 +210,7 @@ export function reviewSession(session: InterviewSession): SessionReview {
     evidenceScore,
     structureScore,
     transcriptionScore,
+    rounds: roundReviews,
     strengths,
     improvements,
     preparationItems,
@@ -209,17 +248,9 @@ export function formatSessionMarkdown(session: InterviewSession): string {
     '',
     `> ${review.disclaimer}`,
     '',
-    '### 做得较好',
+    '### 逐题复盘说明',
     '',
-    ...review.strengths.map((item) => `- ${item}`),
-    '',
-    '### 建议改进',
-    '',
-    ...review.improvements.map((item) => `- ${item}`),
-    '',
-    '### 后续准备',
-    '',
-    ...review.preparationItems.map((item) => `- ${item}`),
+    '做得较好、建议改进与后续准备均附在对应问答回合中，不以笼统结论代替题目定位。',
     '',
     '## 面试问答回合',
     ''
@@ -227,6 +258,7 @@ export function formatSessionMarkdown(session: InterviewSession): string {
 
   const rounds = buildSessionRounds(session)
   rounds.forEach((round, index) => {
+    const roundReview = review.rounds.find((item) => item.roundId === round.id)
     const answer = round.aiAnswer
     lines.push(
       `### 回合 ${index + 1}. ${round.question}${answer?.important ? ' ⭐' : ''}`,
@@ -268,6 +300,24 @@ export function formatSessionMarkdown(session: InterviewSession): string {
     lines.push('#### 我的实际回答', '', round.candidateResponses.length
       ? round.candidateResponses.map((segment) => segment.text).join('\n\n')
       : '本回合未记录到求职者语音；不会把 AI 建议当作实际回答。', '')
+    if (roundReview) {
+      lines.push(
+        '#### 本题复盘',
+        '',
+        '##### 做得较好',
+        '',
+        ...roundReview.strengths.map((item) => `- ${item}`),
+        '',
+        '##### 建议改进',
+        '',
+        ...roundReview.improvements.map((item) => `- ${item}`),
+        '',
+        '##### 后续准备',
+        '',
+        ...roundReview.preparationItems.map((item) => `- ${item}`),
+        ''
+      )
+    }
   })
 
   const chats = chatAssistanceRecords(session)

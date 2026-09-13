@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { assessDocument, documentPreviewExcerpt, findDocumentTextMatches } from '../../../shared/documentReview'
 import { inferJobDescriptionMetadata, JD_SECTION_LABELS, RESUME_SECTION_LABELS, parseDocumentStructure, structureForDocument } from '../../../shared/documentStructure'
-import type { DocumentImportFeedback, DocumentOpenResult, DocumentSectionKind, DocumentSourceStatus, DocumentStructuredBlock, KnowledgeDocument, OcrProgress, OcrStatus, ProfileRevisionSnapshot, UserProfile } from '../../../shared/types'
+import { reviewSession } from '../../../shared/sessionReview'
+import type { DocumentImportFeedback, DocumentOpenResult, DocumentSectionKind, DocumentSourceStatus, DocumentStructuredBlock, InterviewSession, KnowledgeDocument, OcrProgress, OcrStatus, ProfileRevisionSnapshot, UserProfile } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
 
 const TYPE_LABELS: Record<KnowledgeDocument['type'], string> = {
@@ -74,6 +75,7 @@ export function DocumentsView({ previewRequest, onPreviewRequestHandled }: { pre
   const [progress, setProgress] = useState<OcrProgress | null>(null)
   const [previewRequestState, setPreviewRequestState] = useState<DocumentPreviewRequest | null>(null)
   const [deleteCandidate, setDeleteCandidate] = useState<KnowledgeDocument | null>(null)
+  const [librarySection, setLibrarySection] = useState<'library' | 'profile' | 'ocr'>('library')
   const previewDocument = documents.find((item) => item.id === previewRequestState?.documentId)
   const recentFeedback = importFeedback.slice(0, 6)
   const resumes = useMemo(() => documents.filter((item) => item.type === 'resume'), [documents])
@@ -141,14 +143,19 @@ export function DocumentsView({ previewRequest, onPreviewRequestHandled }: { pre
         <div>
           <span className="eyebrow">本地知识库</span>
           <h1>面试资料</h1>
-          <p>资料只保存在本机。系统会根据文件名与正文中的明确标签归类，生成回答时按相关度检索。</p>
+          <p>{librarySection === 'library' ? '查看并管理已经导入的简历、JD 与项目资料。' : librarySection === 'profile' ? '查看可追溯的资料摘要与逐题训练线索。' : '准备并管理只在本机运行的扫描 PDF 与图片 OCR。'}</p>
+          <div className="page-section-tabs" role="tablist" aria-label="资料库入口">
+            <button role="tab" aria-selected={librarySection === 'library'} className={librarySection === 'library' ? 'active' : ''} onClick={() => setLibrarySection('library')}>资料库</button>
+            <button role="tab" aria-selected={librarySection === 'profile'} className={librarySection === 'profile' ? 'active' : ''} onClick={() => setLibrarySection('profile')}>本地用户画像</button>
+            <button role="tab" aria-selected={librarySection === 'ocr'} className={librarySection === 'ocr' ? 'active' : ''} onClick={() => setLibrarySection('ocr')}>导入与 OCR</button>
+          </div>
         </div>
         <button className="primary-button" onClick={() => void ingest()} disabled={loading}>
           <FilePlus2 size={17} /> {loading ? '正在解析…' : '导入资料'}
         </button>
       </header>
       {message && <div className="notice">{message}</div>}
-      <section className="panel ocr-runtime-card">
+      {librarySection === 'ocr' && <section className="panel ocr-runtime-card">
         <div className="ocr-runtime-copy"><ScanText size={20} /><div><strong>扫描 PDF 与图片 OCR</strong><span>首次准备会在本机安装并缓存 PP-OCRv5；完成后会跨启动复用，已识别的同一文件也会直接复用本地结果。</span></div></div>
         <div className={`runtime-status ${ocrStatus?.state ?? 'not-ready'}`}><span className="live-dot on" /><div><strong>{ocrStatus?.state === 'ready' ? '已准备' : ocrStatus?.state === 'preparing' ? '准备中' : ocrStatus?.state === 'error' ? '异常' : '未准备'}</strong><small>{ocrStatus?.message ?? '正在检查本地 OCR 状态…'}</small></div></div>
         <div className="runtime-actions">
@@ -156,17 +163,18 @@ export function DocumentsView({ previewRequest, onPreviewRequestHandled }: { pre
           <button className="secondary-button" disabled={ocrBusy} onClick={() => void prepareOcr(true)}><RefreshCw className={ocrBusy ? 'spin' : ''} size={14} />检查更新</button>
         </div>
         {progress && loading && <div className="ingest-progress"><div><span>{progress.fileName}</span><strong>{progress.current}/{progress.total}</strong></div><progress max={Math.max(1, progress.total)} value={progress.current} /><small>{progress.message}</small></div>}
-      </section>
-      <UserProfilePanel
+      </section>}
+      {librarySection === 'profile' && <UserProfilePanel
         profile={userProfile}
+        sessions={sessions}
         onUpdateSettings={updateUserProfileSettings}
         onSaveManualNotes={setUserProfileManualNotes}
         onRefresh={() => refreshUserProfile('manual')}
         onRestore={restoreUserProfileRevision}
         onClear={clearUserProfile}
         onOpenSource={(id) => setPreviewRequestState({ documentId: id })}
-      />
-      {!documents.length ? (
+      />}
+      {librarySection === 'library' && (!documents.length ? (
         <section className="panel empty-panel">
           <FileText size={32} />
           <h2>还没有面试资料</h2>
@@ -205,8 +213,8 @@ export function DocumentsView({ previewRequest, onPreviewRequestHandled }: { pre
             onTypeChange={changeDocumentType}
           />}
         </section>
-      )}
-      {recentFeedback.length > 0 && (
+      ))}
+      {librarySection === 'library' && recentFeedback.length > 0 && (
         <section className="panel import-feedback-panel" aria-label="最近导入结果" data-testid="import-feedback-panel">
           <header>
             <div><span className="eyebrow">导入记录</span><h2>最近导入结果</h2></div>
@@ -281,8 +289,31 @@ function DocumentCollection({ type, title, description, documents, onPreview, on
   )
 }
 
-function UserProfilePanel({ profile, onUpdateSettings, onSaveManualNotes, onRefresh, onRestore, onClear, onOpenSource }: {
+type ProfileDetailKind = 'facts' | 'inferences' | 'training'
+
+interface TrainingQuestionDetail {
+  sessionId: string
+  sessionTitle: string
+  question: string
+  improvements: string[]
+  preparationItems: string[]
+}
+
+function collectTrainingQuestionDetails(sessions: InterviewSession[]): TrainingQuestionDetail[] {
+  return sessions.filter((session) => session.endedAt).flatMap((session) => reviewSession(session).rounds
+    .filter((round) => round.improvements.length || round.preparationItems.length)
+    .map((round) => ({
+      sessionId: session.id,
+      sessionTitle: session.title,
+      question: round.question,
+      improvements: round.improvements,
+      preparationItems: round.preparationItems
+    })))
+}
+
+function UserProfilePanel({ profile, sessions, onUpdateSettings, onSaveManualNotes, onRefresh, onRestore, onClear, onOpenSource }: {
   profile: UserProfile
+  sessions: InterviewSession[]
   onUpdateSettings: (patch: Pick<UserProfile, 'autoUpdateFromResumes' | 'autoUpdateFromReviews'>) => void
   onSaveManualNotes: (notes: string[]) => void
   onRefresh: () => void
@@ -293,21 +324,41 @@ function UserProfilePanel({ profile, onUpdateSettings, onSaveManualNotes, onRefr
   const [notesDraft, setNotesDraft] = useState(profile.manualNotes.join('\n'))
   const [clearConfirm, setClearConfirm] = useState(false)
   const [previewRevision, setPreviewRevision] = useState<ProfileRevisionSnapshot | null>(null)
+  const [detailKind, setDetailKind] = useState<ProfileDetailKind | null>(null)
   useEffect(() => setNotesDraft(profile.manualNotes.join('\n')), [profile.manualNotes])
   const saveNotes = (): void => onSaveManualNotes(notesDraft.split('\n').map((item) => item.trim()).filter(Boolean))
+  const trainingQuestions = useMemo(() => collectTrainingQuestionDetails(sessions), [sessions])
   return (
     <section className="panel user-profile-panel" aria-label="用户画像">
       <header><div><span className="eyebrow">本地用户画像</span><h2>可追溯的资料摘要</h2><p>只从本机简历、你确认的编辑与已保存的复盘结构化结果更新；模型生成的回答不会自动成为事实。</p></div><div className="profile-version"><b>V{profile.revision}</b><span>{profile.updatedAt ? new Date(profile.updatedAt).toLocaleString() : '尚未生成'}</span></div></header>
       <div className="profile-controls"><label><input type="checkbox" checked={profile.autoUpdateFromResumes} onChange={(event) => onUpdateSettings({ autoUpdateFromResumes: event.target.checked, autoUpdateFromReviews: profile.autoUpdateFromReviews })} />随简历更新</label><label><input type="checkbox" checked={profile.autoUpdateFromReviews} onChange={(event) => onUpdateSettings({ autoUpdateFromResumes: profile.autoUpdateFromResumes, autoUpdateFromReviews: event.target.checked })} />随面试复盘更新</label><button className="secondary-button" onClick={onRefresh}><RefreshCw size={13} />立即刷新</button><button className={`text-button profile-clear ${clearConfirm ? 'confirm' : ''}`} onClick={() => { if (clearConfirm) { onClear(); setClearConfirm(false) } else setClearConfirm(true) }}>{clearConfirm ? '确认删除画像' : '删除画像'}</button></div>
       <div className="profile-columns">
-        <article><h3>资料原文片段 <span>{profile.documentedFacts.length}</span></h3><p className="profile-card-intro">从本地简历提取的可追溯依据；点击可回到对应原文。</p>{profile.documentedFacts.length ? <><ul className="profile-fact-list">{profile.documentedFacts.slice(0, 3).map((fact) => <li key={fact.id}><button onClick={() => onOpenSource(fact.sourceDocumentId)} title="打开对应资料原文"><b>{fact.sourceShortId} · V{fact.sourceVersion}</b><span>{fact.text}</span></button></li>)}</ul>{profile.documentedFacts.length > 3 && <small className="profile-card-more">已显示 3 条，另有 {profile.documentedFacts.length - 3} 条可在历史版本中查看。</small>}</> : <p>导入或更新简历后会在这里生成带来源的片段。</p>}</article>
-        <article><h3>资料范围推断 <span>{profile.inferences.length}</span></h3><p className="profile-card-intro">依据多份本地资料归纳覆盖范围，不等同于能力评级或原文事实。</p>{profile.inferences.length ? <ul>{profile.inferences.map((item) => <li key={item.id}><b>推断</b><span>{item.text}</span></li>)}</ul> : <p>尚无可用于归纳的本地简历。</p>}</article>
-        <article><h3>训练线索 <span>{profile.trainingSignals.length}</span></h3><p className="profile-card-intro">从已保存的面试复盘中提取的练习重点；需开启“随面试复盘更新”。</p>{profile.trainingSignals.length ? <ul>{profile.trainingSignals.slice(0, 5).map((item) => <li key={item}><span>{item}</span></li>)}</ul> : <p>默认关闭“随面试复盘更新”；开启后会在保存复盘时更新。</p>}</article>
+        <article><h3>资料原文片段 <span>{profile.documentedFacts.length}</span></h3><p className="profile-card-intro">从本地简历提取的可追溯依据；每条都能打开原文位置。</p>{profile.documentedFacts.length ? <><ul className="profile-fact-list">{profile.documentedFacts.slice(0, 2).map((fact) => <li key={fact.id}><button onClick={() => onOpenSource(fact.sourceDocumentId)} title="打开对应资料原文"><b>{fact.sourceShortId} · V{fact.sourceVersion}</b><span>{fact.text}</span></button></li>)}</ul><button className="text-button profile-detail-button" onClick={() => setDetailKind('facts')}>查看全部 {profile.documentedFacts.length} 条</button></> : <p>导入或更新简历后会在这里生成带来源的片段。</p>}</article>
+        <article><h3>资料范围推断 <span>{profile.inferences.length}</span></h3><p className="profile-card-intro">依据多份本地资料归纳覆盖范围，不等同于能力评级或原文事实。</p>{profile.inferences.length ? <><ul>{profile.inferences.slice(0, 2).map((item) => <li key={item.id}><b>推断</b><span>{item.text}</span></li>)}</ul><button className="text-button profile-detail-button" onClick={() => setDetailKind('inferences')}>查看推断依据与全部内容</button></> : <p>尚无可用于归纳的本地简历。</p>}</article>
+        <article><h3>训练线索 <span>{profile.trainingSignals.length}</span></h3><p className="profile-card-intro">从已保存复盘中提取练习重点；每项都会落到具体面试题目。</p>{profile.trainingSignals.length ? <>{trainingQuestions.length ? <ul>{trainingQuestions.slice(0, 2).map((item) => <li key={`${item.sessionId}:${item.question}`}><b>{item.sessionTitle} · 具体题目</b><span>{item.question}</span></li>)}</ul> : <p>这批早期线索没有保存题目级链接，不能反推出具体问题；新的复盘会自动保存题目关联。</p>}<button className="text-button profile-detail-button" onClick={() => setDetailKind('training')}>{trainingQuestions.length ? `查看 ${trainingQuestions.length} 道关联题目` : `查看 ${profile.trainingSignals.length} 条历史线索`}</button></> : <p>默认关闭“随面试复盘更新”；开启后会保存具体题目与练习方向。</p>}</article>
       </div>
       <div className="profile-notes"><label>我的补充备注 <small>只保存在本机；保存会生成可回退的画像版本</small><textarea aria-label="我的补充备注" value={notesDraft} onChange={(event) => setNotesDraft(event.target.value)} placeholder="每行一条，例如：优先练习结构化表达；不将学生项目表述为正式工作经历。" rows={3} /></label><button className="secondary-button" onClick={saveNotes}>保存备注</button></div>
       {profile.revisions.length > 0 && <details className="profile-history"><summary>画像版本历史（{profile.revisions.length}） <small>保留最近 12 个可回退版本</small></summary><div className="profile-history-list">{profile.revisions.map((revision) => <article className="profile-history-item" data-testid="profile-history-item" key={`${revision.revision}-${revision.updatedAt}`}><div><strong>V{revision.revision}</strong><span>{new Date(revision.updatedAt).toLocaleString()} · {profileRevisionReason(revision.reason)}</span><p>{profileRevisionSummary(revision)}</p><div className="profile-revision-keywords">{profileRevisionKeywords(revision).map((keyword) => <span key={keyword}>{keyword}</span>)}</div></div><div className="profile-history-actions"><button className="text-button" onClick={() => setPreviewRevision(revision)}>查看</button><button className="text-button" onClick={() => onRestore(revision.revision)}>回退</button></div></article>)}</div></details>}
       {previewRevision && <ProfileRevisionPreview revision={previewRevision} onClose={() => setPreviewRevision(null)} onOpenSource={onOpenSource} />}
+      {detailKind && <ProfileDetailDialog kind={detailKind} profile={profile} trainingQuestions={trainingQuestions} onClose={() => setDetailKind(null)} onOpenSource={onOpenSource} />}
     </section>
+  )
+}
+
+function ProfileDetailDialog({ kind, profile, trainingQuestions, onClose, onOpenSource }: { kind: ProfileDetailKind; profile: UserProfile; trainingQuestions: TrainingQuestionDetail[]; onClose: () => void; onOpenSource: (documentId: string) => void }): JSX.Element {
+  const title = kind === 'facts' ? '资料原文片段' : kind === 'inferences' ? '资料范围推断' : '训练线索 · 具体题目'
+  return createPortal(
+    <div className="document-preview-layer" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) onClose() }}>
+      <aside className="profile-revision-dialog profile-detail-dialog" role="dialog" aria-modal="true" aria-label={title}>
+        <header><div><span className="eyebrow">本地用户画像</span><h2>{title}</h2><p>{kind === 'facts' ? '每条片段均可回到对应简历原文。' : kind === 'inferences' ? '每条推断展示生成它的资料范围；它不是能力评级。' : '每个训练方向都明确标出对应面试与题目，不再只显示笼统数量。'}</p></div><button className="icon-button" title="关闭详情" aria-label="关闭详情" onClick={onClose}><X size={17} /></button></header>
+        <div className="profile-revision-preview profile-detail-list">
+          {kind === 'facts' && <section><header><h3>全部资料原文片段</h3><span>{profile.documentedFacts.length} 条</span></header>{profile.documentedFacts.length ? <ul>{profile.documentedFacts.map((fact) => <li key={fact.id}><button onClick={() => onOpenSource(fact.sourceDocumentId)} title="打开对应资料原文"><b>{fact.sourceShortId} · V{fact.sourceVersion} · {PROFILE_CATEGORY_LABELS[fact.category]}</b><span>{fact.text}</span></button></li>)}</ul> : <p>尚无资料原文片段。</p>}</section>}
+          {kind === 'inferences' && <section><header><h3>全部资料范围推断</h3><span>{profile.inferences.length} 条</span></header>{profile.inferences.length ? <ul>{profile.inferences.map((item) => <li key={item.id}><b>推断依据：{item.basis.join('、') || '本地资料'}</b><span>{item.text}</span></li>)}</ul> : <p>尚无资料范围推断。</p>}</section>}
+          {kind === 'training' && <section><header><h3>需要练习的具体题目</h3><span>{trainingQuestions.length} 题</span></header>{trainingQuestions.length ? <div className="training-question-list">{trainingQuestions.map((item) => <article key={`${item.sessionId}:${item.question}`}><span>{item.sessionTitle}</span><strong>{item.question}</strong><div><b>建议改进</b><ul>{item.improvements.map((entry) => <li key={entry}>{entry}</li>)}</ul></div><div><b>后续准备</b><ul>{item.preparationItems.map((entry) => <li key={entry}>{entry}</li>)}</ul></div></article>)}</div> : profile.trainingSignals.length ? <div className="profile-legacy-training"><strong>历史线索未保存题目关联</strong><p>以下为早期版本留下的摘要，原记录没有题目 ID，因此系统不会猜测它对应哪一道题。完成新复盘后会自动替换为可追溯的题目级记录。</p><ul>{profile.trainingSignals.map((item) => <li key={item}>{item}</li>)}</ul></div> : <p>暂未找到已保存复盘中的具体训练题目。开启“随面试复盘更新”并完成一场面试后会显示在这里。</p>}</section>}
+        </div>
+      </aside>
+    </div>,
+    globalThis.document.body
   )
 }
 
