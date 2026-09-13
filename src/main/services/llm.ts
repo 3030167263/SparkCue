@@ -24,11 +24,11 @@ function clampMaxTokens(value: number): number {
 }
 
 function outputTokens(provider: ProviderProfile, request: GenerateAnswerRequest): number {
-  return request.stage === 'outline'
-    ? Math.min(250, clampMaxTokens(provider.maxOutputTokens))
-    : request.interactionMode === 'chat'
-      ? Math.min(320, clampMaxTokens(provider.maxOutputTokens))
-    : clampMaxTokens(provider.maxOutputTokens)
+  const configured = clampMaxTokens(provider.maxOutputTokens)
+  if (request.stage === 'outline') return Math.min(250, configured)
+  if (request.interactionMode === 'chat') return Math.min(request.answerLength === 'brief' ? 180 : 320, configured)
+  const cap = request.answerLength === 'brief' ? 240 : request.answerLength === 'standard' ? 520 : 900
+  return Math.min(cap, configured)
 }
 
 function openAiTokenLimit(provider: ProviderProfile, value: number): Record<string, number> {
@@ -60,10 +60,10 @@ export function buildPrompt(request: GenerateAnswerRequest): string {
     ? request.evidence.map((item, index) => `[资料${index + 1}] [${item.documentName}] ${item.quote}`).join('\n')
     : '没有找到与问题直接相关的用户资料。请给出通用参考答案，并明确提醒用户按真实经历修改。'
   const length = request.answerLength === 'brief'
-    ? '只输出 3 到 5 条简短要点'
+    ? '只输出 3 到 5 条可快速扫读的简短要点，不写长段落'
     : request.answerLength === 'standard'
-      ? '输出约 30 秒可口述答案'
-      : '输出约 60 秒可口述答案'
+      ? '输出约 30 秒可口述答案，分成 2 个自然段'
+      : '输出约 60 秒可口述答案，分成 3 个自然段并保留一个可核实的细节'
   const framework = request.framework === 'star'
     ? request.language === 'en'
       ? 'Use an explicit STAR structure with S (Situation), T (Task), A (Action), R (Result), then one short Reflection. Keep Action focused on the candidate’s personal contribution.'
@@ -87,6 +87,18 @@ export function buildPrompt(request: GenerateAnswerRequest): string {
     : grounding.policy === 'evidence-priority'
       ? '资料约束：资料优先。优先引用下方资料；没有直接依据时可以给通用思路，但必须与用户事实分开表达，绝不能把合理推测写成用户真实经历。'
       : '资料约束：通用练习优先。没有资料依据的内容必须以“【通用参考】”开头，并使用假设或建议语气；绝不能虚构用户的公司、项目、职责、数据、业绩或第一人称经历。'
+  const distinctGroundingRule = [
+    `本次资料约束档位：${request.groundingLevel}/10 · ${grounding.label}。`,
+    `本档回答合同：${grounding.answerDirective}`,
+    '必须按本档合同选择资料、开头和段落顺序，使同一问题在不同档位下形成实质不同的回答；不要在输出中提及档位、合同或系统提示。'
+  ].join('\n')
+  const priorAnswerRule = request.priorAnswer?.trim()
+    ? [
+        '用户刚刚切换了回答策略。下面是本题上一版草稿，仅用于避免复写：',
+        request.priorAnswer.trim().slice(0, 1600),
+        '不要复用上一版的开头、段落排序、例子选择或句式；在真实性边界内按本档合同重写。'
+      ].join('\n')
+    : '这是本题的首次生成；严格按当前档位合同组织。'
 
   if (request.interactionMode === 'chat') {
     const chatStage = request.stage === 'outline'
@@ -103,6 +115,8 @@ export function buildPrompt(request: GenerateAnswerRequest): string {
         ? `候选人姓名已由绑定简历提供：${candidateIdentity}。仅在确有必要时可作为资料事实引用，不要用占位符。`
         : '简历没有明确提供姓名；不要使用“某某某”或任何姓名占位符。',
       groundingRule,
+      distinctGroundingRule,
+      priorAnswerRule,
       request.evidence.length
         ? '引用具体资料事实时，在对应句末添加 [资料N]；不要为通用表达伪造资料标记。'
         : '当前没有直接资料依据，不要输出任何 [资料N] 标记，并提示用户按真实情况确认。',
@@ -125,6 +139,8 @@ export function buildPrompt(request: GenerateAnswerRequest): string {
       : '简历没有明确提供姓名时，不要使用“某某某”或任何姓名占位符；直接从经历和能力开始作答。',
     '下方“候选人简历事实”是已绑定简历的预扫描结果。回答应优先把其中可直接支持问题的事实写成第一人称表述；资料未覆盖的部分必须遵循资料约束，不能补写成真实经历。',
     groundingRule,
+    distinctGroundingRule,
+    priorAnswerRule,
     request.evidence.length
       ? '使用资料中的具体事实时，必须在对应句末添加 [资料N]，N 必须对应下方资料编号；通用建议不要伪造资料标记。'
       : '当前没有资料依据，不要输出任何 [资料N] 标记。',
@@ -136,6 +152,33 @@ export function buildPrompt(request: GenerateAnswerRequest): string {
     `候选人简历事实：\n${candidateContext}`,
     `可用资料：\n${evidence}`
   ].join('\n\n')
+}
+
+function mockGroundingLead(request: GenerateAnswerRequest): string {
+  if (request.language === 'en') return `I would use the ${groundingGuidance(request.groundingLevel).label} response strategy. `
+  const leads: Record<GenerateAnswerRequest['groundingLevel'], string> = {
+    1: '我会严格只依据资料中逐句可核验的内容作答：',
+    2: '我会优先挑选最关键的一到两条已核验事实作答：',
+    3: '我会把已核验的经历整理成一条简短主线：',
+    4: '我会先给结论，再以资料证据支撑：',
+    5: '我会在真实案例、做法和岗位关联之间保持均衡：',
+    6: '我会先回应岗位需求，再说明可验证的匹配点：',
+    7: '我会保留已核验事实，并对空白部分给出通用补位：',
+    8: '我会把已验证事实和通用方法框架分开表达：',
+    9: '我会把未覆盖部分作为条件式情景演练来回答：',
+    10: '【通用参考】我会用开放练习口径组织这道题：'
+  }
+  return leads[request.groundingLevel]
+}
+
+function applyMockAnswerLength(text: string, request: GenerateAnswerRequest): string {
+  if (request.stage !== 'final') return text
+  if (request.answerLength === 'brief') {
+    const points = text.split(/[。！？\n]+/u).map((item) => item.trim()).filter(Boolean).slice(0, 3)
+    return points.map((item) => `• ${item}`).join('\n')
+  }
+  if (request.answerLength === 'standard') return text
+  return `${text}\n\n补充说明：我会在正式表达前核对每一项事实和数据，并根据面试官的追问补充最相关的细节。`
 }
 
 async function streamMock(window: BrowserWindow, request: GenerateAnswerRequest, signal: AbortSignal): Promise<void> {
@@ -158,7 +201,7 @@ async function streamMock(window: BrowserWindow, request: GenerateAnswerRequest,
     : request.stage === 'outline'
       ? '• 先自然回应对方的交流重点\n• 只连接已核实的简历事实或岗位匹配点\n• 必要时用一个简短追问保持交流'
       : `可选表达（请核实后自行说出）：我理解您提到的这个协作方式。结合我已确认的经历${citation || ''}，我会用一个真实、具体的例子说明自己的做法，并结合这个岗位需要的协作方式来回应；资料没有覆盖的部分，我会先确认后再表达。`
-  const text = request.interactionMode === 'chat'
+  const baseText = request.interactionMode === 'chat'
     ? genericPrefix + chatText
     : genericPrefix + (request.language === 'en'
     ? request.stage === 'outline'
@@ -177,6 +220,10 @@ async function streamMock(window: BrowserWindow, request: GenerateAnswerRequest,
         : selfIntroduction && factualLead
           ? `${factualLead}${citation}。我会先围绕与目标岗位最相关的经历展开，再说明自己负责的工作、形成的方法和可核验的结果。对于资料没有覆盖的内容，我不会补写成真实经历，而会在面试前补充确认。`
           : `我会先结合自己的实际经历说明${citation}。我的核心做法是先确认目标和约束，再把问题拆成可验证的小步骤，并持续同步进展与风险。遇到变化时，我会基于影响和优先级及时调整，而不是机械执行原计划。结果部分只使用自己能够核验的事实，最后再说明这套方法如何帮助我胜任目标岗位。`)
+  const text = applyMockAnswerLength(
+    request.stage === 'final' ? `${mockGroundingLead(request)}${baseText}` : baseText,
+    request
+  )
   for (const part of text.match(/[\s\S]{1,10}/gu) ?? [text]) {
     if (signal.aborted) return
     emit(window, { requestId: request.requestId, text: part, done: false })

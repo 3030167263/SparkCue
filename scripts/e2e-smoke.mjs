@@ -91,6 +91,11 @@ try {
   assert(await page.getByRole('button', { name: '开始面试' }).isVisible(), '实时面试页未正确加载')
 
   await page.getByPlaceholder('例如：产品经理').fill('产品经理')
+  const modelSelectTheme = await page.locator('.toolbar-select select').evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { color: style.color, background: style.backgroundColor, colorScheme: style.colorScheme }
+  })
+  assert(modelSelectTheme.colorScheme === 'dark' && modelSelectTheme.background !== 'rgba(0, 0, 0, 0)', `首页模型下拉未应用深色高对比主题：${JSON.stringify(modelSelectTheme)}`)
   assert(await page.getByRole('button', { name: '开始面试' }).isDisabled(), '未完成资料绑定时不应允许开始面试')
   assert(await page.getByText('绑定本场简历与 JD', { exact: true }).isVisible(), '缺少资料绑定入口')
   await page.getByLabel('主简历编号').fill('CV-E2E-0001')
@@ -118,17 +123,28 @@ try {
   assert(await page.getByText('直接回答', { exact: true }).isVisible(), '直接回答结构未正确标记')
   const liveGrounding = page.getByLabel('资料约束强度')
   await liveGrounding.fill('1')
-  await page.getByText('资料约束已生效：1/10 · 严格', { exact: true }).waitFor({ timeout: 3_000 })
-  await page.getByText('已切换为“严格依据资料”；正在按新策略更新当前建议。', { exact: true }).waitFor({ timeout: 3_000 })
+  await page.getByText('资料约束已生效：1/10 · 核验', { exact: true }).waitFor({ timeout: 3_000 })
+  await page.getByText('已切换为“逐句核验”；正在按新策略更新当前建议。', { exact: true }).waitFor({ timeout: 3_000 })
   await page.waitForFunction(
     () => document.querySelector('.final-answer .answer-text')?.textContent?.length > 80,
     undefined,
     { timeout: 10_000 }
   )
   await page.getByText('当前建议已按此资料约束更新完成；后续生成会继续沿用。', { exact: true }).waitFor({ timeout: 10_000 })
+  const strictAnswer = (await page.locator('.final-answer .answer-text').textContent())?.trim() ?? ''
+  assert(strictAnswer !== answerText, '同一问题在 4/10 和 1/10 下仍复用了相同回答')
   await liveGrounding.fill('4')
-  await page.getByText('资料约束已生效：4/10 · 平衡', { exact: true }).waitFor({ timeout: 3_000 })
+  await page.getByText('资料约束已生效：4/10 · 证据', { exact: true }).waitFor({ timeout: 3_000 })
   await page.getByText('当前建议已按此资料约束更新完成；后续生成会继续沿用。', { exact: true }).waitFor({ timeout: 10_000 })
+  const evidenceAnswer = (await page.locator('.final-answer .answer-text').textContent())?.trim() ?? ''
+  assert(evidenceAnswer !== strictAnswer, '同一问题在 1/10 和 4/10 下仍复用了相同回答')
+  const liveAnswerLength = page.getByLabel('实时回答种类')
+  await liveAnswerLength.selectOption('brief')
+  await page.getByText('回答种类已生效：简短提示', { exact: true }).waitFor({ timeout: 3_000 })
+  await page.getByText('已切换为简短提示；正在更新当前建议。', { exact: true }).waitFor({ timeout: 3_000 })
+  await page.getByText('简短提示已更新完成；后续生成会继续沿用。', { exact: true }).waitFor({ timeout: 10_000 })
+  const briefAnswer = (await page.locator('.final-answer .answer-text').textContent())?.trim() ?? ''
+  assert(briefAnswer !== evidenceAnswer && briefAnswer.length < evidenceAnswer.length, '实时切换回答种类未更新为更短的建议')
   assert(await page.locator('.signal-flow.listening').isVisible(), '实时监听信号未显示')
   const liquidWave = page.locator('.signal-flow [data-live-wave="true"]')
   assert(await liquidWave.isVisible(), '未渲染液态声音信号画布')
@@ -412,7 +428,7 @@ try {
   process.stdout.write(JSON.stringify({
     passed: true,
     answerCharacters: answerText.length,
-    checked: ['应用启动', '放大窗口静态背景降级', '原生全屏静态背景降级', '演示转写', '液态声音信号绘制', '跨 Tab 面试悬浮窗与会话恢复', '问题识别', '中英文混说与三档锁定', '0.5 对话状态与透明聊天辅助', '问题置信度', '实时资料约束反馈与重生成', '无问题飞入动画', '暂停转写与生成', 'STAR 与直接回答结构', '追问预测', '多模型并行与独立失败', '流式答案', '依据提示与评分', '来源标签', '回答详情折叠', '极简面板与快捷键', '历史搜索与重点标记', '面试后评分与边界说明', 'Markdown/TXT 导出入口', '窗口透明度', '模型参数与连接测试', '更多 ASR 预设与 Paraformer', '手机通话单麦克风模式与本人声纹开关', '设置页', 'OCR 状态与资料库']
+    checked: ['应用启动', '放大窗口静态背景降级', '原生全屏静态背景降级', '演示转写', '液态声音信号绘制', '跨 Tab 面试悬浮窗与会话恢复', '问题识别', '中英文混说与三档锁定', '0.5 对话状态与透明聊天辅助', '问题置信度', '十档资料约束差异与热更新', '实时回答种类热切换', '首页模型下拉高对比主题', '无问题飞入动画', '暂停转写与生成', 'STAR 与直接回答结构', '追问预测', '多模型并行与独立失败', '流式答案', '依据提示与评分', '来源标签', '回答详情折叠', '极简面板与快捷键', '历史搜索与重点标记', '面试后评分与边界说明', 'Markdown/TXT 导出入口', '窗口透明度', '模型参数与连接测试', '更多 ASR 预设与 Paraformer', '手机通话单麦克风模式与本人声纹开关', '设置页', 'OCR 状态与资料库']
   }, null, 2))
 } finally {
   if (application) await application.close().catch(() => undefined)

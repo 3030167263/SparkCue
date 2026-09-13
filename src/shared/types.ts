@@ -466,6 +466,8 @@ export interface GenerateAnswerRequest {
   role: string
   answerLength: AnswerLength
   groundingLevel: GroundingLevel
+  /** Previous draft supplied only when the user intentionally changes a live answer strategy. */
+  priorAnswer?: string
   transcriptContext: string
   evidence: EvidenceItem[]
   /** Local pre-interview facts from the exact resume versions bound to this session. */

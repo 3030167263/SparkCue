@@ -9,10 +9,13 @@ const request: GenerateAnswerRequest = {
 }
 
 describe('grounding level', () => {
-  it('maps ten levels to safe generation policies', () => {
+  it('maps ten levels to distinct, safe response contracts', () => {
     expect(groundingGuidance(1).policy).toBe('evidence-required')
     expect(groundingGuidance(4).policy).toBe('evidence-priority')
     expect(groundingGuidance(10)).toMatchObject({ policy: 'generic-marked', needsWarning: true })
+    const guidance = Array.from({ length: 10 }, (_, index) => groundingGuidance((index + 1) as GenerateAnswerRequest['groundingLevel']))
+    expect(new Set(guidance.map((item) => item.label)).size).toBe(10)
+    expect(new Set(guidance.map((item) => item.answerDirective)).size).toBe(10)
   })
 
   it('requires generic practice content to be visibly marked rather than fabricated', () => {
@@ -20,5 +23,12 @@ describe('grounding level', () => {
     expect(prompt).toContain('【通用参考】')
     expect(prompt).toContain('绝不能虚构')
     expect(buildPrompt({ ...request, groundingLevel: 1 })).toContain('资料中没有相关依据')
+  })
+
+  it('puts the exact level contract into the model prompt', () => {
+    const prompts = Array.from({ length: 10 }, (_, index) => buildPrompt({ ...request, groundingLevel: (index + 1) as GenerateAnswerRequest['groundingLevel'] }))
+    expect(new Set(prompts).size).toBe(10)
+    expect(prompts[0]).toContain('逐句核验')
+    expect(prompts[9]).toContain('开放模拟')
   })
 })

@@ -632,9 +632,12 @@ select { appearance: none; }
 .binding-analysis-result { display: flex; flex-wrap: wrap; gap: 7px 12px; align-items: center; padding: 9px 11px; color: #80d8b1; border: 1px solid rgba(89, 206, 151, .17); border-radius: 9px; background: rgba(36, 126, 87, .1); font-size: 9px; }
 .binding-analysis-result strong { color: #c3f0d9; font-size: 10px; }
 .binding-analysis-result small { flex-basis: 100%; color: #e7bb88; }
-.toolbar-select { position: relative; display: flex; align-items: center; gap: 7px; height: 40px; padding-left: 11px; color: var(--text-muted); background: rgba(12, 19, 38, .78); border: 1px solid var(--line); border-radius: 11px; font-size: 10px; }
-.toolbar-select select { width: 135px; height: 100%; padding: 0 20px 0 0; border: 0; background: transparent; font-size: 11px; }
-.toolbar-select svg { position: absolute; right: 7px; pointer-events: none; }
+.toolbar-select, .answer-length-control { position: relative; display: flex; align-items: center; gap: 7px; height: 40px; padding-left: 11px; color: #c5d0e8; background: rgba(12, 19, 38, .94); border: 1px solid rgba(135, 153, 217, .34); border-radius: 11px; font-size: 10px; }
+.toolbar-select select, .answer-length-control select { width: 135px; height: 100%; padding: 0 23px 0 0; color: #f3f6ff; border: 0; outline: 0; background: #111a32; color-scheme: dark; font-size: 12px; font-weight: 650; }
+.toolbar-select select option, .answer-length-control select option { color: #edf2ff; background: #111a32; font-weight: 600; }
+.toolbar-select select:focus, .answer-length-control select:focus { color: #ffffff; background: #172346; }
+.toolbar-select svg, .answer-length-control svg { position: absolute; right: 7px; color: #aebaff; pointer-events: none; }
+.answer-length-control { min-width: 168px; }
 .live-toolbar > .primary-button { margin-left: auto; }
 .live-toolbar > .compact-toggle { margin-left: 0; }
 .mini-control { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 11px; color: var(--text-secondary); background: rgba(20, 29, 53, .72); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; font-size: 10px; }
@@ -648,7 +651,7 @@ select { appearance: none; }
 .app-shell.compact .live-page { min-height: 360px; }
 .app-shell.compact .live-toolbar { gap: 6px; padding: 9px 10px; }
 .app-shell.compact .live-toolbar .role-input { display: none; }
-.app-shell.compact .toolbar-select { display: none; }
+.app-shell.compact .toolbar-select, .app-shell.compact .answer-length-control { display: none; }
 .app-shell.compact .live-grid { grid-template-columns: 1fr; gap: 0; padding: 7px; }
 .app-shell.compact .transcript-panel { display: none; }
 .app-shell.compact .answer-panel { grid-template-rows: 34px minmax(0, 1fr); border-radius: 12px; }
@@ -877,7 +880,7 @@ select { appearance: none; }
 @media (max-width: 1040px) {
   .app-shell { grid-template-columns: 176px 1fr; }
   .live-grid { grid-template-columns: .8fr 1.2fr; }
-  .toolbar-select { display: none; }
+  .toolbar-select, .live-ready .answer-length-control { display: none; }
   .choice-grid.four { grid-template-columns: repeat(2, 1fr); }
   .ocr-runtime-card { grid-template-columns: minmax(260px, 1fr) auto; }
   .ocr-runtime-copy { grid-column: 1 / -1; }
@@ -1455,6 +1458,15 @@ select { appearance: none; }
   background: rgba(36, 47, 87, .36);
   border-color: rgba(115, 149, 222, .2);
 }
+.live-running .answer-length-control {
+  order: 0;
+  min-width: 150px;
+  height: 34px;
+  color: #bbc8e9;
+  border-color: rgba(116, 146, 220, .3);
+  background: rgba(12, 22, 47, .84);
+}
+.live-running .answer-length-control select { width: 108px; background: #111b35; font-size: 11px; }
 .interview-in-progress .app-shell:not(.compact) .live-running .live-presence > div {
   position: relative;
   display: block;
@@ -1847,6 +1859,19 @@ select { appearance: none; }
 .grounding-live-feedback span { color: #bed5e4; font-size: 11px; line-height: 1.5; }
 .grounding-live-feedback.refreshing { border-color: rgba(148, 136, 255, .42); background: rgba(76, 65, 163, .17); }
 .grounding-live-feedback.refreshing strong { color: #c8c0ff; }
+.answer-length-live-feedback {
+  display: grid;
+  gap: 3px;
+  margin: -4px 0 12px;
+  padding: 9px 12px;
+  border: 1px solid rgba(130, 165, 236, .26);
+  border-radius: 11px;
+  background: rgba(40, 67, 126, .12);
+}
+.answer-length-live-feedback strong { color: #b9cfff; font-size: 12px; line-height: 1.35; }
+.answer-length-live-feedback span { color: #c7d3e8; font-size: 11px; line-height: 1.5; }
+.answer-length-live-feedback.refreshing { border-color: rgba(146, 135, 255, .44); background: rgba(77, 65, 164, .17); }
+.answer-length-live-feedback.refreshing strong { color: #cbc4ff; }
 
 /* A maximized/full-screen Electron surface is much larger than the normal
    overlay. Chromium's combination of animated masks, blend modes, filters

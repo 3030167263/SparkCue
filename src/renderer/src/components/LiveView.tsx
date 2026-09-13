@@ -104,6 +104,7 @@ interface RequestMeta {
   framework: AnswerFramework
   providerId: string
   groundingLevel: GroundingLevel
+  refreshKind?: 'grounding' | 'answer-length'
 }
 
 interface ComparisonView extends AnswerComparison {
@@ -122,6 +123,17 @@ interface GroundingFeedback {
   level: GroundingLevel
   state: 'ready' | 'refreshing'
   message: string
+}
+
+interface AnswerLengthFeedback {
+  answerLength: AnswerLength
+  state: 'ready' | 'refreshing'
+  message: string
+}
+
+interface GenerateOptions {
+  priorAnswer?: string
+  refreshKind?: 'grounding' | 'answer-length'
 }
 
 const makeId = (prefix: string): string => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
@@ -271,6 +283,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const [phoneVoiceprintProfile, setPhoneVoiceprintProfile] = useState<LocalVoiceprintEnrollment | null>(null)
   const [audioFrame, setAudioFrame] = useState<AudioVisualFrame>(EMPTY_AUDIO_FRAME)
   const [groundingFeedback, setGroundingFeedback] = useState<GroundingFeedback | null>(null)
+  const [answerLengthFeedback, setAnswerLengthFeedback] = useState<AnswerLengthFeedback | null>(null)
   const runtimesRef = useRef<AsrRuntime[]>([])
   const transcriptionPausedRef = useRef(false)
   const autoGeneratePausedRef = useRef(false)
@@ -291,7 +304,9 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const audioInputLastSignalAtRef = useRef<Record<AudioChannel, number>>({ interviewer: 0, candidate: 0, phone: 0 })
   const stoppingRef = useRef(false)
   const groundingRefreshTimerRef = useRef<number>()
+  const answerLengthRefreshTimerRef = useRef<number>()
   const previousGroundingLevelRef = useRef(settings.groundingLevel)
+  const previousAnswerLengthRef = useRef(settings.answerLength)
   const signalMode = signalModeFor(running, status, transcriptionPaused, autoGeneratePaused)
   const resumes = useMemo(() => documents.filter((document) => document.type === 'resume'), [documents])
   const jobDescriptions = useMemo(() => documents.filter((document) => document.type === 'job-description'), [documents])
@@ -411,6 +426,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     if (demoSignalTimerRef.current) window.clearInterval(demoSignalTimerRef.current)
     candidateDelayTimersRef.current.forEach((timer) => window.clearTimeout(timer))
     if (groundingRefreshTimerRef.current) window.clearTimeout(groundingRefreshTimerRef.current)
+    if (answerLengthRefreshTimerRef.current) window.clearTimeout(answerLengthRefreshTimerRef.current)
     clearAudioInputWatch()
     audioMeterStopRef.current?.()
   }, [])
@@ -445,6 +461,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     const question = currentQuestion
     const interactionMode = activeInteractionMode
     const dialogue = activeDialogue ?? undefined
+    const priorAnswer = answerBufferRef.current || answer
     setGroundingFeedback({
       level: settings.groundingLevel,
       state: 'refreshing',
@@ -454,12 +471,54 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       if (autoGeneratePausedRef.current || !machineRef.current) return
       cancelActiveGeneration()
       setStatus('generating')
-      void generate('final', question, interactionMode, dialogue)
+      void generate('final', question, interactionMode, dialogue, { priorAnswer, refreshKind: 'grounding' })
     }, 320)
     return () => {
       if (groundingRefreshTimerRef.current) window.clearTimeout(groundingRefreshTimerRef.current)
     }
   }, [settings.groundingLevel])
+
+  // Answer length is also a live control. It uses the same bounded debounce as
+  // the grounding slider, so a user can move from a 60-second answer to a
+  // quick prompt without leaving the interview page or starting duplicate
+  // streams.
+  useEffect(() => {
+    const previous = previousAnswerLengthRef.current
+    if (previous === settings.answerLength) return
+    previousAnswerLengthRef.current = settings.answerLength
+    if (answerLengthRefreshTimerRef.current) window.clearTimeout(answerLengthRefreshTimerRef.current)
+    const label = answerLengthLabel(settings.answerLength)
+
+    if (!running || !currentQuestion || autoGeneratePausedRef.current) {
+      setAnswerLengthFeedback({
+        answerLength: settings.answerLength,
+        state: 'ready',
+        message: autoGeneratePausedRef.current
+          ? `AI 建议已暂停；恢复后或下一次生成将使用${label}。`
+          : `下一次生成与手动重新生成将使用${label}。`
+      })
+      return
+    }
+
+    const question = currentQuestion
+    const interactionMode = activeInteractionMode
+    const dialogue = activeDialogue ?? undefined
+    const priorAnswer = answerBufferRef.current || answer
+    setAnswerLengthFeedback({
+      answerLength: settings.answerLength,
+      state: 'refreshing',
+      message: `已切换为${label}；正在更新当前建议。`
+    })
+    answerLengthRefreshTimerRef.current = window.setTimeout(() => {
+      if (autoGeneratePausedRef.current || !machineRef.current) return
+      cancelActiveGeneration()
+      setStatus('generating')
+      void generate('final', question, interactionMode, dialogue, { priorAnswer, refreshKind: 'answer-length' })
+    }, 320)
+    return () => {
+      if (answerLengthRefreshTimerRef.current) window.clearTimeout(answerLengthRefreshTimerRef.current)
+    }
+  }, [settings.answerLength])
 
   useEffect(() => {
     if (phoneVoiceprintRequired) return
@@ -656,6 +715,15 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
                 message: '当前建议已按此资料约束更新完成；后续生成会继续沿用。'
               }
             : current)
+          if (meta.refreshKind === 'answer-length') {
+            setAnswerLengthFeedback((current) => current?.answerLength === meta.answerLength && current.state === 'refreshing'
+              ? {
+                  ...current,
+                  state: 'ready',
+                  message: `${answerLengthLabel(meta.answerLength)}已更新完成；后续生成会继续沿用。`
+                }
+              : current)
+          }
         }
         delete requestMetaRef.current[chunk.requestId]
         finalRequestRef.current = ''
@@ -697,7 +765,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     stage: 'outline' | 'final',
     question: string,
     interactionMode: InteractionMode = 'question',
-    dialogue?: DialogueClassification
+    dialogue?: DialogueClassification,
+    options: GenerateOptions = {}
   ): Promise<void> => {
     const prepared = prepare(question, interactionMode, dialogue)
     const ranked = prepared.ranked
@@ -738,7 +807,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         questionConfidence: prepared.confidence,
         framework: prepared.framework,
         providerId: settings.activeProviderId,
-        groundingLevel: settings.groundingLevel
+        groundingLevel: settings.groundingLevel,
+        refreshKind: options.refreshKind
       }
     }
     const request: GenerateAnswerRequest = {
@@ -751,6 +821,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       role,
       answerLength: settings.answerLength,
       groundingLevel: settings.groundingLevel,
+      priorAnswer: options.priorAnswer,
       transcriptContext: transcriptContext(),
       evidence: ranked,
       candidateContext,
@@ -1103,6 +1174,11 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       state: 'ready',
       message: '本场后续回答会按此资料约束策略生成。'
     })
+    setAnswerLengthFeedback({
+      answerLength: settings.answerLength,
+      state: 'ready',
+      message: `本场默认使用${answerLengthLabel(settings.answerLength)}；可在顶部实时切换。`
+    })
     transcriptionPausedRef.current = false
     autoGeneratePausedRef.current = false
     setTranscriptionPaused(false)
@@ -1296,7 +1372,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         {!running ? <>
           <div className="role-input"><span>目标岗位</span><input value={role} placeholder="例如：产品经理" onChange={(event) => setRole(event.target.value)} /></div>
           <label className="toolbar-select">模型<select value={settings.activeProviderId} onChange={(event) => store.setSettings({ activeProviderId: event.target.value })}>{providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}</select><ChevronDown size={14} /></label>
-          <label className="toolbar-select">回答<select value={settings.answerLength} onChange={(event) => store.setSettings({ answerLength: event.target.value as AnswerLength })}><option value="brief">简短提示</option><option value="standard">标准 · 30秒</option><option value="detailed">详细 · 60秒</option></select><ChevronDown size={14} /></label>
+          <AnswerLengthControl value={settings.answerLength} onChange={(answerLength) => store.setSettings({ answerLength })} />
           <GroundingControl level={settings.groundingLevel} onChange={(groundingLevel) => store.setSettings({ groundingLevel })} />
           <button className="compact-toggle mini-control" title="Ctrl+Shift+M" onClick={toggleCompactMode}>{settings.compactMode ? <Maximize2 size={14} /> : <Minimize2 size={14} />}{settings.compactMode ? '完整面板' : '极简面板'}</button>
           <button className="primary-button" disabled={!bindingReady || analyzingBinding || (phoneVoiceprintRequired && !phoneVoiceprintProfile)} title={!bindingReady ? '需先绑定简历和 JD，并完成资料识别' : phoneVoiceprintRequired && !phoneVoiceprintProfile ? '手机声纹验证已开启，请先注册本人声纹' : '资料与声纹（如启用）已准备就绪'} onClick={() => void start()}><Play size={17} />开始面试</button>
@@ -1313,6 +1389,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             {answer && <button className="icon-button" title="多模型回答对比" onClick={openComparison}><Columns3 size={14} /></button>}
             <button className="icon-button" title={detailsCollapsed ? '展开回答详情' : '收起回答详情'} onClick={() => setDetailsCollapsed((value) => !value)}>{detailsCollapsed ? <ChevronsDown size={14} /> : <ChevronsUp size={14} />}</button>
           </div>
+          <AnswerLengthControl value={settings.answerLength} onChange={(answerLength) => store.setSettings({ answerLength })} compact />
           <GroundingControl level={settings.groundingLevel} onChange={(groundingLevel) => store.setSettings({ groundingLevel })} compact />
           <button className="compact-toggle mini-control" title="Ctrl+Shift+M" onClick={toggleCompactMode}>{settings.compactMode ? <Maximize2 size={14} /> : <Minimize2 size={14} />}{settings.compactMode ? '完整面板' : '极简面板'}</button>
         </>}
@@ -1396,6 +1473,10 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
               <strong>资料约束已生效：{settings.groundingLevel}/10 · {grounding.shortLabel}</strong>
               <span>{groundingFeedback?.message ?? grounding.description}</span>
             </div>}
+            {running && <div className={`answer-length-live-feedback ${answerLengthFeedback?.state ?? 'ready'}`} role="status" aria-live="polite">
+              <strong>回答种类已生效：{answerLengthLabel(settings.answerLength)}</strong>
+              <span>{answerLengthFeedback?.message ?? `可在顶部切换${answerLengthLabel(settings.answerLength)}。`}</span>
+            </div>}
             {!currentQuestion && <div className="panel-placeholder"><Sparkles size={28} /><p>识别到问题后会提前检索资料并准备回答；聊天交流会给出需本人核实的表达建议。</p></div>}
             {currentQuestion && <div className="question-card"><div className="question-meta"><span>{isChatAssistance ? '当前聊天话题' : '当前问题 · 实时更新'}</span><span><Languages size={12} />{questionLanguageStatus}</span><span>{activeDialogue?.label ?? (isChatAssistance ? '聊天交流' : '问题判断')} {Math.round(detectedQuestionConfidence * 100)}%</span></div><strong aria-live="polite">{currentQuestion}</strong>{isChatAssistance && <p className="chat-assistance-notice"><AlertCircle size={14} />聊天辅助仅组织可由已绑定简历和 JD 支持的表达建议；不会发送、播放或代替你发言。</p>}{(answer || outline) && <div className="answer-badges"><div className={`basis-badge ${evidence.length ? 'documents' : 'general'}`}>{evidence.length ? evidenceSourceLabel(evidence[0].documentType) : isChatAssistance ? '需本人核实的通用表达' : '通用参考答案'}</div><div className={`framework-badge ${answerFramework}`}><BadgeCheck size={12} />{frameworkLabel(answerFramework, answerLanguage)}</div></div>}</div>}
             {(answer || outline) && !currentQuestion && <div className="answer-badges"><div className={`basis-badge ${evidence.length ? 'documents' : 'general'}`}>{evidence.length ? evidenceSourceLabel(evidence[0].documentType) : '通用参考答案'}</div><div className={`framework-badge ${answerFramework}`}><BadgeCheck size={12} />{frameworkLabel(answerFramework, answerLanguage)}</div></div>}
@@ -1434,6 +1515,22 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       </footer>}
     </div>
   )
+}
+
+const ANSWER_LENGTH_OPTIONS: Array<{ value: AnswerLength; label: string }> = [
+  { value: 'brief', label: '简短提示' },
+  { value: 'standard', label: '标准 · 30 秒' },
+  { value: 'detailed', label: '详细 · 60 秒' }
+]
+
+function answerLengthLabel(value: AnswerLength): string {
+  return ANSWER_LENGTH_OPTIONS.find((item) => item.value === value)?.label ?? '详细 · 60 秒'
+}
+
+function AnswerLengthControl({ value, onChange, compact = false }: { value: AnswerLength; onChange: (value: AnswerLength) => void; compact?: boolean }): JSX.Element {
+  return <label className={`answer-length-control ${compact ? 'compact' : ''}`} title="面试中切换会更新当前建议，后续回答也会使用该长度。">
+    <span>回答</span><select aria-label={compact ? '实时回答种类' : '回答种类'} value={value} onChange={(event) => onChange(event.target.value as AnswerLength)}>{ANSWER_LENGTH_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><ChevronDown size={14} />
+  </label>
 }
 
 function GroundingControl({ level, onChange, compact = false }: { level: GroundingLevel; onChange: (level: GroundingLevel) => void; compact?: boolean }): JSX.Element {
