@@ -269,7 +269,7 @@ export function SettingsView(): JSX.Element {
               <button className="secondary-button" disabled={Boolean(localBusy) || localStatus?.state !== 'running'} onClick={() => void runLocalAction('stop')}><Square size={13} />停止</button>
             </div>
             {localStatus?.state === 'starting' && <div className="runtime-background-note">本地模型正在后台预热。你可以切换到资料库、实时面试或历史复盘；返回此页会恢复当前进度，完成后进入面试可直接使用。</div>}
-            <label className="toggle-row"><div><strong>开始面试时自动启动</strong><span>未运行时由面试助手在后台启动，应用退出时自动停止</span></div><input type="checkbox" checked={settings.asr.localAutoStart} onChange={(event) => setAsrSettings({ localAutoStart: event.target.checked })} /></label>
+            <label className="toggle-row"><div><strong>开始面试时自动启动</strong><span>未运行时由 SparkCue 在后台启动，应用退出时自动停止</span></div><input type="checkbox" checked={settings.asr.localAutoStart} onChange={(event) => setAsrSettings({ localAutoStart: event.target.checked })} /></label>
             <label className="toggle-row"><div><strong>异常退出后自动重启</strong><span>最多重试 3 次，并保留本地运行日志</span></div><input type="checkbox" checked={settings.asr.localAutoRestart} onChange={(event) => setAsrSettings({ localAutoRestart: event.target.checked })} /></label>
             <div className="security-note"><ShieldCheck size={16} />本地 FunASR 处于选中状态时，应用打开后会自动在后台准备组件并预热模型；“快速检查”只验证服务、运行环境和设备，不会下载更新；“准备/修复组件”用于异常修复。下载阶段只展示已确认的阶段，不会伪造字节百分比。组件独立保存在系统应用数据目录。</div>
           </div>

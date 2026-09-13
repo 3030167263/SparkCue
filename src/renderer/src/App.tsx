@@ -1,4 +1,4 @@
-import { ArrowUpRight, Bot, FileText, History, LoaderCircle, Radio, Settings, Volume2 } from 'lucide-react'
+import { ArrowUpRight, FileText, History, LoaderCircle, Radio, Settings, Volume2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { DocumentsView, type DocumentPreviewRequest } from './components/DocumentsView'
 import { LiveView } from './components/LiveView'
@@ -6,6 +6,7 @@ import { HistoryView } from './components/HistoryView'
 import { LiquidAudioSignal } from './components/LiquidAudioSignal'
 import { SettingsView } from './components/SettingsView'
 import { type InterviewRuntimeUi, useAppStore } from './store/appStore'
+import sparkCueLogo from './assets/sparkcue-logo.png'
 
 type View = 'live' | 'documents' | 'history' | 'settings'
 type ViewTransitionDocument = Document & { startViewTransition?: (callback: () => void) => unknown }
@@ -121,10 +122,10 @@ export default function App(): JSX.Element {
       <div className="aurora-echo" aria-hidden="true" />
       <aside className="sidebar">
         <div className="brand">
-          <span className="brand-mark"><Bot size={19} /></span>
+          <span className="brand-mark"><img src={sparkCueLogo} alt="SparkCue 标志" /></span>
           <div>
-            <strong>面试助手</strong>
-            <small>MVP · 中文版</small>
+            <strong>SparkCue</strong>
+            <small>面试思路助手</small>
           </div>
         </div>
         <nav>

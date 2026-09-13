@@ -55,7 +55,7 @@ try {
     mainWindow?.setContentSize(1586, 992)
   })
   await page.waitForFunction(() => window.innerWidth === 1586 && window.innerHeight === 992, undefined, { timeout: 3_000 })
-  await page.getByText('面试助手', { exact: true }).waitFor({ timeout: 15_000 })
+  await page.getByText('SparkCue', { exact: true }).waitFor({ timeout: 15_000 })
   await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.maximize())
   await page.locator('.app-shell.display-expanded').waitFor({ state: 'visible', timeout: 5_000 })
   const largeSurfaceVisual = await page.locator('.aurora-field').evaluate((node) => ({
@@ -89,6 +89,9 @@ try {
   await page.locator('.app-shell.display-expanded').waitFor({ state: 'detached', timeout: 5_000 })
   await page.waitForFunction(() => window.innerWidth === 1586 && window.innerHeight === 992, undefined, { timeout: 3_000 })
   assert(await page.getByRole('button', { name: '开始面试' }).isVisible(), '实时面试页未正确加载')
+  assert(await page.getByText('SparkCue', { exact: true }).isVisible(), '品牌名称未显示为 SparkCue')
+  assert(await page.getByRole('img', { name: 'SparkCue 标志' }).isVisible(), '左侧 SparkCue 标志未显示')
+  assert((await page.title()) === 'SparkCue · 面试思路助手', '窗口文档标题未更新为 SparkCue')
 
   await page.getByPlaceholder('例如：产品经理').fill('产品经理')
   const modelSelectTheme = await page.locator('.toolbar-select select').evaluate((element) => {

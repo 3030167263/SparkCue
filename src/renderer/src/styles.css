@@ -117,12 +117,12 @@ button { color: inherit; }
   place-items: center;
   width: 34px;
   height: 34px;
-  border: 1px solid rgba(171, 185, 255, .25);
-  border-radius: 12px;
-  color: white;
-  background: rgba(112, 104, 235, .74);
-  box-shadow: 0 8px 30px rgba(100, 103, 255, .33);
+  overflow: hidden;
+  border-radius: 11px;
+  background: transparent;
+  box-shadow: 0 8px 24px rgba(28, 97, 255, .24);
 }
+.brand-mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .brand-mark.large { width: 54px; height: 54px; border-radius: 16px; }
 
 nav { display: grid; gap: 7px; -webkit-app-region: no-drag; }
@@ -1456,10 +1456,7 @@ select { appearance: none; }
   font-weight: 680;
   letter-spacing: .01em;
 }
-.interview-in-progress .app-shell:not(.compact) .brand strong::after {
-  content: ' MVP';
-  font-weight: 520;
-}
+.interview-in-progress .app-shell:not(.compact) .brand strong::after { content: none; }
 .interview-in-progress .app-shell:not(.compact) .brand small { display: none; }
 .interview-in-progress .app-shell:not(.compact) nav { gap: 22px; }
 .interview-in-progress .app-shell:not(.compact) nav button {

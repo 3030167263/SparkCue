@@ -17,11 +17,20 @@ import {
   setSecret
 } from './services/storage'
 
+const currentDirectory = path.dirname(fileURLToPath(import.meta.url))
+// Keep the pre-SparkCue data directory stable so an in-place portable update
+// never makes the user prepare local models or import materials again.
 if (process.env.INTERVIEW_COPILOT_USER_DATA) {
   app.setPath('userData', process.env.INTERVIEW_COPILOT_USER_DATA)
+} else {
+  app.setPath('userData', path.join(app.getPath('appData'), 'interview-copilot-mvp'))
 }
 
-const currentDirectory = path.dirname(fileURLToPath(import.meta.url))
+function applicationIconPath(): string {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'assets', 'sparkcue.png')
+    : path.join(currentDirectory, '../../assets/sparkcue.png')
+}
 let mainWindow: BrowserWindow | null = null
 let selectedSourceId = ''
 let expandedBounds: Electron.Rectangle | null = null
@@ -132,6 +141,8 @@ function createWindow(): void {
     minWidth: 900,
     minHeight: 620,
     backgroundColor: '#0b1020',
+    title: 'SparkCue · 面试思路助手',
+    icon: applicationIconPath(),
     titleBarStyle: 'hiddenInset',
     autoHideMenuBar: true,
     show: false,

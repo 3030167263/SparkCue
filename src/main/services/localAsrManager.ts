@@ -169,7 +169,7 @@ export class LocalAsrManager {
         endpoint,
         device,
         pid: this.child?.pid,
-        message: this.child ? 'FunASR 已由面试助手启动并通过健康检查' : '检测到外部 FunASR 服务正在运行',
+        message: this.child ? 'FunASR 已由 SparkCue 启动并通过健康检查' : '检测到外部 FunASR 服务正在运行',
         progress: progress('complete', 3, 3)
       })
     }
