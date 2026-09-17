@@ -691,6 +691,34 @@ try {
   await page.getByText('演示模型可用', { exact: true }).waitFor({ timeout: 5_000 })
   await page.getByRole('tab', { name: 'AI 回答' }).click()
   await page.getByText('Prompt 与资料使用规则', { exact: true }).waitFor({ timeout: 5_000 })
+  await page.getByRole('button', { name: '方案概览' }).click()
+  assert(await page.getByText(/已应用到实时面试|方案可用，等待应用/).isVisible(), 'AI 方案未显示运行时同步状态')
+  await page.getByRole('button', { name: '新建', exact: true }).click()
+  const schemeNameInput = page.getByLabel('AI 方案名称')
+  await schemeNameInput.fill('E2E 产品经理方案')
+  await page.getByRole('dialog', { name: '新建 AI 方案' }).getByRole('button', { name: '确认', exact: true }).click()
+  await page.getByText('新方案已创建并应用。', { exact: true }).waitFor({ timeout: 5_000 })
+  await page.getByLabel('方案默认资料约束').selectOption('6')
+  await page.getByLabel('方案默认回答长度').selectOption('standard')
+  await page.getByLabel('方案最大输出 Token').fill('1200')
+  await page.getByRole('button', { name: '应用到实时面试', exact: true }).click()
+  await page.getByText('AI 方案已应用到实时面试。', { exact: true }).waitFor({ timeout: 5_000 })
+  const schemeRuntimeState = JSON.parse(await readFile(path.join(testProfile, 'interview-state.json'), 'utf8'))
+  assert(schemeRuntimeState.settings.groundingLevel === 6 && schemeRuntimeState.settings.answerLength === 'standard', 'AI 方案未同步资料约束与回答长度')
+  assert(schemeRuntimeState.providers.find((provider) => provider.id === 'mock')?.maxOutputTokens === 1200, 'AI 方案未同步模型生成参数')
+  await page.getByRole('button', { name: '重命名', exact: true }).click()
+  await page.getByLabel('AI 方案名称').fill('E2E 已重命名方案')
+  await page.getByRole('dialog', { name: '重命名方案' }).getByRole('button', { name: '确认', exact: true }).click()
+  await page.getByText('方案名称已保存；历史版本名称不会被改写。', { exact: true }).waitFor({ timeout: 5_000 })
+  await page.getByRole('button', { name: '复制当前', exact: true }).click()
+  await page.getByLabel('AI 方案名称').fill('E2E 方案副本')
+  await page.getByRole('dialog', { name: '复制当前方案' }).getByRole('button', { name: '确认', exact: true }).click()
+  await page.getByText('当前方案已复制并应用。', { exact: true }).waitFor({ timeout: 5_000 })
+  await page.locator('.prompt-settings-shell').screenshot({ path: path.join(artifactDir, 'e2e-prompt-scheme-manager.png') })
+  await page.getByRole('button', { name: '删除方案', exact: true }).click()
+  await page.getByRole('dialog', { name: '删除方案' }).getByRole('button', { name: '确认删除', exact: true }).click()
+  await page.getByText('自定义方案已删除；如果删除的是当前方案，已安全切回 SparkCue 默认方案。', { exact: true }).waitFor({ timeout: 5_000 })
+  await page.getByRole('button', { name: '10 档规则' }).click()
   assert(await page.getByText('系统默认', { exact: true }).first().isVisible(), 'AI 回答页未区分系统默认方案')
   const groundingPromptEditor = page.getByLabel('松紧度 5 Prompt')
   assert(await groundingPromptEditor.isVisible() && await groundingPromptEditor.isEditable() === false, '系统默认 Prompt 应可查看但不可直接覆盖')
@@ -790,7 +818,7 @@ try {
   process.stdout.write(JSON.stringify({
     passed: true,
     answerCharacters: answerText.length,
-    checked: ['应用启动', '0.5.5 Prompt 工作区迁移与原子保存', '十档正式 Prompt 模板与新安装激活状态', '系统 Prompt 只读与用户草稿隔离', '十档 Prompt 和模块编辑持久化', 'Prompt 格式检查建议', '全窗口 WebGL2 稳定流体与无拼块 Canvas 降级', '高/平衡/性能三档自适应质量', '前台 60Hz 与 P95 帧间隔', '第四张参考图加载与七组随机烟墨流', '0/10/20/30 秒画面不重复', '45–75 秒宏观状态与最近四态避让', '减少动态效果冻结画布', '顶框与侧栏同令牌半透融入', '面试准备/运行/跨页侧栏材质一致', '全局玻璃无方向性斜纹', '目标岗位单一焦点环与 40px 控件统一', '模型和回答紫白雾玻璃下拉及键盘操作', '设置下半段完整圆角卡与可读文案', '跨根页面背景实例和帧计数连续', '面试进行中 60Hz 静谧流速', '演示转写', '液态声音信号绘制', '跨 Tab 面试悬浮窗与会话恢复', '问题识别', '中英文混说与三档锁定', '0.5 对话状态与透明聊天辅助', '问题置信度', '十档资料约束差异与热更新', '实时回答种类热切换', '补充简历轻量资料架', '资料库、复盘、设置和弹层的全局中等透明卡片', '无问题飞入动画', '暂停转写与生成', 'STAR 与直接回答结构', '追问预测', '多模型并行与独立失败', '流式答案', '依据提示与评分', '来源标签', '回答详情折叠', '极简面板与快捷键', '历史搜索与重点标记', '面试后评分与边界说明', 'Markdown/TXT 导出入口', '窗口透明度', '模型参数与连接测试', '更多 ASR 预设与 Paraformer', '手机通话单麦克风模式与本人声纹开关', '设置页', 'OCR 状态与资料库']
+    checked: ['应用启动', '0.5.5 Prompt 工作区迁移与原子保存', '十档正式 Prompt 模板与新安装激活状态', 'AI 方案新建、复制、重命名与删除', '方案模型、Token、回答长度和资料约束联动', '不可用模型明确阻断且不静默切换', 'API Key 与 Prompt 方案隔离', '系统 Prompt 只读与用户草稿隔离', '十档 Prompt 和模块编辑持久化', 'Prompt 格式检查建议', '全窗口 WebGL2 稳定流体与无拼块 Canvas 降级', '高/平衡/性能三档自适应质量', '前台 60Hz 与 P95 帧间隔', '第四张参考图加载与七组随机烟墨流', '0/10/20/30 秒画面不重复', '45–75 秒宏观状态与最近四态避让', '减少动态效果冻结画布', '顶框与侧栏同令牌半透融入', '面试准备/运行/跨页侧栏材质一致', '全局玻璃无方向性斜纹', '目标岗位单一焦点环与 40px 控件统一', '模型和回答紫白雾玻璃下拉及键盘操作', '设置下半段完整圆角卡与可读文案', '跨根页面背景实例和帧计数连续', '面试进行中 60Hz 静谧流速', '演示转写', '液态声音信号绘制', '跨 Tab 面试悬浮窗与会话恢复', '问题识别', '中英文混说与三档锁定', '0.5 对话状态与透明聊天辅助', '问题置信度', '十档资料约束差异与热更新', '实时回答种类热切换', '补充简历轻量资料架', '资料库、复盘、设置和弹层的全局中等透明卡片', '无问题飞入动画', '暂停转写与生成', 'STAR 与直接回答结构', '追问预测', '多模型并行与独立失败', '流式答案', '依据提示与评分', '来源标签', '回答详情折叠', '极简面板与快捷键', '历史搜索与重点标记', '面试后评分与边界说明', 'Markdown/TXT 导出入口', '窗口透明度', '模型参数与连接测试', '更多 ASR 预设与 Paraformer', '手机通话单麦克风模式与本人声纹开关', '设置页', 'OCR 状态与资料库']
   }, null, 2))
 } finally {
   if (application) await application.close().catch(() => undefined)

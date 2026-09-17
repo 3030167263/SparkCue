@@ -3,6 +3,7 @@ import { createDefaultState } from '../../../shared/defaults'
 import { fingerprintContent, formatDocumentShortId } from '../../../shared/documentIdentity'
 import { bindingDocumentIds, createBindingSnapshot, validateInterviewBinding } from '../../../shared/interviewBinding'
 import { inferJobDescriptionMetadata, parseDocumentStructure } from '../../../shared/documentStructure'
+import { preparePromptSchemeActivation } from '../../../shared/promptSchemes'
 import { createEmptyUserProfile, refreshUserProfile, restoreUserProfileRevision, setUserProfileManualNotes } from '../../../shared/userProfile'
 import type {
   AnswerComparison,
@@ -47,6 +48,7 @@ interface AppStore extends PersistedState {
   persist(): Promise<void>
   setPromptWorkspace(workspace: PromptWorkspace): void
   savePromptWorkspace(workspace?: PromptWorkspace): Promise<void>
+  applyPromptWorkspace(workspace: PromptWorkspace, schemeId?: string): Promise<void>
   reloadPromptWorkspace(): Promise<void>
   setSettings(settings: Partial<AppSettings>): void
   setAsrSettings(settings: Partial<AppSettings['asr']>): void
@@ -133,6 +135,54 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (!target) throw new Error('Prompt 工作区尚未加载。')
     await window.interviewApi.prompts.save(target)
     set({ promptWorkspace: target, promptWorkspaceError: undefined })
+  },
+
+  async applyPromptWorkspace(workspace, schemeId) {
+    const { settings, providers, documents, importFeedback, sessions, userProfile } = get()
+    const activation = preparePromptSchemeActivation(
+      workspace,
+      schemeId ?? workspace.currentSchemeId,
+      providers
+    )
+    const targetProviderId = activation.snapshot.model.providerId
+    const nextProviders = providers.map((provider) => provider.id === targetProviderId
+      ? {
+          ...provider,
+          model: activation.snapshot.model.model,
+          temperature: activation.snapshot.model.temperature,
+          maxOutputTokens: activation.snapshot.model.maxOutputTokens
+        }
+      : provider)
+    const nextSettings: AppSettings = {
+      ...settings,
+      activeProviderId: targetProviderId,
+      answerLength: activation.snapshot.answerLength,
+      groundingLevel: activation.snapshot.groundingLevel
+    }
+    const nextState: PersistedState = {
+      settings: nextSettings,
+      providers: nextProviders,
+      documents,
+      importFeedback,
+      sessions,
+      userProfile
+    }
+    const previousWorkspace = await window.interviewApi.prompts.load()
+
+    await window.interviewApi.prompts.save(activation.workspace)
+    try {
+      await window.interviewApi.state.save(nextState)
+    } catch (error) {
+      await window.interviewApi.prompts.save(previousWorkspace).catch(() => undefined)
+      throw error
+    }
+
+    set({
+      promptWorkspace: activation.workspace,
+      promptWorkspaceError: undefined,
+      settings: nextSettings,
+      providers: nextProviders
+    })
   },
 
   async reloadPromptWorkspace() {

@@ -1,16 +1,22 @@
 import {
   AlertTriangle,
+  Bot,
   Check,
   Copy,
   FileText,
   Layers3,
   LoaderCircle,
+  Pencil,
+  Plus,
   RotateCcw,
   Save,
+  Settings2,
   ShieldAlert,
-  Trash2
+  Trash2,
+  X
 } from 'lucide-react'
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   activePromptScheme,
   activePromptSnapshot,
@@ -25,10 +31,20 @@ import {
   validateGroundingPrompt,
   validatePromptModule
 } from '../../../shared/promptEditing'
+import {
+  copyCurrentPromptScheme,
+  createPromptScheme,
+  deletePromptScheme,
+  promptSchemeAvailability,
+  promptSchemeSnapshot,
+  renamePromptScheme,
+  updatePromptSchemeConfigurationDraft
+} from '../../../shared/promptSchemes'
 import type { GroundingLevel, PromptModule, PromptWorkspace } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
 
-type PromptEditorArea = 'grounding' | 'modules'
+type PromptEditorArea = 'overview' | 'grounding' | 'modules'
+type SchemeDialog = { mode: 'create' | 'copy' | 'rename' | 'delete'; schemeId?: string } | null
 
 const dimensionLabels: Array<[keyof ReturnType<typeof activePromptSnapshot>['groundingPrompts'][GroundingLevel]['dimensions'], string]> = [
   ['materialPriority', '资料优先'],
@@ -52,12 +68,18 @@ export function PromptSettingsView(): JSX.Element {
   const loadError = useAppStore((state) => state.promptWorkspaceError)
   const setWorkspace = useAppStore((state) => state.setPromptWorkspace)
   const saveWorkspace = useAppStore((state) => state.savePromptWorkspace)
+  const applyWorkspace = useAppStore((state) => state.applyPromptWorkspace)
   const reloadWorkspace = useAppStore((state) => state.reloadPromptWorkspace)
-  const [area, setArea] = useState<PromptEditorArea>('grounding')
+  const providers = useAppStore((state) => state.providers)
+  const settings = useAppStore((state) => state.settings)
+  const [area, setArea] = useState<PromptEditorArea>('overview')
   const [level, setLevel] = useState<GroundingLevel>(5)
   const [moduleId, setModuleId] = useState('assistant-role')
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [message, setMessage] = useState('')
+  const [schemeDialog, setSchemeDialog] = useState<SchemeDialog>(null)
+  const [schemeName, setSchemeName] = useState('')
+  const [schemeBusy, setSchemeBusy] = useState(false)
 
   if (loading) {
     return <section className="settings-section panel prompt-loading"><LoaderCircle className="spin" size={20} /><strong>正在加载 AI 回答规则…</strong></section>
@@ -87,6 +109,15 @@ export function PromptSettingsView(): JSX.Element {
   const systemModule = systemSnapshot.modules.find((item) => item.id === moduleId)
   const moduleWarnings = selectedModule ? validatePromptModule(selectedModule) : []
   const editable = scheme.source === 'user-custom'
+  const configuredProvider = providers.find((item) => item.id === snapshot.model.providerId)
+  const schemeStatus = promptSchemeAvailability(workspace, scheme.id, providers)
+  const runtimeProvider = providers.find((item) => item.id === settings.activeProviderId)
+  const runtimeApplied = settings.activeProviderId === snapshot.model.providerId
+    && settings.answerLength === snapshot.answerLength
+    && settings.groundingLevel === snapshot.groundingLevel
+    && runtimeProvider?.model === snapshot.model.model
+    && runtimeProvider?.temperature === snapshot.model.temperature
+    && runtimeProvider?.maxOutputTokens === snapshot.model.maxOutputTokens
 
   const apply = (operation: () => PromptWorkspace): void => {
     try {
@@ -126,13 +157,83 @@ export function PromptSettingsView(): JSX.Element {
     }
   }
 
+  const openSchemeDialog = (mode: NonNullable<SchemeDialog>['mode'], schemeId = scheme.id): void => {
+    const target = workspace.schemes.find((item) => item.id === schemeId)
+    setSchemeDialog({ mode, schemeId })
+    setSchemeName(mode === 'rename'
+      ? target?.name ?? ''
+      : mode === 'copy'
+        ? `${target?.name ?? scheme.name} 副本`
+        : `我的 AI 方案 ${workspace.schemes.filter((item) => item.source === 'user-custom').length + 1}`)
+    setMessage('')
+  }
+
+  const runActivation = async (target: PromptWorkspace, schemeId = target.currentSchemeId, success = 'AI 方案已应用到实时面试。'): Promise<void> => {
+    setSchemeBusy(true)
+    setSaveState('saving')
+    setMessage('正在校验模型并同步方案配置…')
+    try {
+      await applyWorkspace(target, schemeId)
+      setSaveState('saved')
+      setMessage(success)
+    } catch (error) {
+      setSaveState('error')
+      setMessage(error instanceof Error ? error.message : 'AI 方案应用失败，原运行配置保持不变。')
+    } finally {
+      setSchemeBusy(false)
+    }
+  }
+
+  const submitSchemeDialog = async (): Promise<void> => {
+    if (!schemeDialog) return
+    setSchemeBusy(true)
+    try {
+      if (schemeDialog.mode === 'rename') {
+        const renamed = renamePromptScheme(workspace, schemeDialog.schemeId ?? scheme.id, schemeName)
+        await saveWorkspace(renamed)
+        setSaveState('saved')
+        setMessage('方案名称已保存；历史版本名称不会被改写。')
+      } else if (schemeDialog.mode === 'delete') {
+        const deleted = deletePromptScheme(workspace, schemeDialog.schemeId ?? scheme.id)
+        await applyWorkspace(deleted)
+        setSaveState('saved')
+        setMessage('自定义方案已删除；如果删除的是当前方案，已安全切回 SparkCue 默认方案。')
+      } else {
+        const next = schemeDialog.mode === 'create'
+          ? createPromptScheme(workspace, schemeName)
+          : copyCurrentPromptScheme(workspace, schemeName)
+        await applyWorkspace(next)
+        setArea('overview')
+        setSaveState('saved')
+        setMessage(schemeDialog.mode === 'create' ? '新方案已创建并应用。' : '当前方案已复制并应用。')
+      }
+      setSchemeDialog(null)
+    } catch (error) {
+      setSaveState('error')
+      setMessage(error instanceof Error ? error.message : 'AI 方案操作失败。')
+    } finally {
+      setSchemeBusy(false)
+    }
+  }
+
+  const updateSchemeConfig = (patch: Parameters<typeof updatePromptSchemeConfigurationDraft>[1]): void => {
+    apply(() => updatePromptSchemeConfigurationDraft(workspace, patch))
+  }
+
+  const dialogTarget = schemeDialog ? workspace.schemes.find((item) => item.id === schemeDialog.schemeId) : undefined
+  const dialogTitle = schemeDialog?.mode === 'create' ? '新建 AI 方案'
+    : schemeDialog?.mode === 'copy' ? '复制当前方案'
+      : schemeDialog?.mode === 'rename' ? '重命名方案'
+        : '删除方案'
+
   return (
+    <>
     <section className="settings-section panel prompt-settings-shell">
       <header className="prompt-settings-summary">
         <div>
-          <span className="eyebrow">AI 行为控制 · Phase 4</span>
+          <span className="eyebrow">AI 行为控制 · Phase 5</span>
           <h2>Prompt 与资料使用规则</h2>
-          <p>本阶段可编辑并保存草稿；正式面试仍使用兼容规则，新 Prompt 将在 Phase 7 通过统一组装器接入。</p>
+          <p>创建并切换不同 AI 方案，统一管理模型、回答长度与资料约束；Prompt 正文仍将在 Phase 7 通过统一组装器接入。</p>
         </div>
         <div className="prompt-scheme-meta">
           <span className={scheme.source === 'system-default' ? 'system' : 'custom'}>{scheme.source === 'system-default' ? '系统默认' : '我的自定义'}</span>
@@ -148,11 +249,35 @@ export function PromptSettingsView(): JSX.Element {
       <div className="prompt-workbench">
         <aside className="prompt-workbench-nav">
           <div className="prompt-area-tabs" role="tablist" aria-label="Prompt 编辑区域">
+            <button className={area === 'overview' ? 'active' : ''} onClick={() => setArea('overview')}><Settings2 size={15} />方案概览</button>
             <button className={area === 'grounding' ? 'active' : ''} onClick={() => setArea('grounding')}><FileText size={15} />10 档规则</button>
             <button className={area === 'modules' ? 'active' : ''} onClick={() => setArea('modules')}><Layers3 size={15} />Prompt 模块</button>
           </div>
 
-          {area === 'grounding' ? (
+          {area === 'overview' ? (
+            <div className="prompt-item-list prompt-scheme-list" aria-label="AI 方案列表">
+              {workspace.schemes.map((item) => {
+                const itemSnapshot = promptSchemeSnapshot(workspace, item.id)
+                const itemProvider = providers.find((provider) => provider.id === itemSnapshot.model.providerId)
+                const itemVersion = workspace.versions.find((version) => version.id === item.activeVersionId && version.schemeId === item.id)
+                return (
+                  <div key={item.id} className={`prompt-scheme-list-item ${scheme.id === item.id ? 'selected' : ''}`}>
+                    <button disabled={schemeBusy} onClick={() => void runActivation(workspace, item.id, `已切换到“${item.name}”，模型与回答配置已同步。`)}>
+                      <Bot size={16} />
+                      <span><strong>{item.name}</strong><small>{itemProvider?.name ?? '提供商不可用'} · V{itemVersion?.version ?? 1}{item.draft ? ' · 草稿' : ''}</small></span>
+                      {scheme.id === item.id && <i>当前</i>}
+                    </button>
+                    {item.source === 'user-custom' && (
+                      <div className="prompt-scheme-row-actions">
+                        <button aria-label={`重命名 ${item.name}`} title="重命名" onClick={() => openSchemeDialog('rename', item.id)}><Pencil size={12} /></button>
+                        <button aria-label={`删除 ${item.name}`} title="删除" onClick={() => openSchemeDialog('delete', item.id)}><Trash2 size={12} /></button>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          ) : area === 'grounding' ? (
             <div className="prompt-item-list" aria-label="回答松紧度档位">
               {Array.from({ length: 10 }, (_, index) => (index + 1) as GroundingLevel).map((itemLevel) => {
                 const item = snapshot.groundingPrompts[itemLevel]
@@ -180,11 +305,55 @@ export function PromptSettingsView(): JSX.Element {
             </div>
           )}
 
-          {!editable && <button className="primary-button prompt-copy-scheme" onClick={startEditing}><Copy size={15} />编辑为我的方案</button>}
+          {area === 'overview' ? (
+            <div className="prompt-scheme-create-actions">
+              <button className="secondary-button" disabled={schemeBusy} onClick={() => openSchemeDialog('create')}><Plus size={14} />新建</button>
+              <button className="secondary-button" disabled={schemeBusy} onClick={() => openSchemeDialog('copy')}><Copy size={14} />复制当前</button>
+            </div>
+          ) : !editable && <button className="primary-button prompt-copy-scheme" onClick={startEditing}><Copy size={15} />编辑为我的方案</button>}
         </aside>
 
         <div className="prompt-editor-pane">
-          {area === 'grounding' ? (
+          {area === 'overview' ? (
+            <div className="prompt-scheme-overview">
+              <header className="prompt-editor-heading">
+                <div><span>{scheme.source === 'system-default' ? '系统默认方案' : '我的自定义方案'}</span><h3>{scheme.name}</h3><p>方案负责绑定模型参数、默认回答长度和资料约束档位；API Key 始终独立保存在模型连接中。</p></div>
+                <span className={`prompt-origin-badge ${scheme.source === 'system-default' ? 'system' : 'custom'}`}>{scheme.source === 'system-default' ? '只读基线' : scheme.draft ? '未发布草稿' : '用户方案'}</span>
+              </header>
+
+              <div className={`prompt-scheme-runtime ${schemeStatus.available ? runtimeApplied ? 'applied' : 'pending' : 'blocked'}`}>
+                {schemeStatus.available ? <Check size={16} /> : <AlertTriangle size={16} />}
+                <div>
+                  <strong>{runtimeApplied ? '已应用到实时面试' : schemeStatus.available ? '方案可用，等待应用' : '方案暂不可用'}</strong>
+                  <span>{runtimeApplied ? `${configuredProvider?.name ?? snapshot.model.providerId}、回答长度与松紧度已同步。` : schemeStatus.message}</span>
+                </div>
+              </div>
+
+              <div className="prompt-scheme-config-grid">
+                <label className="field"><span>模型提供商</span><select aria-label="方案模型提供商" disabled={!editable || schemeBusy} value={snapshot.model.providerId} onChange={(event) => {
+                  const provider = providers.find((item) => item.id === event.target.value)
+                  if (!provider) return
+                  updateSchemeConfig({ model: { providerId: provider.id, model: provider.model, temperature: provider.temperature, maxOutputTokens: provider.maxOutputTokens } })
+                }}>{providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}{provider.enabled ? '' : ' · 已停用'}</option>)}</select><small>密钥不会复制到方案，也不会出现在 Prompt 文件中。</small></label>
+                <label className="field"><span>模型名称</span><input aria-label="方案模型名称" disabled={!editable || schemeBusy} value={snapshot.model.model} onChange={(event) => updateSchemeConfig({ model: { model: event.target.value } })} /><small>切换方案时会同步到对应模型提供商。</small></label>
+                <label className="field"><span>默认资料约束</span><select aria-label="方案默认资料约束" disabled={!editable || schemeBusy} value={snapshot.groundingLevel} onChange={(event) => updateSchemeConfig({ groundingLevel: Number(event.target.value) as GroundingLevel })}>{Array.from({ length: 10 }, (_, index) => (index + 1) as GroundingLevel).map((itemLevel) => <option key={itemLevel} value={itemLevel}>{itemLevel} 档 · {snapshot.groundingPrompts[itemLevel].name}</option>)}</select><small>面试中仍可临时热切换，不会改写方案默认值。</small></label>
+                <label className="field"><span>默认回答长度</span><select aria-label="方案默认回答长度" disabled={!editable || schemeBusy} value={snapshot.answerLength} onChange={(event) => updateSchemeConfig({ answerLength: event.target.value as typeof snapshot.answerLength })}><option value="brief">简短提示</option><option value="standard">标准 · 30 秒</option><option value="detailed">详细 · 60 秒</option></select><small>应用方案后，实时面试顶部控件会立即同步。</small></label>
+                <label className="field"><span>温度（0～2）</span><input aria-label="方案温度" type="number" min="0" max="2" step="0.05" disabled={!editable || schemeBusy} value={snapshot.model.temperature} onChange={(event) => updateSchemeConfig({ model: { temperature: Math.max(0, Math.min(2, Number(event.target.value) || 0)) } })} /></label>
+                <label className="field"><span>最大输出 Token（64～8192）</span><input aria-label="方案最大输出 Token" type="number" min="64" max="8192" step="1" disabled={!editable || schemeBusy} value={snapshot.model.maxOutputTokens} onChange={(event) => updateSchemeConfig({ model: { maxOutputTokens: Math.max(64, Math.min(8192, Number(event.target.value) || 64)) } })} /></label>
+              </div>
+
+              <div className="prompt-scheme-scope-note">
+                <ShieldAlert size={16} /><div><strong>影响范围</strong><span>应用后只会改变新的 AI 回答所使用的模型、生成参数、默认回答长度与默认资料档位；不会修改已保存的面试记录、模型接口地址或 API Key。</span></div>
+              </div>
+
+              <div className="prompt-editor-actions prompt-scheme-main-actions">
+                {!editable && <button className="secondary-button" onClick={() => openSchemeDialog('copy')}><Copy size={14} />复制为可编辑方案</button>}
+                {editable && <button className="secondary-button" onClick={() => openSchemeDialog('rename')}><Pencil size={14} />重命名</button>}
+                <button className="primary-button" disabled={schemeBusy || !schemeStatus.available} onClick={() => void runActivation(workspace)}>{schemeBusy ? <LoaderCircle className="spin" size={14} /> : <Check size={14} />}{runtimeApplied ? '重新应用当前方案' : '应用到实时面试'}</button>
+                {editable && <button className="danger-button" disabled={schemeBusy} onClick={() => openSchemeDialog('delete')}><Trash2 size={14} />删除方案</button>}
+              </div>
+            </div>
+          ) : area === 'grounding' ? (
             <>
               <header className="prompt-editor-heading">
                 <div><span>松紧度 {level}</span><h3>{preset.name}</h3><p>{preset.description}</p></div>
@@ -261,5 +430,23 @@ export function PromptSettingsView(): JSX.Element {
         <button className="primary-button" disabled={!scheme.draft || saveState === 'saving'} onClick={() => void saveDraft()}>{saveState === 'saving' ? <LoaderCircle className="spin" size={15} /> : saveState === 'saved' ? <Check size={15} /> : <Save size={15} />}{saveState === 'saving' ? '保存中…' : saveState === 'saved' ? '已保存' : '保存草稿'}</button>
       </footer>
     </section>
+    {schemeDialog && createPortal(
+      <div className="document-preview-layer prompt-scheme-dialog-layer" role="presentation">
+        <aside className="prompt-scheme-dialog" role="dialog" aria-modal="true" aria-label={dialogTitle}>
+          <header><div><span className="eyebrow">AI 方案</span><h2>{dialogTitle}</h2></div><button className="icon-button" aria-label="关闭方案弹窗" disabled={schemeBusy} onClick={() => setSchemeDialog(null)}><X size={18} /></button></header>
+          {schemeDialog.mode === 'delete' ? (
+            <div className="prompt-scheme-delete-copy"><AlertTriangle size={22} /><p>确定删除“{dialogTarget?.name ?? scheme.name}”吗？方案及其 Prompt 版本会从本机移除；历史面试记录不受影响。删除当前方案时会自动切回 SparkCue 默认方案。</p></div>
+          ) : (
+            <label className="field"><span>方案名称</span><input autoFocus aria-label="AI 方案名称" maxLength={40} value={schemeName} onChange={(event) => setSchemeName(event.target.value)} /><small>{schemeDialog.mode === 'create' ? '从最新系统默认模板开始，模型配置使用系统安全默认值。' : schemeDialog.mode === 'copy' ? '复制当前草稿、十档规则和模型配置，源方案保持不变。' : '只修改方案显示名称，不重写不可变历史版本。'}</small></label>
+          )}
+          <footer>
+            <button className="secondary-button" disabled={schemeBusy} onClick={() => setSchemeDialog(null)}>取消</button>
+            <button className={schemeDialog.mode === 'delete' ? 'danger-button' : 'primary-button'} disabled={schemeBusy || (schemeDialog.mode !== 'delete' && !schemeName.trim())} onClick={() => void submitSchemeDialog()}>{schemeBusy ? <LoaderCircle className="spin" size={14} /> : schemeDialog.mode === 'delete' ? <Trash2 size={14} /> : <Check size={14} />}{schemeBusy ? '处理中…' : schemeDialog.mode === 'delete' ? '确认删除' : '确认'}</button>
+          </footer>
+        </aside>
+      </div>,
+      globalThis.document.body
+    )}
+    </>
   )
 }
