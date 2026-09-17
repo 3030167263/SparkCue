@@ -47,6 +47,10 @@ function publishLargeSurface(): void {
   mainWindow?.webContents.send('display:largeSurfaceEvent', isLargeSurface())
 }
 
+function publishWindowState(): void {
+  mainWindow?.webContents.send('window:maximizedEvent', Boolean(mainWindow?.isMaximized()))
+}
+
 async function prewarmLocalAsrOnLaunch(): Promise<void> {
   const saved = await loadState()
   const asr = saved.settings.asr
@@ -101,8 +105,10 @@ function registerIpc(): void {
     mainWindow?.setAlwaysOnTop(value, 'floating')
   })
   ipcMain.handle('media:setOpacity', (_event, value: number) => {
-    const opacity = Math.min(1, Math.max(0.45, Number.isFinite(value) ? value : 1))
-    mainWindow?.setOpacity(opacity)
+    // SparkCue uses an opaque white canvas so text never becomes washed out by
+    // a translucent native window. Keep the legacy IPC entry point for
+    // compatibility with existing settings state, but normalize every request.
+    mainWindow?.setOpacity(1)
   })
   ipcMain.handle('media:setCompactMode', (_event, value: boolean) => {
     if (!mainWindow) return
@@ -117,6 +123,21 @@ function registerIpc(): void {
     }
   })
   ipcMain.handle('display:isLargeSurface', () => isLargeSurface())
+  ipcMain.handle('window:minimize', () => {
+    mainWindow?.minimize()
+  })
+  ipcMain.handle('window:toggleMaximize', () => {
+    if (!mainWindow) return false
+    if (mainWindow.isMaximized()) mainWindow.unmaximize()
+    else mainWindow.maximize()
+    publishWindowState()
+    publishLargeSurface()
+    return mainWindow.isMaximized()
+  })
+  ipcMain.handle('window:close', () => {
+    mainWindow?.close()
+  })
+  ipcMain.handle('window:isMaximized', () => Boolean(mainWindow?.isMaximized()))
   ipcMain.handle('asr:transcribeCloud', (_event, input) => transcribeCloud(input))
   ipcMain.handle('sessions:export', (_event, sessionData, format) => {
     if (!mainWindow) throw new Error('应用窗口尚未准备完成')
@@ -140,10 +161,10 @@ function createWindow(): void {
     height: 800,
     minWidth: 900,
     minHeight: 620,
-    backgroundColor: '#0b1020',
+    backgroundColor: '#ffffff',
     title: 'SparkCue · 面试思路助手',
     icon: applicationIconPath(),
-    titleBarStyle: 'hiddenInset',
+    frame: false,
     autoHideMenuBar: true,
     show: false,
     webPreferences: {
@@ -154,9 +175,18 @@ function createWindow(): void {
     }
   })
 
-  mainWindow.once('ready-to-show', () => mainWindow?.show())
-  mainWindow.on('maximize', publishLargeSurface)
-  mainWindow.on('unmaximize', publishLargeSurface)
+  mainWindow.once('ready-to-show', () => {
+    mainWindow?.show()
+    publishWindowState()
+  })
+  mainWindow.on('maximize', () => {
+    publishLargeSurface()
+    publishWindowState()
+  })
+  mainWindow.on('unmaximize', () => {
+    publishLargeSurface()
+    publishWindowState()
+  })
   mainWindow.on('enter-full-screen', publishLargeSurface)
   mainWindow.on('leave-full-screen', publishLargeSurface)
   // Some Windows display drivers do not consistently surface the native

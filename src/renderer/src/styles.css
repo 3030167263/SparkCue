@@ -46,56 +46,6 @@ button { color: inherit; }
   --cyan: #6ff3df;
 }
 
-.aurora-field {
-  position: absolute;
-  z-index: 0;
-  inset: -6%;
-  pointer-events: none;
-  overflow: hidden;
-  isolation: isolate;
-  opacity: .54;
-  background: url('./assets/aurora-live-reference-v4.png') 63% 42% / 108% 108% no-repeat;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 10%, rgba(0, 0, 0, .55) 22%, #000 34%, #000 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, transparent 10%, rgba(0, 0, 0, .55) 22%, #000 34%, #000 100%);
-  transform-origin: 76% 34%;
-  will-change: background-position, transform, opacity;
-  animation: aurora-fluid-main 29s cubic-bezier(.42, .02, .28, .98) infinite;
-}
-
-.aurora-field::before,
-.aurora-field::after {
-  position: absolute;
-  pointer-events: none;
-  content: '';
-  background-image: url('./assets/aurora-live-reference-v4.png');
-  background-repeat: no-repeat;
-  mix-blend-mode: screen;
-  will-change: background-position, transform, opacity, filter;
-}
-.aurora-field::before {
-  inset: -13%;
-  opacity: .27;
-  background-position: 59% 34%;
-  background-size: 122% 119%;
-  filter: saturate(1.14) blur(1.5px);
-  -webkit-mask-image: radial-gradient(ellipse 61% 37% at 70% 28%, #000 17%, rgba(0, 0, 0, .76) 48%, transparent 76%);
-  mask-image: radial-gradient(ellipse 61% 37% at 70% 28%, #000 17%, rgba(0, 0, 0, .76) 48%, transparent 76%);
-  animation: aurora-fluid-upper 41s cubic-bezier(.36, .03, .21, .98) infinite;
-}
-.aurora-field::after {
-  inset: -15%;
-  opacity: .19;
-  background-position: 70% 70%;
-  background-size: 128% 123%;
-  filter: saturate(1.18) blur(8px);
-  -webkit-mask-image: radial-gradient(ellipse 63% 51% at 76% 73%, #000 11%, rgba(0, 0, 0, .74) 47%, transparent 78%);
-  mask-image: radial-gradient(ellipse 63% 51% at 76% 73%, #000 11%, rgba(0, 0, 0, .74) 47%, transparent 78%);
-  animation: aurora-fluid-lower 53s cubic-bezier(.49, .01, .25, .98) infinite;
-}
-.aurora-echo {
-  display: none;
-}
-
 .sidebar {
   position: relative;
   z-index: 1;
@@ -963,30 +913,6 @@ select { appearance: none; }
   .binding-fields { grid-template-columns: 1fr; }
 }
 
-/* Ambient motion keeps the live state visible without competing with readable answer content. */
-.aurora-field {
-  transform: scale(1.1);
-  transform-origin: 74% 28%;
-  will-change: transform, opacity;
-  animation: aurora-drift 16s ease-in-out infinite alternate;
-}
-
-.aurora-echo {
-  transform-origin: 86% 40%;
-  will-change: transform, opacity;
-  animation: aurora-echo 23s ease-in-out infinite alternate;
-}
-
-.interview-in-progress .aurora-field {
-  opacity: .72;
-  animation-duration: 9s;
-}
-
-.interview-in-progress .aurora-echo {
-  opacity: .28;
-  animation-duration: 12s;
-}
-
 .live-dot.on {
   animation: status-pulse 2.6s ease-in-out infinite;
 }
@@ -1017,18 +943,6 @@ select { appearance: none; }
 .mini-control,
 .icon-button {
   will-change: transform;
-}
-
-@keyframes aurora-drift {
-  0% { transform: scale(1.1) translate3d(-1.5%, 1.2%, 0) rotate(-.8deg); opacity: .44; }
-  52% { transform: scale(1.17) translate3d(2.1%, -1.7%, 0) rotate(.5deg); opacity: .74; }
-  100% { transform: scale(1.12) translate3d(-.8%, -2.5%, 0) rotate(-.2deg); opacity: .52; }
-}
-
-@keyframes aurora-echo {
-  0% { transform: scale(1.12) translate3d(2.8%, -1.4%, 0) rotate(1deg); opacity: .1; }
-  50% { transform: scale(1.21) translate3d(-2%, 2.2%, 0) rotate(-.7deg); opacity: .34; }
-  100% { transform: scale(1.15) translate3d(1.4%, -2.6%, 0) rotate(.4deg); opacity: .14; }
 }
 
 @keyframes status-pulse {
@@ -1310,84 +1224,6 @@ select { appearance: none; }
   to { opacity: 1; transform: scale(1) rotate(0); }
 }
 
-/* Reference-accurate live surface: the source has one right-weighted light field, not a uniform page glow. */
-.interview-in-progress .aurora-field {
-  inset: -6%;
-  overflow: hidden;
-  isolation: isolate;
-  opacity: .76;
-  background-image: url('./assets/aurora-live-reference-v4.png');
-  background-position: 63% 42%;
-  background-size: 108% 108%;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 18%, rgba(0, 0, 0, .45) 24%, #000 30%, #000 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, transparent 18%, rgba(0, 0, 0, .45) 24%, #000 30%, #000 100%);
-  transform-origin: 76% 34%;
-  will-change: background-position, transform, opacity;
-  animation: aurora-fluid-main 29s cubic-bezier(.42, .02, .28, .98) infinite;
-}
-
-.interview-in-progress .aurora-field::before,
-.interview-in-progress .aurora-field::after {
-  position: absolute;
-  pointer-events: none;
-  content: '';
-  background-image: url('./assets/aurora-live-reference-v4.png');
-  background-repeat: no-repeat;
-  mix-blend-mode: screen;
-  will-change: background-position, transform, opacity, filter;
-}
-
-.interview-in-progress .aurora-field::before {
-  inset: -13%;
-  opacity: .42;
-  background-position: 59% 34%;
-  background-size: 122% 119%;
-  filter: saturate(1.14) blur(1.5px);
-  -webkit-mask-image: radial-gradient(ellipse 61% 37% at 70% 28%, #000 17%, rgba(0, 0, 0, .76) 48%, transparent 76%);
-  mask-image: radial-gradient(ellipse 61% 37% at 70% 28%, #000 17%, rgba(0, 0, 0, .76) 48%, transparent 76%);
-  animation: aurora-fluid-upper 41s cubic-bezier(.36, .03, .21, .98) infinite;
-}
-
-.interview-in-progress .aurora-field::after {
-  inset: -15%;
-  opacity: .31;
-  background-position: 70% 70%;
-  background-size: 128% 123%;
-  filter: saturate(1.18) blur(8px);
-  -webkit-mask-image: radial-gradient(ellipse 63% 51% at 76% 73%, #000 11%, rgba(0, 0, 0, .74) 47%, transparent 78%);
-  mask-image: radial-gradient(ellipse 63% 51% at 76% 73%, #000 11%, rgba(0, 0, 0, .74) 47%, transparent 78%);
-  animation: aurora-fluid-lower 53s cubic-bezier(.49, .01, .25, .98) infinite;
-}
-
-@keyframes aurora-fluid-main {
-  0% { background-position: 62% 43%; transform: translate3d(-.7%, .45%, 0) rotate(-.16deg); opacity: .7; }
-  17% { background-position: 67% 39%; transform: translate3d(.95%, -.72%, 0) rotate(.24deg); opacity: .78; }
-  38% { background-position: 59% 46%; transform: translate3d(-.42%, 1.08%, 0) rotate(-.31deg); opacity: .74; }
-  63% { background-position: 65% 44%; transform: translate3d(.76%, -.18%, 0) rotate(.17deg); opacity: .8; }
-  82% { background-position: 60% 40%; transform: translate3d(-.9%, -.84%, 0) rotate(-.22deg); opacity: .72; }
-  100% { background-position: 62% 43%; transform: translate3d(-.7%, .45%, 0) rotate(-.16deg); opacity: .7; }
-}
-
-@keyframes aurora-fluid-upper {
-  0% { background-position: 57% 35%; transform: translate3d(-2.6%, 1.8%, 0) rotate(-.6deg); opacity: .27; }
-  12% { background-position: 67% 30%; transform: translate3d(1.7%, -.8%, 0) rotate(.36deg); opacity: .45; }
-  35% { background-position: 61% 42%; transform: translate3d(-.4%, 2.1%, 0) rotate(-.38deg); opacity: .36; }
-  59% { background-position: 72% 37%; transform: translate3d(2.8%, -.4%, 0) rotate(.58deg); opacity: .48; }
-  78% { background-position: 55% 39%; transform: translate3d(-1.8%, -1.6%, 0) rotate(-.44deg); opacity: .32; }
-  100% { background-position: 57% 35%; transform: translate3d(-2.6%, 1.8%, 0) rotate(-.6deg); opacity: .27; }
-}
-
-@keyframes aurora-fluid-lower {
-  0% { background-position: 68% 71%; transform: translate3d(1.5%, -1.4%, 0) rotate(.48deg); opacity: .19; }
-  21% { background-position: 58% 63%; transform: translate3d(-2.1%, .8%, 0) rotate(-.33deg); opacity: .32; }
-  43% { background-position: 74% 77%; transform: translate3d(2.4%, 1.8%, 0) rotate(.52deg); opacity: .25; }
-  69% { background-position: 63% 67%; transform: translate3d(-.7%, -2.2%, 0) rotate(-.41deg); opacity: .36; }
-  86% { background-position: 72% 73%; transform: translate3d(1.2%, .4%, 0) rotate(.28deg); opacity: .23; }
-  100% { background-position: 68% 71%; transform: translate3d(1.5%, -1.4%, 0) rotate(.48deg); opacity: .19; }
-}
-
-.interview-in-progress .aurora-echo { display: none; }
-
 .interview-in-progress .app-shell {
   --surface: rgba(4, 10, 23, .68);
   --surface-strong: rgba(5, 11, 25, .86);
@@ -1428,8 +1264,6 @@ select { appearance: none; }
 .interview-in-progress .app-shell:not(.compact) { grid-template-columns: 52px minmax(0, 1fr); }
 .interview-in-progress .app-shell:not(.compact) .sidebar {
   padding: 44px 5px 14px;
-  background: rgba(4, 9, 20, .88);
-  border-right-color: rgba(105, 151, 237, .16);
 }
 .interview-in-progress .app-shell:not(.compact) .brand {
   justify-content: center;
@@ -1829,7 +1663,6 @@ select { appearance: none; }
 .interview-in-progress .app-shell:not(.compact) { grid-template-columns: 214px minmax(0, 1fr); }
 .interview-in-progress .app-shell:not(.compact) .sidebar {
   padding: 22px 14px 16px;
-  background: rgba(8, 13, 27, .76);
   border-right-color: var(--line);
 }
 .interview-in-progress .app-shell:not(.compact) .brand { justify-content: flex-start; margin-bottom: 0; padding: 4px 9px 26px; }
@@ -1936,46 +1769,10 @@ select { appearance: none; }
 .answer-length-live-feedback.refreshing { border-color: rgba(146, 135, 255, .44); background: rgba(77, 65, 164, .17); }
 .answer-length-live-feedback.refreshing strong { color: #cbc4ff; }
 
-/* A maximized/full-screen Electron surface is much larger than the normal
-   overlay. Chromium's combination of animated masks, blend modes, filters
-   and backdrop blur can flicker on some Windows GPU drivers. Keep the visual
-   language but switch to one static composited layer while enlarged. */
-.app-shell.display-expanded .aurora-field {
-  inset: 0;
-  opacity: .4;
-  background-position: 63% 42%;
-  background-size: cover;
-  -webkit-mask-image: none;
-  mask-image: none;
-  transform: none;
-  will-change: auto;
-  animation: none;
-}
-.app-shell.display-expanded .aurora-field::before,
-.app-shell.display-expanded .aurora-field::after { display: none; }
-.app-shell.display-expanded :is(.sidebar, .live-toolbar, .live-action-dock, .history-list-panel, .global-hud, .active-interview-dock) { backdrop-filter: none; }
+.app-shell.display-expanded :is(.live-toolbar, .live-action-dock, .history-list-panel, .global-hud, .active-interview-dock) { backdrop-filter: none; }
 .app-shell.display-expanded .view-frame { animation: none; }
 
-/* Runtime stability is more important than ambient motion. During an active
-   interview use exactly one static paint layer on every window size. This
-   avoids the Chromium/Windows GPU path that combines masks, blend modes,
-   filters and backdrop blur and can produce a visible flash. */
-.interview-in-progress .aurora-field {
-  inset: 0;
-  isolation: auto;
-  opacity: .42;
-  background-position: 63% 42%;
-  background-size: cover;
-  -webkit-mask-image: none;
-  mask-image: none;
-  transform: none;
-  will-change: auto;
-  animation: none;
-}
-.interview-in-progress .aurora-field::before,
-.interview-in-progress .aurora-field::after { display: none; animation: none; }
-.interview-in-progress .aurora-echo { display: none; }
-.interview-in-progress .app-shell :is(.sidebar, .panel, .live-toolbar, .live-action-dock, .active-interview-dock) {
+.interview-in-progress .app-shell :is(.panel, .live-toolbar, .live-action-dock, .active-interview-dock) {
   backdrop-filter: none;
 }
 .interview-in-progress .app-shell .view-frame,
@@ -1993,4 +1790,2950 @@ select { appearance: none; }
   .page-section-tabs { width: 100%; }
   .page-section-tabs button { flex: 1 1 118px; }
   .grounding-strategy-list { grid-template-columns: 1fr; }
+}
+
+/* --------------------------------------------------------------------------
+   SparkCue reference UI — visual foundation
+   The reference boards are intentionally used as a skin only. DOM order,
+   controls, routes and business state stay owned by the existing app.
+   -------------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+  background: #f7f8fc;
+  color: #18203c;
+  --sc-page: #f7f8fc;
+  --sc-surface: #ffffff;
+  --sc-surface-muted: #fafaff;
+  --sc-line: #e6e8f2;
+  --sc-line-strong: #d7d3ff;
+  --sc-ink: #18203c;
+  --sc-copy: #52617f;
+  --sc-muted: #8490aa;
+  --sc-purple: #6746f6;
+  --sc-purple-strong: #5935ed;
+  --sc-purple-soft: #f0edff;
+  --sc-purple-wash: #f8f6ff;
+  --sc-success: #19a97a;
+  --sc-success-soft: #eafaf4;
+  --sc-warning: #d88a16;
+  --sc-warning-soft: #fff6e8;
+  --sc-danger: #e95767;
+  --sc-danger-soft: #fff1f3;
+}
+
+html, body, #root { background: var(--sc-page); }
+
+.app-shell {
+  background: var(--sc-page) !important;
+  --surface: var(--sc-surface);
+  --surface-strong: #ffffff;
+  --surface-raised: #ffffff;
+  --line: var(--sc-line);
+  --line-strong: var(--sc-line-strong);
+  --text: var(--sc-ink);
+  --text-secondary: var(--sc-copy);
+  --text-muted: var(--sc-muted);
+  --violet: var(--sc-purple);
+  --cyan: var(--sc-purple);
+  --danger: var(--sc-danger);
+}
+
+.sidebar {
+  background: #ffffff !important;
+  border-right-color: var(--sc-line) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+.brand { padding-bottom: 30px; }
+.brand strong { color: var(--sc-ink) !important; font-size: 18px; font-weight: 780; }
+.brand small, .sidebar-foot { color: #8490aa !important; }
+.brand-mark { box-shadow: none !important; }
+
+nav { gap: 8px; }
+nav button {
+  min-height: 48px;
+  color: #34405e !important;
+  border: 0 !important;
+  border-radius: 11px !important;
+  font-weight: 680;
+  transform: none !important;
+}
+nav button::before { display: none; }
+nav button:hover { color: var(--sc-purple) !important; background: #f7f5ff !important; }
+nav button:hover svg { color: inherit !important; transform: none !important; }
+nav button.active {
+  color: var(--sc-purple) !important;
+  background: linear-gradient(90deg, #f0edff 0%, #faf9ff 100%) !important;
+  border: 0 !important;
+  box-shadow: inset 3px 0 0 var(--sc-purple) !important;
+  animation: none !important;
+}
+nav button svg { color: currentColor; transition: none !important; }
+
+.workspace { background: var(--sc-page); }
+.view-frame { animation: none !important; }
+.global-hud {
+  color: #65708b !important;
+  border-color: var(--sc-line) !important;
+  background: #ffffff !important;
+  box-shadow: 0 5px 16px rgba(42, 38, 94, .06) !important;
+  backdrop-filter: none !important;
+}
+.global-hud i { background: var(--sc-line) !important; }
+.has-active-interview .global-hud { color: var(--sc-purple) !important; border-color: #dcd5ff !important; }
+.has-active-interview .global-hud .live-dot { background: var(--sc-success) !important; box-shadow: none !important; }
+
+.active-interview-dock {
+  border-color: #ddd8ff !important;
+  background: #ffffff !important;
+  box-shadow: 0 14px 34px rgba(46, 38, 112, .12) !important;
+  backdrop-filter: none !important;
+  animation: none !important;
+}
+.active-interview-dock-main { color: var(--sc-ink) !important; }
+.active-interview-dock-main:hover { background: #faf9ff !important; }
+.dock-live-icon { color: var(--sc-purple) !important; border-color: #ddd8ff !important; background: var(--sc-purple-soft) !important; }
+.dock-live-copy small, .dock-resume-icon { color: var(--sc-muted) !important; }
+.dock-resume-icon { transition: none !important; }
+
+.boot-screen, .empty-state { color: var(--sc-copy) !important; background: var(--sc-page) !important; }
+.empty-state h1 { color: var(--sc-ink) !important; }
+
+.page { color: var(--sc-ink); }
+.page-header h1, .page-header h2, .page-header h3 { color: var(--sc-ink) !important; }
+.page-header p, .eyebrow { color: var(--sc-copy) !important; }
+.eyebrow { letter-spacing: .08em; }
+
+.panel,
+.document-collection,
+.document-card,
+.settings-section,
+.choice-card,
+.local-runtime-card,
+.history-answer,
+.history-transcript,
+.review-hero,
+.review-list,
+.profile-revision-dialog,
+.document-preview-drawer,
+.comparison-panel,
+.comparison-result,
+.question-card,
+.outline-card .generated-text,
+.final-answer .generated-text,
+.citation-card,
+.follow-up-card,
+.evidence-list,
+.general-warning,
+.panel-placeholder {
+  color: var(--sc-ink) !important;
+  border-color: var(--sc-line) !important;
+  background: var(--sc-surface) !important;
+  box-shadow: 0 8px 24px rgba(42, 38, 94, .045) !important;
+  backdrop-filter: none !important;
+}
+
+.page-section-tabs,
+.document-preview-tabs,
+.history-section-tabs {
+  border-color: var(--sc-line) !important;
+  background: #ffffff !important;
+}
+.page-section-tabs button,
+.document-preview-tabs button {
+  color: var(--sc-copy) !important;
+  background: transparent !important;
+}
+.page-section-tabs button:hover,
+.document-preview-tabs button:hover { color: var(--sc-purple) !important; background: #f8f6ff !important; }
+.page-section-tabs button.active,
+.document-preview-tabs button.active {
+  color: #ffffff !important;
+  border-color: var(--sc-purple) !important;
+  background: var(--sc-purple) !important;
+  box-shadow: none !important;
+}
+
+.primary-button,
+.manual-question button {
+  color: #ffffff !important;
+  border-color: var(--sc-purple) !important;
+  background: var(--sc-purple) !important;
+  box-shadow: none !important;
+}
+.secondary-button,
+.icon-button,
+.compact-toggle,
+.dock-control {
+  color: #43506d !important;
+  border-color: var(--sc-line) !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+.stop-button,
+.danger-button,
+.stop-button.dock-control {
+  color: var(--sc-danger) !important;
+  border-color: #ffd5da !important;
+  background: var(--sc-danger-soft) !important;
+  box-shadow: none !important;
+}
+.primary-button:disabled,
+.secondary-button:disabled,
+.stop-button:disabled,
+.dock-control:disabled { opacity: .48; }
+
+input, select, textarea,
+.history-search,
+.manual-question input,
+.toolbar-select select,
+.profile-notes textarea,
+.jd-metadata-grid input,
+.jd-metadata-grid textarea {
+  color: var(--sc-ink) !important;
+  border-color: var(--sc-line) !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  color-scheme: light !important;
+}
+input::placeholder, textarea::placeholder { color: #a0a9bd !important; }
+input:focus, select:focus, textarea:focus { border-color: #9b89ff !important; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid rgba(103, 70, 246, .35) !important;
+  outline-offset: 2px;
+}
+
+.notice,
+.security-note,
+.realtime-note,
+.runtime-background-note,
+.binding-analysis-result,
+.grounding-live-feedback,
+.answer-length-live-feedback {
+  color: #45516c !important;
+  border-color: #dcd9ff !important;
+  background: #f7f6ff !important;
+}
+.error-banner { color: #a93244 !important; border-color: #ffd4da !important; background: var(--sc-danger-soft) !important; }
+
+.app-shell :is(p, li, small, label, pre) { color: inherit; }
+.app-shell :is(.page, .panel, .document-collection, .document-card, .settings-section, .history-detail, .history-list-panel, .live-page) :is(p, li, small, label, pre) { color: var(--sc-copy) !important; }
+.app-shell :is(.page, .panel, .document-collection, .document-card, .settings-section, .history-detail, .history-list-panel, .live-page) :is(strong, h1, h2, h3) { color: var(--sc-ink) !important; }
+
+.interview-in-progress .app-shell:not(.compact) .brand-mark { background: transparent !important; }
+.interview-in-progress .live-running :is(.question-card, .answer-badges, .outline-card, .final-answer, .live-action-dock) { animation: none !important; }
+
+/* Reference board: realtime interview ------------------------------------------------ */
+.live-page { background: var(--sc-page) !important; }
+.live-toolbar,
+.live-running .live-toolbar {
+  color: var(--sc-ink) !important;
+  border-bottom-color: var(--sc-line) !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+.live-presence strong,
+.live-running .live-presence strong,
+.live-model-meta,
+.live-running .live-model-meta { color: var(--sc-ink) !important; }
+.presence-detail small,
+.live-running .presence-detail small,
+.live-model-meta small { color: var(--sc-muted) !important; }
+.listening-mark,
+.live-running .listening-mark {
+  color: var(--sc-purple) !important;
+  border-color: #e0dcff !important;
+  background: var(--sc-purple-soft) !important;
+}
+.role-input,
+.toolbar-select,
+.answer-length-control,
+.live-model-meta { color: var(--sc-copy) !important; }
+.toolbar-select select,
+.answer-length-control select,
+.live-running .answer-length-control select {
+  color: var(--sc-ink) !important;
+  border-color: var(--sc-line) !important;
+  background: #ffffff !important;
+}
+.interview-binding-setup {
+  margin-top: 16px !important;
+  border-color: #e0dcff !important;
+  background: linear-gradient(135deg, #ffffff 0%, #fbfaff 100%) !important;
+  box-shadow: 0 8px 24px rgba(42, 38, 94, .045) !important;
+}
+.interview-binding-setup h2,
+.binding-analysis-row strong { color: var(--sc-ink) !important; }
+.interview-binding-setup p,
+.binding-fields label,
+.binding-analysis-row > div { color: var(--sc-copy) !important; }
+.binding-fields input {
+  color: var(--sc-ink) !important;
+  border-color: var(--sc-line) !important;
+  background: #ffffff !important;
+}
+.binding-fields input:focus { border-color: #9b89ff !important; }
+.binding-ready-state {
+  color: #67718c !important;
+  border-color: var(--sc-line) !important;
+  background: #ffffff !important;
+}
+.binding-ready-state.ready {
+  color: #168861 !important;
+  border-color: #bfeadd !important;
+  background: var(--sc-success-soft) !important;
+}
+.binding-analysis-row { border-top-color: var(--sc-line) !important; }
+.binding-issues { color: #a76610 !important; border-color: #ffe0a9 !important; background: var(--sc-warning-soft) !important; }
+.binding-analysis-result { color: #197d5e !important; border-color: #bae8da !important; background: var(--sc-success-soft) !important; }
+.binding-analysis-result strong { color: #176e53 !important; }
+
+.live-grid,
+.live-running .live-grid { gap: 14px !important; padding: 16px !important; background: var(--sc-page) !important; }
+.transcript-panel,
+.answer-panel,
+.live-running .transcript-panel,
+.live-running .answer-panel {
+  border-color: var(--sc-line) !important;
+  border-radius: 14px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+.panel-header,
+.live-running .panel-header,
+.live-running .answer-panel > .panel-header {
+  color: var(--sc-copy) !important;
+  border-bottom-color: var(--sc-line) !important;
+  background: #ffffff !important;
+}
+.panel-header > div,
+.live-running .answer-panel > .panel-header > div { color: var(--sc-ink) !important; }
+.status-strip,
+.live-running .status-strip {
+  color: #5e548e !important;
+  border-bottom-color: #e4e0ff !important;
+  background: #faf9ff !important;
+}
+.status-strip[data-signal='capturing'],
+.live-page[data-signal='capturing'] .status-strip { color: var(--sc-purple) !important; }
+.status-strip[data-signal='generating'],
+.live-page[data-signal='generating'] .status-strip { color: #4d3fc6 !important; }
+.live-page[data-signal='paused'] .status-strip { color: #a76513 !important; }
+.transcript-list,
+.answer-content,
+.live-running .transcript-list,
+.live-running .answer-content { scrollbar-color: #d7d1fb transparent; }
+.transcript-item p,
+.live-running .transcript-item p {
+  color: #34405e !important;
+  border: 1px solid #edf0f7;
+  background: #fafbfe !important;
+  border-radius: 10px !important;
+}
+.transcript-item.interviewer .speaker-badge { color: var(--sc-purple) !important; }
+.transcript-item.candidate .speaker-badge { color: #138d68 !important; }
+.transcript-item.candidate p { background: #f2fbf7 !important; border-color: #d9f0e7; }
+.transcript-item.mixed p { background: #fff8ef !important; border-color: #ffe6c2; }
+.manual-question { border-top-color: var(--sc-line) !important; }
+.manual-question button,
+.live-running .manual-question button { border-radius: 9px !important; }
+.question-card,
+.live-running .question-card {
+  border-color: #ddd8ff !important;
+  background: var(--sc-purple-wash) !important;
+  box-shadow: none !important;
+}
+.question-card::after { display: none !important; }
+.question-card span,
+.content-label,
+.live-running .question-card span,
+.live-running .content-label { color: #7666d3 !important; }
+.question-card strong,
+.live-running .question-card strong { color: var(--sc-ink) !important; }
+.basis-badge.documents { color: #168661 !important; border-color: #bfeadd !important; background: var(--sc-success-soft) !important; }
+.basis-badge.general { color: #a76513 !important; border-color: #ffe0a9 !important; background: var(--sc-warning-soft) !important; }
+.framework-badge,
+.framework-badge.star { color: var(--sc-purple) !important; border-color: #ddd8ff !important; background: var(--sc-purple-soft) !important; }
+.outline-card .generated-text,
+.final-answer .generated-text,
+.live-running .outline-card .generated-text,
+.live-running .final-answer .generated-text {
+  color: #34405e !important;
+  border-color: #edf0f7 !important;
+  background: #ffffff !important;
+}
+.live-action-dock,
+.live-running .live-action-dock {
+  color: var(--sc-ink) !important;
+  border-color: var(--sc-line) !important;
+  border-radius: 14px !important;
+  background: #ffffff !important;
+  box-shadow: 0 8px 24px rgba(42, 38, 94, .05) !important;
+  backdrop-filter: none !important;
+  transition: none !important;
+}
+.dock-status strong,
+.live-running .dock-status strong { color: var(--sc-ink) !important; }
+.dock-status small,
+.live-running .dock-status small { color: var(--sc-muted) !important; }
+.dock-control,
+.live-running .dock-control,
+.live-running .dock-control:nth-child(2) {
+  color: #43506d !important;
+  border-color: var(--sc-line) !important;
+  background: #ffffff !important;
+  transition: none !important;
+}
+.dock-control::after { display: none !important; }
+.live-running .stop-button.dock-control { color: var(--sc-danger) !important; border-color: #ffd5da !important; background: var(--sc-danger-soft) !important; }
+.live-running .dock-button-copy small { color: var(--sc-muted) !important; }
+
+/* Reference board: documents ---------------------------------------------------------- */
+.document-library { gap: 18px; }
+.document-collection,
+.document-collection.resume,
+.document-collection.job-description { border-color: var(--sc-line) !important; background: #ffffff !important; }
+.document-collection > header > span,
+.document-type-chip {
+  color: var(--sc-purple) !important;
+  border-color: #ddd8ff !important;
+  background: var(--sc-purple-soft) !important;
+}
+.document-collection.resume > header > span,
+.document-collection.resume .document-type-chip { color: #168661 !important; border-color: #bfeadd !important; background: var(--sc-success-soft) !important; }
+.document-collection-empty { color: var(--sc-muted) !important; border-color: #d9deec !important; background: #fbfcff !important; }
+.document-card {
+  border-color: #e8ebf4 !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+.document-card:hover { border-color: #d7d0ff !important; background: #faf9ff !important; transform: none !important; }
+.document-card.attention { border-color: #ffe0a9 !important; }
+.document-card.needs-review { border-color: #ffd5da !important; }
+.document-icon { color: var(--sc-purple) !important; border-color: #e1ddff !important; background: var(--sc-purple-soft) !important; }
+.document-card:hover .document-icon { transform: none !important; box-shadow: none !important; }
+.document-readiness.ready { color: #168661 !important; border-color: #bfeadd !important; background: var(--sc-success-soft) !important; }
+.document-readiness.attention { color: #a76513 !important; border-color: #ffe0a9 !important; background: var(--sc-warning-soft) !important; }
+.document-readiness.needs-review { color: #bd3e50 !important; border-color: #ffd5da !important; background: var(--sc-danger-soft) !important; }
+.import-feedback-item,
+.ocr-runtime-card,
+.user-profile-panel,
+.structured-document-view,
+.jd-metadata-editor { border-color: var(--sc-line) !important; background: #ffffff !important; }
+.import-feedback-icon { color: #168661 !important; background: var(--sc-success-soft) !important; }
+.import-feedback-item.warning .import-feedback-icon { color: #a76513 !important; background: var(--sc-warning-soft) !important; }
+.import-feedback-item.error .import-feedback-icon { color: #bd3e50 !important; background: var(--sc-danger-soft) !important; }
+.document-preview-layer { background: rgba(33, 31, 60, .22) !important; backdrop-filter: blur(3px) !important; }
+.document-preview-drawer { border-color: #ded9ff !important; background: #ffffff !important; box-shadow: -18px 12px 46px rgba(42, 38, 94, .16) !important; animation: none !important; }
+.document-preview-tabs button.active { color: #ffffff !important; background: var(--sc-purple) !important; box-shadow: none !important; }
+
+/* Reference board: history and settings ------------------------------------------------ */
+.history-layout { background: var(--sc-page) !important; }
+.history-list-panel {
+  border-right-color: var(--sc-line) !important;
+  background: #ffffff !important;
+  backdrop-filter: none !important;
+  animation: none !important;
+}
+.history-list-header h1,
+.history-detail-header h1 { color: var(--sc-ink) !important; }
+.history-session-list > button {
+  color: var(--sc-ink) !important;
+  border-color: #edf0f7 !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  transition: none !important;
+}
+.history-session-list > button:hover { background: #faf9ff !important; transform: none !important; }
+.history-session-list > button.selected {
+  color: var(--sc-ink) !important;
+  border-color: #b8aeff !important;
+  background: var(--sc-purple-wash) !important;
+  box-shadow: inset 3px 0 0 var(--sc-purple) !important;
+  animation: none !important;
+}
+.history-detail { background: var(--sc-page) !important; }
+.history-detail-content { animation: none !important; }
+.history-section-title { color: var(--sc-purple) !important; }
+.history-answer,
+.history-transcript { border-color: var(--sc-line) !important; background: #ffffff !important; }
+.history-answer.important { border-color: #eadcbf !important; box-shadow: none !important; }
+.history-answer-meta span,
+.history-answer-text,
+.history-turn-block,
+.history-comparisons > div { color: var(--sc-copy) !important; border-color: #edf0f7 !important; background: #fbfcff !important; }
+.history-turn-block.interviewer { border-left-color: var(--sc-purple) !important; }
+.history-turn-block.ai { border-left-color: var(--sc-success) !important; }
+.history-turn-block.actual { border-left-color: var(--sc-warning) !important; }
+.history-answer details summary,
+.evidence-list summary { color: var(--sc-purple) !important; transition: none !important; }
+
+.settings-section { padding: 24px !important; }
+.section-title,
+.settings-section h2,
+.settings-section h3 { color: var(--sc-ink) !important; }
+.choice-card {
+  color: var(--sc-copy) !important;
+  border-color: var(--sc-line) !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  transition: none !important;
+}
+.choice-card:hover { border-color: #cfc7ff !important; background: #faf9ff !important; transform: none !important; }
+.choice-card.selected {
+  color: var(--sc-ink) !important;
+  border-color: var(--sc-purple) !important;
+  background: var(--sc-purple-wash) !important;
+  box-shadow: inset 0 0 0 1px rgba(103, 70, 246, .08) !important;
+  animation: none !important;
+}
+.choice-card strong,
+.toggle-row strong,
+.range-setting strong { color: var(--sc-ink) !important; }
+.choice-card span,
+.toggle-row span,
+.range-setting span { color: var(--sc-copy) !important; }
+.choice-card:hover svg { color: var(--sc-purple) !important; transform: none !important; }
+.choice-card svg { transition: none !important; }
+.toggle-row,
+.range-setting { border-top-color: var(--sc-line) !important; }
+.toggle-row input[type='checkbox'] { accent-color: var(--sc-purple) !important; filter: none !important; transform: none !important; transition: none !important; }
+.local-runtime-card { border-color: var(--sc-line) !important; background: #fbfcff !important; }
+.asr-health-strip { border-color: var(--sc-line) !important; background: #fbfcff !important; }
+.asr-health-chip { color: var(--sc-copy) !important; border-color: #e3e7f0 !important; background: #ffffff !important; }
+.asr-health-chip.connected,
+.asr-health-chip.receiving,
+.asr-health-chip.vad-speech,
+.asr-health-chip.voiceprint.enrolled,
+.asr-health-chip.voiceprint.ready,
+.asr-health-chip.voiceprint.classified { color: #168661 !important; border-color: #bfeadd !important; background: var(--sc-success-soft) !important; }
+.asr-health-chip.connecting,
+.asr-health-chip.waiting,
+.asr-health-chip.latency { color: var(--sc-purple) !important; border-color: #ddd8ff !important; background: var(--sc-purple-soft) !important; }
+.asr-health-chip.no-signal,
+.asr-health-chip.unavailable,
+.asr-health-chip.error,
+.asr-health-chip.vad-silence { color: #a76513 !important; border-color: #ffe0a9 !important; background: var(--sc-warning-soft) !important; }
+
+/* Opaque surface contract -------------------------------------------------------------
+   Every normal working surface uses a solid color. This is deliberately kept at the
+   end of the file so legacy translucent dark rules can never bleed into the light skin. */
+.app-shell,
+.workspace,
+.page,
+.live-page,
+.history-layout,
+.history-detail,
+.view-frame { background: var(--sc-page) !important; }
+
+.role-input,
+.toolbar-select,
+.answer-length-control,
+.grounding-details-button,
+.mini-control,
+.live-running .compact-toggle,
+.live-running .answer-length-control,
+.live-running .live-model-meta,
+.interview-binding-setup,
+.phone-voiceprint-setup,
+.phone-voiceprint-setup.ready,
+.supplementary-resumes label,
+.supplementary-resumes label.disabled,
+.user-profile-panel,
+.profile-columns article,
+.training-question-list article,
+.profile-legacy-training,
+.grounding-strategy-list article,
+.grounding-strategy-list article.active,
+.profile-history-item,
+.profile-revision-dialog,
+.profile-revision-dialog > header,
+.profile-revision-summary,
+.profile-revision-preview,
+.profile-revision-preview section,
+.runtime-status,
+.realtime-note,
+.runtime-background-note,
+.language-mode-block,
+.document-preview-search,
+.document-preview-content-wrap pre,
+.document-source-status,
+.document-preview-warning,
+.jd-metadata-editor,
+.document-preview-meta > span { background: #ffffff !important; }
+
+.role-input,
+.toolbar-select,
+.answer-length-control,
+.live-running .answer-length-control,
+.live-running .compact-toggle,
+.mini-control { color: #66728e !important; border-color: var(--sc-line) !important; }
+.role-input > span,
+.toolbar-select,
+.answer-length-control { font-weight: 650; }
+.role-input input,
+.toolbar-select select,
+.answer-length-control select,
+.live-running .answer-length-control select {
+  color: var(--sc-ink) !important;
+  background: #ffffff !important;
+  color-scheme: light !important;
+}
+.toolbar-select select option,
+.answer-length-control select option { color: var(--sc-ink) !important; background: #ffffff !important; }
+.toolbar-select select:focus,
+.answer-length-control select:focus { color: var(--sc-ink) !important; background: #ffffff !important; }
+.toolbar-select svg,
+.answer-length-control svg { color: var(--sc-purple) !important; }
+.grounding-control { color: #66728e !important; }
+.grounding-control b { color: var(--sc-purple) !important; }
+.grounding-details-button { color: var(--sc-purple) !important; border-color: #dcd6ff !important; }
+.grounding-details-button:hover { color: var(--sc-purple-strong) !important; border-color: #bdb3ff !important; background: #faf9ff !important; }
+
+.interview-binding-setup,
+.phone-voiceprint-setup { border-color: var(--sc-line) !important; }
+.phone-voiceprint-setup.ready,
+.binding-ready-state.ready { border-color: #bfeadd !important; background: var(--sc-success-soft) !important; }
+.supplementary-resumes > strong,
+.supplementary-resumes > strong small,
+.supplementary-resumes label,
+.supplementary-resumes b,
+.supplementary-resumes p { color: var(--sc-copy) !important; }
+.supplementary-resumes label { border-color: var(--sc-line) !important; }
+.supplementary-resumes label:has(input:checked) { color: var(--sc-purple) !important; border-color: #cfc6ff !important; background: var(--sc-purple-soft) !important; }
+.supplementary-resumes label.disabled { color: #9ca5b8 !important; border-color: #e7e9f0 !important; background: #f5f6f9 !important; opacity: 1 !important; }
+.supplementary-resumes input { accent-color: var(--sc-purple) !important; }
+
+.user-profile-panel,
+.profile-columns article,
+.training-question-list article,
+.grounding-strategy-list article,
+.profile-history-item,
+.profile-revision-dialog,
+.profile-revision-dialog > header,
+.profile-revision-summary,
+.profile-revision-preview,
+.profile-revision-preview section,
+.document-preview-search,
+.document-preview-content-wrap pre,
+.document-source-status,
+.jd-metadata-editor { color: var(--sc-ink) !important; border-color: var(--sc-line) !important; }
+.profile-columns article,
+.training-question-list article,
+.grounding-strategy-list article,
+.profile-history-item,
+.profile-revision-preview section,
+.document-preview-content-wrap pre { background: #fbfcff !important; }
+.profile-columns h3 span,
+.profile-revision-preview section > header span { color: var(--sc-purple) !important; background: var(--sc-purple-soft) !important; }
+.profile-columns li,
+.profile-columns article > p,
+.training-question-list article > span,
+.training-question-list article > div > b,
+.profile-history-item > div:first-child > span,
+.profile-history-item p,
+.profile-revision-dialog p,
+.profile-revision-preview li { color: var(--sc-copy) !important; }
+.profile-columns li > b,
+.profile-revision-preview li b,
+.profile-history-item strong,
+.grounding-strategy-heading > span { color: var(--sc-purple) !important; background: transparent !important; }
+.profile-legacy-training,
+.document-preview-warning { color: #8a5a10 !important; border-color: #ffe0a9 !important; background: var(--sc-warning-soft) !important; }
+.grounding-strategy-list article.active { border-color: #cfc6ff !important; background: var(--sc-purple-wash) !important; box-shadow: none !important; }
+
+.runtime-status.running,
+.runtime-status.ready { color: #176e53 !important; border-color: #bfeadd !important; background: var(--sc-success-soft) !important; }
+.runtime-status.error,
+.runtime-status.port-conflict { color: #a93244 !important; border-color: #ffd4da !important; background: var(--sc-danger-soft) !important; }
+.runtime-background-note,
+.realtime-note { color: var(--sc-copy) !important; border-color: #ddd8ff !important; background: var(--sc-purple-wash) !important; }
+.document-preview-layer { background: #f3f4fa !important; backdrop-filter: none !important; }
+
+/* File type previews use the existing icon library plus a readable type label. */
+.document-card { grid-template-columns: 52px minmax(0, 1fr) 146px 34px !important; }
+.document-file-preview {
+  display: grid !important;
+  grid-template-rows: 1fr auto;
+  align-content: center;
+  justify-items: center;
+  gap: 1px;
+  width: 44px;
+  height: 52px;
+  border-radius: 11px !important;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  line-height: 1;
+}
+.document-file-preview.pdf { color: #c43b4b !important; border-color: #ffd5da !important; background: #fff1f3 !important; }
+.document-file-preview.word { color: #2563c9 !important; border-color: #d7e7ff !important; background: #eff6ff !important; }
+.document-file-preview.image { color: #7a52dd !important; border-color: #e3daff !important; background: #f5f1ff !important; }
+.document-file-preview.markdown { color: #475569 !important; border-color: #dfe5ee !important; background: #f8fafc !important; }
+.document-file-preview.text,
+.document-file-preview.file { color: var(--sc-purple) !important; border-color: #e1ddff !important; background: var(--sc-purple-soft) !important; }
+.document-file-preview span { color: currentColor !important; }
+.document-file-kind {
+  flex: 0 0 auto;
+  padding: 2px 5px;
+  color: #65708b !important;
+  border: 1px solid #e5e8f0;
+  border-radius: 999px;
+  background: #ffffff !important;
+  font-size: 8px !important;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.document-file-kind.pdf { color: #b63b49 !important; border-color: #ffd5da; background: #fff8f8 !important; }
+.document-file-kind.word { color: #2563c9 !important; border-color: #d7e7ff; background: #f7fbff !important; }
+.document-file-kind.image { color: #7044d8 !important; border-color: #e3daff; background: #fbf9ff !important; }
+.document-file-kind.markdown { color: #475569 !important; }
+.document-title-row > strong { flex: 1 1 auto; min-width: 0; }
+/* The enlarged file tile already exposes the format; avoid duplicating it in a
+   tight title row where it would hide the actual file name. */
+.document-file-kind { display: none; }
+
+/* A page must never render a blank or translucent intermediate state. */
+.view-frame-documents .page-header,
+.view-frame-documents .ocr-runtime-card,
+.view-frame-documents .empty-panel,
+.view-frame-documents .document-grid,
+.view-frame-documents .document-card {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  filter: none !important;
+}
+
+@media (max-width: 760px) {
+  .document-card { grid-template-columns: 52px minmax(0, 1fr) 34px !important; }
+  .document-actions { grid-column: 2 / -1; }
+}
+
+/* Interaction and typography system ---------------------------------------------------
+   Motion only confirms an existing action. It never owns routing, session state,
+   audio, or a loading lifecycle. The page settle intentionally has no opacity
+   interpolation so two views can never visually blend together. */
+:root {
+  --sc-font-ui: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --sc-font-mono: "Cascadia Code", "Microsoft YaHei UI", Consolas, monospace;
+  --sc-motion-press: 90ms;
+  --sc-motion-fast: 140ms;
+  --sc-motion-base: 180ms;
+  --sc-motion-page: 240ms;
+  --sc-ease-out: cubic-bezier(.2, .8, .2, 1);
+  --sc-ease-press: cubic-bezier(.2, .72, .24, 1);
+  --sc-copy: #465473;
+  --sc-muted: #6f7c96;
+}
+
+html,
+body,
+button,
+input,
+select,
+textarea { font-family: var(--sc-font-ui); }
+
+code,
+pre,
+.session-binding-meta,
+.runtime-progress b { font-family: var(--sc-font-mono) !important; }
+
+/* Raise the smallest explanatory text to a readable Windows desktop baseline while
+   preserving the component layout and every existing label. */
+.app-shell :is(
+  .document-readiness,
+  .document-file-preview,
+  .document-preview-meta > span,
+  .document-source-status span,
+  .jd-metadata-grid em,
+  .jd-metadata-grid small,
+  .document-preview-search small,
+  .structured-document-category > header span,
+  .structured-document-block-head span,
+  .structured-document-block footer,
+  .binding-fields em,
+  .binding-fields small,
+  .supplementary-resumes > strong small,
+  .supplementary-resumes b,
+  .history-session-list span,
+  .history-session-list small,
+  .history-answer > header span,
+  .history-answer-meta span,
+  .history-transcript span,
+  .comparison-provider-list small,
+  .comparison-result header span,
+  .comparison-result header small
+) { font-size: 10px !important; }
+
+.app-shell :is(
+  .document-info p,
+  .import-feedback-item p,
+  .import-feedback-item small,
+  .jd-metadata-editor p,
+  .jd-metadata-grid label,
+  .structured-document-view p,
+  .binding-fields label,
+  .binding-analysis-row > div,
+  .binding-analysis-result,
+  .supplementary-resumes > strong,
+  .supplementary-resumes label,
+  .profile-columns li,
+  .profile-columns article > p,
+  .profile-history-item p,
+  .runtime-background-note,
+  .realtime-note,
+  .history-detail-header p,
+  .history-empty-section,
+  .review-hero > p,
+  .review-list ul,
+  .history-section-title p,
+  .history-turn-block > span,
+  .history-turn-block > p,
+  .history-transcript p,
+  .comparison-answer,
+  .comparison-error
+) { font-size: 11px !important; line-height: 1.6; }
+
+.app-shell :is(
+  .role-input,
+  .toolbar-select,
+  .answer-length-control,
+  .grounding-control,
+  .grounding-control b,
+  .grounding-details-button,
+  .live-model-meta,
+  .presence-detail small,
+  .status-strip,
+  .speaker-badge,
+  .content-label,
+  .dock-status small,
+  .dock-button-copy b,
+  .dock-button-copy small,
+  .global-hud,
+  .sidebar-foot
+) { font-size: 11px !important; }
+
+.app-shell :is(.toolbar-select select, .answer-length-control select, .role-input input) { font-size: 12px !important; }
+
+/* Navigation and view changes: a short physical settle, never a transparent crossfade. */
+nav button {
+  transition: transform var(--sc-motion-fast) var(--sc-ease-press), color var(--sc-motion-fast) ease, background-color var(--sc-motion-fast) ease, box-shadow var(--sc-motion-fast) ease !important;
+}
+
+nav button svg { transition: transform var(--sc-motion-fast) var(--sc-ease-press), color var(--sc-motion-fast) ease !important; }
+nav button:hover:not(:disabled) { transform: translateX(2px) !important; }
+nav button:hover:not(:disabled) svg { transform: translateX(1px) !important; }
+nav button:active:not(:disabled) { transform: translateX(1px) scale(.988) !important; }
+nav button.active { animation: sc-nav-select var(--sc-motion-base) var(--sc-ease-out) both !important; }
+
+.view-frame:not(.view-frame-live),
+.view-frame-live.is-current { animation: sc-view-settle var(--sc-motion-page) var(--sc-ease-out) both !important; }
+
+@keyframes sc-view-settle {
+  from { transform: translate3d(0, 5px, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes sc-nav-select {
+  0% { box-shadow: inset 0 0 0 var(--sc-purple); }
+  100% { box-shadow: inset 3px 0 0 var(--sc-purple); }
+}
+
+/* Reusable visual acknowledgement for ordinary actions. */
+:is(
+  .primary-button,
+  .secondary-button,
+  .stop-button,
+  .icon-button,
+  .compact-toggle,
+  .dock-control,
+  .manual-question button,
+  .grounding-details-button,
+  .text-button,
+  .active-interview-dock-main
+) {
+  transition: transform var(--sc-motion-fast) var(--sc-ease-press), border-color var(--sc-motion-fast) ease, background-color var(--sc-motion-fast) ease, color var(--sc-motion-fast) ease, box-shadow var(--sc-motion-fast) ease, filter var(--sc-motion-fast) ease !important;
+}
+
+:is(.primary-button, .manual-question button):hover:not(:disabled) {
+  transform: translateY(-1px) !important;
+  box-shadow: 0 8px 18px rgba(103, 70, 246, .22) !important;
+}
+
+:is(.secondary-button, .icon-button, .compact-toggle, .dock-control, .grounding-details-button):hover:not(:disabled) {
+  transform: translateY(-1px) !important;
+  border-color: #c8beff !important;
+  background: #faf9ff !important;
+  box-shadow: 0 5px 12px rgba(53, 42, 122, .08) !important;
+}
+
+.stop-button:hover:not(:disabled),
+.stop-button.dock-control:hover:not(:disabled) {
+  transform: translateY(-1px) !important;
+  border-color: #ffbdc6 !important;
+  background: #fff5f6 !important;
+  box-shadow: 0 5px 12px rgba(186, 56, 79, .08) !important;
+}
+
+:is(
+  .primary-button,
+  .secondary-button,
+  .stop-button,
+  .icon-button,
+  .compact-toggle,
+  .dock-control,
+  .manual-question button,
+  .grounding-details-button,
+  .active-interview-dock-main
+):active:not(:disabled) { transform: translateY(0) scale(.985) !important; transition-duration: var(--sc-motion-press) !important; }
+
+:is(.primary-button, .secondary-button, .stop-button, .dock-control):disabled:has(.spin) {
+  opacity: .76 !important;
+  cursor: progress;
+}
+
+:is(.primary-button, .secondary-button, .stop-button, .dock-control):disabled:has(.spin) .spin {
+  animation: spin .78s linear infinite !important;
+}
+
+/* Existing session states get a finite acknowledgement rather than a repeating glow. */
+.live-action-dock,
+.live-running .live-action-dock {
+  transition: transform var(--sc-motion-base) var(--sc-ease-out), border-color var(--sc-motion-fast) ease, background-color var(--sc-motion-fast) ease, box-shadow var(--sc-motion-fast) ease !important;
+}
+
+.live-action-dock[data-signal='paused'] {
+  border-color: #f0cf9b !important;
+  background: #fffaf2 !important;
+  animation: sc-session-paused var(--sc-motion-page) var(--sc-ease-out) both !important;
+}
+
+.live-action-dock[data-signal='listening'] { animation: sc-session-resumed var(--sc-motion-page) var(--sc-ease-out) both !important; }
+.live-action-dock .dock-control.paused { animation: sc-control-confirm var(--sc-motion-base) var(--sc-ease-out) both !important; }
+.status-strip[data-signal='capturing'] { animation: sc-status-ack var(--sc-motion-base) var(--sc-ease-out) both; }
+.status-strip[data-signal='generating'] { animation: sc-status-ack var(--sc-motion-base) var(--sc-ease-out) both; }
+
+@keyframes sc-session-paused {
+  0% { transform: translateY(0); }
+  55% { transform: translateY(3px); }
+  100% { transform: translateY(0); }
+}
+
+@keyframes sc-session-resumed {
+  from { transform: translateY(3px); }
+  to { transform: translateY(0); }
+}
+
+@keyframes sc-control-confirm {
+  0% { transform: scale(.975); }
+  65% { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+
+@keyframes sc-status-ack {
+  0% { box-shadow: inset 3px 0 0 transparent; }
+  45% { box-shadow: inset 3px 0 0 currentColor; }
+  100% { box-shadow: inset 3px 0 0 transparent; }
+}
+
+/* Each child page gets the same feedback language without moving its controls. */
+.page-section-tabs button,
+.document-preview-tabs button,
+.history-session-list > button,
+.choice-card,
+.document-card,
+.document-preview-drawer,
+.active-interview-dock {
+  transition: transform var(--sc-motion-fast) var(--sc-ease-press), border-color var(--sc-motion-fast) ease, background-color var(--sc-motion-fast) ease, box-shadow var(--sc-motion-fast) ease, color var(--sc-motion-fast) ease !important;
+}
+
+.page-section-tabs button:hover:not(:disabled),
+.document-preview-tabs button:hover:not(:disabled) { transform: translateY(-1px) !important; }
+.page-section-tabs button:active:not(:disabled),
+.document-preview-tabs button:active:not(:disabled) { transform: scale(.985) !important; }
+.history-session-list > button:hover { transform: translateX(2px) !important; }
+.choice-card:hover { transform: translateY(-1px) !important; box-shadow: 0 6px 14px rgba(53, 42, 122, .06) !important; }
+.document-card:hover { transform: translateY(-1px) !important; box-shadow: 0 6px 14px rgba(53, 42, 122, .06) !important; }
+.document-card:hover .document-icon { transform: scale(1.025) !important; box-shadow: 0 4px 10px rgba(103, 70, 246, .1) !important; }
+.active-interview-dock { animation: sc-dock-arrive var(--sc-motion-page) var(--sc-ease-out) both !important; }
+.active-interview-dock-main:hover { transform: translateY(-1px) !important; }
+.document-preview-drawer { animation: sc-drawer-settle var(--sc-motion-page) var(--sc-ease-out) both !important; }
+
+@keyframes sc-dock-arrive {
+  from { transform: translate3d(0, 8px, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes sc-drawer-settle {
+  from { transform: translate3d(10px, 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-frame:not(.view-frame-live),
+  .view-frame-live.is-current,
+  nav button.active,
+  .live-action-dock[data-signal],
+  .live-action-dock .dock-control.paused,
+  .status-strip[data-signal],
+  .active-interview-dock,
+  .document-preview-drawer { animation: none !important; }
+
+  :is(nav button, .primary-button, .secondary-button, .stop-button, .icon-button, .compact-toggle, .dock-control, .manual-question button, .grounding-details-button, .text-button, .active-interview-dock-main, .page-section-tabs button, .document-preview-tabs button, .history-session-list > button, .choice-card, .document-card):hover,
+  :is(nav button, .primary-button, .secondary-button, .stop-button, .icon-button, .compact-toggle, .dock-control, .manual-question button, .grounding-details-button, .active-interview-dock-main, .page-section-tabs button, .document-preview-tabs button):active { transform: none !important; }
+}
+
+/* Opaque white-and-purple contract ----------------------------------------------------
+   This layer is deliberately last: older dark preview rules used semitransparent
+   surfaces below the light skin, which made document content look misty. */
+:root {
+  color-scheme: light;
+  background: #ffffff;
+  color: #241b4b;
+  --sc-page: #ffffff;
+  --sc-surface: #ffffff;
+  --sc-surface-muted: #faf9ff;
+  --sc-line: #e4dfff;
+  --sc-line-strong: #cfc4ff;
+  --sc-ink: #241b4b;
+  --sc-copy: #4e4375;
+  --sc-muted: #706394;
+  --sc-purple: #6746f6;
+  --sc-purple-strong: #5234dc;
+  --sc-purple-soft: #f0edff;
+  --sc-purple-wash: #faf9ff;
+  --sc-success: #6746f6;
+  --sc-success-soft: #f0edff;
+  --sc-warning: #6746f6;
+  --sc-warning-soft: #f5f2ff;
+  --sc-danger: #6746f6;
+  --sc-danger-soft: #f2efff;
+}
+
+html,
+body,
+#root,
+.app-shell,
+.workspace,
+.view-frame,
+.page,
+.live-page,
+.history-layout,
+.history-detail { background: #ffffff !important; color: var(--sc-ink) !important; }
+
+.app-shell,
+.app-shell * { text-shadow: none !important; }
+
+/* No normal working surface may rely on alpha blending or a blur for legibility. */
+.app-shell :is(
+  .sidebar,
+  .panel,
+  .document-collection,
+  .document-card,
+  .settings-section,
+  .choice-card,
+  .local-runtime-card,
+  .history-list-panel,
+  .history-answer,
+  .history-transcript,
+  .review-hero,
+  .review-list,
+  .profile-revision-dialog,
+  .document-preview-drawer,
+  .document-preview-drawer > header,
+  .document-preview-meta,
+  .document-preview-meta > span,
+  .document-preview-tabs,
+  .structured-document-view,
+  .structured-document-category > header,
+  .structured-document-block,
+  .structured-document-block-head,
+  .structured-document-block pre,
+  .structured-document-block footer,
+  .structured-document-empty,
+  .document-version-editor,
+  .document-preview-content-wrap pre,
+  .document-preview-search,
+  .document-source-status,
+  .document-preview-warning,
+  .jd-metadata-editor,
+  .profile-columns article,
+  .training-question-list article,
+  .grounding-strategy-list article,
+  .profile-history-item,
+  .profile-revision-summary,
+  .profile-revision-preview,
+  .profile-revision-preview section,
+  .interview-binding-setup,
+  .phone-voiceprint-setup,
+  .runtime-status,
+  .realtime-note,
+  .runtime-background-note,
+  .language-mode-block,
+  .question-card,
+  .outline-card .generated-text,
+  .final-answer .generated-text,
+  .citation-card,
+  .follow-up-card,
+  .evidence-list,
+  .general-warning,
+  .comparison-panel,
+  .comparison-result,
+  .delete-document-dialog,
+  .live-toolbar,
+  .live-action-dock,
+  .transcript-panel,
+  .answer-panel,
+  .panel-header,
+  .status-strip,
+  .global-hud,
+  .active-interview-dock
+) {
+  background: #ffffff !important;
+  border-color: var(--sc-line) !important;
+  color: var(--sc-ink) !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  filter: none !important;
+}
+
+.app-shell :is(
+  .structured-document-category > header,
+  .structured-document-view > header > span,
+  .profile-columns h3 span,
+  .profile-revision-preview section > header span,
+  .document-collection > header > span,
+  .document-type-chip,
+  .basis-badge,
+  .framework-badge,
+  .runtime-background-note,
+  .realtime-note,
+  .binding-analysis-result,
+  .grounding-live-feedback,
+  .answer-length-live-feedback,
+  .history-session-list > button.selected,
+  .choice-card.selected,
+  .supplementary-resumes label:has(input:checked)
+) {
+  background: var(--sc-purple-soft) !important;
+  border-color: #d9d1ff !important;
+  color: var(--sc-purple-strong) !important;
+  box-shadow: none !important;
+}
+
+.document-preview-layer {
+  background: #f6f3ff !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+}
+
+.structured-document-block.needs-review,
+.document-preview-warning,
+.profile-legacy-training,
+.binding-issues,
+.general-warning {
+  background: #f7f5ff !important;
+  border-color: #ded6ff !important;
+  color: var(--sc-copy) !important;
+}
+
+.app-shell :is(
+  h1, h2, h3, h4, h5,
+  strong,
+  .section-title,
+  .page-header h1,
+  .page-header h2,
+  .page-header h3,
+  .document-preview-drawer h2,
+  .structured-document-view h3,
+  .structured-document-category > header strong,
+  .structured-document-empty strong,
+  .document-preview-content-wrap strong,
+  .document-source-status strong,
+  .profile-columns h3,
+  .history-session-list strong,
+  .history-answer > header strong,
+  .comparison-header strong,
+  .comparison-result header strong
+) { color: var(--sc-ink) !important; opacity: 1 !important; }
+
+.app-shell :is(
+  p, li, label, pre, code, blockquote,
+  .document-preview-meta > span,
+  .document-preview-meta b,
+  .document-preview-meta i,
+  .structured-document-block-head span,
+  .structured-document-block footer,
+  .structured-document-empty p,
+  .document-preview-content-wrap span,
+  .document-preview-search small,
+  .history-session-list span,
+  .history-session-list small,
+  .history-answer-meta span,
+  .history-transcript span,
+  .comparison-provider-list small,
+  .comparison-result header span,
+  .comparison-result header small,
+  .sidebar-foot
+) { color: var(--sc-copy) !important; opacity: 1 !important; }
+
+.app-shell :is(p, li, label, pre, blockquote) { font-size: 14px !important; line-height: 1.65 !important; }
+.app-shell :is(small, .eyebrow, .speaker-badge, .content-label, .document-readiness, .document-file-preview, .document-preview-meta > span, .document-source-status span, .jd-metadata-grid em, .jd-metadata-grid small, .structured-document-category > header span, .structured-document-block-head span, .structured-document-block footer, .history-session-list span, .history-session-list small, .history-answer > header span, .history-answer-meta span, .history-transcript span, .comparison-provider-list small, .comparison-result header span, .comparison-result header small) { font-size: 12px !important; line-height: 1.5 !important; }
+
+.app-shell :is(input, select, textarea, .structured-document-block-head input, .structured-document-block-head select) {
+  background: #ffffff !important;
+  border-color: var(--sc-line) !important;
+  color: var(--sc-ink) !important;
+  opacity: 1 !important;
+  font-size: 14px !important;
+}
+
+.app-shell :is(input, select, textarea)::placeholder { color: #8a7fb0 !important; opacity: 1 !important; }
+.app-shell :is(input, select, textarea):focus { border-color: var(--sc-purple) !important; box-shadow: 0 0 0 3px #eeeaff !important; }
+
+.app-shell :is(.primary-button, .manual-question button, .page-section-tabs button.active, .document-preview-tabs button.active) {
+  color: #ffffff !important;
+  background: var(--sc-purple) !important;
+  border-color: var(--sc-purple) !important;
+}
+
+.app-shell :is(.primary-button, .manual-question button, .page-section-tabs button.active, .document-preview-tabs button.active) :is(span, strong, small, svg) { color: #ffffff !important; }
+
+.app-shell :is(.secondary-button, .icon-button, .compact-toggle, .dock-control, .stop-button, .danger-button, .grounding-details-button) {
+  color: var(--sc-purple-strong) !important;
+  background: #ffffff !important;
+  border-color: #d8d0ff !important;
+  opacity: 1 !important;
+}
+
+.app-shell :is(.secondary-button, .icon-button, .compact-toggle, .dock-control, .stop-button, .danger-button, .grounding-details-button):disabled {
+  color: #887bb4 !important;
+  background: #f6f3ff !important;
+  border-color: #e7e1ff !important;
+  opacity: 1 !important;
+}
+
+.app-shell :is(.document-readiness, .asr-health-chip, .jd-metadata-completeness, .import-feedback-icon, .document-preview-meta i, .binding-ready-state.ready, .runtime-status.ready, .runtime-status.running) {
+  color: var(--sc-purple-strong) !important;
+  background: var(--sc-purple-soft) !important;
+  border-color: #d9d1ff !important;
+  opacity: 1 !important;
+}
+
+/* Document/profile dialogs are rendered through a portal, outside .app-shell. */
+.document-preview-layer :is(.document-preview-drawer, .profile-revision-dialog, .document-preview-drawer > header, .profile-revision-dialog > header, .profile-revision-summary, .profile-revision-preview, .profile-revision-preview section, .profile-detail-list, .document-preview-meta, .document-preview-meta > span, .document-preview-tabs, .structured-document-view, .structured-document-category > header, .structured-document-block, .structured-document-block-head, .structured-document-block pre, .structured-document-block footer, .structured-document-empty, .document-version-editor, .document-preview-content-wrap pre, .document-preview-search, .document-source-status, .document-preview-warning, .jd-metadata-editor, .delete-document-dialog) {
+  background: #ffffff !important;
+  border-color: var(--sc-line) !important;
+  color: var(--sc-ink) !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  filter: none !important;
+  text-shadow: none !important;
+}
+
+.document-preview-layer :is(.structured-document-category > header, .structured-document-view > header > span, .profile-revision-preview section > header span, .document-preview-meta i, .document-source-status span) {
+  background: var(--sc-purple-soft) !important;
+  border-color: #d9d1ff !important;
+  color: var(--sc-purple-strong) !important;
+}
+
+.document-preview-layer :is(.structured-document-block.needs-review, .document-preview-warning, .structured-document-empty) { background: #f7f5ff !important; border-color: #ded6ff !important; }
+.document-preview-layer :is(h1, h2, h3, h4, strong, .document-preview-drawer h2, .profile-revision-dialog h2, .structured-document-view h3, .structured-document-category > header strong, .structured-document-empty strong, .document-preview-content-wrap strong, .document-source-status strong) { color: var(--sc-ink) !important; opacity: 1 !important; }
+.document-preview-layer :is(p, li, label, pre, code, blockquote, span, b, i, small) { color: var(--sc-copy) !important; opacity: 1 !important; text-shadow: none !important; }
+.document-preview-layer :is(p, li, label, pre, blockquote) { font-size: 14px !important; line-height: 1.65 !important; }
+.document-preview-layer :is(small, .eyebrow, .document-preview-meta > span, .structured-document-category > header span, .structured-document-block-head span, .structured-document-block footer) { font-size: 12px !important; line-height: 1.5 !important; }
+.document-preview-layer :is(input, select, textarea, .structured-document-block-head input, .structured-document-block-head select) { color: var(--sc-ink) !important; background: #ffffff !important; border-color: var(--sc-line) !important; font-size: 14px !important; opacity: 1 !important; }
+.document-preview-layer :is(.primary-button, .document-preview-tabs button.active) { color: #ffffff !important; background: var(--sc-purple) !important; border-color: var(--sc-purple) !important; }
+.document-preview-layer :is(.primary-button, .document-preview-tabs button.active) :is(span, strong, small, svg) { color: #ffffff !important; }
+.document-preview-layer :is(.secondary-button, .icon-button, .danger-button) { color: var(--sc-purple-strong) !important; background: #ffffff !important; border-color: #d8d0ff !important; opacity: 1 !important; }
+
+/* Immersive frameless window chrome: the title bar is part of the white
+   reference canvas, while the controls keep native-window semantics. */
+.app-shell {
+  height: 100%;
+  min-height: 0;
+  padding-top: 38px;
+  background: #ffffff !important;
+}
+.window-chrome {
+  position: absolute;
+  z-index: 200;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  height: 38px;
+  overflow: hidden;
+  color: var(--sc-ink) !important;
+  border-bottom: 1px solid var(--sc-line) !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 0 rgba(110, 91, 198, .04);
+  user-select: none;
+}
+.window-chrome-drag {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+  gap: 7px;
+  padding: 0 14px;
+  color: var(--sc-copy) !important;
+  -webkit-app-region: drag;
+  cursor: default;
+  font-size: 12px;
+  letter-spacing: .01em;
+}
+.window-chrome-drag strong { color: var(--sc-ink) !important; font-size: 12px; font-weight: 720; }
+.window-chrome-drag > span:last-child { color: var(--sc-muted) !important; font-size: 11px; }
+.window-chrome-divider { color: #c5bced !important; font-size: 14px; }
+.window-chrome-brand-mark {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  overflow: hidden;
+  border: 1px solid #e1dbff;
+  border-radius: 7px;
+  background: #ffffff;
+}
+.window-chrome-brand-mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.window-chrome-controls {
+  display: flex;
+  flex: 0 0 auto;
+  align-self: stretch;
+  -webkit-app-region: no-drag;
+}
+.window-control {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 38px;
+  padding: 0;
+  color: var(--sc-muted) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  transition: color var(--sc-motion-fast) var(--sc-ease-out), background var(--sc-motion-fast) var(--sc-ease-out), transform var(--sc-motion-fast) var(--sc-ease-out);
+  -webkit-app-region: no-drag;
+}
+.window-control:hover { color: var(--sc-purple-strong) !important; background: var(--sc-purple-soft) !important; transform: none !important; }
+.window-control:active { color: var(--sc-purple-strong) !important; background: #e8e1ff !important; transform: scale(.94) !important; }
+.window-control-close:hover { color: #ffffff !important; background: var(--sc-purple) !important; }
+.window-control-close:active { color: #ffffff !important; background: var(--sc-purple-strong) !important; }
+.window-control:focus-visible { outline: 2px solid var(--sc-purple) !important; outline-offset: -3px; }
+.window-chrome :is(svg, span, strong) { text-shadow: none !important; opacity: 1 !important; }
+
+@media (max-width: 720px) {
+  .window-chrome-drag { padding-inline: 10px; }
+  .window-chrome-drag > span:last-child, .window-chrome-divider { display: none; }
+  .window-control { width: 42px; }
+}
+
+/* Final readability pass for nested review/comparison states that are not
+   top-level panels. These blocks used to inherit translucent dark surfaces
+   and low-contrast metadata from the former aurora theme. */
+.app-shell :is(.workspace, .sidebar) :is(
+  .question-review-bucket,
+  .history-turn-block,
+  .history-answer-text,
+  .comparison-answer,
+  .comparison-provider-list > label,
+  .review-metrics > div,
+  .review-locator-counts span,
+  .history-search,
+  .history-empty-section,
+  .history-notice
+) {
+  background: #ffffff !important;
+  border-color: var(--sc-line) !important;
+  color: var(--sc-ink) !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  filter: none !important;
+  text-shadow: none !important;
+}
+.app-shell :is(.workspace, .sidebar) .comparison-provider-list > label.selected { background: var(--sc-purple-soft) !important; border-color: #d9d1ff !important; }
+.app-shell :is(.workspace, .sidebar) :is(.question-review-bucket h4, .review-list h3, .comparison-answer, .comparison-error, .history-answer-text, .history-turn-block > p, .question-review-bucket p, .question-review-bucket li, .review-list li, .review-locator span, .history-detail-header p, .history-no-result, .text-button, .document-preview-copy, .profile-clear, .profile-card-more, .profile-history .text-button) {
+  color: var(--sc-copy) !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+}
+.app-shell :is(.workspace, .sidebar) :is(.question-review-bucket h4, .review-list h3, .history-turn-block > span, .comparison-provider-list strong) { color: var(--sc-ink) !important; }
+.app-shell :is(.workspace, .sidebar) :is(.question-review-bucket li, .review-list li, .comparison-answer, .history-answer-text, .history-turn-block > p) { font-size: 14px !important; line-height: 1.65 !important; }
+.app-shell :is(.workspace, .sidebar) :is(.text-button, .document-preview-copy, .profile-clear, .profile-card-more, .profile-history .text-button) { font-size: 12px !important; line-height: 1.5 !important; }
+.app-shell :is(.workspace, .sidebar) :is(.review-metrics span, .review-metrics strong, .review-locator-counts span, .comparison-provider-list small, .history-answer-meta span) { color: var(--sc-copy) !important; opacity: 1 !important; }
+.app-shell :is(.workspace, .sidebar) :is(.question-review-bucket.good h4, .history-turn-block.ai > span) { color: var(--sc-purple-strong) !important; }
+.app-shell :is(.workspace, .sidebar) :is(.question-review-bucket.improve h4, .history-turn-block.actual > span) { color: #7059bb !important; }
+.app-shell :is(.workspace, .sidebar) :is(.question-review-bucket.prepare h4, .history-turn-block.interviewer > span) { color: #5f4caf !important; }
+.app-shell :is(.workspace, .sidebar) :is(.comparison-result header span, .comparison-result header small) { color: var(--sc-copy) !important; opacity: 1 !important; font-size: 12px !important; }
+
+/* The page canvas is one shared, low-resolution fluid field. It is a real
+   dye/velocity simulation in WebGL (with a Canvas fallback), not layered CSS
+   gradients, so the pigment can naturally pull through the whole window. */
+html,
+body,
+#root,
+.app-shell { background: transparent !important; }
+
+.app-shell :is(.workspace, .view-frame, .live-page, .history-layout, .history-detail, .history-detail-content, .page) { background: transparent !important; }
+
+.fluid-ink-backdrop {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  background: #fdfbff;
+  opacity: 1;
+  transform: translateZ(0);
+}
+
+/* Structural shells remain deliberately translucent. Their soft inner light
+   keeps the canvas continuous between navigation, chrome and workspace rather
+   than creating an opaque white column down the left side. */
+.app-shell > .sidebar,
+.app-shell .sidebar.sidebar {
+  background: rgba(255, 255, 255, .22) !important;
+  border-right: 0 !important;
+  box-shadow: inset -1px 0 rgba(255, 255, 255, .34), 12px 0 34px rgba(102, 74, 195, .025) !important;
+  backdrop-filter: blur(18px) saturate(1.1) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.1) !important;
+}
+.window-chrome {
+  background: rgba(255, 255, 255, .20) !important;
+  border-bottom: 0 !important;
+  box-shadow: inset 0 -1px rgba(255, 255, 255, .36), 0 7px 24px rgba(99, 73, 181, .018) !important;
+  backdrop-filter: blur(16px) saturate(1.1) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.1) !important;
+}
+.app-shell > .sidebar .sidebar-foot { background: transparent !important; }
+.app-shell > .sidebar nav button { background: transparent !important; }
+.app-shell > .sidebar nav button:hover { background: rgba(255, 255, 255, .28) !important; }
+.app-shell > .sidebar nav button.active {
+  background: rgba(255, 255, 255, .52) !important;
+  box-shadow: inset 3px 0 0 var(--sc-purple), 0 7px 18px rgba(101, 74, 208, .09) !important;
+}
+
+/* Modal backdrops stay translucent so the page remains present and softly
+   blurred around the focused white drawer/dialog. The drawer itself remains
+   opaque for text contrast. */
+.document-preview-layer,
+.session-exit-layer {
+  background: rgba(239, 232, 255, .36) !important;
+  backdrop-filter: blur(18px) saturate(1.08) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.08) !important;
+}
+.document-preview-layer > :is(.document-preview-drawer, .profile-revision-dialog, .delete-document-dialog),
+.session-exit-layer > div { opacity: 1 !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fluid-ink-backdrop { filter: none; }
+  .document-preview-layer,
+  .session-exit-layer { backdrop-filter: blur(9px) !important; -webkit-backdrop-filter: blur(9px) !important; }
+}
+
+/* L0 — ambient canvas and structural shells. The mica treatment is purposely
+   reserved for navigation/chrome here; working surfaces arrive at L1. */
+:root {
+  --sc-mica-paper: rgba(255, 254, 255, .48);
+  --sc-mica-paper-deep: rgba(249, 245, 255, .31);
+  --sc-mica-edge: rgba(255, 255, 255, .66);
+  --sc-mica-shadow: rgba(89, 66, 171, .07);
+  --sc-mica-blur: blur(22px) saturate(1.12);
+  --sc-chrome-glass: rgba(255, 254, 255, .34);
+  --sc-chrome-blur: blur(18px) saturate(1.08);
+}
+
+.app-shell > .sidebar,
+.app-shell .sidebar.sidebar {
+  background: var(--sc-chrome-glass) !important;
+  box-shadow:
+    inset -1px 0 rgba(255, 255, 255, .72),
+    16px 0 42px rgba(101, 76, 186, .045) !important;
+  backdrop-filter: var(--sc-chrome-blur) !important;
+  -webkit-backdrop-filter: var(--sc-chrome-blur) !important;
+}
+
+.window-chrome {
+  background: var(--sc-chrome-glass) !important;
+  box-shadow:
+    inset 0 -1px rgba(255, 255, 255, .68),
+    0 9px 28px rgba(96, 72, 177, .035) !important;
+  backdrop-filter: var(--sc-chrome-blur) !important;
+  -webkit-backdrop-filter: var(--sc-chrome-blur) !important;
+}
+
+.global-hud {
+  border-color: rgba(255, 255, 255, .72) !important;
+  background: rgba(255, 255, 255, .34) !important;
+  box-shadow: 0 7px 20px rgba(91, 68, 171, .055), inset 0 1px rgba(255, 255, 255, .76) !important;
+  backdrop-filter: blur(16px) saturate(1.08) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.08) !important;
+}
+
+.document-preview-layer,
+.session-exit-layer {
+  background: rgba(233, 223, 255, .24) !important;
+  backdrop-filter: blur(24px) saturate(1.08) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.08) !important;
+}
+
+/* L1 — primary work surfaces. A warm mica sheet keeps the text canvas calm
+   while allowing the white-purple field to refract through the card edges. */
+:root {
+  --sc-mica-surface: rgba(255, 254, 255, .72);
+  --sc-mica-surface-deep: rgba(252, 249, 255, .82);
+  --sc-mica-surface-edge: rgba(255, 255, 255, .82);
+  --sc-mica-surface-line: rgba(192, 177, 255, .46);
+  --sc-mica-surface-shadow: rgba(89, 62, 173, .10);
+}
+
+.app-shell :is(
+  .panel,
+  .document-collection,
+  .settings-section,
+  .history-list-panel,
+  .review-hero,
+  .review-list,
+  .interview-binding-setup,
+  .phone-voiceprint-setup,
+  .local-runtime-card,
+  .user-profile-panel,
+  .live-toolbar,
+  .live-action-dock,
+  .active-interview-dock
+) {
+  border-color: var(--sc-mica-surface-line) !important;
+  background: rgba(250, 246, 255, .72) !important;
+  box-shadow:
+    0 15px 38px rgba(89, 62, 173, .075),
+    inset 0 1px rgba(255, 255, 255, .94),
+    inset 0 -1px rgba(153, 126, 239, .055) !important;
+  backdrop-filter: blur(14px) saturate(1.06) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(1.06) !important;
+}
+
+.document-preview-layer > :is(.document-preview-drawer, .profile-revision-dialog, .delete-document-dialog),
+.session-exit-layer > div {
+  border-color: rgba(205, 190, 255, .68) !important;
+  background: rgba(250, 246, 255, .86) !important;
+  box-shadow:
+    0 24px 64px rgba(70, 47, 142, .16),
+    inset 0 1px rgba(255, 255, 255, .96) !important;
+  backdrop-filter: blur(18px) saturate(1.05) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.05) !important;
+}
+
+/* L2 — information groups. These are the quieter sheets nested inside a
+   primary mica surface: enough translucency to lose the plastic-card stack,
+   while their pale paper core keeps extended Chinese copy comfortable. */
+:root {
+  --sc-mica-group-line: rgba(195, 179, 255, .38);
+  --sc-mica-group-shadow: rgba(94, 70, 178, .045);
+}
+
+.app-shell :is(
+  .panel-header,
+  .status-strip,
+  .binding-ready-state,
+  .runtime-status,
+  .realtime-note,
+  .runtime-background-note,
+  .language-mode-block,
+  .question-card,
+  .outline-card .generated-text,
+  .final-answer .generated-text,
+  .citation-card,
+  .follow-up-card,
+  .evidence-list,
+  .general-warning,
+  .comparison-panel,
+  .comparison-result,
+  .review-metrics > div,
+  .review-locator-counts span,
+  .history-notice,
+  .profile-columns article,
+  .profile-revision-summary,
+  .profile-revision-preview,
+  .profile-revision-preview section
+) {
+  border-color: var(--sc-mica-group-line) !important;
+  background: rgba(250, 246, 255, .60) !important;
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, .82),
+    inset 0 -1px rgba(143, 114, 230, .045),
+    0 8px 22px var(--sc-mica-group-shadow) !important;
+  backdrop-filter: blur(10px) saturate(1.05) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(1.05) !important;
+}
+
+.document-preview-layer :is(
+  .document-preview-meta,
+  .document-preview-meta > span,
+  .profile-revision-summary,
+  .profile-revision-preview,
+  .profile-revision-preview section,
+  .profile-detail-list,
+  .document-source-status,
+  .structured-document-view,
+  .structured-document-category > header,
+  .structured-document-block,
+  .structured-document-block-head,
+  .structured-document-block pre,
+  .structured-document-block footer,
+  .structured-document-empty,
+  .document-preview-warning,
+  .jd-metadata-editor
+) {
+  border-color: var(--sc-mica-group-line) !important;
+  background: rgba(250, 246, 255, .68) !important;
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, .88),
+    inset 0 -1px rgba(143, 114, 230, .04),
+    0 7px 18px var(--sc-mica-group-shadow) !important;
+  backdrop-filter: blur(10px) saturate(1.04) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(1.04) !important;
+}
+
+.app-shell :is(.binding-ready-state.ready, .runtime-status.ready, .runtime-status.running),
+.document-preview-layer :is(.document-preview-meta i, .document-source-status span) {
+  box-shadow: inset 0 1px rgba(255, 255, 255, .72) !important;
+}
+
+/* L3 — rows and selectable data surfaces. These pieces deliberately carry
+   less material than their parent group, so the eye reads the information
+   before it reads a stack of containers. */
+:root {
+  --sc-mica-row-line: rgba(203, 190, 255, .34);
+  --sc-mica-row-shadow: rgba(88, 62, 172, .035);
+}
+
+.app-shell :is(
+  .document-card,
+  .choice-card,
+  .history-answer,
+  .history-transcript,
+  .history-turn-block,
+  .history-session-list > button,
+  .question-review-bucket,
+  .review-list li,
+  .training-question-list article,
+  .profile-history-item,
+  .supplementary-resumes label,
+  .comparison-provider-list > label
+) {
+  border-color: var(--sc-mica-row-line) !important;
+  background: rgba(249, 244, 255, .52) !important;
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, .74),
+    inset 0 -1px rgba(143, 114, 230, .035),
+    0 5px 15px var(--sc-mica-row-shadow) !important;
+  backdrop-filter: blur(8px) saturate(1.04) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(1.04) !important;
+}
+
+.app-shell :is(.document-card, .choice-card, .history-session-list > button, .comparison-provider-list > label) {
+  transition:
+    transform var(--sc-motion-fast) var(--sc-ease-press),
+    border-color var(--sc-motion-fast) ease,
+    box-shadow var(--sc-motion-fast) ease,
+    background var(--sc-motion-fast) ease !important;
+}
+
+.app-shell :is(.document-card, .choice-card, .history-session-list > button, .comparison-provider-list > label):hover:not(:disabled) {
+  border-color: rgba(162, 142, 244, .58) !important;
+  background: rgba(246, 239, 255, .62) !important;
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, .88),
+    0 10px 24px rgba(85, 61, 169, .075) !important;
+}
+
+.app-shell :is(
+  .choice-card.selected,
+  .history-session-list > button.selected,
+  .comparison-provider-list > label.selected,
+  .supplementary-resumes label:has(input:checked)
+) {
+  border-color: rgba(154, 131, 246, .62) !important;
+  background: rgba(235, 225, 255, .70) !important;
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, .74),
+    inset 3px 0 rgba(112, 77, 246, .82),
+    0 8px 20px rgba(92, 67, 188, .08) !important;
+}
+
+.app-shell .document-card.attention {
+  border-color: rgba(218, 160, 79, .48) !important;
+  background: rgba(255, 247, 232, .60) !important;
+}
+
+.app-shell .document-card.needs-review {
+  border-color: rgba(218, 115, 137, .46) !important;
+  background: rgba(255, 238, 244, .58) !important;
+}
+
+.document-preview-layer .grounding-strategy-list article {
+  border-color: var(--sc-mica-row-line) !important;
+  background: rgba(249, 244, 255, .60) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .78), 0 5px 15px var(--sc-mica-row-shadow) !important;
+  backdrop-filter: blur(8px) saturate(1.04) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(1.04) !important;
+}
+
+.document-preview-layer .grounding-strategy-list article.active {
+  border-color: rgba(154, 131, 246, .62) !important;
+  background: rgba(235, 225, 255, .72) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .78), inset 3px 0 rgba(112, 77, 246, .82), 0 8px 20px rgba(92, 67, 188, .08) !important;
+}
+
+/* L4 — controls and semantic feedback. Actions retain their established
+   locations and labels; only their material, focus and press language joins
+   the mica workbench. */
+:root {
+  --sc-mica-control-line: rgba(189, 171, 255, .48);
+  --sc-action-start: #7755f5;
+  --sc-action-end: #633ee4;
+}
+
+.app-shell :is(.role-input, .toolbar-select, .answer-length-control),
+.app-shell :is(input, select, textarea),
+.document-preview-layer :is(input, select, textarea) {
+  color: var(--sc-ink) !important;
+  border-color: var(--sc-mica-control-line) !important;
+  background: rgba(252, 248, 255, .68) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .88), inset 0 -1px rgba(135, 105, 224, .045) !important;
+  backdrop-filter: blur(8px) saturate(1.04) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(1.04) !important;
+}
+
+.app-shell :is(input, select, textarea):hover:not(:disabled),
+.document-preview-layer :is(input, select, textarea):hover:not(:disabled) {
+  border-color: rgba(165, 143, 247, .62) !important;
+  background: rgba(252, 248, 255, .76) !important;
+}
+
+.app-shell :is(input, select, textarea):focus,
+.document-preview-layer :is(input, select, textarea):focus {
+  border-color: var(--sc-action-start) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .92), 0 0 0 3px rgba(117, 84, 245, .16) !important;
+}
+
+.app-shell :is(.primary-button, .manual-question button, .page-section-tabs button.active, .document-preview-tabs button.active),
+.document-preview-layer :is(.primary-button, .document-preview-tabs button.active) {
+  color: #ffffff !important;
+  border-color: rgba(106, 70, 236, .92) !important;
+  background: linear-gradient(136deg, var(--sc-action-start), var(--sc-action-end)) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .26), 0 8px 18px rgba(91, 60, 223, .22) !important;
+}
+
+.app-shell :is(.secondary-button, .icon-button, .compact-toggle, .dock-control, .grounding-details-button),
+.document-preview-layer :is(.secondary-button, .icon-button) {
+  color: var(--sc-purple-strong) !important;
+  border-color: var(--sc-mica-control-line) !important;
+  background: rgba(250, 246, 255, .64) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .84), 0 5px 14px rgba(85, 60, 170, .045) !important;
+  backdrop-filter: blur(8px) saturate(1.04) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(1.04) !important;
+}
+
+.app-shell :is(.stop-button, .danger-button),
+.document-preview-layer .danger-button {
+  color: #982f50 !important;
+  border-color: rgba(220, 120, 146, .54) !important;
+  background: rgba(255, 238, 244, .70) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .86), 0 5px 14px rgba(176, 70, 103, .065) !important;
+}
+
+.app-shell :is(.primary-button, .secondary-button, .icon-button, .compact-toggle, .dock-control, .stop-button, .danger-button, .grounding-details-button, .manual-question button),
+.document-preview-layer :is(.primary-button, .secondary-button, .icon-button, .danger-button) {
+  transition:
+    transform var(--sc-motion-fast) var(--sc-ease-press),
+    background var(--sc-motion-fast) ease,
+    border-color var(--sc-motion-fast) ease,
+    box-shadow var(--sc-motion-fast) ease,
+    color var(--sc-motion-fast) ease !important;
+}
+
+.app-shell :is(.primary-button, .secondary-button, .icon-button, .compact-toggle, .dock-control, .stop-button, .danger-button, .grounding-details-button, .manual-question button):hover:not(:disabled),
+.document-preview-layer :is(.primary-button, .secondary-button, .icon-button, .danger-button):hover:not(:disabled) {
+  transform: translateY(-1px) !important;
+}
+
+.app-shell :is(.primary-button, .secondary-button, .icon-button, .compact-toggle, .dock-control, .stop-button, .danger-button, .grounding-details-button, .manual-question button):active:not(:disabled),
+.document-preview-layer :is(.primary-button, .secondary-button, .icon-button, .danger-button):active:not(:disabled) {
+  transform: scale(.975) !important;
+  box-shadow: inset 0 2px 5px rgba(58, 36, 130, .15) !important;
+}
+
+.app-shell :is(.primary-button, .manual-question button):hover:not(:disabled),
+.document-preview-layer .primary-button:hover:not(:disabled) {
+  background: linear-gradient(136deg, #815ffb, #6c46ed) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .30), 0 11px 24px rgba(91, 60, 223, .28) !important;
+}
+
+.app-shell :is(.secondary-button, .icon-button, .compact-toggle, .dock-control, .grounding-details-button):hover:not(:disabled),
+.document-preview-layer :is(.secondary-button, .icon-button):hover:not(:disabled) {
+  border-color: rgba(153, 128, 244, .66) !important;
+  background: rgba(246, 239, 255, .74) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .92), 0 9px 20px rgba(85, 60, 170, .08) !important;
+}
+
+.app-shell :is(.stop-button, .danger-button):hover:not(:disabled),
+.document-preview-layer .danger-button:hover:not(:disabled) {
+  border-color: rgba(208, 84, 121, .72) !important;
+  background: rgba(255, 232, 240, .78) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .90), 0 9px 20px rgba(176, 70, 103, .10) !important;
+}
+
+.app-shell :is(.primary-button, .secondary-button, .icon-button, .compact-toggle, .dock-control, .stop-button, .danger-button, .grounding-details-button, input, select, textarea):focus-visible,
+.document-preview-layer :is(.primary-button, .secondary-button, .icon-button, .danger-button, input, select, textarea):focus-visible {
+  outline: 2px solid rgba(105, 72, 239, .68) !important;
+  outline-offset: 2px !important;
+}
+
+.app-shell :is(.primary-button, .secondary-button, .icon-button, .compact-toggle, .dock-control, .stop-button, .danger-button, .grounding-details-button):disabled,
+.document-preview-layer :is(.primary-button, .secondary-button, .icon-button, .danger-button):disabled {
+  color: #8478a7 !important;
+  border-color: rgba(207, 196, 244, .42) !important;
+  background: rgba(248, 243, 255, .40) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .54) !important;
+}
+
+.app-shell :is(button):has(.spin),
+.document-preview-layer :is(button):has(.spin) {
+  cursor: progress;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .32), 0 0 0 3px rgba(113, 80, 243, .10) !important;
+}
+
+.app-shell :is(.model-badge, .asr-health-chip, .document-type-chip, .basis-badge, .framework-badge, .document-readiness, .jd-metadata-completeness),
+.document-preview-layer :is(.document-preview-meta i, .document-source-status span) {
+  border: 1px solid rgba(192, 176, 250, .38) !important;
+  background: rgba(247, 240, 255, .56) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .72) !important;
+}
+
+.app-shell :is(.runtime-status.ready, .runtime-status.running) {
+  color: #176e53 !important;
+  border-color: rgba(94, 193, 151, .48) !important;
+  background: rgba(231, 250, 241, .66) !important;
+}
+
+.app-shell :is(.runtime-status.error, .runtime-status.port-conflict),
+.app-shell .general-warning {
+  color: #982f50 !important;
+  border-color: rgba(220, 120, 146, .48) !important;
+  background: rgba(255, 238, 244, .66) !important;
+}
+
+.app-shell :is(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--sc-action-start);
+  box-shadow: none !important;
+}
+
+.app-shell :is(input[type='range']) { accent-color: var(--sc-action-start); }
+
+.app-shell progress,
+.document-preview-layer progress {
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(209, 197, 244, .42) !important;
+  box-shadow: inset 0 1px 2px rgba(92, 66, 166, .12) !important;
+}
+
+.app-shell progress::-webkit-progress-bar,
+.document-preview-layer progress::-webkit-progress-bar { background: rgba(209, 197, 244, .42); }
+
+.app-shell progress::-webkit-progress-value,
+.document-preview-layer progress::-webkit-progress-value {
+  border-radius: inherit;
+  background: linear-gradient(90deg, #7755f5, #9b80ff);
+}
+
+.app-shell input[type='range']::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(206, 194, 244, .56);
+  box-shadow: inset 0 1px 2px rgba(92, 66, 166, .12);
+}
+
+.app-shell input[type='range']::-webkit-slider-thumb {
+  width: 17px;
+  height: 17px;
+  margin-top: -6px;
+  border: 3px solid rgba(255, 255, 255, .92);
+  border-radius: 50%;
+  background: var(--sc-action-start);
+  box-shadow: 0 3px 8px rgba(90, 60, 210, .25);
+  -webkit-appearance: none;
+}
+
+.document-preview-layer :is(.document-preview-drawer, .profile-revision-dialog, .delete-document-dialog) {
+  border-color: rgba(205, 190, 255, .70) !important;
+  background: rgba(250, 246, 255, .86) !important;
+  box-shadow: 0 24px 64px rgba(70, 47, 142, .16), inset 0 1px rgba(255, 255, 255, .96) !important;
+  backdrop-filter: blur(18px) saturate(1.05) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.05) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell :is(.primary-button, .secondary-button, .icon-button, .compact-toggle, .dock-control, .stop-button, .danger-button, .grounding-details-button, .document-card, .choice-card, .history-session-list > button, .comparison-provider-list > label),
+  .document-preview-layer :is(.primary-button, .secondary-button, .icon-button, .danger-button, .grounding-strategy-list article) {
+    transition: none !important;
+  }
+}
+
+/* Some early control rules intentionally use component-level selectors. Keep
+   this final scope equally specific so every real form control receives the
+   same surface, rather than allowing toolbar selects to fall back to white. */
+.app-shell .workspace :is(input, select, textarea),
+.document-preview-layer :is(.document-preview-drawer, .profile-revision-dialog, .delete-document-dialog) :is(input, select, textarea) {
+  color: var(--sc-ink) !important;
+  border-color: var(--sc-mica-control-line) !important;
+  background: rgba(252, 248, 255, .68) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .88), inset 0 -1px rgba(135, 105, 224, .045) !important;
+  color-scheme: light !important;
+}
+
+.app-shell .workspace :is(input, select, textarea):hover:not(:disabled),
+.document-preview-layer :is(.document-preview-drawer, .profile-revision-dialog, .delete-document-dialog) :is(input, select, textarea):hover:not(:disabled) {
+  border-color: rgba(165, 143, 247, .62) !important;
+  background: rgba(252, 248, 255, .76) !important;
+}
+
+/* The portal's legacy selector includes nested headers, so mirror that
+   specificity for the three actual dialog roots. */
+.document-preview-layer .document-preview-drawer.document-preview-drawer,
+.document-preview-layer .profile-revision-dialog.profile-revision-dialog,
+.document-preview-layer .delete-document-dialog.delete-document-dialog {
+  border-color: rgba(205, 190, 255, .70) !important;
+  background: rgba(250, 246, 255, .86) !important;
+  box-shadow: 0 24px 64px rgba(70, 47, 142, .16), inset 0 1px rgba(255, 255, 255, .96) !important;
+  backdrop-filter: blur(18px) saturate(1.05) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.05) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Ready interview — phase 1: the continuous ink field and its mist-glass
+   foundation. The surface deliberately stays quiet and stable; the fluid
+   renderer remains the only moving image beneath it.
+   -------------------------------------------------------------------------- */
+:root {
+  --sc-ready-mist: rgba(255, 254, 255, .52);
+  --sc-ready-mist-edge: rgba(255, 255, 255, .72);
+  --sc-ready-mist-line: rgba(183, 160, 244, .18);
+  --sc-ready-mist-shadow: rgba(91, 66, 176, .10);
+}
+
+.app-shell .view-frame-live .live-page.live-ready {
+  position: relative;
+  isolation: isolate;
+}
+
+/* A low-opacity calm field protects the workspace from concentrated dye
+   without putting a new opaque rectangle between the content and the ink. */
+.app-shell .view-frame-live .live-page.live-ready::before {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  content: '';
+  pointer-events: none;
+  background-color: rgba(255, 255, 255, .055);
+  box-shadow: inset 0 0 118px rgba(255, 255, 255, .22);
+}
+
+.app-shell .view-frame-live .live-page.live-ready > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Keep the current toolbar geometry and controls intact, but let its material
+   join the same window-wide field instead of reading as a hard white strip. */
+.app-shell .live-ready .live-toolbar {
+  border-bottom-color: rgba(255, 255, 255, .64) !important;
+  background: rgba(255, 254, 255, .38) !important;
+  box-shadow:
+    inset 0 -1px rgba(171, 148, 235, .075),
+    0 10px 28px rgba(97, 72, 183, .035) !important;
+  backdrop-filter: blur(22px) saturate(1.07) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(1.07) !important;
+}
+
+/* The existing binding panel becomes one soft, floating glass foundation.
+   Its footprint, content order and interaction targets do not change here. */
+.app-shell .live-ready .interview-binding-setup {
+  position: relative;
+  isolation: isolate;
+  border-color: var(--sc-ready-mist-line) !important;
+  border-radius: 28px !important;
+  background: var(--sc-ready-mist) !important;
+  box-shadow:
+    inset 0 1px 0 var(--sc-ready-mist-edge),
+    inset 0 -1px 0 rgba(132, 103, 218, .075),
+    0 24px 64px var(--sc-ready-mist-shadow) !important;
+  backdrop-filter: blur(26px) saturate(1.06) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(1.06) !important;
+}
+
+.app-shell .live-ready .interview-binding-setup::after {
+  position: absolute;
+  z-index: 0;
+  inset: 1px;
+  content: '';
+  pointer-events: none;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: inherit;
+  box-shadow: inset 0 0 42px rgba(255, 255, 255, .10);
+}
+
+.app-shell .live-ready .interview-binding-setup > * {
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .view-frame-live .live-page.live-ready::before { box-shadow: none; }
+}
+
+/* --------------------------------------------------------------------------
+   Ready interview — phase 2: four content islands. Existing elements are
+   restyled in-place so field order, button placement and all bindings stay
+   exactly as implemented by LiveView.
+   -------------------------------------------------------------------------- */
+
+/* Header island: intentionally open. The status is the only contained item,
+   so the page begins with instruction rather than a second card. */
+.app-shell .live-ready .interview-binding-setup > header {
+  padding: 3px 3px 1px;
+}
+
+.app-shell .live-ready .interview-binding-setup .eyebrow {
+  color: #7259c4 !important;
+  letter-spacing: .02em;
+}
+
+.app-shell .live-ready .interview-binding-setup h2 {
+  color: #2c2257 !important;
+  letter-spacing: -.018em;
+}
+
+.app-shell .live-ready .interview-binding-setup > header p {
+  max-width: 680px;
+  color: #62567e !important;
+}
+
+.app-shell .live-ready .binding-ready-state {
+  border-color: rgba(173, 151, 238, .22) !important;
+  background: rgba(255, 255, 255, .42) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .76), 0 8px 22px rgba(95, 70, 180, .045) !important;
+  backdrop-filter: blur(12px) saturate(1.04) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.04) !important;
+}
+
+.app-shell .live-ready .binding-ready-state.ready {
+  border-color: rgba(89, 183, 139, .28) !important;
+  background: rgba(236, 252, 245, .55) !important;
+}
+
+/* Core input island: the only quietly raised island in the setup screen. */
+.app-shell .live-ready .binding-fields {
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, .62);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, .34);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .78), 0 10px 28px rgba(96, 72, 177, .035);
+  backdrop-filter: blur(15px) saturate(1.04);
+  -webkit-backdrop-filter: blur(15px) saturate(1.04);
+}
+
+.app-shell .live-ready .binding-fields label {
+  color: #4d426e !important;
+}
+
+.app-shell .live-ready .binding-fields em {
+  color: #be7b39 !important;
+}
+
+.app-shell .live-ready .binding-fields input {
+  color: #2a2152 !important;
+  border-color: rgba(175, 152, 239, .22) !important;
+  background: rgba(255, 255, 255, .58) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .88), inset 0 -1px rgba(127, 97, 214, .035) !important;
+}
+
+.app-shell .live-ready .binding-fields input::placeholder {
+  color: #9689ba !important;
+  opacity: 1;
+}
+
+.app-shell .live-ready .binding-fields input:hover:not(:disabled) {
+  border-color: rgba(153, 126, 235, .42) !important;
+  background: rgba(255, 255, 255, .68) !important;
+}
+
+.app-shell .live-ready .binding-fields input:focus {
+  border-color: rgba(118, 86, 225, .60) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .92), 0 0 0 3px rgba(117, 84, 245, .12) !important;
+}
+
+.app-shell .live-ready .binding-fields small {
+  color: #74688f !important;
+}
+
+/* Supplement island: a low-contrast data shelf, never a nested large card. */
+.app-shell .live-ready .supplementary-resumes {
+  gap: 8px;
+  padding: 12px 3px 0;
+  border-top: 1px solid rgba(165, 142, 230, .15);
+}
+
+.app-shell .live-ready .supplementary-resumes > strong {
+  color: #4b406c !important;
+}
+
+.app-shell .live-ready .supplementary-resumes > strong small {
+  color: #84769f !important;
+}
+
+.app-shell .live-ready .supplementary-resumes label {
+  color: #5d507e !important;
+  border-color: rgba(178, 156, 240, .18) !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, .24) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .62) !important;
+}
+
+.app-shell .live-ready .supplementary-resumes label:has(input:checked) {
+  color: #5740bd !important;
+  border-color: rgba(142, 114, 233, .38) !important;
+  background: rgba(241, 235, 255, .52) !important;
+  box-shadow: inset 3px 0 rgba(112, 77, 246, .72), inset 0 1px rgba(255, 255, 255, .68) !important;
+}
+
+.app-shell .live-ready .supplementary-resumes b {
+  color: #6756a0 !important;
+}
+
+/* Feedback/action island: requirements, caveat and CTA share a light field.
+   The optional issues/result element expands that same field without turning
+   into an opaque alert card. */
+.app-shell .live-ready .binding-analysis-row {
+  min-height: 58px;
+  padding: 12px 14px;
+  border: 1px solid rgba(184, 162, 244, .18) !important;
+  border-radius: 18px;
+  background: rgba(250, 247, 255, .34) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .70), 0 8px 22px rgba(95, 70, 180, .028) !important;
+  backdrop-filter: blur(12px) saturate(1.03);
+  -webkit-backdrop-filter: blur(12px) saturate(1.03);
+}
+
+.app-shell .live-ready .binding-analysis-row > div {
+  color: #675b82 !important;
+}
+
+.app-shell .live-ready .binding-analysis-row strong {
+  color: #413663 !important;
+}
+
+.app-shell .live-ready .grounding-warning {
+  color: #b87536 !important;
+}
+
+.app-shell .live-ready .binding-analysis-row .primary-button {
+  box-shadow: inset 0 1px rgba(255, 255, 255, .26), 0 9px 21px rgba(91, 60, 223, .20) !important;
+}
+
+.app-shell .live-ready .binding-analysis-row:has(+ .binding-issues) {
+  border-bottom-color: transparent !important;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .70) !important;
+}
+
+.app-shell .live-ready .binding-issues {
+  gap: 5px;
+  margin-top: -14px;
+  padding: 10px 14px 11px 29px;
+  color: #9b632c !important;
+  border-color: rgba(216, 158, 85, .22) !important;
+  border-top-color: rgba(216, 158, 85, .12) !important;
+  border-radius: 0 0 18px 18px;
+  background: rgba(255, 247, 232, .40) !important;
+  box-shadow: inset 0 -1px rgba(255, 255, 255, .60) !important;
+}
+
+.app-shell .live-ready .binding-analysis-result {
+  color: #287355 !important;
+  border-color: rgba(91, 190, 146, .25) !important;
+  border-radius: 18px;
+  background: rgba(236, 252, 245, .44) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .72) !important;
+}
+
+.app-shell .live-ready .binding-analysis-result strong { color: #176e53 !important; }
+.app-shell .live-ready .binding-analysis-result small { color: #a06635 !important; }
+
+/* --------------------------------------------------------------------------
+   Ready interview — phase 3: one structural material language for chrome,
+   navigation and toolbar. No item moves; these rules only remove the hard
+   separation between the left rail and the floating work surface.
+   -------------------------------------------------------------------------- */
+.app-shell > .sidebar,
+.app-shell .sidebar.sidebar {
+  background: var(--sc-chrome-glass) !important;
+  box-shadow: inset -1px 0 rgba(255, 255, 255, .58), 14px 0 38px rgba(98, 73, 181, .035) !important;
+  backdrop-filter: var(--sc-chrome-blur) !important;
+  -webkit-backdrop-filter: var(--sc-chrome-blur) !important;
+}
+
+.window-chrome {
+  background: var(--sc-chrome-glass) !important;
+  box-shadow: inset 0 -1px rgba(255, 255, 255, .62), 0 8px 24px rgba(96, 72, 177, .028) !important;
+  backdrop-filter: var(--sc-chrome-blur) !important;
+  -webkit-backdrop-filter: var(--sc-chrome-blur) !important;
+}
+
+.app-shell > .sidebar nav button {
+  color: #433960 !important;
+  border-radius: 14px !important;
+  transition:
+    transform var(--sc-motion-fast) var(--sc-ease-press),
+    color var(--sc-motion-fast) ease,
+    background-color var(--sc-motion-fast) ease,
+    box-shadow var(--sc-motion-fast) ease !important;
+}
+
+.app-shell > .sidebar nav button:hover {
+  color: #6349d6 !important;
+  background: rgba(255, 255, 255, .32) !important;
+}
+
+.app-shell > .sidebar nav button.active {
+  color: #6349d6 !important;
+  background: rgba(249, 246, 255, .49) !important;
+  box-shadow: inset 3px 0 rgba(112, 77, 246, .74), 0 8px 20px rgba(98, 73, 181, .055) !important;
+}
+
+.app-shell .live-ready .role-input,
+.app-shell .live-ready .toolbar-select,
+.app-shell .live-ready .answer-length-control {
+  border-color: rgba(183, 160, 244, .19) !important;
+  background: rgba(255, 255, 255, .38) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .72), 0 5px 15px rgba(96, 72, 177, .025) !important;
+  backdrop-filter: blur(12px) saturate(1.04) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.04) !important;
+}
+
+.app-shell .live-ready .role-input input,
+.app-shell .live-ready .toolbar-select select,
+.app-shell .live-ready .answer-length-control select {
+  color: #2a2152 !important;
+  background: transparent !important;
+}
+
+.app-shell .live-ready .role-input input::placeholder { color: #9386b5 !important; opacity: 1; }
+
+.app-shell .live-ready .toolbar-select svg,
+.app-shell .live-ready .answer-length-control svg { color: #7357df !important; }
+
+.app-shell .live-ready .grounding-control {
+  color: #62567f !important;
+}
+
+.app-shell .live-ready .grounding-control b { color: #6449cf !important; }
+
+.app-shell .live-ready .grounding-details-button,
+.app-shell .live-ready .compact-toggle {
+  border-color: rgba(183, 160, 244, .19) !important;
+  background: rgba(255, 255, 255, .32) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .70), 0 5px 14px rgba(96, 72, 177, .022) !important;
+  backdrop-filter: blur(10px) saturate(1.03) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(1.03) !important;
+}
+
+.app-shell .live-ready .grounding-details-button:hover,
+.app-shell .live-ready .compact-toggle:hover {
+  border-color: rgba(151, 123, 237, .36) !important;
+  background: rgba(253, 250, 255, .52) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Ready interview — phase 4: quiet, state-led motion. Motion accompanies a
+   user action or a real status change; islands never float or pulse on their
+   own, and the underlying fluid field stays responsible for ambient life.
+   -------------------------------------------------------------------------- */
+.app-shell .view-frame-live.is-current .live-page.live-ready .interview-binding-setup {
+  animation: sc-ready-surface-enter 240ms cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.app-shell .live-ready :is(.binding-fields input, .role-input, .toolbar-select, .answer-length-control) {
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease !important;
+}
+
+.app-shell .live-ready .binding-ready-state {
+  transition:
+    color 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms cubic-bezier(.2, .8, .2, 1) !important;
+}
+
+.app-shell .live-ready .binding-ready-state.ready {
+  transform: translateY(-1px);
+}
+
+.app-shell .live-ready :is(.binding-issues, .binding-analysis-result) {
+  animation: sc-ready-feedback-in 190ms cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.app-shell .live-ready .binding-analysis-row .primary-button:disabled {
+  box-shadow: inset 0 1px rgba(255, 255, 255, .28), 0 0 0 3px rgba(112, 77, 246, .08) !important;
+}
+
+@keyframes sc-ready-surface-enter {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes sc-ready-feedback-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .view-frame-live.is-current .live-page.live-ready .interview-binding-setup,
+  .app-shell .live-ready :is(.binding-issues, .binding-analysis-result) {
+    animation: none !important;
+  }
+
+  .app-shell .live-ready :is(.binding-fields input, .role-input, .toolbar-select, .answer-length-control, .binding-ready-state) {
+    transition: none !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Global medium glass — one material system for every route and overlay.
+   These selectors intentionally come last: older screen-specific rules used
+   opaque white surfaces, particularly while a live interview was running.
+   "Medium" here means the ink field remains visible through every work
+   surface, while long Chinese copy still rests on a calm, readable paper.
+   -------------------------------------------------------------------------- */
+:root {
+  --sc-glass-primary: rgba(255, 254, 255, .43);
+  --sc-glass-secondary: rgba(255, 254, 255, .32);
+  --sc-glass-row: rgba(255, 254, 255, .24);
+  --sc-glass-control: rgba(255, 255, 255, .36);
+  --sc-glass-line: rgba(255, 255, 255, .58);
+  --sc-glass-purple-line: rgba(170, 145, 237, .24);
+  --sc-glass-shadow: rgba(77, 49, 157, .075);
+}
+
+/* No route is allowed to replace the shared canvas with an isolated page
+   colour. This directly protects the live-running state from white fallback. */
+.app-shell :is(
+  .workspace,
+  .view-frame,
+  .live-page,
+  .live-grid,
+  .history-layout,
+  .history-detail,
+  .history-detail-content,
+  .page,
+  .transcript-list,
+  .answer-content
+) {
+  background: transparent !important;
+}
+
+/* L1: route-level panels, dashboard sections, active interview panes and
+   dock. They are all the same medium-transparency base sheet now. */
+.app-shell :is(
+  .panel,
+  .document-collection,
+  .settings-section,
+  .history-list-panel,
+  .review-hero,
+  .review-list,
+  .interview-binding-setup,
+  .phone-voiceprint-setup,
+  .local-runtime-card,
+  .user-profile-panel,
+  .live-toolbar,
+  .live-action-dock,
+  .active-interview-dock,
+  .transcript-panel,
+  .answer-panel,
+  .ocr-runtime-card,
+  .empty-panel,
+  .import-feedback-panel,
+  .review-locator,
+  .history-section,
+  .document-version-editor,
+  .profile-legacy-training,
+  .document-preview-drawer,
+  .profile-revision-dialog,
+  .delete-document-dialog
+) {
+  border-color: var(--sc-glass-purple-line) !important;
+  background: rgba(250, 246, 255, .34) !important;
+  box-shadow:
+    inset 0 1px 0 var(--sc-glass-line),
+    inset 0 -1px 0 rgba(129, 99, 214, .055),
+    0 16px 42px var(--sc-glass-shadow) !important;
+  backdrop-filter: blur(24px) saturate(1.07) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.07) !important;
+}
+
+/* Modal bodies stay a little calmer than the page surfaces, not opaque. */
+.document-preview-layer > :is(.document-preview-drawer, .profile-revision-dialog, .delete-document-dialog),
+.session-exit-layer > div {
+  background: rgba(250, 246, 255, .47) !important;
+  border-color: rgba(255, 255, 255, .66) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .76), 0 24px 66px rgba(70, 46, 141, .14) !important;
+  backdrop-filter: blur(30px) saturate(1.06) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(1.06) !important;
+}
+
+/* Semantic card states keep their meaning, but no longer become opaque paper
+   when hovered, selected or awaiting review. */
+.app-shell .document-card.attention {
+  background: rgba(255, 247, 228, .28) !important;
+}
+
+.app-shell .document-card.needs-review {
+  background: rgba(255, 239, 245, .27) !important;
+}
+
+.app-shell :is(.document-card, .choice-card, .history-session-list > button, .comparison-provider-list > label):hover:not(:disabled) {
+  background: rgba(246, 239, 255, .30) !important;
+}
+
+.app-shell :is(.choice-card.selected, .history-session-list > button.selected, .comparison-provider-list > label.selected, .supplementary-resumes label:has(input:checked)) {
+  background: rgba(231, 220, 255, .38) !important;
+}
+
+/* L2: details, generated results, feedback and document-preview groups. */
+.app-shell :is(
+  .panel-header,
+  .status-strip,
+  .binding-ready-state,
+  .runtime-status,
+  .realtime-note,
+  .runtime-background-note,
+  .language-mode-block,
+  .question-card,
+  .outline-card .generated-text,
+  .final-answer .generated-text,
+  .citation-card,
+  .follow-up-card,
+  .evidence-list,
+  .general-warning,
+  .comparison-panel,
+  .comparison-result,
+  .review-metrics > div,
+  .review-locator-counts span,
+  .history-notice,
+  .profile-columns article,
+  .profile-revision-summary,
+  .profile-revision-preview,
+  .profile-revision-preview section,
+  .question-review-bucket,
+  .history-turn-block,
+  .history-answer-text,
+  .comparison-answer,
+  .history-search,
+  .history-empty-section,
+  .document-collection-empty,
+  .panel-placeholder,
+  .answer-badges,
+  .profile-notes,
+  .profile-version,
+  .score-row,
+  .toggle-row,
+  .notice,
+  .asr-health-strip,
+  .security-note,
+  .chat-assistance-notice,
+  .grounding-live-feedback,
+  .answer-length-live-feedback,
+  .history-comparisons > div,
+  .history-transcript > div
+),
+.document-preview-layer :is(
+  .document-preview-meta,
+  .document-preview-meta > span,
+  .profile-revision-summary,
+  .profile-revision-preview,
+  .profile-revision-preview section,
+  .profile-detail-list,
+  .document-source-status,
+  .structured-document-view,
+  .structured-document-category > header,
+  .structured-document-block,
+  .structured-document-block-head,
+  .structured-document-block pre,
+  .structured-document-block footer,
+  .structured-document-empty,
+  .document-preview-warning,
+  .jd-metadata-editor,
+  .document-preview-content-wrap pre
+) {
+  border-color: rgba(177, 151, 240, .20) !important;
+  background: rgba(250, 246, 255, .25) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .65), 0 8px 24px rgba(91, 64, 176, .035) !important;
+  backdrop-filter: blur(16px) saturate(1.05) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.05) !important;
+}
+
+/* L3: selectable rows, history turns and files receive a lighter, more open
+   glass sheet. Their state colour remains intact without a white rectangle. */
+.app-shell :is(
+  .document-card,
+  .choice-card,
+  .history-answer,
+  .history-transcript,
+  .history-session-list > button,
+  .review-list li,
+  .training-question-list article,
+  .profile-history-item,
+  .supplementary-resumes label,
+  .comparison-provider-list > label,
+  .asr-health-chip,
+  .history-answer-meta span,
+  .citation-chip
+),
+.document-preview-layer .grounding-strategy-list article {
+  border-color: rgba(182, 156, 243, .19) !important;
+  background: rgba(249, 244, 255, .20) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .58), 0 6px 18px rgba(91, 64, 176, .028) !important;
+  backdrop-filter: blur(12px) saturate(1.04) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.04) !important;
+}
+
+/* All form surfaces are translucent too. Focus and semantic state stay
+   legible through colour and the soft purple focus ring rather than opacity. */
+.app-shell :is(.role-input, .toolbar-select, .answer-length-control, input, select, textarea),
+.document-preview-layer :is(input, select, textarea, .structured-document-block-head input, .structured-document-block-head select) {
+  border-color: rgba(180, 153, 244, .29) !important;
+  background: rgba(255, 255, 255, .31) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .68), inset 0 -1px rgba(133, 101, 219, .04) !important;
+  backdrop-filter: blur(14px) saturate(1.05) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(1.05) !important;
+}
+
+.app-shell :is(input, select, textarea):hover:not(:disabled),
+.document-preview-layer :is(input, select, textarea):hover:not(:disabled) {
+  background: rgba(255, 255, 255, .40) !important;
+}
+
+/* The running state used several opaque CSS declarations before this layer.
+   Keep its panels quiet but visibly connected to the same violet ink canvas. */
+.app-shell .live-running :is(.live-toolbar, .transcript-panel, .answer-panel, .live-action-dock, .panel-header, .status-strip, .question-card, .outline-card .generated-text, .final-answer .generated-text) {
+  border-color: rgba(174, 146, 238, .24) !important;
+  background: rgba(248, 243, 255, .32) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .64), 0 11px 30px rgba(84, 57, 165, .05) !important;
+  backdrop-filter: blur(22px) saturate(1.05) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(1.05) !important;
+}
+
+.app-shell .live-running :is(.transcript-item p, .manual-question, .manual-question input, .dock-control, .compact-toggle, .answer-length-control, .live-model-meta) {
+  border-color: rgba(182, 156, 243, .20) !important;
+  background: rgba(255, 255, 255, .25) !important;
+  color: var(--sc-copy) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .55) !important;
+  backdrop-filter: blur(12px) saturate(1.04) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.04) !important;
+}
+
+.app-shell .live-running .stop-button.dock-control {
+  background: rgba(255, 232, 238, .38) !important;
+}
+
+/* The preparation route had a deliberately stronger first-pass mist sheet.
+   Bring it into the same medium transparency tier as every other route. */
+.app-shell .live-ready .interview-binding-setup {
+  background: rgba(250, 246, 255, .34) !important;
+}
+
+.app-shell .live-ready .live-toolbar {
+  background: rgba(255, 254, 255, .40) !important;
+}
+
+.app-shell .live-ready .binding-fields input {
+  background: rgba(255, 255, 255, .31) !important;
+}
+
+.app-shell .live-ready .binding-fields input:hover:not(:disabled) {
+  background: rgba(255, 255, 255, .40) !important;
+}
+
+/* Preserve the overlay roots' higher legacy specificity while removing their
+   former opaque white fill. */
+.document-preview-layer .document-preview-drawer.document-preview-drawer,
+.document-preview-layer .profile-revision-dialog.profile-revision-dialog,
+.document-preview-layer .delete-document-dialog.delete-document-dialog {
+  background: rgba(250, 246, 255, .47) !important;
+  border-color: rgba(255, 255, 255, .66) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .76), 0 24px 66px rgba(70, 46, 141, .14) !important;
+  backdrop-filter: blur(30px) saturate(1.06) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(1.06) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell :is(.panel, .document-collection, .settings-section, .history-list-panel, .review-hero, .review-list, .interview-binding-setup, .phone-voiceprint-setup, .local-runtime-card, .user-profile-panel, .live-toolbar, .live-action-dock, .active-interview-dock, .transcript-panel, .answer-panel) {
+    backdrop-filter: blur(14px) !important;
+    -webkit-backdrop-filter: blur(14px) !important;
+  }
+}
+
+/* The history route is mounted through a different frame in the desktop app.
+   Anchor the final pass at #root so no route can escape the shared medium
+   glass language because of a container-level specificity difference. */
+#root :is(
+  .panel,
+  .document-collection,
+  .settings-section,
+  .history-list-panel,
+  .review-hero,
+  .review-list,
+  .review-locator,
+  .interview-binding-setup,
+  .phone-voiceprint-setup,
+  .local-runtime-card,
+  .user-profile-panel,
+  .live-toolbar,
+  .live-action-dock,
+  .active-interview-dock,
+  .transcript-panel,
+  .answer-panel,
+  .ocr-runtime-card,
+  .empty-panel,
+  .import-feedback-panel,
+  .history-section,
+  .document-version-editor,
+  .profile-legacy-training
+) {
+  border-color: var(--sc-glass-purple-line) !important;
+  background: rgba(250, 246, 255, .34) !important;
+  box-shadow: inset 0 1px 0 var(--sc-glass-line), inset 0 -1px 0 rgba(129, 99, 214, .055), 0 16px 42px var(--sc-glass-shadow) !important;
+  backdrop-filter: blur(24px) saturate(1.07) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.07) !important;
+}
+
+#root :is(
+  .panel-header,
+  .status-strip,
+  .binding-ready-state,
+  .runtime-status,
+  .realtime-note,
+  .runtime-background-note,
+  .language-mode-block,
+  .question-card,
+  .outline-card .generated-text,
+  .final-answer .generated-text,
+  .citation-card,
+  .follow-up-card,
+  .evidence-list,
+  .general-warning,
+  .comparison-panel,
+  .comparison-result,
+  .review-metrics > div,
+  .review-locator-counts span,
+  .history-notice,
+  .profile-columns article,
+  .profile-revision-summary,
+  .profile-revision-preview,
+  .profile-revision-preview section,
+  .question-review-bucket,
+  .history-turn-block,
+  .history-answer-text,
+  .comparison-answer,
+  .history-search,
+  .history-empty-section,
+  .document-collection-empty,
+  .panel-placeholder,
+  .answer-badges,
+  .profile-notes,
+  .profile-version,
+  .score-row,
+  .toggle-row,
+  .notice,
+  .asr-health-strip,
+  .security-note,
+  .chat-assistance-notice,
+  .grounding-live-feedback,
+  .answer-length-live-feedback,
+  .history-comparisons > div,
+  .history-transcript > div
+) {
+  border-color: rgba(177, 151, 240, .20) !important;
+  background: rgba(250, 246, 255, .25) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .65), 0 8px 24px rgba(91, 64, 176, .035) !important;
+  backdrop-filter: blur(16px) saturate(1.05) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.05) !important;
+}
+
+#root :is(
+  .document-card,
+  .choice-card,
+  .history-answer,
+  .history-transcript,
+  .history-session-list > button,
+  .review-list li,
+  .training-question-list article,
+  .profile-history-item,
+  .supplementary-resumes label,
+  .comparison-provider-list > label,
+  .asr-health-chip,
+  .history-answer-meta span,
+  .citation-chip
+) {
+  border-color: rgba(182, 156, 243, .19) !important;
+  background: rgba(249, 244, 255, .20) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .58), 0 6px 18px rgba(91, 64, 176, .028) !important;
+  backdrop-filter: blur(12px) saturate(1.04) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.04) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Toolbar control repair — the field shell owns the only visible surface and
+   focus state. Model and answer menus are app-rendered listboxes rather than
+   the unstyleable native Windows select popup.
+   -------------------------------------------------------------------------- */
+.app-shell .live-toolbar :is(.role-input, .glass-select-trigger) {
+  min-height: 40px;
+  height: 40px;
+  border: 1px solid rgba(179, 151, 244, .30) !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, .38) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .72), 0 5px 15px rgba(96, 72, 177, .025) !important;
+  backdrop-filter: blur(14px) saturate(1.05) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(1.05) !important;
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease, transform 160ms cubic-bezier(.2, .8, .2, 1) !important;
+}
+
+.app-shell .live-toolbar .role-input {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 300px;
+  min-width: 236px;
+  overflow: hidden;
+  padding: 0 12px !important;
+  color: #62577f !important;
+}
+
+.app-shell .live-toolbar .role-input > span,
+.app-shell .live-toolbar .glass-select-label {
+  flex: 0 0 auto;
+  color: #3d315f !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.app-shell .live-toolbar .role-input > input,
+.app-shell .live-toolbar .role-input > input:hover:not(:disabled),
+.app-shell .live-toolbar .role-input > input:focus,
+.app-shell .live-toolbar .role-input > input:focus-visible {
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 !important;
+  color: #2a2152 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.app-shell .live-toolbar .role-input:focus-within,
+.app-shell .live-toolbar .glass-select-trigger:focus-visible,
+.app-shell .live-toolbar .glass-select-trigger.is-open {
+  border-color: rgba(112, 77, 246, .78) !important;
+  outline: 0 !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .78), 0 0 0 3px rgba(112, 77, 246, .15), 0 8px 20px rgba(89, 60, 186, .08) !important;
+}
+
+.app-shell .live-toolbar .glass-select-trigger {
+  appearance: none;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 11px !important;
+  color: #2a2152 !important;
+  cursor: pointer;
+  text-align: left;
+  -webkit-app-region: no-drag;
+}
+
+.app-shell .live-toolbar .toolbar-select.glass-select-trigger {
+  flex: 0 0 220px;
+  min-width: 190px;
+}
+
+.app-shell .live-toolbar .answer-length-control.glass-select-trigger {
+  flex: 0 0 190px;
+  min-width: 172px;
+}
+
+.app-shell .live-toolbar .glass-select-value {
+  min-width: 0;
+  overflow: hidden;
+  color: #2a2152 !important;
+  font-size: 14px !important;
+  font-weight: 720 !important;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-shell .live-toolbar .glass-select-chevron,
+.app-shell .live-toolbar .toolbar-select .glass-select-chevron,
+.app-shell .live-toolbar .answer-length-control .glass-select-chevron {
+  position: static !important;
+  justify-self: end;
+  color: #7357df !important;
+  pointer-events: none;
+  transition: transform 160ms cubic-bezier(.2, .8, .2, 1) !important;
+}
+
+.app-shell .live-toolbar .glass-select-trigger.is-open .glass-select-chevron { transform: rotate(180deg); }
+.app-shell .live-toolbar .glass-select-trigger:active:not(:disabled) { transform: scale(.988); }
+
+.glass-select-popover {
+  position: fixed;
+  z-index: 1800;
+  display: grid;
+  max-height: min(360px, calc(100dvh - 24px));
+  overflow: auto;
+  padding: 7px;
+  color: #281f50;
+  border: 1px solid rgba(181, 157, 242, .48);
+  border-radius: 16px;
+  background: rgba(248, 243, 255, .86);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .92), 0 20px 48px rgba(71, 43, 151, .19);
+  backdrop-filter: blur(24px) saturate(1.10);
+  -webkit-backdrop-filter: blur(24px) saturate(1.10);
+  transform-origin: top center;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(118, 87, 222, .35) transparent;
+}
+
+.glass-select-popover.is-open { animation: glass-select-open 160ms cubic-bezier(.2, .8, .2, 1) both; }
+.glass-select-popover.is-closing { pointer-events: none; animation: glass-select-close 120ms ease both; }
+
+.glass-select-option {
+  appearance: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 11px;
+  color: #33285e;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  outline: 0;
+  background: transparent;
+  cursor: pointer;
+  font: 650 13px/1.35 "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+  text-align: left;
+  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+
+.glass-select-option > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.glass-select-option > svg { justify-self: end; color: #6846ed; }
+.glass-select-option:is(:hover, .is-active) { color: #5935ed; border-color: rgba(177, 151, 240, .24); background: rgba(239, 233, 255, .72); }
+.glass-select-option.is-selected { color: #5530e5; border-color: rgba(144, 112, 235, .30); background: linear-gradient(90deg, rgba(232, 223, 255, .82), rgba(247, 243, 255, .72)); }
+.glass-select-option:active:not(:disabled) { transform: scale(.985); }
+.glass-select-option:disabled { opacity: .46; cursor: default; }
+
+@keyframes glass-select-open {
+  from { opacity: 0; transform: translateY(-4px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes glass-select-close {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(-3px) scale(.99); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-select-popover.is-open,
+  .glass-select-popover.is-closing { animation-duration: 1ms !important; }
+  .app-shell .live-toolbar .glass-select-chevron { transition: none !important; }
+}
+
+/* Settings lower stack — these blocks used to inherit a glass fill while
+   retaining only their old top divider. Give every direct section a complete
+   rounded boundary so the lower half reads like the cards above it. */
+.app-shell .settings-section > .language-mode-block,
+.app-shell .settings-section > .toggle-row {
+  position: relative;
+  margin-top: 16px !important;
+  padding: 18px 20px !important;
+  border: 1px solid rgba(177, 151, 240, .22) !important;
+  border-radius: 18px !important;
+  background: rgba(249, 244, 255, .30) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .68), 0 9px 26px rgba(91, 64, 176, .045) !important;
+  backdrop-filter: blur(16px) saturate(1.05) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.05) !important;
+}
+
+.app-shell .settings-section > .language-mode-block {
+  gap: 14px;
+}
+
+.app-shell .settings-section > .language-mode-block > .choice-grid {
+  margin-bottom: 0 !important;
+}
+
+.app-shell .settings-section > .language-mode-block .choice-card {
+  border-radius: 16px !important;
+}
+
+.app-shell .settings-section > .toggle-row {
+  min-height: 88px;
+  align-items: center;
+}
+
+.app-shell .settings-section > .toggle-row > div {
+  min-width: 0;
+}
+
+.app-shell .settings-section > .toggle-row > input {
+  flex: 0 0 auto;
+}
+
+.app-shell .settings-section > .language-mode-block > div:first-child > span,
+.app-shell .settings-section > .toggle-row span,
+.app-shell .settings-section > .language-mode-block .choice-card p {
+  color: #665a86 !important;
+  opacity: 1 !important;
 }

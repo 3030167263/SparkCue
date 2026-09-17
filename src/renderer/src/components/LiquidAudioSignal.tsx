@@ -97,9 +97,11 @@ export function LiquidAudioSignal({
         context.stroke()
       }
 
-      drawLayer(174, 0, 1, 1.7)
-      drawLayer(248, 1.9, .74, 1.35)
-      drawLayer(314, 3.9, .48, 1.05)
+      // Keep the live, audio-driven geometry, but align the signal with the
+      // selected reference UI's single purple status language.
+      drawLayer(254, 0, 1, 1.7)
+      drawLayer(262, 1.9, .74, 1.35)
+      drawLayer(270, 3.9, .48, 1.05)
       context.globalCompositeOperation = 'source-over'
       context.shadowBlur = 0
       frameId = window.requestAnimationFrame(paint)

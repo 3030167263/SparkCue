@@ -60,6 +60,17 @@ const api: AppApi = {
       return () => ipcRenderer.removeListener('display:largeSurfaceEvent', listener)
     }
   },
+  window: {
+    minimize: () => ipcRenderer.invoke('window:minimize'),
+    toggleMaximize: () => ipcRenderer.invoke('window:toggleMaximize'),
+    close: () => ipcRenderer.invoke('window:close'),
+    isMaximized: () => ipcRenderer.invoke('window:isMaximized'),
+    onMaximizedChange: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, maximized: boolean): void => callback(maximized)
+      ipcRenderer.on('window:maximizedEvent', listener)
+      return () => ipcRenderer.removeListener('window:maximizedEvent', listener)
+    }
+  },
   asr: {
     transcribeCloud: (input) => ipcRenderer.invoke('asr:transcribeCloud', input),
     openRealtime: (input) => ipcRenderer.invoke('asr:realtimeOpen', input),

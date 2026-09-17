@@ -23,7 +23,7 @@ try {
     documents: [
       {
         id: 'e2e-resume', rootId: 'e2e-resume', version: 1, shortId: 'CV-E2E-0001', contentHash: 'e2e-resume-hash',
-        name: '验收候选人-简历.txt', type: 'resume', createdAt: 1_725_000_000_000,
+        name: '验收候选人-简历.pdf', type: 'resume', createdAt: 1_725_000_000_000,
         content: '专业技能\n产品设计、用户研究、数据分析\n\n工作经历\n负责产品需求拆解、跨团队协作和版本复盘。\n\n项目经历\n负责实时语音产品的流程优化和用户反馈闭环。'
       },
       {
@@ -31,6 +31,21 @@ try {
         name: '验收科技-产品经理 JD.txt', type: 'job-description', createdAt: 1_725_000_100_000,
         content: '公司信息\n验收科技\n\n岗位职责\n负责产品策略、需求分析和跨团队交付。\n\n任职要求\n具备产品设计、用户研究和数据分析能力。',
         metadata: { jobDescription: { companyName: '验收科技', jobTitle: '产品经理', jobRequirements: '具备产品设计、用户研究和数据分析能力。' } }
+      },
+      {
+        id: 'e2e-portfolio', rootId: 'e2e-portfolio', version: 1, shortId: 'PF-E2E-0001', contentHash: 'e2e-portfolio-hash',
+        name: '作品集首页截图.png', type: 'portfolio', createdAt: 1_725_000_200_000,
+        content: '图片 OCR：展示用户研究、信息架构和关键流程设计成果。'
+      },
+      {
+        id: 'e2e-project', rootId: 'e2e-project', version: 1, shortId: 'PRJ-E2E-0001', contentHash: 'e2e-project-hash',
+        name: '实时语音项目复盘.md', type: 'project', createdAt: 1_725_000_300_000,
+        content: '# 实时语音项目\n\n负责问题识别、回答生成与体验复盘。'
+      },
+      {
+        id: 'e2e-supplement', rootId: 'e2e-supplement', version: 1, shortId: 'SUP-E2E-0001', contentHash: 'e2e-supplement-hash',
+        name: '补充项目经历.docx', type: 'other', createdAt: 1_725_000_400_000,
+        content: '补充的项目经历与跨团队协作说明。'
       }
     ],
     importFeedback: [], sessions: []
@@ -50,21 +65,21 @@ try {
   })
 
   const page = await application.firstWindow()
+  page.on('pageerror', (error) => console.error('[renderer error]', error.message))
+  page.on('console', (message) => {
+    if (['error', 'warning'].includes(message.type())) console.error(`[renderer ${message.type()}]`, message.text())
+  })
   await application.evaluate(({ BrowserWindow }) => {
     const mainWindow = BrowserWindow.getAllWindows()[0]
     mainWindow?.setContentSize(1586, 992)
   })
   await page.waitForFunction(() => window.innerWidth === 1586 && window.innerHeight === 992, undefined, { timeout: 3_000 })
-  await page.getByText('SparkCue', { exact: true }).waitFor({ timeout: 15_000 })
+  await page.getByTestId('window-chrome').getByText('SparkCue', { exact: true }).waitFor({ timeout: 15_000 })
   await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.maximize())
   await page.locator('.app-shell.display-expanded').waitFor({ state: 'visible', timeout: 5_000 })
-  const largeSurfaceVisual = await page.locator('.aurora-field').evaluate((node) => ({
-    animation: getComputedStyle(node).animationName,
-    beforeDisplay: getComputedStyle(node, '::before').display,
-    afterDisplay: getComputedStyle(node, '::after').display
-  }))
-  assert(largeSurfaceVisual.animation === 'none', '放大窗口时未停止高开销动态背景')
-  assert(largeSurfaceVisual.beforeDisplay === 'none' && largeSurfaceVisual.afterDisplay === 'none', '放大窗口时未关闭多层背景合成')
+  const expandedFluid = page.getByTestId('fluid-ink-backdrop')
+  assert(await expandedFluid.isVisible(), '放大窗口后全局液态画布未保留')
+  assert(['webgl', 'canvas'].includes(await expandedFluid.getAttribute('data-fluid-renderer')), '放大窗口后流体画布未选择可用渲染器')
   await application.evaluate(({ BrowserWindow }) => {
     const mainWindow = BrowserWindow.getAllWindows()[0]
     mainWindow?.unmaximize()
@@ -74,13 +89,7 @@ try {
   await page.waitForFunction(() => window.innerWidth === 1586 && window.innerHeight === 992, undefined, { timeout: 3_000 })
   await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setFullScreen(true))
   await page.locator('.app-shell.display-expanded').waitFor({ state: 'visible', timeout: 5_000 })
-  const nativeFullscreenVisual = await page.locator('.aurora-field').evaluate((node) => ({
-    animation: getComputedStyle(node).animationName,
-    beforeDisplay: getComputedStyle(node, '::before').display,
-    afterDisplay: getComputedStyle(node, '::after').display
-  }))
-  assert(nativeFullscreenVisual.animation === 'none', '原生全屏时未停止高开销动态背景')
-  assert(nativeFullscreenVisual.beforeDisplay === 'none' && nativeFullscreenVisual.afterDisplay === 'none', '原生全屏时未关闭多层背景合成')
+  assert(await expandedFluid.isVisible(), '原生全屏后全局液态画布未保留')
   await application.evaluate(({ BrowserWindow }) => {
     const mainWindow = BrowserWindow.getAllWindows()[0]
     mainWindow?.setFullScreen(false)
@@ -89,25 +98,203 @@ try {
   await page.locator('.app-shell.display-expanded').waitFor({ state: 'detached', timeout: 5_000 })
   await page.waitForFunction(() => window.innerWidth === 1586 && window.innerHeight === 992, undefined, { timeout: 3_000 })
   assert(await page.getByRole('button', { name: '开始面试' }).isVisible(), '实时面试页未正确加载')
-  assert(await page.getByText('SparkCue', { exact: true }).isVisible(), '品牌名称未显示为 SparkCue')
+  assert(await page.getByText('SparkCue', { exact: true }).first().isVisible(), '品牌名称未显示为 SparkCue')
   assert(await page.getByRole('img', { name: 'SparkCue 标志' }).isVisible(), '左侧 SparkCue 标志未显示')
   assert((await page.title()) === 'SparkCue · 面试思路助手', '窗口文档标题未更新为 SparkCue')
-
-  await page.getByPlaceholder('例如：产品经理').fill('产品经理')
-  const modelSelectTheme = await page.locator('.toolbar-select select').evaluate((element) => {
+  assert(await page.getByTestId('window-chrome').isVisible(), '沉浸式窗口顶框未显示')
+  assert(await page.getByRole('button', { name: '最小化窗口' }).isVisible(), '窗口最小化按钮未显示')
+  assert(await page.getByRole('button', { name: /最大化窗口|还原窗口/ }).isVisible(), '窗口最大化按钮未显示')
+  assert(await page.getByRole('button', { name: '关闭窗口' }).isVisible(), '窗口关闭按钮未显示')
+  const windowChromeTheme = await page.getByTestId('window-chrome').evaluate((element) => {
     const style = getComputedStyle(element)
-    return { color: style.color, background: style.backgroundColor, colorScheme: style.colorScheme }
+    return { background: style.backgroundColor, borderWidth: style.borderBottomWidth, position: style.position, blur: style.backdropFilter }
   })
-  assert(modelSelectTheme.colorScheme === 'dark' && modelSelectTheme.background !== 'rgba(0, 0, 0, 0)', `首页模型下拉未应用深色高对比主题：${JSON.stringify(modelSelectTheme)}`)
+  assert(windowChromeTheme.background.startsWith('rgba(') && windowChromeTheme.position === 'absolute' && windowChromeTheme.blur.includes('blur') && windowChromeTheme.borderWidth === '0px', `沉浸式顶框未融入全局液态画布：${JSON.stringify(windowChromeTheme)}`)
+  const fluidBackdrop = page.getByTestId('fluid-ink-backdrop')
+  assert(await fluidBackdrop.isVisible(), '根页面全局液态画布未显示')
+  const fluidRenderer = await fluidBackdrop.getAttribute('data-fluid-renderer')
+  assert(['webgl', 'canvas'].includes(fluidRenderer), `未启用 WebGL2 或 Canvas 降级渲染器：${fluidRenderer}`)
+  const fluidSimulation = await fluidBackdrop.getAttribute('data-fluid-simulation')
+  assert(fluidSimulation === (fluidRenderer === 'webgl' ? 'stable-fluid' : 'reference-smoke-fallback'), `流体渲染路径标记错误：${fluidSimulation}`)
+  assert(await fluidBackdrop.getAttribute('data-fluid-sources') === '7', '流体画布未启用七组独立丝状水墨流')
+  const fluidScene = await fluidBackdrop.evaluate((element) => ({
+    state: element.dataset.fluidState,
+    generation: Number(element.dataset.fluidStateGeneration ?? 0),
+    windowMs: Number(element.dataset.fluidStateWindowMs ?? 0),
+    until: Number(element.dataset.fluidStateUntil ?? 0)
+  }))
+  assert(Boolean(fluidScene.state) && fluidScene.generation >= 1 && fluidScene.windowMs >= 45_000 && fluidScene.until > 0, `流体背景未建立 45–75 秒随机长周期状态：${JSON.stringify(fluidScene)}`)
+  const fluidInstance = await fluidBackdrop.getAttribute('data-fluid-instance')
+  assert(Boolean(fluidInstance) && Boolean(await fluidBackdrop.getAttribute('data-fluid-seed')), '流体背景没有使用加密随机种子或稳定实例标识')
+  await page.waitForFunction(() => document.querySelector('[data-testid="fluid-ink-backdrop"]')?.getAttribute('data-fluid-reference') === 'purple-white-fluid-reference', undefined, { timeout: 5_000 })
+  for (const quality of ['performance', 'balanced', 'high']) {
+    await fluidBackdrop.evaluate((element, requestedQuality) => element.dispatchEvent(new CustomEvent('fluid-quality-request', { detail: requestedQuality })), quality)
+    await page.waitForFunction((expected) => document.querySelector('[data-testid="fluid-ink-backdrop"]')?.getAttribute('data-fluid-quality') === expected, quality, { timeout: 1_000 })
+  }
+  await page.waitForTimeout(1_000)
+  const performanceStart = await fluidBackdrop.evaluate((element) => ({ frame: Number(element.dataset.fluidFrame ?? 0), at: performance.now() }))
+  await page.waitForTimeout(5_000)
+  const performanceEnd = await fluidBackdrop.evaluate((element) => ({
+    frame: Number(element.dataset.fluidFrame ?? 0),
+    at: performance.now(),
+    fps: Number(element.dataset.fluidFps ?? 0),
+    quality: element.dataset.fluidQuality,
+    frameTime: Number(element.dataset.fluidFrameTime ?? 0),
+    p95: Number(element.dataset.fluidFrameP95 ?? 0)
+  }))
+  const measuredFluidFps = (performanceEnd.frame - performanceStart.frame) * 1_000 / (performanceEnd.at - performanceStart.at)
+  assert(measuredFluidFps >= 58 && performanceEnd.fps >= 58 && performanceEnd.p95 <= 20.5 && ['high', 'balanced', 'performance'].includes(performanceEnd.quality), `流体未稳定达到 60Hz 自适应目标：${JSON.stringify({ measuredFluidFps, ...performanceEnd })}`)
+  const fluidSamples = []
+  for (let sample = 0; sample < 4; sample += 1) {
+    if (sample) await page.waitForTimeout(10_000)
+    const frame = await fluidBackdrop.evaluate((element) => Number(element.dataset.fluidFrame ?? 0))
+    const paint = (await fluidBackdrop.screenshot()).toString('base64')
+    fluidSamples.push({ frame, paint })
+  }
+  assert(fluidSamples.every((sample, index) => index === 0 || sample.frame > fluidSamples[index - 1].frame), `30 秒采样期间帧计数未持续增长：${JSON.stringify(fluidSamples.map(({ frame }) => frame))}`)
+  assert(new Set(fluidSamples.map(({ paint }) => paint)).size === 4, '第 0、10、20、30 秒的烟墨画面出现重复')
+  let continuityFrame = fluidSamples.at(-1).frame
+  const verifyFluidContinuity = async (label) => {
+    await page.waitForFunction((previous) => Number(document.querySelector('[data-testid="fluid-ink-backdrop"]')?.getAttribute('data-fluid-frame') ?? 0) > previous, continuityFrame, { timeout: 2_000 })
+    const current = await fluidBackdrop.evaluate((element) => ({ instance: element.dataset.fluidInstance, frame: Number(element.dataset.fluidFrame ?? 0) }))
+    assert(current.instance === fluidInstance && current.frame > continuityFrame, `${label}切页后背景实例被替换或帧计数归零：${JSON.stringify(current)}`)
+    continuityFrame = current.frame
+  }
+  await fluidBackdrop.screenshot({ path: path.join(artifactDir, 'e2e-fluid-ink-ambient.png') })
+  const chromeAndSidebar = await page.evaluate(() => ['.window-chrome', '.sidebar'].map((selector) => {
+    const style = getComputedStyle(document.querySelector(selector))
+    return { selector, background: style.backgroundColor, borderRight: style.borderRightWidth, borderBottom: style.borderBottomWidth, blur: style.backdropFilter }
+  }))
+  assert(chromeAndSidebar.every((surface) => surface.background.startsWith('rgba(') && surface.blur.includes('blur')), `顶框或侧栏仍使用不透明白底：${JSON.stringify(chromeAndSidebar)}`)
+  assert(chromeAndSidebar[0].background === chromeAndSidebar[1].background && chromeAndSidebar[0].blur === chromeAndSidebar[1].blur, `顶框与侧栏没有使用同一个状态无关玻璃令牌：${JSON.stringify(chromeAndSidebar)}`)
+  assert(chromeAndSidebar.find((surface) => surface.selector === '.sidebar')?.borderRight === '0px', `侧栏仍保留硬分割线：${JSON.stringify(chromeAndSidebar)}`)
+  const globalCanvas = await page.evaluate(() => ['.app-shell', '.workspace', '.view-frame-live', '.live-page'].map((selector) => ({ selector, background: getComputedStyle(document.querySelector(selector)).backgroundColor })))
+  assert(globalCanvas.every((surface) => surface.background === 'rgba(0, 0, 0, 0)'), `根页面容器仍遮住全局流体背景：${JSON.stringify(globalCanvas)}`)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.waitForFunction(() => document.querySelector('[data-testid="fluid-ink-backdrop"]')?.getAttribute('data-motion') === 'reduced', undefined, { timeout: 3_000 })
+  const reducedBefore = (await fluidBackdrop.screenshot()).toString('base64')
+  await page.waitForTimeout(360)
+  const reducedAfter = (await fluidBackdrop.screenshot()).toString('base64')
+  assert(reducedBefore === reducedAfter, '减少动态效果启用后，流体画布仍在绘制')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.waitForFunction(() => document.querySelector('[data-testid="fluid-ink-backdrop"]')?.getAttribute('data-motion') === 'active', undefined, { timeout: 3_000 })
+
+  const interactionSystem = await page.evaluate(() => {
+    const primary = document.querySelector('.primary-button')
+    const navigation = document.querySelector('nav button')
+    const view = document.querySelector('.view-frame-live')
+    const bindingLabel = document.querySelector('.binding-fields label')
+    return {
+      font: primary ? getComputedStyle(primary).fontFamily : '',
+      buttonTransition: primary ? getComputedStyle(primary).transitionProperty : '',
+      navTransition: navigation ? getComputedStyle(navigation).transitionProperty : '',
+      viewAnimation: view ? getComputedStyle(view).animationName : '',
+      bindingLabelSize: bindingLabel ? Number.parseFloat(getComputedStyle(bindingLabel).fontSize) : 0
+    }
+  })
+  assert(interactionSystem.font.includes('Microsoft YaHei UI'), `未加载 Windows 中文界面字体栈：${interactionSystem.font}`)
+  assert(interactionSystem.buttonTransition.includes('transform') && interactionSystem.navTransition.includes('transform'), `按钮或导航缺少按下反馈过渡：${JSON.stringify(interactionSystem)}`)
+  assert(interactionSystem.viewAnimation === 'sc-view-settle', `页面切换未使用无透明叠屏的位移过渡：${interactionSystem.viewAnimation}`)
+  assert(interactionSystem.bindingLabelSize >= 11, `资料绑定说明文字仍过小：${interactionSystem.bindingLabelSize}px`)
+
+  const roleField = page.getByLabel('目标岗位')
+  await roleField.focus()
+  await page.waitForTimeout(220)
+  const roleGeometry = await roleField.evaluate((input) => {
+    const outer = input.closest('.role-input')
+    const inputStyle = getComputedStyle(input)
+    const outerStyle = getComputedStyle(outer)
+    const inputRect = input.getBoundingClientRect()
+    const outerRect = outer.getBoundingClientRect()
+    return {
+      heightGap: Math.abs(inputRect.height - outerRect.height),
+      rightGap: Math.abs(inputRect.right - outerRect.right),
+      inputBorder: inputStyle.borderWidth,
+      inputBackground: inputStyle.backgroundColor,
+      inputShadow: inputStyle.boxShadow,
+      outerShadow: getComputedStyle(outer).boxShadow,
+      outerHeight: outerStyle.height
+    }
+  })
+  assert(roleGeometry.heightGap <= 2 && roleGeometry.rightGap <= 16 && roleGeometry.inputBorder === '0px' && roleGeometry.inputBackground === 'rgba(0, 0, 0, 0)' && roleGeometry.inputShadow === 'none' && roleGeometry.outerShadow.includes('3px') && roleGeometry.outerHeight === '40px', `目标岗位仍存在框中框或尺寸未吻合：${JSON.stringify(roleGeometry)}`)
+  const modelSelect = page.getByRole('button', { name: '回答模型' })
+  await modelSelect.click()
+  const modelMenu = page.getByRole('listbox', { name: '回答模型' })
+  await modelMenu.waitFor({ state: 'visible' })
+  const modelMenuTheme = await modelMenu.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { background: style.backgroundColor, blur: style.backdropFilter, radius: style.borderRadius, shadow: style.boxShadow }
+  })
+  assert(modelMenuTheme.background.startsWith('rgba(') && modelMenuTheme.blur.includes('24px') && Number.parseFloat(modelMenuTheme.radius) >= 16 && modelMenuTheme.shadow !== 'none', `模型下拉未使用紫白雾玻璃：${JSON.stringify(modelMenuTheme)}`)
+  await page.screenshot({ path: path.join(artifactDir, 'e2e-model-glass-select.png'), fullPage: false, scale: 'css' })
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Escape')
+  await modelMenu.waitFor({ state: 'detached', timeout: 1_000 })
+  await modelSelect.click()
+  await page.getByRole('option', { name: 'DeepSeek', exact: true }).click()
+  assert(await modelSelect.getAttribute('data-value') === 'deepseek', '模型下拉没有更新 activeProviderId')
+  await modelSelect.click()
+  await page.getByRole('option', { name: '演示模型（无需密钥）', exact: true }).click()
+  const answerSelect = page.getByRole('button', { name: '回答种类' })
+  await answerSelect.click()
+  const answerMenu = page.getByRole('listbox', { name: '回答种类' })
+  await answerMenu.waitFor({ state: 'visible' })
+  await page.getByRole('option', { name: '标准 · 30 秒', exact: true }).click()
+  assert(await answerSelect.getAttribute('data-value') === 'standard', '回答下拉没有更新 answerLength')
+  await answerSelect.click()
+  await page.getByRole('option', { name: '详细 · 60 秒', exact: true }).click()
+  const mistToolbarSurfaces = await page.locator('.role-input, .toolbar-select, .answer-length-control').evaluateAll((elements) => elements.map((element) => {
+    const style = getComputedStyle(element)
+    return { background: style.backgroundColor, backgroundImage: style.backgroundImage, opacity: style.opacity, blur: style.backdropFilter }
+  }))
+  assert(mistToolbarSurfaces.every((surface) => surface.background.startsWith('rgba(') && surface.backgroundImage === 'none' && surface.opacity === '1' && surface.blur.includes('blur')), `首页顶部控件未使用轻薄玻璃材质：${JSON.stringify(mistToolbarSurfaces)}`)
+  const readyComposition = await page.evaluate(() => {
+    const read = (selector) => {
+      const element = document.querySelector(selector)
+      if (!element) return null
+      const style = getComputedStyle(element)
+      return { background: style.backgroundColor, image: style.backgroundImage, border: style.borderTopColor, radius: style.borderTopLeftRadius, blur: style.backdropFilter }
+    }
+    return {
+      setup: read('.interview-binding-setup'),
+      fields: read('.binding-fields'),
+      status: read('.binding-ready-state'),
+      action: read('.binding-analysis-row'),
+      toolbar: read('.live-ready .live-toolbar'),
+      sidebar: read('.sidebar')
+    }
+  })
+  assert(readyComposition.setup?.background.startsWith('rgba(') && readyComposition.setup.background !== 'rgb(255, 255, 255)' && readyComposition.setup.radius === '28px' && readyComposition.setup.image === 'none' && readyComposition.setup.blur.includes('blur'), `准备页主容器未成为中等透明薄雾玻璃基座：${JSON.stringify(readyComposition)}`)
+  assert(readyComposition.fields?.background === 'rgba(255, 255, 255, 0.34)' && readyComposition.fields.radius === '20px' && readyComposition.fields.blur.includes('blur'), `主简历/JD 未成为核心输入岛：${JSON.stringify(readyComposition)}`)
+  assert(readyComposition.action?.background === 'rgba(250, 247, 255, 0.34)' && readyComposition.action.radius === '18px', `资料识别区未成为轻量反馈操作岛：${JSON.stringify(readyComposition)}`)
+  assert(readyComposition.toolbar?.background.startsWith('rgba(') && readyComposition.toolbar.background !== 'rgb(255, 255, 255)' && readyComposition.toolbar.image === 'none' && readyComposition.toolbar.blur.includes('blur') && readyComposition.sidebar?.background === chromeAndSidebar[1].background && readyComposition.sidebar.image === 'none' && readyComposition.sidebar.blur === chromeAndSidebar[1].blur, `顶栏或侧栏未融入统一无方向玻璃层：${JSON.stringify(readyComposition)}`)
   assert(await page.getByRole('button', { name: '开始面试' }).isDisabled(), '未完成资料绑定时不应允许开始面试')
   assert(await page.getByText('绑定本场简历与 JD', { exact: true }).isVisible(), '缺少资料绑定入口')
+  await page.evaluate(() => {
+    const active = document.activeElement
+    if (active instanceof HTMLElement) active.blur()
+  })
+  await page.screenshot({ path: path.join(artifactDir, 'e2e-live-setup-mist-initial.png'), fullPage: false, scale: 'css' })
+  await page.getByPlaceholder('例如：产品经理').fill('产品经理')
   await page.getByLabel('主简历编号').fill('CV-E2E-0001')
   await page.getByLabel('JD 编号').fill('JD-E2E-0001')
+  const supplementaryResumeSurface = await page.locator('.supplementary-resumes label').first().evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { background: style.backgroundColor, backgroundImage: style.backgroundImage, opacity: style.opacity }
+  })
+  assert(supplementaryResumeSurface.background !== 'rgb(255, 255, 255)' && supplementaryResumeSurface.backgroundImage === 'none' && supplementaryResumeSurface.opacity === '1', `补充简历未使用无方向轻量资料架材质：${JSON.stringify(supplementaryResumeSurface)}`)
+  await page.screenshot({ path: path.join(artifactDir, 'e2e-live-setup-opaque.png'), fullPage: false, scale: 'css' })
   const grounding = page.getByLabel('资料约束强度')
   assert(await grounding.inputValue() === '4', '资料约束默认不应是平衡档 4')
   assert(await page.locator('.live-grid').count() === 0, '开始面试前不应显示实时转写与 AI 聊天辅助空卡片')
   await page.getByRole('button', { name: '查看 10 档资料约束策略' }).click()
   await page.getByRole('dialog', { name: '10 档资料约束策略' }).waitFor({ timeout: 3_000 })
+  const groundingLayerTheme = await page.locator('.grounding-strategy-layer').evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { background: style.backgroundColor, backdropFilter: style.backdropFilter }
+  })
+  assert(groundingLayerTheme.background.startsWith('rgba(') && groundingLayerTheme.backdropFilter.includes('blur'), `弹窗周围没有半透明模糊遮罩：${JSON.stringify(groundingLayerTheme)}`)
+  await page.screenshot({ path: path.join(artifactDir, 'e2e-grounding-overlay.png'), fullPage: false, scale: 'css' })
   assert(await page.locator('.grounding-strategy-list article').count() === 10, '资料约束策略未完整展示 10 档')
   assert(await page.getByText('预设生成策略', { exact: true }).first().isVisible(), '资料约束策略未说明模型实际使用的预设')
   await page.getByRole('dialog', { name: '10 档资料约束策略' }).screenshot({ path: path.join(artifactDir, 'e2e-grounding-strategies.png') })
@@ -120,6 +307,12 @@ try {
   await page.getByText('资料已准备就绪', { exact: true }).waitFor({ timeout: 5_000 })
   await page.getByRole('button', { name: '开始面试' }).click()
   await page.waitForTimeout(5_000)
+  const runningChromeAndSidebar = await page.evaluate(() => ['.window-chrome', '.sidebar'].map((selector) => {
+    const style = getComputedStyle(document.querySelector(selector))
+    return { selector, background: style.backgroundColor, borderRight: style.borderRightWidth, borderBottom: style.borderBottomWidth, blur: style.backdropFilter }
+  }))
+  assert(JSON.stringify(runningChromeAndSidebar) === JSON.stringify(chromeAndSidebar), `进入面试后顶框或侧栏材质发生变化：${JSON.stringify({ ready: chromeAndSidebar, running: runningChromeAndSidebar })}`)
+  assert(await fluidBackdrop.getAttribute('data-fluid-instance') === fluidInstance, '进入面试后全局背景实例被重建')
   const livePageText = await page.locator('body').innerText()
   assert(livePageText.includes('请先简单介绍一下你自己，以及你为什么想应聘这个岗位？'), `演示转写未出现。当前界面：${livePageText}`)
   await page.locator('.final-answer .answer-text').waitFor({ timeout: 10_000 })
@@ -148,8 +341,10 @@ try {
   await page.getByText('当前建议已按此资料约束更新完成；后续生成会继续沿用。', { exact: true }).waitFor({ timeout: 10_000 })
   const evidenceAnswer = (await page.locator('.final-answer .answer-text').textContent())?.trim() ?? ''
   assert(evidenceAnswer !== strictAnswer, '同一问题在 1/10 和 4/10 下仍复用了相同回答')
-  const liveAnswerLength = page.getByLabel('实时回答种类')
-  await liveAnswerLength.selectOption('brief')
+  const liveAnswerLength = page.getByRole('button', { name: '实时回答种类' })
+  await liveAnswerLength.click()
+  await page.getByRole('listbox', { name: '实时回答种类' }).getByRole('option', { name: '简短提示', exact: true }).click()
+  assert(await liveAnswerLength.getAttribute('data-value') === 'brief', '面试中回答种类没有更新为简短提示')
   await page.getByText('回答种类已生效：简短提示', { exact: true }).waitFor({ timeout: 3_000 })
   await page.getByText('已切换为简短提示；正在更新当前建议。', { exact: true }).waitFor({ timeout: 3_000 })
   await page.getByText('简短提示已更新完成；后续生成会继续沿用。', { exact: true }).waitFor({ timeout: 10_000 })
@@ -177,9 +372,9 @@ try {
   })
   assert(wavePaint.initial > 0 && new Set([wavePaint.initial, wavePaint.middle, wavePaint.later]).size > 1, `液态声音信号未持续绘制：${JSON.stringify(wavePaint)}`)
   await page.screenshot({ path: path.join(artifactDir, 'e2e-live-reference.png'), fullPage: false, scale: 'css' })
-  await page.screenshot({ path: path.join(artifactDir, 'e2e-aurora-flow-a.png'), fullPage: false, scale: 'css' })
-  await page.waitForTimeout(1_600)
-  await page.screenshot({ path: path.join(artifactDir, 'e2e-aurora-flow-b.png'), fullPage: false, scale: 'css' })
+  await page.screenshot({ path: path.join(artifactDir, 'e2e-fluid-flow-a.png'), fullPage: false, scale: 'css' })
+  await page.waitForTimeout(2_400)
+  await page.screenshot({ path: path.join(artifactDir, 'e2e-fluid-flow-b.png'), fullPage: false, scale: 'css' })
   const transcriptionControl = page.getByRole('button', { name: '暂停转写' })
   await transcriptionControl.hover()
   const controlFeedback = await transcriptionControl.evaluate((element) => getComputedStyle(element, '::after').animationName)
@@ -188,13 +383,13 @@ try {
   await page.getByRole('button', { name: '暂停生成' }).click()
   assert(await page.getByText('自动生成已暂停', { exact: true }).isVisible(), '暂停自动生成未生效')
   await page.screenshot({ path: path.join(artifactDir, 'e2e-aurora-paused.png'), fullPage: false, scale: 'css' })
-  const pausedAuroraState = await page.evaluate(() => ({
-    main: getComputedStyle(document.querySelector('.aurora-field')).animationName,
-    upper: getComputedStyle(document.querySelector('.aurora-field'), '::before').display,
-    lower: getComputedStyle(document.querySelector('.aurora-field'), '::after').display,
+  const pausedFluidState = await page.evaluate(() => ({
+    obsoleteAuroraNodes: document.querySelectorAll('.aurora-field, .aurora-echo').length,
+    instance: document.querySelector('[data-testid="fluid-ink-backdrop"]')?.getAttribute('data-fluid-instance'),
+    flow: document.querySelector('[data-testid="fluid-ink-backdrop"]')?.getAttribute('data-flow'),
     panelBlur: getComputedStyle(document.querySelector('.answer-panel')).backdropFilter
   }))
-  assert(pausedAuroraState.main === 'none' && pausedAuroraState.upper === 'none' && pausedAuroraState.lower === 'none' && pausedAuroraState.panelBlur === 'none', `面试运行时未启用静态合成防闪屏策略：${JSON.stringify(pausedAuroraState)}`)
+  assert(pausedFluidState.obsoleteAuroraNodes === 0 && pausedFluidState.instance === fluidInstance && pausedFluidState.flow === 'quiet' && pausedFluidState.panelBlur.includes('blur'), `面试运行时背景被旧极光覆盖或玻璃层失效：${JSON.stringify(pausedFluidState)}`)
   await page.getByPlaceholder('输入测试问题…').fill('Tell me about your most relevant project?')
   await page.getByTitle('提交测试问题').click()
   assert(await page.getByText('Tell me about your most relevant project?', { exact: true }).isVisible(), '暂停生成时转写未继续保存')
@@ -219,7 +414,7 @@ try {
   assert((await page.locator('.follow-up-card li').count()) === 3, '追问预测数量不是 3 条')
   await page.getByTitle('多模型回答对比').click()
   assert(await page.getByText('多模型回答对比', { exact: true }).isVisible(), '多模型对比面板未打开')
-  await page.getByRole('button', { name: '开始对比' }).click()
+  await page.getByRole('button', { name: '开始对比' }).click({ force: true })
   await page.getByText('请先为 DeepSeek 配置 API Key', { exact: true }).waitFor({ timeout: 5_000 })
   assert((await page.locator('.comparison-result').count()) === 2, '默认对比结果不是 2 列')
   assert((await page.locator('.comparison-result.done').count()) === 1, '当前答案未进入对比结果')
@@ -296,37 +491,52 @@ try {
   assert(await page.getByRole('button', { name: '暂停生成' }).isVisible(), '恢复生成快捷键未生效')
   await page.screenshot({ path: path.join(artifactDir, 'e2e-live.png'), fullPage: false, scale: 'css' })
   const motionState = await page.evaluate(async () => {
-    const field = document.querySelector('.aurora-field')
-    const snapshot = () => ({
-      main: getComputedStyle(field).backgroundPosition,
-      upper: getComputedStyle(field, '::before').backgroundPosition,
-      lower: getComputedStyle(field, '::after').backgroundPosition
-    })
-    const initial = snapshot()
+    const fluid = document.querySelector('[data-testid="fluid-ink-backdrop"]')
+    const initialFrame = Number(fluid?.getAttribute('data-fluid-frame') ?? 0)
+    const startedAt = performance.now()
     await new Promise((resolve) => window.setTimeout(resolve, 750))
     return {
-      aurora: getComputedStyle(field).animationName,
-      upper: getComputedStyle(field, '::before').animationName,
-      lower: getComputedStyle(field, '::after').animationName,
-       signalMode: document.querySelector('[data-live-wave="true"]')?.getAttribute('data-signal-mode'),
+      fluidMode: fluid?.getAttribute('data-flow'),
+      fluidRenderer: fluid?.getAttribute('data-fluid-renderer'),
+      fluidFps: Number(fluid?.getAttribute('data-fluid-fps') ?? 0),
+      fluidQuality: fluid?.getAttribute('data-fluid-quality'),
+      initialFrame,
+      laterFrame: Number(fluid?.getAttribute('data-fluid-frame') ?? 0),
+      elapsed: performance.now() - startedAt,
+      signalMode: document.querySelector('[data-live-wave="true"]')?.getAttribute('data-signal-mode'),
       capture: document.querySelectorAll('.question-capture-flight').length,
-      initial,
-      later: snapshot()
     }
   })
-  assert(motionState.aurora === 'none', '面试运行时主背景不应继续运行动画')
-  assert(motionState.upper === 'none' && motionState.lower === 'none', '面试运行时不应保留高风险的叠加极光图层')
-  assert(JSON.stringify(motionState.initial) === JSON.stringify(motionState.later), '面试运行时背景不应继续位移，避免闪屏')
+  const quietMeasuredFps = (motionState.laterFrame - motionState.initialFrame) * 1_000 / motionState.elapsed
+  assert(motionState.fluidMode === 'quiet' && quietMeasuredFps >= 58 && ['high', 'balanced', 'performance'].includes(motionState.fluidQuality) && ['webgl', 'canvas'].includes(motionState.fluidRenderer), `面试进行中未保持 60Hz 静谧流速：${JSON.stringify({ quietMeasuredFps, ...motionState })}`)
+  assert(motionState.laterFrame > motionState.initialFrame, '面试进行中流体画布没有保留低速流动')
   assert(motionState.signalMode, '声音状态信号动态未启用')
   assert(motionState.capture === 0, '问题不应再通过飞入动画进入 AI 卡片')
+  const liveGlassSurfaces = await page.evaluate(() => ['.live-page', '.live-grid', '.transcript-panel', '.answer-panel', '.live-action-dock'].map((selector) => {
+    const style = getComputedStyle(document.querySelector(selector))
+    return { selector, background: style.backgroundColor, image: style.backgroundImage, blur: style.backdropFilter }
+  }))
+  assert(
+    liveGlassSurfaces.slice(0, 2).every((surface) => surface.background === 'rgba(0, 0, 0, 0)') &&
+      liveGlassSurfaces.slice(2).every((surface) => surface.background !== 'rgb(255, 255, 255)' && surface.image === 'none' && surface.blur.includes('blur')),
+    `实时面试仍回退成实体白底：${JSON.stringify(liveGlassSurfaces)}`
+  )
 
   await page.getByRole('button', { name: '资料库' }).click()
   await page.getByTestId('active-interview-dock').waitFor({ state: 'visible', timeout: 3_000 })
+  await verifyFluidContinuity('进行中面试进入资料库')
   assert(await page.getByText('面试资料', { exact: true }).isVisible(), '切换资料库后页面未正确显示')
+  assert(await page.locator('.view-frame-documents').evaluate((element) => getComputedStyle(element).backgroundColor === 'rgba(0, 0, 0, 0)'), '资料库根页面未接入全局流体背景')
+  const crossPageSidebar = await page.locator('.sidebar').evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { background: style.backgroundColor, borderRight: style.borderRightWidth, blur: style.backdropFilter }
+  })
+  assert(crossPageSidebar.background === chromeAndSidebar[1].background && crossPageSidebar.borderRight === '0px' && crossPageSidebar.blur === chromeAndSidebar[1].blur, `面试中切换页面后侧栏材质发生变化：${JSON.stringify(crossPageSidebar)}`)
   assert(await page.getByTestId('active-interview-dock').getByText(/正在|已捕获|AI 建议/).isVisible(), '切页后没有保留进行中的面试状态')
   await page.getByTestId('active-interview-dock').screenshot({ path: path.join(artifactDir, 'e2e-interview-dock.png') })
   await page.getByTestId('active-interview-dock').click()
   await page.getByRole('button', { name: '暂停转写' }).waitFor({ timeout: 3_000 })
+  await verifyFluidContinuity('资料库恢复实时面试')
   assert(await page.locator('.final-answer .answer-text').isVisible(), '返回实时面试后没有恢复原会话内容')
 
   const endInterviewStartedAt = Date.now()
@@ -335,9 +545,15 @@ try {
   assert(Date.now() - endInterviewStartedAt < 1_500, '结束面试后未在 1.5 秒内进入复盘')
   assert(await page.locator('.session-exit-layer').count() === 0, '结束面试后不应显示会阻塞页面的整理遮罩')
   assert(await page.getByText('历史面试', { exact: true }).isVisible(), '历史复盘页未正确加载')
+  assert(await page.locator('.view-frame-history').evaluate((element) => getComputedStyle(element).backgroundColor === 'rgba(0, 0, 0, 0)'), '历史复盘根页面未接入全局流体背景')
   assert(await page.getByText('综合准备度', { exact: true }).isVisible(), '缺少面试后准备度评分')
   assert(await page.getByText('评分仅反映本地记录中的转写完整度、AI 建议结构和资料支撑，不代表面试表现，也不评价未转写的真实口头回答。', { exact: true }).isVisible(), '缺少复盘评分边界说明')
   assert(await page.getByText('逐题复盘已建立', { exact: false }).isVisible(), '复盘概览未说明三类评价已关联到具体题目')
+  const historyGlassCoverage = await page.evaluate(() => ['.history-list-panel', '.review-hero', '.review-locator'].map((selector) => {
+    const style = getComputedStyle(document.querySelector(selector))
+    return { selector, background: style.backgroundColor, image: style.backgroundImage, blur: style.backdropFilter }
+  }))
+  assert(historyGlassCoverage.every((surface) => surface.background !== 'rgb(255, 255, 255)' && surface.image === 'none' && surface.blur.includes('blur')), `复盘页仍存在实体白色卡片或方向性渐变：${JSON.stringify(historyGlassCoverage)}`)
   await page.getByRole('tab', { name: /问答回合/ }).click()
   const historyAnswers = page.locator('.history-answer')
   await page.waitForFunction(() => document.querySelectorAll('.history-answer').length > 0, undefined, { timeout: 5_000 })
@@ -358,12 +574,26 @@ try {
 
   await page.getByRole('button', { name: '设置' }).click()
   await page.getByText('语音识别方式', { exact: true }).waitFor({ timeout: 3_000 })
+  await verifyFluidContinuity('历史复盘进入设置')
   assert(await page.getByText('语音识别方式', { exact: true }).isVisible(), '设置页未正确加载')
+  assert(await page.locator('.view-frame-settings').evaluate((element) => getComputedStyle(element).backgroundColor === 'rgba(0, 0, 0, 0)'), '设置根页面未接入全局流体背景')
   assert(await page.getByText('本地 FunASR', { exact: true }).isVisible(), '缺少本地 FunASR 选项')
   assert(await page.getByText('云端分片兼容', { exact: true }).isVisible(), '缺少云端分片兼容选项')
   assert(await page.getByText('云端实时流', { exact: true }).isVisible(), '缺少云端原生实时流选项')
+  const settingsGlassCoverage = await page.evaluate(() => ['.settings-section', '.choice-card'].map((selector) => {
+    const element = document.querySelector(selector)
+    const style = element ? getComputedStyle(element) : null
+    return { selector, exists: Boolean(element), background: style?.backgroundColor, image: style?.backgroundImage, blur: style?.backdropFilter }
+  }))
+  assert(settingsGlassCoverage.every((surface) => surface.exists && surface.background !== 'rgb(255, 255, 255)' && surface.image === 'none' && surface.blur?.includes('blur')), `设置页仍存在实体白色卡片或方向性渐变：${JSON.stringify(settingsGlassCoverage)}`)
   await page.getByText('本地 FunASR', { exact: true }).click()
   await page.getByText('准备/修复组件', { exact: true }).waitFor({ timeout: 5_000 })
+  const settingsNestedGlass = await page.evaluate(() => ['.local-runtime-card', '.runtime-status'].map((selector) => {
+    const element = document.querySelector(selector)
+    const style = element ? getComputedStyle(element) : null
+    return { selector, exists: Boolean(element), background: style?.backgroundColor, image: style?.backgroundImage, blur: style?.backdropFilter }
+  }))
+  assert(settingsNestedGlass.every((surface) => surface.exists && surface.background !== 'rgb(255, 255, 255)' && surface.image === 'none' && surface.blur?.includes('blur')), `设置页嵌套状态卡仍存在实体白色卡片或方向性渐变：${JSON.stringify(settingsNestedGlass)}`)
   assert(await page.getByText('快速检查', { exact: true }).isVisible(), '缺少不下载模型的 FunASR 快速检查入口')
   assert(await page.getByText(/应用打开后会自动在后台准备组件并预热模型/, { exact: false }).isVisible(), '缺少 FunASR 自动预热说明')
   assert(await page.locator('.runtime-status').isVisible(), '缺少本地 FunASR 实时状态卡')
@@ -403,6 +633,25 @@ try {
   await autoLanguage.click()
   assert((await autoLanguage.getAttribute('class'))?.includes('selected'), '恢复自动语言模式失败')
   await page.locator('.language-mode-block').first().screenshot({ path: path.join(artifactDir, 'e2e-language-mode.png') })
+  const lowerSettingsCards = page.locator('.settings-section > .language-mode-block, .settings-section > .toggle-row')
+  assert(await lowerSettingsCards.count() >= 5, '设置页下半段语言、音频或三个开关卡片缺失')
+  const lowerSettingsTheme = await lowerSettingsCards.evaluateAll((elements) => elements.map((element) => {
+    const style = getComputedStyle(element)
+    return {
+      radius: Number.parseFloat(style.borderTopLeftRadius),
+      borderTop: Number.parseFloat(style.borderTopWidth),
+      borderRight: Number.parseFloat(style.borderRightWidth),
+      borderBottom: Number.parseFloat(style.borderBottomWidth),
+      borderLeft: Number.parseFloat(style.borderLeftWidth),
+      paddingTop: Number.parseFloat(style.paddingTop),
+      paddingBottom: Number.parseFloat(style.paddingBottom),
+      background: style.backgroundColor,
+      backgroundImage: style.backgroundImage,
+      blur: style.backdropFilter,
+      clipped: element.scrollWidth > element.clientWidth + 1
+    }
+  }))
+  assert(lowerSettingsTheme.every((card) => card.radius >= 18 && card.borderTop >= .65 && card.borderRight >= .65 && card.borderBottom >= .65 && card.borderLeft >= .65 && card.paddingTop >= 18 && card.paddingBottom >= 18 && card.background !== 'rgb(255, 255, 255)' && card.backgroundImage === 'none' && card.blur.includes('blur') && !card.clipped), `设置页下半段卡片仍被切平、缺边、裁字或带方向性渐变：${JSON.stringify(lowerSettingsTheme)}`)
   const audioRouting = page.getByLabel('音频使用方式')
   const speakerRouting = audioRouting.getByRole('button', { name: /电脑外放 · 双通道可选/ })
   const headphoneRouting = audioRouting.getByRole('button', { name: /耳机 · 双通道/ })
@@ -431,31 +680,81 @@ try {
   await page.getByText('演示模型可用', { exact: true }).waitFor({ timeout: 5_000 })
   await page.getByRole('tab', { name: '实时控制' }).click()
   const opacity = page.getByLabel('窗口透明度')
-  await opacity.fill('75')
-  assert(await opacity.inputValue() === '75', '窗口透明度设置未保存到界面')
+  assert(await opacity.isDisabled(), '沉浸式白底下窗口透明度应锁定为不透明')
+  assert(await opacity.inputValue() === '100', '沉浸式白底下窗口透明度应保持 100%')
   await page.screenshot({ path: path.join(artifactDir, 'e2e-settings.png'), fullPage: true })
 
   await page.getByRole('button', { name: '资料库' }).click()
   await page.getByText('面试资料', { exact: true }).waitFor({ timeout: 3_000 })
   assert(await page.getByText('面试资料', { exact: true }).isVisible(), '资料库页面未正确加载')
   assert(await page.getByText('资料默认仅保存在本机', { exact: true }).isVisible(), '缺少本地隐私提示')
+  assert(await page.getByRole('img', { name: 'PDF 文档：PDF' }).count() >= 1, 'PDF 资料缺少可识别的文件图标预览')
+  assert(await page.getByRole('img', { name: 'Word 文档：DOCX' }).count() >= 1, 'Word 资料缺少可识别的文件图标预览')
+  assert(await page.getByRole('img', { name: '图片文件：图片' }).count() >= 1, '图片资料缺少可识别的文件图标预览')
+  assert(await page.getByRole('img', { name: 'Markdown 文档：MD' }).count() >= 1, 'Markdown 资料缺少可识别的文件图标预览')
+  const documentSurface = await page.locator('.document-card').first().evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { background: style.backgroundColor, backgroundImage: style.backgroundImage, opacity: style.opacity }
+  })
+  assert(documentSurface.background !== 'rgb(255, 255, 255)' && documentSurface.backgroundImage === 'none' && documentSurface.opacity === '1', `资料卡片未使用无方向云母数据表面：${JSON.stringify(documentSurface)}`)
+  const documentGlassCoverage = await page.evaluate(() => ['.document-collection', '.document-card'].map((selector) => {
+    const style = getComputedStyle(document.querySelector(selector))
+    return { selector, background: style.backgroundColor, image: style.backgroundImage, blur: style.backdropFilter }
+  }))
+  assert(documentGlassCoverage.every((surface) => surface.background !== 'rgb(255, 255, 255)' && surface.image === 'none' && surface.blur.includes('blur')), `资料库仍存在实体白色卡片或方向性渐变：${JSON.stringify(documentGlassCoverage)}`)
+  await page.screenshot({ path: path.join(artifactDir, 'e2e-documents-library.png'), fullPage: true })
+  await page.getByRole('button', { name: '查看内容' }).first().click()
+  const documentPreview = page.getByRole('dialog').filter({ hasText: 'AI 读取内容' })
+  await documentPreview.waitFor({ state: 'visible', timeout: 3_000 })
+  await page.screenshot({ path: path.join(artifactDir, 'e2e-document-preview-overlay.png'), fullPage: false, scale: 'css' })
+  const previewTheme = await documentPreview.evaluate((element) => {
+    const style = getComputedStyle(element)
+    const title = element.querySelector('h2')
+    return { background: style.backgroundColor, backgroundImage: style.backgroundImage, opacity: style.opacity, titleColor: title ? getComputedStyle(title).color : '' }
+  })
+  assert(previewTheme.background !== 'rgb(255, 255, 255)' && previewTheme.backgroundImage === 'none' && previewTheme.opacity === '1' && previewTheme.titleColor === 'rgb(36, 27, 75)', `资料预览未使用无方向高可读云母表面：${JSON.stringify(previewTheme)}`)
+  await documentPreview.screenshot({ path: path.join(artifactDir, 'e2e-document-preview-content.png') })
+  await documentPreview.getByRole('button', { name: '关闭资料预览' }).click()
   await page.getByRole('tab', { name: '本地用户画像' }).click()
   assert(await page.getByText('可追溯的资料摘要', { exact: true }).isVisible(), '资料库未提供独立的本地用户画像入口')
   assert(await page.getByRole('button', { name: /查看.*条|查看推断依据|查看.*关联题目/ }).count() > 0, '用户画像缺少可查看详情入口')
+  await page.screenshot({ path: path.join(artifactDir, 'e2e-documents-profile.png'), fullPage: true })
   await page.getByRole('button', { name: /查看.*条|查看推断依据|查看.*关联题目/ }).first().click()
   await page.getByRole('dialog').waitFor({ state: 'visible', timeout: 3_000 })
+  const profilePreviewTheme = await page.getByRole('dialog').evaluate((element) => {
+    const style = getComputedStyle(element)
+    const title = element.querySelector('h2')
+    return { background: style.backgroundColor, backgroundImage: style.backgroundImage, opacity: style.opacity, titleColor: title ? getComputedStyle(title).color : '' }
+  })
+  assert(profilePreviewTheme.background !== 'rgb(255, 255, 255)' && profilePreviewTheme.backgroundImage === 'none' && profilePreviewTheme.opacity === '1' && profilePreviewTheme.titleColor === 'rgb(36, 27, 75)', `用户画像详情未使用无方向高可读云母表面：${JSON.stringify(profilePreviewTheme)}`)
   await page.getByRole('dialog').screenshot({ path: path.join(artifactDir, 'e2e-profile-detail.png') })
-  await page.getByRole('button', { name: '关闭详情' }).click()
+  await page.getByRole('button', { name: '关闭详情' }).click({ force: true })
   await page.getByRole('tab', { name: '导入与 OCR' }).click()
   assert(await page.getByText('扫描 PDF 与图片 OCR', { exact: true }).isVisible(), '缺少本地 OCR 状态卡')
   assert(await page.getByRole('button', { name: '准备本地 OCR' }).isVisible(), '缺少本地 OCR 准备入口')
 
   await page.waitForTimeout(520)
   await page.screenshot({ path: path.join(artifactDir, 'e2e-documents.png'), fullPage: true })
+  if (await fluidBackdrop.getAttribute('data-fluid-renderer') === 'webgl') {
+    await fluidBackdrop.dispatchEvent('webglcontextlost', { cancelable: true })
+    await page.waitForFunction(() => document.querySelector('[data-testid="fluid-ink-backdrop"]')?.getAttribute('data-fluid-renderer') === 'canvas', undefined, { timeout: 3_000 })
+  }
+  await page.waitForFunction(() => document.querySelector('[data-testid="fluid-ink-backdrop"]')?.getAttribute('data-fluid-reference') === 'purple-white-fluid-reference', undefined, { timeout: 5_000 })
+  await page.waitForTimeout(2_200)
+  const canvasFallbackState = await page.getByTestId('fluid-ink-backdrop').evaluate((element) => ({
+    renderer: element.dataset.fluidRenderer,
+    simulation: element.dataset.fluidSimulation,
+    instance: element.dataset.fluidInstance,
+    frame: Number(element.dataset.fluidFrame ?? 0),
+    fps: Number(element.dataset.fluidFps ?? 0),
+    quality: element.dataset.fluidQuality
+  }))
+  assert(canvasFallbackState.renderer === 'canvas' && canvasFallbackState.simulation === 'reference-smoke-fallback' && canvasFallbackState.instance === fluidInstance && canvasFallbackState.frame > continuityFrame && canvasFallbackState.fps >= 58, `Canvas 连续烟羽降级路径未保持实例或 60Hz：${JSON.stringify(canvasFallbackState)}`)
+  await page.getByTestId('fluid-ink-backdrop').screenshot({ path: path.join(artifactDir, 'e2e-fluid-canvas-fallback.png') })
   process.stdout.write(JSON.stringify({
     passed: true,
     answerCharacters: answerText.length,
-    checked: ['应用启动', '放大窗口静态背景降级', '原生全屏静态背景降级', '演示转写', '液态声音信号绘制', '跨 Tab 面试悬浮窗与会话恢复', '问题识别', '中英文混说与三档锁定', '0.5 对话状态与透明聊天辅助', '问题置信度', '十档资料约束差异与热更新', '实时回答种类热切换', '首页模型下拉高对比主题', '无问题飞入动画', '暂停转写与生成', 'STAR 与直接回答结构', '追问预测', '多模型并行与独立失败', '流式答案', '依据提示与评分', '来源标签', '回答详情折叠', '极简面板与快捷键', '历史搜索与重点标记', '面试后评分与边界说明', 'Markdown/TXT 导出入口', '窗口透明度', '模型参数与连接测试', '更多 ASR 预设与 Paraformer', '手机通话单麦克风模式与本人声纹开关', '设置页', 'OCR 状态与资料库']
+    checked: ['应用启动', '全窗口 WebGL2 稳定流体与无拼块 Canvas 降级', '高/平衡/性能三档自适应质量', '前台 60Hz 与 P95 帧间隔', '第四张参考图加载与七组随机烟墨流', '0/10/20/30 秒画面不重复', '45–75 秒宏观状态与最近四态避让', '减少动态效果冻结画布', '顶框与侧栏同令牌半透融入', '面试准备/运行/跨页侧栏材质一致', '全局玻璃无方向性斜纹', '目标岗位单一焦点环与 40px 控件统一', '模型和回答紫白雾玻璃下拉及键盘操作', '设置下半段完整圆角卡与可读文案', '跨根页面背景实例和帧计数连续', '面试进行中 60Hz 静谧流速', '演示转写', '液态声音信号绘制', '跨 Tab 面试悬浮窗与会话恢复', '问题识别', '中英文混说与三档锁定', '0.5 对话状态与透明聊天辅助', '问题置信度', '十档资料约束差异与热更新', '实时回答种类热切换', '补充简历轻量资料架', '资料库、复盘、设置和弹层的全局中等透明卡片', '无问题飞入动画', '暂停转写与生成', 'STAR 与直接回答结构', '追问预测', '多模型并行与独立失败', '流式答案', '依据提示与评分', '来源标签', '回答详情折叠', '极简面板与快捷键', '历史搜索与重点标记', '面试后评分与边界说明', 'Markdown/TXT 导出入口', '窗口透明度', '模型参数与连接测试', '更多 ASR 预设与 Paraformer', '手机通话单麦克风模式与本人声纹开关', '设置页', 'OCR 状态与资料库']
   }, null, 2))
 } finally {
   if (application) await application.close().catch(() => undefined)

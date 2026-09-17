@@ -77,15 +77,24 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   async hydrate() {
     const state = await window.interviewApi.state.load()
-    set({ ...state, hydrated: true })
-    await window.interviewApi.media.setAlwaysOnTop(state.settings.alwaysOnTop)
-    await window.interviewApi.media.setOpacity(state.settings.panelOpacity)
-    await window.interviewApi.media.setCompactMode(state.settings.compactMode)
-    if (state.settings.asr.mode === 'local-funasr' && state.settings.asr.localAutoStart) {
+    // A translucent native window makes white/purple text appear grey and
+    // breaks contrast on every page. Normalize legacy saved values once while
+    // keeping the setting shape and all other persisted behavior intact.
+    const normalizedState: PersistedState = state.settings.panelOpacity === 1
+      ? state
+      : { ...state, settings: { ...state.settings, panelOpacity: 1 } }
+    set({ ...normalizedState, hydrated: true })
+    await window.interviewApi.media.setAlwaysOnTop(normalizedState.settings.alwaysOnTop)
+    await window.interviewApi.media.setOpacity(1)
+    await window.interviewApi.media.setCompactMode(normalizedState.settings.compactMode)
+    if (state.settings.panelOpacity !== 1) {
+      await window.interviewApi.state.save(normalizedState)
+    }
+    if (normalizedState.settings.asr.mode === 'local-funasr' && normalizedState.settings.asr.localAutoStart) {
       void window.interviewApi.localAsr.start({
-        endpoint: state.settings.asr.localEndpoint,
-        device: state.settings.asr.localDevice,
-        autoRestart: state.settings.asr.localAutoRestart
+        endpoint: normalizedState.settings.asr.localEndpoint,
+        device: normalizedState.settings.asr.localDevice,
+        autoRestart: normalizedState.settings.asr.localAutoRestart
       }).catch(() => undefined)
     }
   },

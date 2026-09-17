@@ -3,7 +3,6 @@ import {
   BadgeCheck,
   BrainCircuit,
   CheckCircle2,
-  ChevronDown,
   ChevronsDown,
   ChevronsUp,
   CircleStop,
@@ -53,6 +52,7 @@ import { groundingGuidance } from '../../../shared/grounding'
 import { buildAsrHotwordList } from '../../../shared/asrHotwords'
 import { analyzeInterviewBinding, bindingDocumentIds, findDocumentByReference, validateInterviewBinding } from '../../../shared/interviewBinding'
 import { speakerRouteLabel } from '../../../shared/audioRouting'
+import { GlassSelect } from './GlassSelect'
 import {
   captureMicrophone,
   captureSystemAudio,
@@ -1372,8 +1372,15 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     <div className={`live-page ${running ? 'live-running' : 'live-ready'} ${!isForeground ? 'live-backgrounded' : ''}`} data-signal={signalMode}>
       <header className="live-toolbar">
         {!running ? <>
-          <div className="role-input"><span>目标岗位</span><input value={role} placeholder="例如：产品经理" onChange={(event) => setRole(event.target.value)} /></div>
-          <label className="toolbar-select">模型<select value={settings.activeProviderId} onChange={(event) => store.setSettings({ activeProviderId: event.target.value })}>{providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}</select><ChevronDown size={14} /></label>
+          <label className="role-input"><span>目标岗位</span><input aria-label="目标岗位" value={role} placeholder="例如：产品经理" onChange={(event) => setRole(event.target.value)} /></label>
+          <GlassSelect
+            className="toolbar-select"
+            label="模型"
+            ariaLabel="回答模型"
+            value={settings.activeProviderId}
+            options={providers.map((provider) => ({ value: provider.id, label: provider.name }))}
+            onChange={(activeProviderId) => store.setSettings({ activeProviderId })}
+          />
           <AnswerLengthControl value={settings.answerLength} onChange={(answerLength) => store.setSettings({ answerLength })} />
           <GroundingControl level={settings.groundingLevel} onChange={(groundingLevel) => store.setSettings({ groundingLevel })} onOpenDetails={() => setGroundingDetailsOpen(true)} />
           <button className="compact-toggle mini-control" title="Ctrl+Shift+M" onClick={toggleCompactMode}>{settings.compactMode ? <Maximize2 size={14} /> : <Minimize2 size={14} />}{settings.compactMode ? '完整面板' : '极简面板'}</button>
@@ -1531,9 +1538,15 @@ function answerLengthLabel(value: AnswerLength): string {
 }
 
 function AnswerLengthControl({ value, onChange, compact = false }: { value: AnswerLength; onChange: (value: AnswerLength) => void; compact?: boolean }): JSX.Element {
-  return <label className={`answer-length-control ${compact ? 'compact' : ''}`} title="面试中切换会更新当前建议，后续回答也会使用该长度。">
-    <span>回答</span><select aria-label={compact ? '实时回答种类' : '回答种类'} value={value} onChange={(event) => onChange(event.target.value as AnswerLength)}>{ANSWER_LENGTH_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><ChevronDown size={14} />
-  </label>
+  return <GlassSelect
+    className={`answer-length-control ${compact ? 'compact' : ''}`}
+    label="回答"
+    ariaLabel={compact ? '实时回答种类' : '回答种类'}
+    value={value}
+    options={ANSWER_LENGTH_OPTIONS}
+    onChange={onChange}
+    title="面试中切换会更新当前建议，后续回答也会使用该长度。"
+  />
 }
 
 function GroundingControl({ level, onChange, compact = false, onOpenDetails }: { level: GroundingLevel; onChange: (level: GroundingLevel) => void; compact?: boolean; onOpenDetails?: () => void }): JSX.Element {

@@ -1,4 +1,4 @@
-import { BadgeCheck, CircleAlert, CircleX, Copy, Download, ExternalLink, Eye, FilePlus2, FileText, LoaderCircle, RefreshCw, ScanText, Search, Trash2, X } from 'lucide-react'
+import { BadgeCheck, CircleAlert, CircleX, Copy, Download, ExternalLink, Eye, FileCode2, FileImage, FilePlus2, FileText, LoaderCircle, RefreshCw, ScanText, Search, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { assessDocument, documentPreviewExcerpt, findDocumentTextMatches } from '../../../shared/documentReview'
@@ -52,6 +52,30 @@ function feedbackIcon(status: DocumentImportFeedback['status']): JSX.Element {
   if (status === 'error') return <CircleX size={16} aria-hidden="true" />
   if (status === 'warning') return <CircleAlert size={16} aria-hidden="true" />
   return <BadgeCheck size={16} aria-hidden="true" />
+}
+
+type DocumentFileKind = 'pdf' | 'word' | 'image' | 'markdown' | 'text' | 'file'
+
+function documentFilePreview(document: KnowledgeDocument): { kind: DocumentFileKind; label: string; description: string } {
+  const fileName = (document.path || document.name).trim()
+  const extension = fileName.includes('.') ? fileName.slice(fileName.lastIndexOf('.') + 1).toLowerCase() : ''
+  if (extension === 'pdf') return { kind: 'pdf', label: 'PDF', description: 'PDF 文档' }
+  if (['doc', 'docx'].includes(extension)) return { kind: 'word', label: extension === 'doc' ? 'DOC' : 'DOCX', description: 'Word 文档' }
+  if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'heic', 'tif', 'tiff'].includes(extension)) return { kind: 'image', label: '图片', description: '图片文件' }
+  if (['md', 'markdown'].includes(extension)) return { kind: 'markdown', label: 'MD', description: 'Markdown 文档' }
+  if (['txt', 'rtf'].includes(extension)) return { kind: 'text', label: extension === 'rtf' ? 'RTF' : 'TXT', description: '文本文件' }
+  return { kind: 'file', label: '文件', description: '已导入资料' }
+}
+
+function DocumentFilePreview({ document }: { document: KnowledgeDocument }): JSX.Element {
+  const preview = documentFilePreview(document)
+  const Icon = preview.kind === 'image' ? FileImage : preview.kind === 'markdown' ? FileCode2 : FileText
+  return (
+    <div className={`document-icon document-file-preview ${preview.kind}`} role="img" aria-label={`${preview.description}：${preview.label}`}>
+      <Icon size={18} aria-hidden="true" />
+      <span>{preview.label}</span>
+    </div>
+  )
 }
 
 export function DocumentsView({ previewRequest, onPreviewRequestHandled }: { previewRequest?: DocumentPreviewRequest; onPreviewRequestHandled?: () => void }): JSX.Element {
@@ -394,11 +418,12 @@ function DocumentCard({
 }): JSX.Element {
   const assessment = assessDocument(document)
   const extraction = document.extraction
+  const preview = documentFilePreview(document)
   return (
     <article className={`document-card ${assessment.readiness}`} data-testid="document-card">
-      <div className="document-icon"><FileText size={20} /></div>
+      <DocumentFilePreview document={document} />
       <div className="document-info">
-        <div className="document-title-row"><strong title={document.name}>{document.name}</strong><span className="document-type-chip">{TYPE_LABELS[document.type]}</span><span className={`document-readiness ${assessment.readiness}`} data-testid={`document-status-${document.id}`}>{assessment.label}</span></div>
+        <div className="document-title-row"><strong title={document.name}>{document.name}</strong><span className={`document-file-kind ${preview.kind}`}>{preview.description}</span><span className="document-type-chip">{TYPE_LABELS[document.type]}</span><span className={`document-readiness ${assessment.readiness}`} data-testid={`document-status-${document.id}`}>{assessment.label}</span></div>
         <span><b className="document-short-id">{document.shortId || document.id}</b> · V{document.version || 1} · {document.content.length.toLocaleString()} 个字符 · AI 可读取</span>
         <p>{documentPreviewExcerpt(document.content) || '尚未提取到可显示文字。'}</p>
         {extraction && <span className="extraction-meta">{extractionLabel(document)} · {extraction.pageCount} 页{extraction.ocrPages.length ? ` · OCR ${extraction.ocrPages.length} 页` : ''}{extraction.cachedPages.length ? ` · 缓存 ${extraction.cachedPages.length} 页` : ''}{extraction.failedPages.length ? ` · 失败 ${extraction.failedPages.join('、')} 页` : ''}</span>}

@@ -1,6 +1,7 @@
-import { ArrowUpRight, FileText, History, LoaderCircle, Radio, Settings, Volume2 } from 'lucide-react'
+import { ArrowUpRight, FileText, History, LoaderCircle, Maximize2, Minimize2, Minus, Radio, Settings, Volume2, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { DocumentsView, type DocumentPreviewRequest } from './components/DocumentsView'
+import { FluidInkBackdrop } from './components/FluidInkBackdrop'
 import { LiveView } from './components/LiveView'
 import { HistoryView } from './components/HistoryView'
 import { LiquidAudioSignal } from './components/LiquidAudioSignal'
@@ -9,7 +10,6 @@ import { type InterviewRuntimeUi, useAppStore } from './store/appStore'
 import sparkCueLogo from './assets/sparkcue-logo.png'
 
 type View = 'live' | 'documents' | 'history' | 'settings'
-type ViewTransitionDocument = Document & { startViewTransition?: (callback: () => void) => unknown }
 
 const RUNTIME_STATUS_LABELS: Record<string, string> = {
   idle: '等待下一段声音',
@@ -50,6 +50,7 @@ export default function App(): JSX.Element {
   const [bootError, setBootError] = useState('')
   const [documentPreviewRequest, setDocumentPreviewRequest] = useState<DocumentPreviewRequest | undefined>()
   const [largeSurface, setLargeSurface] = useState(false)
+  const [windowMaximized, setWindowMaximized] = useState(false)
   const hydrated = useAppStore((state) => state.hydrated)
   const hydrate = useAppStore((state) => state.hydrate)
   const compactMode = useAppStore((state) => state.settings.compactMode)
@@ -58,11 +59,6 @@ export default function App(): JSX.Element {
     if (nextView === view) return
     if (compactMode) {
       void window.interviewApi.media.setCompactMode(nextView === 'live')
-    }
-    const transitionDocument = document as ViewTransitionDocument
-    if (typeof transitionDocument.startViewTransition === 'function') {
-      transitionDocument.startViewTransition(() => setView(nextView))
-      return
     }
     setView(nextView)
   }, [compactMode, view])
@@ -96,6 +92,20 @@ export default function App(): JSX.Element {
   }, [])
 
   useEffect(() => {
+    let active = true
+    const remove = window.interviewApi.window.onMaximizedChange((maximized) => {
+      if (active) setWindowMaximized(maximized)
+    })
+    void window.interviewApi.window.isMaximized().then((maximized) => {
+      if (active) setWindowMaximized(maximized)
+    }).catch(() => undefined)
+    return () => {
+      active = false
+      remove()
+    }
+  }, [])
+
+  useEffect(() => {
     const openReview = (): void => changeView('history')
     window.addEventListener('interview-ended', openReview)
     return () => window.removeEventListener('interview-ended', openReview)
@@ -117,9 +127,19 @@ export default function App(): JSX.Element {
   }
 
   return (
-    <div className={`app-shell ${compactMode && view === 'live' ? 'compact' : ''} ${largeSurface ? 'display-expanded' : ''} ${interviewRuntime.isRunning ? 'has-active-interview' : ''} ${interviewRuntime.isRunning && view !== 'live' ? 'has-interview-dock' : ''}`}>
-      <div className="aurora-field" aria-hidden="true" />
-      <div className="aurora-echo" aria-hidden="true" />
+    <div className={`app-shell ${compactMode && view === 'live' ? 'compact' : ''} ${largeSurface ? 'display-expanded' : ''} ${windowMaximized ? 'window-maximized' : ''} ${interviewRuntime.isRunning ? 'has-active-interview' : ''} ${interviewRuntime.isRunning && view !== 'live' ? 'has-interview-dock' : ''}`}>
+      <header className="window-chrome" data-testid="window-chrome" aria-label="SparkCue 窗口标题栏">
+        <div className="window-chrome-drag" onDoubleClick={() => { void window.interviewApi.window.toggleMaximize() }}>
+          <span className="window-chrome-brand-mark"><img src={sparkCueLogo} alt="" aria-hidden="true" /></span>
+          <strong>SparkCue</strong><span className="window-chrome-divider" aria-hidden="true">·</span><span>面试思路助手</span>
+        </div>
+        <div className="window-chrome-controls" role="toolbar" aria-label="窗口控制">
+          <button className="window-control" type="button" aria-label="最小化窗口" title="最小化" onClick={() => { void window.interviewApi.window.minimize() }}><Minus size={15} strokeWidth={1.8} /></button>
+          <button className="window-control" type="button" aria-label={windowMaximized ? '还原窗口' : '最大化窗口'} title={windowMaximized ? '还原' : '最大化'} onClick={() => { void window.interviewApi.window.toggleMaximize() }}>{windowMaximized ? <Minimize2 size={14} strokeWidth={1.8} /> : <Maximize2 size={14} strokeWidth={1.8} />}</button>
+          <button className="window-control window-control-close" type="button" aria-label="关闭窗口" title="关闭" onClick={() => { void window.interviewApi.window.close() }}><X size={15} strokeWidth={1.8} /></button>
+        </div>
+      </header>
+      <FluidInkBackdrop quiet={interviewRuntime.isRunning} />
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-mark"><img src={sparkCueLogo} alt="SparkCue 标志" /></span>

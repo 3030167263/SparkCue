@@ -149,9 +149,11 @@ export function SettingsView(): JSX.Element {
   }
 
   const updateOpacity = (value: number): void => {
-    const normalized = Math.min(1, Math.max(0.45, value))
-    setSettings({ panelOpacity: normalized })
-    void window.interviewApi.media.setOpacity(normalized)
+    // Keep the legacy control wired, but always restore the opaque canvas so
+    // the reference white/purple system remains readable on every display.
+    void value
+    setSettings({ panelOpacity: 1 })
+    void window.interviewApi.media.setOpacity(1)
   }
 
   const runLocalAction = async (action: 'prepare' | 'check' | 'start' | 'stop'): Promise<void> => {
@@ -379,7 +381,7 @@ export function SettingsView(): JSX.Element {
         </label>
         <label className="toggle-row"><div><strong>窗口始终置顶</strong><span>方便在会议窗口旁查看实时提示</span></div><input type="checkbox" checked={settings.alwaysOnTop} onChange={(event) => toggleAlwaysOnTop(event.target.checked)} /></label>
         <label className="toggle-row"><div><strong><Minimize2 size={14} />极简面板</strong><span>只保留当前问题、状态和完整回答；Ctrl+Shift+M 可随时切换</span></div><input type="checkbox" checked={settings.compactMode} onChange={(event) => toggleCompactMode(event.target.checked)} /></label>
-        <label className="range-setting"><div><strong><Eye size={14} />窗口透明度</strong><span>降低透明度可减少遮挡，最低保留 45% 可见度</span></div><div className="range-control"><input aria-label="窗口透明度" type="range" min="45" max="100" step="5" value={Math.round(settings.panelOpacity * 100)} onChange={(event) => updateOpacity(Number(event.target.value) / 100)} /><strong>{Math.round(settings.panelOpacity * 100)}%</strong></div></label>
+        <label className="range-setting"><div><strong><Eye size={14} />窗口透明度</strong><span>沉浸式白底固定为 100%，避免整窗透明造成文字雾化。</span></div><div className="range-control"><input aria-label="窗口透明度" type="range" min="100" max="100" step="5" value={100} disabled onChange={(event) => updateOpacity(Number(event.target.value) / 100)} /><strong>100%</strong></div></label>
       </section>}
     </div>
   )
