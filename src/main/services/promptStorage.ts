@@ -4,6 +4,7 @@ import path from 'node:path'
 import {
   createPromptWorkspaceFromState,
   sanitizePromptWorkspace,
+  upgradePromptWorkspaceDefaults,
   validatePromptWorkspace
 } from '../../shared/promptWorkspace'
 import type { PromptWorkspace } from '../../shared/types'
@@ -52,7 +53,9 @@ export async function loadPromptWorkspace(): Promise<PromptWorkspace> {
     const workspace = sanitizePromptWorkspace(JSON.parse(await readFile(filePath, 'utf8')) as PromptWorkspace)
     const issues = validatePromptWorkspace(workspace)
     if (issues.length > 0) throw new Error(issues.join('；'))
-    return workspace
+    const upgraded = upgradePromptWorkspaceDefaults(workspace)
+    if (upgraded.changed) await savePromptWorkspace(upgraded.workspace)
+    return upgraded.workspace
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
     if (code !== 'ENOENT') {

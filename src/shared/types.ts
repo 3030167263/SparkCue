@@ -243,6 +243,13 @@ export interface PromptSchemeVersion {
   snapshot: PromptSchemeSnapshot
 }
 
+export interface PromptTemplateUpdate {
+  fromRevision: string
+  toRevision: string
+  availableVersionId: string
+  detectedAt: number
+}
+
 export interface PromptWorkspace {
   schemaVersion: 1
   templateRevision: string
@@ -250,6 +257,7 @@ export interface PromptWorkspace {
   mode: PromptWorkspaceMode
   schemes: PromptScheme[]
   versions: PromptSchemeVersion[]
+  templateUpdate?: PromptTemplateUpdate
   createdAt: number
   updatedAt: number
 }

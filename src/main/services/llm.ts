@@ -154,21 +154,11 @@ export function buildPrompt(request: GenerateAnswerRequest): string {
   ].join('\n\n')
 }
 
-function mockGroundingLead(request: GenerateAnswerRequest): string {
-  if (request.language === 'en') return `I would use the ${groundingGuidance(request.groundingLevel).label} response strategy. `
-  const leads: Record<GenerateAnswerRequest['groundingLevel'], string> = {
-    1: '我会严格只依据资料中逐句可核验的内容作答：',
-    2: '我会优先挑选最关键的一到两条已核验事实作答：',
-    3: '我会把已核验的经历整理成一条简短主线：',
-    4: '我会先给结论，再以资料证据支撑：',
-    5: '我会在真实案例、做法和岗位关联之间保持均衡：',
-    6: '我会先回应岗位需求，再说明可验证的匹配点：',
-    7: '我会保留已核验事实，并对空白部分给出通用补位：',
-    8: '我会把已验证事实和通用方法框架分开表达：',
-    9: '我会把未覆盖部分作为条件式情景演练来回答：',
-    10: '【通用参考】我会用开放练习口径组织这道题：'
-  }
-  return leads[request.groundingLevel]
+export function mockGroundingLead(request: GenerateAnswerRequest): string {
+  const guidance = groundingGuidance(request.groundingLevel)
+  return request.language === 'en'
+    ? `I would use the ${guidance.label} response strategy. `
+    : `我会按照“${guidance.label}”的资料使用边界组织这道题：`
 }
 
 function applyMockAnswerLength(text: string, request: GenerateAnswerRequest): string {

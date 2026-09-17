@@ -1,8 +1,13 @@
 import { createDefaultState } from './defaults'
 import { groundingGuidance } from './grounding'
+import {
+  GROUNDING_DIMENSIONS,
+  SYSTEM_DEFAULT_PROMPT_VERSION_ID,
+  SYSTEM_DEFAULT_TEMPLATE_REVISION,
+  createDefaultGroundingPrompts
+} from './prompts/defaultGroundingPrompts'
 import type {
   GroundingLevel,
-  GroundingPromptDimensions,
   GroundingPromptPreset,
   PersistedState,
   PromptModule,
@@ -14,20 +19,7 @@ import type {
 export const PROMPT_WORKSPACE_SCHEMA_VERSION = 1 as const
 export const COMPATIBILITY_TEMPLATE_REVISION = 'sparkcue-0.5.4-compat-v1'
 export const SYSTEM_PROMPT_SCHEME_ID = 'scheme-sparkcue-default'
-export const SYSTEM_PROMPT_VERSION_ID = 'version-sparkcue-default-v1'
-
-const DIMENSIONS: Record<GroundingLevel, Omit<GroundingPromptDimensions, 'personalFactProtection'>> = {
-  1: { materialPriority: 100, externalKnowledgeUsage: 0, inferenceLevel: 0, answerExpansion: 10, expressionFreedom: 5, exampleUsage: '禁止示例，只引用资料' },
-  2: { materialPriority: 95, externalKnowledgeUsage: 5, inferenceLevel: 5, answerExpansion: 18, expressionFreedom: 10, exampleUsage: '仅重组和归纳已有事实' },
-  3: { materialPriority: 85, externalKnowledgeUsage: 20, inferenceLevel: 10, answerExpansion: 28, expressionFreedom: 15, exampleUsage: '可补充明确标记的通用解释' },
-  4: { materialPriority: 75, externalKnowledgeUsage: 30, inferenceLevel: 20, answerExpansion: 38, expressionFreedom: 22, exampleUsage: '可补背景、结构和轻量方法' },
-  5: { materialPriority: 65, externalKnowledgeUsage: 45, inferenceLevel: 30, answerExpansion: 50, expressionFreedom: 35, exampleUsage: '事实与通用框架平衡' },
-  6: { materialPriority: 55, externalKnowledgeUsage: 60, inferenceLevel: 45, answerExpansion: 62, expressionFreedom: 45, exampleUsage: '可主动使用岗位知识和通用案例' },
-  7: { materialPriority: 45, externalKnowledgeUsage: 72, inferenceLevel: 60, answerExpansion: 72, expressionFreedom: 58, exampleUsage: '多方向、最佳实践和假设场景' },
-  8: { materialPriority: 35, externalKnowledgeUsage: 84, inferenceLevel: 75, answerExpansion: 82, expressionFreedom: 72, exampleUsage: '深度推演和结构化示例' },
-  9: { materialPriority: 25, externalKnowledgeUsage: 93, inferenceLevel: 88, answerExpansion: 92, expressionFreedom: 86, exampleUsage: '多案例、多角度和备选表达' },
-  10: { materialPriority: 15, externalKnowledgeUsage: 100, inferenceLevel: 100, answerExpansion: 100, expressionFreedom: 100, exampleUsage: '完整方案、假设场景和多策略' }
-}
+export const COMPATIBILITY_SYSTEM_PROMPT_VERSION_ID = 'version-sparkcue-default-v1'
 
 function currentCompatibilityGroundingPrompts(): Record<GroundingLevel, GroundingPromptPreset> {
   return Object.fromEntries(Array.from({ length: 10 }, (_, index) => {
@@ -40,7 +32,7 @@ function currentCompatibilityGroundingPrompts(): Record<GroundingLevel, Groundin
       description: guidance.description,
       prompt: guidance.answerDirective,
       dimensions: {
-        ...DIMENSIONS[level],
+        ...GROUNDING_DIMENSIONS[level],
         personalFactProtection: '默认禁止把通用知识、推测或虚构内容包装成用户真实经历。'
       },
       origin: 'system-default',
@@ -49,7 +41,7 @@ function currentCompatibilityGroundingPrompts(): Record<GroundingLevel, Groundin
   })) as unknown as Record<GroundingLevel, GroundingPromptPreset>
 }
 
-function compatibilityModules(customInstructions = ''): PromptModule[] {
+function promptModules(customInstructions = '', templateRevision = COMPATIBILITY_TEMPLATE_REVISION): PromptModule[] {
   const module = (
     id: string,
     label: string,
@@ -72,7 +64,7 @@ function compatibilityModules(customInstructions = ''): PromptModule[] {
     enabled: true,
     editable: true,
     origin,
-    templateRevision: COMPATIBILITY_TEMPLATE_REVISION,
+    templateRevision,
     order,
     warnings: []
   })
@@ -102,8 +94,8 @@ function systemSnapshot(): PromptSchemeSnapshot {
   return {
     groundingLevel: defaults.settings.groundingLevel,
     answerLength: defaults.settings.answerLength,
-    modules: compatibilityModules(),
-    groundingPrompts: currentCompatibilityGroundingPrompts(),
+    modules: promptModules('', SYSTEM_DEFAULT_TEMPLATE_REVISION),
+    groundingPrompts: createDefaultGroundingPrompts(),
     model: modelConfig(provider)
   }
 }
@@ -113,7 +105,7 @@ function migratedSnapshot(state: PersistedState): PromptSchemeSnapshot {
   return {
     groundingLevel: state.settings.groundingLevel,
     answerLength: state.settings.answerLength,
-    modules: compatibilityModules(state.settings.customInstructions),
+    modules: promptModules(state.settings.customInstructions),
     groundingPrompts: currentCompatibilityGroundingPrompts(),
     model: modelConfig(provider)
   }
@@ -138,25 +130,26 @@ function needsMigratedScheme(state: PersistedState): boolean {
 export function createPromptWorkspaceFromState(state: PersistedState, now = Date.now()): PromptWorkspace {
   const defaultSnapshot = systemSnapshot()
   const versions: PromptWorkspace['versions'] = [{
-    id: SYSTEM_PROMPT_VERSION_ID,
+    id: SYSTEM_DEFAULT_PROMPT_VERSION_ID,
     schemeId: SYSTEM_PROMPT_SCHEME_ID,
     version: 1,
     schemeName: 'SparkCue 默认方案',
     createdAt: now,
     updatedAt: now,
-    notes: '从 SparkCue 0.5.4 行为建立的兼容基线。',
-    templateRevision: COMPATIBILITY_TEMPLATE_REVISION,
+    notes: 'SparkCue 0.5.5 内置的十档正式默认 Prompt。',
+    templateRevision: SYSTEM_DEFAULT_TEMPLATE_REVISION,
     snapshot: defaultSnapshot
   }]
   const schemes: PromptWorkspace['schemes'] = [{
     id: SYSTEM_PROMPT_SCHEME_ID,
     name: 'SparkCue 默认方案',
     source: 'system-default',
-    activeVersionId: SYSTEM_PROMPT_VERSION_ID,
+    activeVersionId: SYSTEM_DEFAULT_PROMPT_VERSION_ID,
     createdAt: now,
     updatedAt: now
   }]
   let currentSchemeId = SYSTEM_PROMPT_SCHEME_ID
+  let templateUpdate: PromptWorkspace['templateUpdate']
 
   if (needsMigratedScheme(state)) {
     const suffix = now.toString(36)
@@ -182,18 +175,102 @@ export function createPromptWorkspaceFromState(state: PersistedState, now = Date
       updatedAt: now
     })
     currentSchemeId = schemeId
+    templateUpdate = {
+      fromRevision: COMPATIBILITY_TEMPLATE_REVISION,
+      toRevision: SYSTEM_DEFAULT_TEMPLATE_REVISION,
+      availableVersionId: SYSTEM_DEFAULT_PROMPT_VERSION_ID,
+      detectedAt: now
+    }
   }
 
   return {
     schemaVersion: PROMPT_WORKSPACE_SCHEMA_VERSION,
-    templateRevision: COMPATIBILITY_TEMPLATE_REVISION,
+    templateRevision: SYSTEM_DEFAULT_TEMPLATE_REVISION,
     currentSchemeId,
     mode: 'basic',
     schemes,
     versions,
+    ...(templateUpdate ? { templateUpdate } : {}),
     createdAt: now,
     updatedAt: now
   }
+}
+
+function cloneWorkspace(workspace: PromptWorkspace): PromptWorkspace {
+  return JSON.parse(JSON.stringify(workspace)) as PromptWorkspace
+}
+
+function availableSystemVersionId(workspace: PromptWorkspace): string {
+  const usedIds = new Set(workspace.versions.map((version) => version.id))
+  if (!usedIds.has(SYSTEM_DEFAULT_PROMPT_VERSION_ID)) return SYSTEM_DEFAULT_PROMPT_VERSION_ID
+  let suffix = 2
+  while (usedIds.has(`${SYSTEM_DEFAULT_PROMPT_VERSION_ID}-${suffix}`)) suffix += 1
+  return `${SYSTEM_DEFAULT_PROMPT_VERSION_ID}-${suffix}`
+}
+
+/** Adds a newer system template without changing any active version or user content. */
+export function upgradePromptWorkspaceDefaults(
+  workspace: PromptWorkspace,
+  now = Date.now()
+): { workspace: PromptWorkspace; changed: boolean } {
+  const upgraded = cloneWorkspace(workspace)
+  const systemScheme = upgraded.schemes.find((scheme) => scheme.id === SYSTEM_PROMPT_SCHEME_ID)
+  if (!systemScheme) return { workspace: upgraded, changed: false }
+
+  let changed = false
+  let latestVersion = upgraded.versions.find((version) => (
+    version.schemeId === SYSTEM_PROMPT_SCHEME_ID
+    && version.templateRevision === SYSTEM_DEFAULT_TEMPLATE_REVISION
+  ))
+  if (!latestVersion) {
+    const nextVersion = Math.max(0, ...upgraded.versions
+      .filter((version) => version.schemeId === SYSTEM_PROMPT_SCHEME_ID)
+      .map((version) => version.version)) + 1
+    latestVersion = {
+      id: availableSystemVersionId(upgraded),
+      schemeId: SYSTEM_PROMPT_SCHEME_ID,
+      version: nextVersion,
+      schemeName: systemScheme.name,
+      createdAt: now,
+      updatedAt: now,
+      notes: '发现 SparkCue 0.5.5 十档正式默认 Prompt；保留当前版本，等待用户选择。',
+      templateRevision: SYSTEM_DEFAULT_TEMPLATE_REVISION,
+      snapshot: systemSnapshot()
+    }
+    upgraded.versions.push(latestVersion)
+    changed = true
+  }
+
+  if (upgraded.templateRevision !== SYSTEM_DEFAULT_TEMPLATE_REVISION) {
+    upgraded.templateRevision = SYSTEM_DEFAULT_TEMPLATE_REVISION
+    changed = true
+  }
+
+  const currentScheme = upgraded.schemes.find((scheme) => scheme.id === upgraded.currentSchemeId)
+  const currentVersion = currentScheme
+    ? upgraded.versions.find((version) => version.id === currentScheme.activeVersionId && version.schemeId === currentScheme.id)
+    : undefined
+  const needsUpdate = Boolean(currentVersion && currentVersion.templateRevision !== SYSTEM_DEFAULT_TEMPLATE_REVISION)
+  if (needsUpdate && currentVersion) {
+    const sameNotice = upgraded.templateUpdate?.fromRevision === currentVersion.templateRevision
+      && upgraded.templateUpdate.toRevision === SYSTEM_DEFAULT_TEMPLATE_REVISION
+      && upgraded.templateUpdate.availableVersionId === latestVersion.id
+    if (!sameNotice) {
+      upgraded.templateUpdate = {
+        fromRevision: currentVersion.templateRevision,
+        toRevision: SYSTEM_DEFAULT_TEMPLATE_REVISION,
+        availableVersionId: latestVersion.id,
+        detectedAt: now
+      }
+      changed = true
+    }
+  } else if (upgraded.templateUpdate) {
+    delete upgraded.templateUpdate
+    changed = true
+  }
+
+  if (changed) upgraded.updatedAt = now
+  return { workspace: upgraded, changed }
 }
 
 /** Removes accidental secret-shaped fields before any prompt workspace is persisted. */
@@ -221,6 +298,12 @@ export function validatePromptWorkspace(workspace: PromptWorkspace): string[] {
   for (const scheme of workspace.schemes) {
     if (!workspace.versions.some((version) => version.id === scheme.activeVersionId && version.schemeId === scheme.id)) {
       issues.push(`Prompt 方案 ${scheme.name} 的当前版本不存在。`)
+    }
+  }
+  if (workspace.templateUpdate) {
+    const available = workspace.versions.find((version) => version.id === workspace.templateUpdate?.availableVersionId)
+    if (!available || available.schemeId !== SYSTEM_PROMPT_SCHEME_ID || available.templateRevision !== workspace.templateUpdate.toRevision) {
+      issues.push('Prompt 模板更新指向的系统版本不存在。')
     }
   }
   return [...new Set(issues)]

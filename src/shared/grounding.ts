@@ -1,4 +1,5 @@
 import type { GroundingLevel } from './types'
+import { createDefaultGroundingPrompts } from './prompts/defaultGroundingPrompts'
 
 export type GroundingPolicy = 'evidence-required' | 'evidence-priority' | 'generic-marked'
 
@@ -66,7 +67,15 @@ const GUIDANCE: Record<GroundingLevel, GroundingGuidance> = {
   }
 }
 
-/** Returns a distinct, safety-preserving response contract for every level. */
+const DEFAULT_PROMPT_METADATA = createDefaultGroundingPrompts()
+
+/** Returns the compatibility response contract used until the modular runtime
+ * activates the full 0.5.5 templates in Phase 7. Names already come from the
+ * single default catalog so the UI and demo model do not maintain duplicates. */
 export function groundingGuidance(level: GroundingLevel): GroundingGuidance {
-  return GUIDANCE[level]
+  return {
+    ...GUIDANCE[level],
+    label: DEFAULT_PROMPT_METADATA[level].name,
+    shortLabel: DEFAULT_PROMPT_METADATA[level].shortName
+  }
 }
