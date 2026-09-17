@@ -1,6 +1,6 @@
 {
   "name": "interview-copilot-mvp",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "description": "SparkCue · Windows AI 面试思路助手",
   "main": "./out/main/index.js",
   "author": "Interview Copilot Contributors",

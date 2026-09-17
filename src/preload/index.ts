@@ -3,6 +3,7 @@ import type {
   AppApi,
   GenerateAnswerRequest,
   PersistedState,
+  PromptWorkspace,
   StreamChunk
 } from '../shared/types'
 
@@ -10,6 +11,10 @@ const api: AppApi = {
   state: {
     load: () => ipcRenderer.invoke('state:load'),
     save: (state: PersistedState) => ipcRenderer.invoke('state:save', state)
+  },
+  prompts: {
+    load: () => ipcRenderer.invoke('prompts:load'),
+    save: (workspace: PromptWorkspace) => ipcRenderer.invoke('prompts:save', workspace)
   },
   secrets: {
     set: (providerId, value) => ipcRenderer.invoke('secrets:set', providerId, value),

@@ -21,6 +21,10 @@ export type AnswerFramework = 'star' | 'direct'
 export type LanguageMode = 'auto' | 'zh' | 'en'
 export type OcrState = 'not-ready' | 'preparing' | 'ready' | 'error'
 export type GroundingLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10
+export type PromptModuleOrigin = 'system-default' | 'user-custom'
+export type PromptModuleCategory = 'system' | 'grounding' | 'answer' | 'output' | 'context'
+export type PromptWorkspaceMode = 'basic' | 'advanced'
+export type PromptWarningSeverity = 'advisory' | 'high-risk'
 export type KnowledgeDocumentType = 'resume' | 'job-description' | 'project' | 'portfolio' | 'other'
 export type ResumeSectionKind = 'overview' | 'skills' | 'work' | 'internship' | 'projects' | 'education' | 'awards' | 'pending'
 export type JobDescriptionSectionKind = 'company' | 'role' | 'responsibilities' | 'requirements' | 'bonus' | 'other'
@@ -149,6 +153,143 @@ export interface ProviderProfile {
   temperature: number
   maxOutputTokens: number
   hasApiKey?: boolean
+}
+
+export interface PromptValidationWarning {
+  code: string
+  severity: PromptWarningSeverity
+  message: string
+  moduleId?: string
+}
+
+export interface PromptModule {
+  id: string
+  key: string
+  label: string
+  technicalName: string
+  description: string
+  impact: string
+  category: PromptModuleCategory
+  content: string
+  enabled: boolean
+  editable: boolean
+  origin: PromptModuleOrigin
+  templateRevision: string
+  order: number
+  warnings: PromptValidationWarning[]
+}
+
+export interface GroundingPromptDimensions {
+  materialPriority: number
+  externalKnowledgeUsage: number
+  inferenceLevel: number
+  answerExpansion: number
+  expressionFreedom: number
+  exampleUsage: string
+  personalFactProtection: string
+}
+
+export interface GroundingPromptPreset {
+  level: GroundingLevel
+  name: string
+  shortName: string
+  description: string
+  prompt: string
+  dimensions: GroundingPromptDimensions
+  origin: PromptModuleOrigin
+  templateRevision: string
+}
+
+export interface PromptModelConfig {
+  providerId: string
+  model: string
+  temperature: number
+  maxOutputTokens: number
+}
+
+export interface PromptSchemeSnapshot {
+  groundingLevel: GroundingLevel
+  answerLength: AnswerLength
+  modules: PromptModule[]
+  groundingPrompts: Record<GroundingLevel, GroundingPromptPreset>
+  model: PromptModelConfig
+}
+
+export interface PromptSchemeDraft {
+  baseVersionId: string
+  updatedAt: number
+  snapshot: PromptSchemeSnapshot
+}
+
+export interface PromptScheme {
+  id: string
+  name: string
+  source: PromptModuleOrigin
+  activeVersionId: string
+  createdAt: number
+  updatedAt: number
+  draft?: PromptSchemeDraft
+}
+
+export interface PromptSchemeVersion {
+  id: string
+  schemeId: string
+  version: number
+  schemeName: string
+  createdAt: number
+  updatedAt: number
+  notes: string
+  templateRevision: string
+  snapshot: PromptSchemeSnapshot
+}
+
+export interface PromptWorkspace {
+  schemaVersion: 1
+  templateRevision: string
+  currentSchemeId: string
+  mode: PromptWorkspaceMode
+  schemes: PromptScheme[]
+  versions: PromptSchemeVersion[]
+  createdAt: number
+  updatedAt: number
+}
+
+export interface PromptResolvedModule {
+  id: string
+  label: string
+  description: string
+  category: PromptModuleCategory
+  content: string
+  origin: PromptModuleOrigin | 'runtime'
+  editable: boolean
+  included: boolean
+  order: number
+}
+
+export interface PromptMessage {
+  role: 'system' | 'user'
+  content: string
+}
+
+export interface PromptProviderRequestSnapshot {
+  providerId: string
+  model: string
+  endpoint: string
+  body: Record<string, unknown>
+}
+
+export interface PromptExecutionTrace {
+  schemeId: string
+  schemeName: string
+  versionId: string
+  version: number
+  groundingLevel: GroundingLevel
+  answerLength: AnswerLength
+  model: PromptModelConfig
+  modules: PromptResolvedModule[]
+  messages: PromptMessage[]
+  providerRequest: PromptProviderRequestSnapshot
+  assembledAt: number
 }
 
 export interface AsrSettings {
@@ -368,6 +509,8 @@ export interface AnswerRecord {
   groundingLevel?: GroundingLevel
   groundingPolicy?: 'evidence-required' | 'evidence-priority' | 'generic-marked'
   sourceMix?: { evidencePercent: number; generalPercent: number }
+  /** Exact, secret-free AI request context used to explain a generated answer. */
+  promptTrace?: PromptExecutionTrace
   createdAt: number
 }
 
@@ -489,6 +632,12 @@ export interface GenerateAnswerRequest {
   customInstructions: string
   language: AnswerLanguage
   framework: AnswerFramework
+  /** Optional until the modular prompt runtime becomes authoritative in Phase 7. */
+  promptScheme?: {
+    schemeId: string
+    versionId: string
+    useDraft?: boolean
+  }
 }
 
 export interface ProviderTestResult {
@@ -515,6 +664,10 @@ export interface AppApi {
   state: {
     load(): Promise<PersistedState>
     save(state: PersistedState): Promise<void>
+  }
+  prompts: {
+    load(): Promise<PromptWorkspace>
+    save(workspace: PromptWorkspace): Promise<void>
   }
   secrets: {
     set(providerId: string, value: string): Promise<void>

@@ -1,7 +1,7 @@
 import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell } from 'electron'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { GenerateAnswerRequest, PersistedState } from '../shared/types'
+import type { GenerateAnswerRequest, PersistedState, PromptWorkspace } from '../shared/types'
 import { transcribeCloud } from './services/asr'
 import { DocumentService } from './services/documents'
 import { LocalAsrManager } from './services/localAsrManager'
@@ -9,6 +9,7 @@ import { OcrManager } from './services/ocrManager'
 import { cancelAnswer, generateAnswer, testProvider } from './services/llm'
 import { exportSession } from './services/sessionExport'
 import { RealtimeAsrManager } from './services/realtimeAsr'
+import { ensurePromptWorkspace, loadPromptWorkspace, savePromptWorkspace } from './services/promptStorage'
 import {
   hasSecret,
   loadState,
@@ -80,6 +81,8 @@ async function configureDisplayCapture(): Promise<void> {
 function registerIpc(): void {
   ipcMain.handle('state:load', () => loadState())
   ipcMain.handle('state:save', (_event, state: PersistedState) => saveState(state))
+  ipcMain.handle('prompts:load', () => loadPromptWorkspace())
+  ipcMain.handle('prompts:save', (_event, workspace: PromptWorkspace) => savePromptWorkspace(workspace))
   ipcMain.handle('secrets:set', (_event, providerId: string, value: string) => setSecret(providerId, value))
   ipcMain.handle('secrets:has', (_event, providerId: string) => hasSecret(providerId))
   ipcMain.handle('secrets:remove', (_event, providerId: string) => removeSecret(providerId))
@@ -218,6 +221,14 @@ function createWindow(): void {
 app.whenReady().then(async () => {
   await configureDisplayCapture()
   registerIpc()
+  try {
+    await ensurePromptWorkspace()
+  } catch (error) {
+    // The new Prompt workspace must never prevent the existing interview
+    // workflow from opening. The prompts IPC will surface the same actionable
+    // storage error when the user enters the future editor.
+    console.error('Unable to initialize Prompt workspace:', error)
+  }
   createWindow()
   void prewarmLocalAsrOnLaunch().catch((error) => console.error('Unable to schedule Local FunASR prewarm:', error))
   app.on('activate', () => {
