@@ -5,6 +5,7 @@ import { normalizeMergeGap } from '../services/questionMachine'
 import { deepSeekConfigurationHint, normalizeProviderProfile } from '../../../shared/providerNormalization'
 import type { AsrMode, AudioRoutingMode, CloudAsrPresetId, LanguageMode, LocalAsrProgress, LocalAsrStatus, RealtimeAsrPresetId, StreamingAsrProtocol, TriggerMode } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
+import { PromptSettingsView } from './PromptSettingsView'
 
 const localProgressLabel = (phase: LocalAsrProgress['phase']): string => {
   const labels: Record<string, string> = {
@@ -45,7 +46,7 @@ export function SettingsView(): JSX.Element {
   const [asrKeyConfigured, setAsrKeyConfigured] = useState(false)
   const [asrKeySaved, setAsrKeySaved] = useState(false)
   const [asrKeyError, setAsrKeyError] = useState('')
-  const [settingsSection, setSettingsSection] = useState<'speech' | 'model' | 'runtime'>('speech')
+  const [settingsSection, setSettingsSection] = useState<'speech' | 'model' | 'ai' | 'runtime'>('speech')
   const localRuntimeBusy = Boolean(localBusy) || localStatus?.state === 'starting'
   const localPreparationActive = localStatus?.state === 'starting' && localStatus.progress?.total === 6
 
@@ -227,11 +228,12 @@ export function SettingsView(): JSX.Element {
       <header className="page-header">
         <div>
           <span className="eyebrow">配置中心</span>
-          <h1>模型与语音</h1>
-          <p>{settingsSection === 'speech' ? '选择语音识别方式、语言、音频来源和本地运行组件。' : settingsSection === 'model' ? '配置回答模型、密钥、输出长度与表达偏好。' : '管理问题触发节奏、自动拼接和窗口显示方式。'}</p>
+          <h1>{settingsSection === 'speech' ? '语音与设备' : settingsSection === 'model' ? '模型连接' : settingsSection === 'ai' ? 'AI 回答' : '实时控制'}</h1>
+          <p>{settingsSection === 'speech' ? '选择语音识别方式、语言、音频来源和本地运行组件。' : settingsSection === 'model' ? '配置回答模型、密钥和模型参数。' : settingsSection === 'ai' ? '查看、编辑并保存十档资料规则和 Prompt 模块草稿。' : '管理问题触发节奏、自动拼接和窗口显示方式。'}</p>
           <div className="page-section-tabs" role="tablist" aria-label="设置入口">
             <button role="tab" aria-selected={settingsSection === 'speech'} className={settingsSection === 'speech' ? 'active' : ''} onClick={() => setSettingsSection('speech')}>语音与设备</button>
-            <button role="tab" aria-selected={settingsSection === 'model'} className={settingsSection === 'model' ? 'active' : ''} onClick={() => setSettingsSection('model')}>模型与回答</button>
+            <button role="tab" aria-selected={settingsSection === 'model'} className={settingsSection === 'model' ? 'active' : ''} onClick={() => setSettingsSection('model')}>模型连接</button>
+            <button role="tab" aria-selected={settingsSection === 'ai'} className={settingsSection === 'ai' ? 'active' : ''} onClick={() => setSettingsSection('ai')}>AI 回答</button>
             <button role="tab" aria-selected={settingsSection === 'runtime'} className={settingsSection === 'runtime' ? 'active' : ''} onClick={() => setSettingsSection('runtime')}>实时控制</button>
           </div>
         </div>
@@ -363,6 +365,8 @@ export function SettingsView(): JSX.Element {
         <label className="field"><span>自定义指令</span><textarea rows={4} value={settings.customInstructions} placeholder="例如：回答更直接，优先使用 STAR 结构，技术名词保留英文。" onChange={(event) => setSettings({ customInstructions: event.target.value.slice(0, 2000) })} /></label>
         <div className="security-note">自定义指令保存在本机，会随问题和资料一起发送给所选回答模型。</div>
       </section></>}
+
+      {settingsSection === 'ai' && <PromptSettingsView />}
 
       {settingsSection === 'runtime' && <section className="settings-section panel">
         <div className="section-title"><SettingsIcon /><div><h2>实时触发</h2><p>默认平衡模式：面试官停顿约 0.8 秒后确认问题。</p></div></div>

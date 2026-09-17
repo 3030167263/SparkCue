@@ -299,6 +299,10 @@ export function validatePromptWorkspace(workspace: PromptWorkspace): string[] {
     if (!workspace.versions.some((version) => version.id === scheme.activeVersionId && version.schemeId === scheme.id)) {
       issues.push(`Prompt 方案 ${scheme.name} 的当前版本不存在。`)
     }
+    if (scheme.source === 'system-default' && scheme.draft) issues.push(`系统 Prompt 方案 ${scheme.name} 不允许保存用户草稿。`)
+    if (scheme.draft && !workspace.versions.some((version) => version.id === scheme.draft?.baseVersionId && version.schemeId === scheme.id)) {
+      issues.push(`Prompt 方案 ${scheme.name} 的草稿基线版本不存在。`)
+    }
   }
   if (workspace.templateUpdate) {
     const available = workspace.versions.find((version) => version.id === workspace.templateUpdate?.availableVersionId)

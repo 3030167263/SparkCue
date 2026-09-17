@@ -13,6 +13,7 @@ import type {
   InterviewBinding,
   KnowledgeDocument,
   PersistedState,
+  PromptWorkspace,
   ProviderProfile,
   TranscriptSegment
 } from '../../../shared/types'
@@ -37,10 +38,16 @@ const idleInterviewRuntime: InterviewRuntimeUi = {
 
 interface AppStore extends PersistedState {
   hydrated: boolean
+  promptWorkspace?: PromptWorkspace
+  promptWorkspaceLoading: boolean
+  promptWorkspaceError?: string
   activeSessionId?: string
   interviewRuntime: InterviewRuntimeUi
   hydrate(): Promise<void>
   persist(): Promise<void>
+  setPromptWorkspace(workspace: PromptWorkspace): void
+  savePromptWorkspace(workspace?: PromptWorkspace): Promise<void>
+  reloadPromptWorkspace(): Promise<void>
   setSettings(settings: Partial<AppSettings>): void
   setAsrSettings(settings: Partial<AppSettings['asr']>): void
   updateProvider(id: string, patch: Partial<ProviderProfile>): void
@@ -73,17 +80,30 @@ const defaults = createDefaultState()
 export const useAppStore = create<AppStore>((set, get) => ({
   ...defaults,
   hydrated: false,
+  promptWorkspaceLoading: true,
   interviewRuntime: idleInterviewRuntime,
 
   async hydrate() {
-    const state = await window.interviewApi.state.load()
+    const [state, promptResult] = await Promise.all([
+      window.interviewApi.state.load(),
+      window.interviewApi.prompts.load().then(
+        (workspace) => ({ workspace }),
+        (error: unknown) => ({ error: error instanceof Error ? error.message : 'Prompt 工作区加载失败' })
+      )
+    ])
     // A translucent native window makes white/purple text appear grey and
     // breaks contrast on every page. Normalize legacy saved values once while
     // keeping the setting shape and all other persisted behavior intact.
     const normalizedState: PersistedState = state.settings.panelOpacity === 1
       ? state
       : { ...state, settings: { ...state.settings, panelOpacity: 1 } }
-    set({ ...normalizedState, hydrated: true })
+    set({
+      ...normalizedState,
+      hydrated: true,
+      promptWorkspace: 'workspace' in promptResult ? promptResult.workspace : undefined,
+      promptWorkspaceLoading: false,
+      promptWorkspaceError: 'error' in promptResult ? promptResult.error : undefined
+    })
     await window.interviewApi.media.setAlwaysOnTop(normalizedState.settings.alwaysOnTop)
     await window.interviewApi.media.setOpacity(1)
     await window.interviewApi.media.setCompactMode(normalizedState.settings.compactMode)
@@ -102,6 +122,30 @@ export const useAppStore = create<AppStore>((set, get) => ({
   async persist() {
     const { settings, providers, documents, importFeedback, sessions, userProfile } = get()
     await window.interviewApi.state.save({ settings, providers, documents, importFeedback, sessions, userProfile })
+  },
+
+  setPromptWorkspace(workspace) {
+    set({ promptWorkspace: workspace, promptWorkspaceError: undefined })
+  },
+
+  async savePromptWorkspace(workspace) {
+    const target = workspace ?? get().promptWorkspace
+    if (!target) throw new Error('Prompt 工作区尚未加载。')
+    await window.interviewApi.prompts.save(target)
+    set({ promptWorkspace: target, promptWorkspaceError: undefined })
+  },
+
+  async reloadPromptWorkspace() {
+    set({ promptWorkspaceLoading: true, promptWorkspaceError: undefined })
+    try {
+      const workspace = await window.interviewApi.prompts.load()
+      set({ promptWorkspace: workspace, promptWorkspaceLoading: false })
+    } catch (error) {
+      set({
+        promptWorkspaceLoading: false,
+        promptWorkspaceError: error instanceof Error ? error.message : 'Prompt 工作区加载失败'
+      })
+    }
   },
 
   setSettings(patch) {
