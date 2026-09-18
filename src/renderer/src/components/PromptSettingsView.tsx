@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   FileText,
+  History,
   Layers3,
   LoaderCircle,
   Pencil,
@@ -40,11 +41,22 @@ import {
   renamePromptScheme,
   updatePromptSchemeConfigurationDraft
 } from '../../../shared/promptSchemes'
-import type { GroundingLevel, PromptModule, PromptWorkspace } from '../../../shared/types'
+import {
+  copyPromptSchemeVersion,
+  deletePromptSchemeVersion,
+  discardPromptSchemeDraft,
+  promptSchemeVersions,
+  publishPromptSchemeVersion,
+  restorePromptSchemeVersionToDraft,
+  setPromptSchemeActiveVersion,
+  summarizePromptVersionChanges
+} from '../../../shared/promptVersions'
+import type { GroundingLevel, PromptModule, PromptSchemeVersion, PromptWorkspace } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
 
-type PromptEditorArea = 'overview' | 'grounding' | 'modules'
+type PromptEditorArea = 'overview' | 'grounding' | 'modules' | 'history'
 type SchemeDialog = { mode: 'create' | 'copy' | 'rename' | 'delete'; schemeId?: string } | null
+type VersionDialog = { mode: 'publish' | 'copy' | 'restore' | 'delete' | 'discard'; versionId?: string } | null
 
 const dimensionLabels: Array<[keyof ReturnType<typeof activePromptSnapshot>['groundingPrompts'][GroundingLevel]['dimensions'], string]> = [
   ['materialPriority', '资料优先'],
@@ -60,6 +72,30 @@ const categoryLabels: Record<PromptModule['category'], string> = {
   answer: '回答行为',
   output: '输出方式',
   context: '运行时上下文'
+}
+
+const answerLengthLabels = {
+  brief: '简短提示',
+  standard: '标准 · 30 秒',
+  detailed: '详细 · 60 秒'
+} as const
+
+const versionChangeLabels = {
+  rules: '回答规则',
+  model: '模型配置',
+  answer: '输出方式',
+  grounding: '资料约束'
+} as const
+
+function formatVersionTime(timestamp: number): string {
+  return new Intl.DateTimeFormat('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).format(timestamp)
 }
 
 export function PromptSettingsView(): JSX.Element {
@@ -80,6 +116,10 @@ export function PromptSettingsView(): JSX.Element {
   const [schemeDialog, setSchemeDialog] = useState<SchemeDialog>(null)
   const [schemeName, setSchemeName] = useState('')
   const [schemeBusy, setSchemeBusy] = useState(false)
+  const [versionId, setVersionId] = useState('')
+  const [versionDialog, setVersionDialog] = useState<VersionDialog>(null)
+  const [versionNotes, setVersionNotes] = useState('')
+  const [versionCopyName, setVersionCopyName] = useState('')
 
   if (loading) {
     return <section className="settings-section panel prompt-loading"><LoaderCircle className="spin" size={20} /><strong>正在加载 AI 回答规则…</strong></section>
@@ -98,6 +138,17 @@ export function PromptSettingsView(): JSX.Element {
   const snapshot = activePromptSnapshot(workspace)
   const systemSnapshot = latestSystemPromptSnapshot(workspace)
   const activeVersion = workspace.versions.find((item) => item.id === scheme.activeVersionId && item.schemeId === scheme.id)
+  const versions = promptSchemeVersions(workspace, scheme.id)
+  const selectedVersion = versions.find((item) => item.id === versionId) ?? activeVersion ?? versions[0]
+  const previousVersion = selectedVersion
+    ? versions.find((item) => item.version < selectedVersion.version)
+    : undefined
+  const selectedVersionChanges = selectedVersion && previousVersion
+    ? summarizePromptVersionChanges(previousVersion.snapshot, selectedVersion.snapshot)
+    : []
+  const draftChanges = scheme.draft && activeVersion
+    ? summarizePromptVersionChanges(activeVersion.snapshot, scheme.draft.snapshot)
+    : []
   const preset = snapshot.groundingPrompts[level]
   const systemPreset = systemSnapshot.groundingPrompts[level]
   const groundingWarnings = validateGroundingPrompt(preset.prompt)
@@ -216,6 +267,76 @@ export function PromptSettingsView(): JSX.Element {
     }
   }
 
+  const openVersionDialog = (mode: NonNullable<VersionDialog>['mode'], target = selectedVersion): void => {
+    setVersionDialog({ mode, versionId: target?.id })
+    setVersionNotes('')
+    setVersionCopyName(`${scheme.name} V${target?.version ?? activeVersion?.version ?? 1} 副本`)
+    setMessage('')
+  }
+
+  const setCurrentVersion = async (target: PromptSchemeVersion): Promise<void> => {
+    setSchemeBusy(true)
+    setSaveState('saving')
+    try {
+      const next = setPromptSchemeActiveVersion(workspace, target.id)
+      await saveWorkspace(next)
+      setVersionId(target.id)
+      setSaveState('saved')
+      setMessage(`V${target.version} 已设为当前方案版本。模型与回答参数可在“方案概览”中应用到实时面试。`)
+    } catch (error) {
+      setSaveState('error')
+      setMessage(error instanceof Error ? error.message : '切换方案版本失败。')
+    } finally {
+      setSchemeBusy(false)
+    }
+  }
+
+  const submitVersionDialog = async (): Promise<void> => {
+    if (!versionDialog) return
+    setSchemeBusy(true)
+    setSaveState('saving')
+    try {
+      if (versionDialog.mode === 'publish') {
+        const result = publishPromptSchemeVersion(workspace, versionNotes)
+        await saveWorkspace(result.workspace)
+        setVersionId(result.version.id)
+        setMessage(`已发布 ${scheme.name} V${result.version.version}，并记录 ${result.changes.length} 项变更。`)
+      } else if (versionDialog.mode === 'restore') {
+        if (!versionDialog.versionId) throw new Error('没有可恢复的版本。')
+        const next = restorePromptSchemeVersionToDraft(workspace, versionDialog.versionId)
+        setWorkspace(next)
+        setSaveState('idle')
+        setMessage('所选版本已复制到当前草稿。请检查后点击“保存草稿”，原历史版本不会被改写。')
+        setVersionDialog(null)
+        return
+      } else if (versionDialog.mode === 'discard') {
+        const next = discardPromptSchemeDraft(workspace)
+        await saveWorkspace(next)
+        setMessage('未发布草稿已放弃，当前版本和历史记录保持不变。')
+      } else if (versionDialog.mode === 'copy') {
+        if (!versionDialog.versionId) throw new Error('没有可复制的版本。')
+        const next = copyPromptSchemeVersion(workspace, versionDialog.versionId, versionCopyName)
+        await applyWorkspace(next)
+        setArea('overview')
+        setVersionId('')
+        setMessage('所选版本已复制为新的可编辑方案，并应用到实时面试。')
+      } else {
+        if (!versionDialog.versionId) throw new Error('没有可删除的版本。')
+        const next = deletePromptSchemeVersion(workspace, versionDialog.versionId)
+        await saveWorkspace(next)
+        setVersionId(next.schemes.find((item) => item.id === next.currentSchemeId)?.activeVersionId ?? '')
+        setMessage('所选历史版本已删除；当前版本和历史面试记录不受影响。')
+      }
+      setSaveState('saved')
+      setVersionDialog(null)
+    } catch (error) {
+      setSaveState('error')
+      setMessage(error instanceof Error ? error.message : '版本操作失败。')
+    } finally {
+      setSchemeBusy(false)
+    }
+  }
+
   const updateSchemeConfig = (patch: Parameters<typeof updatePromptSchemeConfigurationDraft>[1]): void => {
     apply(() => updatePromptSchemeConfigurationDraft(workspace, patch))
   }
@@ -225,15 +346,23 @@ export function PromptSettingsView(): JSX.Element {
     : schemeDialog?.mode === 'copy' ? '复制当前方案'
       : schemeDialog?.mode === 'rename' ? '重命名方案'
         : '删除方案'
+  const versionDialogTitle = versionDialog?.mode === 'publish' ? '发布新版本'
+    : versionDialog?.mode === 'copy' ? '复制历史版本'
+      : versionDialog?.mode === 'restore' ? '恢复到草稿'
+        : versionDialog?.mode === 'discard' ? '放弃未发布草稿'
+          : '删除历史版本'
+  const versionDialogTarget = versionDialog?.versionId
+    ? versions.find((item) => item.id === versionDialog.versionId)
+    : selectedVersion
 
   return (
     <>
     <section className="settings-section panel prompt-settings-shell">
       <header className="prompt-settings-summary">
         <div>
-          <span className="eyebrow">AI 行为控制 · Phase 5</span>
+          <span className="eyebrow">AI 行为控制 · Phase 6</span>
           <h2>Prompt 与资料使用规则</h2>
-          <p>创建并切换不同 AI 方案，统一管理模型、回答长度与资料约束；Prompt 正文仍将在 Phase 7 通过统一组装器接入。</p>
+          <p>通过不可变版本记录保存每次 AI 规则调整，可随时查看、恢复、复制或切换；Prompt 正文仍将在 Phase 7 通过统一组装器接入。</p>
         </div>
         <div className="prompt-scheme-meta">
           <span className={scheme.source === 'system-default' ? 'system' : 'custom'}>{scheme.source === 'system-default' ? '系统默认' : '我的自定义'}</span>
@@ -252,6 +381,7 @@ export function PromptSettingsView(): JSX.Element {
             <button className={area === 'overview' ? 'active' : ''} onClick={() => setArea('overview')}><Settings2 size={15} />方案概览</button>
             <button className={area === 'grounding' ? 'active' : ''} onClick={() => setArea('grounding')}><FileText size={15} />10 档规则</button>
             <button className={area === 'modules' ? 'active' : ''} onClick={() => setArea('modules')}><Layers3 size={15} />Prompt 模块</button>
+            <button className={area === 'history' ? 'active' : ''} onClick={() => { setArea('history'); setVersionId(activeVersion?.id ?? versions[0]?.id ?? '') }}><History size={15} />版本历史</button>
           </div>
 
           {area === 'overview' ? (
@@ -289,7 +419,7 @@ export function PromptSettingsView(): JSX.Element {
                 )
               })}
             </div>
-          ) : (
+          ) : area === 'modules' ? (
             <div className="prompt-item-list module-list" aria-label="Prompt 模块">
               {moduleIds.map((id) => {
                 const item = snapshot.modules.find((module) => module.id === id)
@@ -303,12 +433,28 @@ export function PromptSettingsView(): JSX.Element {
                 )
               })}
             </div>
+          ) : (
+            <div className="prompt-item-list prompt-version-list" aria-label="方案版本历史">
+              {versions.map((item) => (
+                <button key={item.id} className={selectedVersion?.id === item.id ? 'selected' : ''} onClick={() => setVersionId(item.id)}>
+                  <b>V{item.version}</b>
+                  <span><strong>{item.notes || '未填写修改备注'}</strong><small>{formatVersionTime(item.updatedAt)}</small></span>
+                  {item.id === scheme.activeVersionId ? <i>当前</i> : scheme.draft?.baseVersionId === item.id ? <i>草稿源</i> : null}
+                </button>
+              ))}
+            </div>
           )}
 
           {area === 'overview' ? (
             <div className="prompt-scheme-create-actions">
               <button className="secondary-button" disabled={schemeBusy} onClick={() => openSchemeDialog('create')}><Plus size={14} />新建</button>
               <button className="secondary-button" disabled={schemeBusy} onClick={() => openSchemeDialog('copy')}><Copy size={14} />复制当前</button>
+            </div>
+          ) : area === 'history' ? (
+            <div className="prompt-version-nav-actions">
+              {editable && scheme.draft ? <button className="primary-button" disabled={schemeBusy || !draftChanges.length} onClick={() => openVersionDialog('publish')}><Save size={14} />发布新版本</button> : null}
+              {editable && scheme.draft ? <button className="secondary-button" disabled={schemeBusy} onClick={() => openVersionDialog('discard')}><RotateCcw size={14} />放弃草稿</button> : null}
+              {!editable && <button className="primary-button" disabled={schemeBusy || !selectedVersion} onClick={() => openVersionDialog('copy')}><Copy size={14} />复制所选版本</button>}
             </div>
           ) : !editable && <button className="primary-button prompt-copy-scheme" onClick={startEditing}><Copy size={15} />编辑为我的方案</button>}
         </aside>
@@ -394,6 +540,51 @@ export function PromptSettingsView(): JSX.Element {
                 <button className="secondary-button" disabled={!editable} onClick={() => apply(() => restoreGroundingPromptDefault(workspace, level))}><RotateCcw size={14} />恢复系统默认</button>
               </div>
             </>
+          ) : area === 'history' && selectedVersion ? (
+            <div className="prompt-version-overview">
+              <header className="prompt-editor-heading">
+                <div><span>{scheme.name} · 不可变快照</span><h3>版本 V{selectedVersion.version}</h3><p>{selectedVersion.notes || '此版本没有填写修改备注。'}</p></div>
+                <span className={`prompt-origin-badge ${selectedVersion.id === scheme.activeVersionId ? 'custom' : 'system'}`}>{selectedVersion.id === scheme.activeVersionId ? '当前使用' : '历史版本'}</span>
+              </header>
+
+              <div className="prompt-version-meta-grid">
+                <div><span>创建时间</span><strong>{formatVersionTime(selectedVersion.createdAt)}</strong></div>
+                <div><span>模板来源</span><strong>{selectedVersion.templateRevision}</strong></div>
+                <div><span>模型配置</span><strong>{selectedVersion.snapshot.model.providerId} · {selectedVersion.snapshot.model.model}</strong></div>
+                <div><span>默认行为</span><strong>{selectedVersion.snapshot.groundingLevel} 档 · {answerLengthLabels[selectedVersion.snapshot.answerLength]}</strong></div>
+              </div>
+
+              <div className={`prompt-version-draft-state ${scheme.draft ? draftChanges.length ? 'changed' : 'clean' : 'none'}`}>
+                {scheme.draft ? <FileText size={16} /> : <Check size={16} />}
+                <div>
+                  <strong>{scheme.draft ? draftChanges.length ? `当前草稿有 ${draftChanges.length} 项待发布变更` : '当前草稿与使用版本一致' : '当前没有未发布草稿'}</strong>
+                  <span>{scheme.draft ? `草稿来源 V${versions.find((item) => item.id === scheme.draft?.baseVersionId)?.version ?? '—'}；保存草稿不会改写任何历史版本。` : '编辑十档规则、Prompt 模块或方案配置后，会在这里显示版本差异。'}</span>
+                </div>
+              </div>
+
+              <section className="prompt-version-change-section">
+                <header><div><span className="eyebrow">变更摘要</span><h4>{previousVersion ? `相较 V${previousVersion.version}` : '初始版本'}</h4></div><strong>{selectedVersionChanges.length} 项</strong></header>
+                {selectedVersionChanges.length ? (
+                  <div className="prompt-version-change-list">
+                    {selectedVersionChanges.map((item) => (
+                      <article key={item.id}>
+                        <span>{versionChangeLabels[item.category]}</span>
+                        <div><strong>{item.label}</strong><p>{item.detail}</p></div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="prompt-version-empty"><History size={20} /><div><strong>{previousVersion ? '与上一保留版本没有可见差异' : '这是该方案的首个版本'}</strong><span>{previousVersion ? '版本仍保留独立快照，可继续查看或恢复。' : '后续发布会在这里按模块记录改动。'}</span></div></div>
+                )}
+              </section>
+
+              <div className="prompt-editor-actions prompt-version-actions">
+                <button className="secondary-button" disabled={schemeBusy || selectedVersion.id === scheme.activeVersionId || Boolean(scheme.draft)} title={scheme.draft ? '请先发布或放弃草稿' : undefined} onClick={() => void setCurrentVersion(selectedVersion)}><Check size={14} />设为当前版本</button>
+                <button className="secondary-button" disabled={schemeBusy || !editable} onClick={() => openVersionDialog('restore')}><RotateCcw size={14} />恢复到草稿</button>
+                <button className="secondary-button" disabled={schemeBusy} onClick={() => openVersionDialog('copy')}><Copy size={14} />复制为新方案</button>
+                <button className="danger-button" disabled={schemeBusy || !editable || selectedVersion.id === scheme.activeVersionId || scheme.draft?.baseVersionId === selectedVersion.id || versions.length <= 1} onClick={() => openVersionDialog('delete')}><Trash2 size={14} />删除版本</button>
+              </div>
+            </div>
           ) : selectedModule ? (
             <>
               <header className="prompt-editor-heading">
@@ -442,6 +633,35 @@ export function PromptSettingsView(): JSX.Element {
           <footer>
             <button className="secondary-button" disabled={schemeBusy} onClick={() => setSchemeDialog(null)}>取消</button>
             <button className={schemeDialog.mode === 'delete' ? 'danger-button' : 'primary-button'} disabled={schemeBusy || (schemeDialog.mode !== 'delete' && !schemeName.trim())} onClick={() => void submitSchemeDialog()}>{schemeBusy ? <LoaderCircle className="spin" size={14} /> : schemeDialog.mode === 'delete' ? <Trash2 size={14} /> : <Check size={14} />}{schemeBusy ? '处理中…' : schemeDialog.mode === 'delete' ? '确认删除' : '确认'}</button>
+          </footer>
+        </aside>
+      </div>,
+      globalThis.document.body
+    )}
+    {versionDialog && createPortal(
+      <div className="document-preview-layer prompt-scheme-dialog-layer" role="presentation">
+        <aside className="prompt-scheme-dialog prompt-version-dialog" role="dialog" aria-modal="true" aria-label={versionDialogTitle}>
+          <header><div><span className="eyebrow">版本管理</span><h2>{versionDialogTitle}</h2></div><button className="icon-button" aria-label="关闭版本弹窗" disabled={schemeBusy} onClick={() => setVersionDialog(null)}><X size={18} /></button></header>
+          {versionDialog.mode === 'publish' ? (
+            <label className="field"><span>修改备注（选填）</span><textarea autoFocus aria-label="版本修改备注" maxLength={240} placeholder="例如：加强 6 档的通用知识边界，并调整默认回答长度。" value={versionNotes} onChange={(event) => setVersionNotes(event.target.value)} /><small>将发布 V{Math.max(0, ...versions.map((item) => item.version)) + 1}。留空时会根据变更模块自动生成备注；旧版本不会被覆盖。</small></label>
+          ) : versionDialog.mode === 'copy' ? (
+            <label className="field"><span>新方案名称</span><input autoFocus aria-label="版本副本方案名称" maxLength={40} value={versionCopyName} onChange={(event) => setVersionCopyName(event.target.value)} /><small>以 {scheme.name} V{versionDialogTarget?.version ?? '—'} 的不可变快照创建独立方案，并沿用其模型与回答配置，不复制 API Key。</small></label>
+          ) : (
+            <div className="prompt-scheme-delete-copy">
+              <AlertTriangle size={22} />
+              <p>{versionDialog.mode === 'restore'
+                ? `把 ${scheme.name} V${versionDialogTarget?.version ?? '—'} 复制到当前草稿吗？${scheme.draft ? '现有未发布草稿会被替换。' : ''}历史版本本身不会被修改。`
+                : versionDialog.mode === 'discard'
+                  ? '确定放弃当前未发布草稿吗？已发布版本和历史面试记录不受影响，但本次未发布修改无法恢复。'
+                  : `确定删除 ${scheme.name} V${versionDialogTarget?.version ?? '—'} 吗？该快照会从本机版本列表移除；当前使用版本、草稿来源版本和系统版本始终禁止删除。`}</p>
+            </div>
+          )}
+          <footer>
+            <button className="secondary-button" disabled={schemeBusy} onClick={() => setVersionDialog(null)}>取消</button>
+            <button className={versionDialog.mode === 'delete' || versionDialog.mode === 'discard' ? 'danger-button' : 'primary-button'} disabled={schemeBusy || (versionDialog.mode === 'copy' && !versionCopyName.trim()) || (versionDialog.mode === 'publish' && !draftChanges.length)} onClick={() => void submitVersionDialog()}>
+              {schemeBusy ? <LoaderCircle className="spin" size={14} /> : versionDialog.mode === 'delete' ? <Trash2 size={14} /> : versionDialog.mode === 'restore' || versionDialog.mode === 'discard' ? <RotateCcw size={14} /> : versionDialog.mode === 'copy' ? <Copy size={14} /> : <Save size={14} />}
+              {schemeBusy ? '处理中…' : versionDialog.mode === 'delete' ? '确认删除' : versionDialog.mode === 'discard' ? '放弃草稿' : versionDialog.mode === 'restore' ? '恢复到草稿' : versionDialog.mode === 'copy' ? '创建并应用' : '发布新版本'}
+            </button>
           </footer>
         </aside>
       </div>,

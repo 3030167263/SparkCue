@@ -229,7 +229,7 @@ export function SettingsView(): JSX.Element {
         <div>
           <span className="eyebrow">配置中心</span>
           <h1>{settingsSection === 'speech' ? '语音与设备' : settingsSection === 'model' ? '模型连接' : settingsSection === 'ai' ? 'AI 回答' : '实时控制'}</h1>
-          <p>{settingsSection === 'speech' ? '选择语音识别方式、语言、音频来源和本地运行组件。' : settingsSection === 'model' ? '配置回答模型、密钥和模型参数。' : settingsSection === 'ai' ? '管理 AI 方案、模型联动、十档资料规则和 Prompt 模块草稿。' : '管理问题触发节奏、自动拼接和窗口显示方式。'}</p>
+          <p>{settingsSection === 'speech' ? '选择语音识别方式、语言、音频来源和本地运行组件。' : settingsSection === 'model' ? '配置回答模型、密钥和模型参数。' : settingsSection === 'ai' ? '管理 AI 方案、十档资料规则、Prompt 模块草稿与不可变版本历史。' : '管理问题触发节奏、自动拼接和窗口显示方式。'}</p>
           <div className="page-section-tabs" role="tablist" aria-label="设置入口">
             <button role="tab" aria-selected={settingsSection === 'speech'} className={settingsSection === 'speech' ? 'active' : ''} onClick={() => setSettingsSection('speech')}>语音与设备</button>
             <button role="tab" aria-selected={settingsSection === 'model'} className={settingsSection === 'model' ? 'active' : ''} onClick={() => setSettingsSection('model')}>模型连接</button>
