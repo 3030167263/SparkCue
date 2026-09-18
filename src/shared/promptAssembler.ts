@@ -1,0 +1,280 @@
+import type {
+  GenerateAnswerRequest,
+  GroundingLevel,
+  PromptMessage,
+  PromptResolvedModule,
+  PromptScheme,
+  PromptSchemeSnapshot,
+  PromptSchemeVersion,
+  PromptWorkspace
+} from './types'
+import { SYSTEM_PROMPT_SCHEME_ID } from './promptWorkspace'
+
+export interface ResolvedPromptSource {
+  scheme: PromptScheme
+  snapshot: PromptSchemeSnapshot
+  versionId: string
+  version: number
+  versionSource: 'published' | 'draft'
+}
+
+export interface PromptAssembly {
+  source: ResolvedPromptSource
+  modules: PromptResolvedModule[]
+  messages: PromptMessage[]
+}
+
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+function activeVersion(workspace: PromptWorkspace, scheme: PromptScheme): PromptSchemeVersion {
+  const version = workspace.versions.find((item) => item.id === scheme.activeVersionId && item.schemeId === scheme.id)
+  if (!version) throw new Error(`AI 方案“${scheme.name}”的当前发布版本不存在。`)
+  return version
+}
+
+export function resolvePromptSource(
+  workspace: PromptWorkspace,
+  request: GenerateAnswerRequest,
+  source: 'published' | 'draft' = 'published'
+): ResolvedPromptSource {
+  const requestedSchemeId = request.promptScheme?.schemeId || workspace.currentSchemeId
+  const scheme = workspace.schemes.find((item) => item.id === requestedSchemeId)
+  if (!scheme) throw new Error('请求引用的 AI 方案不存在。')
+
+  if (source === 'draft') {
+    if (!scheme.draft) throw new Error(`AI 方案“${scheme.name}”当前没有未发布草稿。`)
+    const base = workspace.versions.find((item) => item.id === scheme.draft?.baseVersionId && item.schemeId === scheme.id)
+      ?? activeVersion(workspace, scheme)
+    return {
+      scheme: clone(scheme),
+      snapshot: clone(scheme.draft.snapshot),
+      versionId: `draft:${scheme.id}:${scheme.draft.updatedAt}`,
+      version: base.version,
+      versionSource: 'draft'
+    }
+  }
+
+  if (request.promptScheme?.useDraft) throw new Error('未发布草稿只能用于预览，不能用于正式面试。')
+  const requestedVersionId = request.promptScheme?.versionId || scheme.activeVersionId
+  const version = workspace.versions.find((item) => item.id === requestedVersionId && item.schemeId === scheme.id)
+  if (!version) throw new Error('请求引用的 AI 方案发布版本不存在或不属于该方案。')
+  return {
+    scheme: clone(scheme),
+    snapshot: clone(version.snapshot),
+    versionId: version.id,
+    version: version.version,
+    versionSource: 'published'
+  }
+}
+
+function contentBlock(label: string, content: string): string {
+  return `【${label}】\n${content.trim()}`
+}
+
+function answerLengthRule(request: GenerateAnswerRequest): string {
+  if (request.stage === 'outline') {
+    return request.interactionMode === 'chat'
+      ? '当前输出为聊天回应骨架：只输出 2 到 4 条短要点，每条一句话。'
+      : '当前输出为回答骨架：最多 6 条短要点，每条一句话，不输出完整口述稿。'
+  }
+  if (request.interactionMode === 'chat') {
+    return request.answerLength === 'brief'
+      ? '当前回答种类为简短提示：输出 2 到 4 条自然、可快速扫读的聊天回应建议。'
+      : request.answerLength === 'standard'
+        ? '当前回答种类为标准回答：输出约 30 秒可口述的聊天回应。'
+        : '当前回答种类为详细回答：输出约 60 秒可口述的聊天回应，并提供一个可选追问方向。'
+  }
+  return request.answerLength === 'brief'
+    ? '当前回答种类为简短提示：只输出 3 到 5 条可快速扫读的要点，不写长段落。'
+    : request.answerLength === 'standard'
+      ? '当前回答种类为标准回答：输出约 30 秒可口述答案，分成 2 个自然段。'
+      : '当前回答种类为详细回答：输出约 60 秒可口述答案，分成 3 个自然段并保留一个可核实的细节。'
+}
+
+function languageAndStructureRule(request: GenerateAnswerRequest): string {
+  const language = request.language === 'en'
+    ? '使用自然、可口述的英文回答。'
+    : '使用自然、可口述的中文回答。'
+  const structure = request.framework === 'star'
+    ? request.language === 'en'
+      ? 'Use an explicit STAR structure: Situation, Task, Action, Result, followed by one short Reflection. Keep Action focused on the candidate’s own contribution.'
+      : '使用明确的 STAR 结构：S（情境）、T（任务）、A（行动）、R（结果），最后补充一句复盘；行动部分重点说明求职者个人贡献。'
+    : request.language === 'en'
+      ? 'Use a direct structure: conclusion first, support second, and relevance to the role last.'
+      : '使用直接回答结构：先给结论，再给理由或真实案例，最后说明与目标岗位的关联。'
+  return `${language}\n${answerLengthRule(request)}\n${structure}`
+}
+
+function candidateFacts(request: GenerateAnswerRequest): string {
+  const facts = request.candidateContext?.facts.map((item) => item.trim()).filter(Boolean).slice(0, 16) ?? []
+  const name = request.candidateContext?.name?.trim()
+  if (!name && facts.length === 0) return '本次请求没有可用的候选人简历预扫描事实。'
+  return [
+    ...(name ? [`候选人姓名：${name}`] : []),
+    ...facts.map((fact, index) => `${index + 1}. ${fact}`)
+  ].join('\n')
+}
+
+function evidenceText(request: GenerateAnswerRequest): string {
+  if (request.evidence.length === 0) return '本次检索没有找到可发送的资料片段。'
+  return request.evidence
+    .map((item, index) => `[资料${index + 1}] [${item.documentName}] ${item.quote}`)
+    .join('\n')
+}
+
+function latestSystemModules(workspace: PromptWorkspace): PromptSchemeSnapshot['modules'] {
+  const version = workspace.versions
+    .filter((item) => item.schemeId === SYSTEM_PROMPT_SCHEME_ID)
+    .sort((a, b) => b.version - a.version)[0]
+  return version?.snapshot.modules ?? []
+}
+
+function resolvedStaticModules(
+  workspace: PromptWorkspace,
+  snapshot: PromptSchemeSnapshot,
+  interactionMode: GenerateAnswerRequest['interactionMode']
+): PromptResolvedModule[] {
+  const defaults = latestSystemModules(workspace)
+  const ids = new Set([...defaults.map((item) => item.id), ...snapshot.modules.map((item) => item.id)])
+  return [...ids].map((id) => {
+    const module = snapshot.modules.find((item) => item.id === id)
+    const fallback = defaults.find((item) => item.id === id)
+    const definition = module ?? fallback
+    if (!definition) throw new Error(`Prompt 模块 ${id} 缺少定义。`)
+    const appliesToMode = id === 'question-behavior'
+      ? interactionMode !== 'chat'
+      : id === 'chat-behavior'
+        ? interactionMode === 'chat'
+        : true
+    const included = Boolean(module?.enabled && module.content.trim() && appliesToMode)
+    const inclusionReason = !module
+      ? '已从当前方案删除，未发送。'
+      : !module.enabled
+        ? '当前方案已关闭此模块，未发送。'
+        : !module.content.trim()
+          ? '模块内容为空，未发送。'
+          : !appliesToMode
+            ? interactionMode === 'chat' ? '本轮为聊天模式，仅发送聊天规则。' : '本轮为提问模式，仅发送提问规则。'
+            : '当前方案已启用并发送。'
+    return {
+      id,
+      label: definition.label,
+      description: definition.description,
+      category: definition.category,
+      content: module?.content ?? '',
+      origin: module?.origin ?? definition.origin,
+      editable: Boolean(module?.editable ?? definition.editable),
+      included,
+      inclusionReason,
+      order: definition.order
+    }
+  })
+}
+
+function runtimeModule(
+  id: string,
+  label: string,
+  description: string,
+  content: string,
+  order: number,
+  included = true,
+  inclusionReason = '本次运行时上下文已发送。'
+): PromptResolvedModule {
+  return {
+    id,
+    label,
+    description,
+    category: 'context',
+    content,
+    origin: 'runtime',
+    editable: false,
+    included,
+    inclusionReason,
+    order
+  }
+}
+
+function buildMessages(modules: PromptResolvedModule[]): PromptMessage[] {
+  const systemIds = new Set([
+    'assistant-role',
+    'grounding-level',
+    'question-behavior',
+    'chat-behavior',
+    'answer-format',
+    'citation-rules',
+    'user-instructions',
+    'runtime-output'
+  ])
+  const system = modules
+    .filter((item) => item.included && ([...systemIds].some((prefix) => item.id.startsWith(prefix)) || item.category !== 'context'))
+    .sort((a, b) => a.order - b.order)
+    .map((item) => contentBlock(item.label, item.content))
+    .join('\n\n')
+  const user = modules
+    .filter((item) => item.included && !systemIds.has(item.id) && item.category === 'context')
+    .sort((a, b) => a.order - b.order)
+    .map((item) => contentBlock(item.label, item.content))
+    .join('\n\n')
+  return [
+    ...(system ? [{ role: 'system' as const, content: system }] : []),
+    ...(user ? [{ role: 'user' as const, content: user }] : [])
+  ]
+}
+
+export function assemblePrompt(
+  workspace: PromptWorkspace,
+  request: GenerateAnswerRequest,
+  source: 'published' | 'draft' = 'published'
+): PromptAssembly {
+  const resolved = resolvePromptSource(workspace, request, source)
+  const interactionMode = request.interactionMode ?? 'question'
+  const preset = resolved.snapshot.groundingPrompts[request.groundingLevel as GroundingLevel]
+  if (!preset) throw new Error(`当前方案没有定义 ${request.groundingLevel} 档资料约束 Prompt。`)
+
+  const modules = resolvedStaticModules(workspace, resolved.snapshot, interactionMode)
+  modules.push({
+    id: `grounding-level-${request.groundingLevel}`,
+    label: `资料使用规则 · ${request.groundingLevel}/10 ${preset.name}`,
+    description: '控制本次回答对简历、JD、资料库、通用知识和假设示例的使用边界。',
+    category: 'grounding',
+    content: preset.prompt,
+    origin: preset.origin,
+    editable: true,
+    included: Boolean(preset.prompt.trim()),
+    inclusionReason: preset.prompt.trim() ? '已发送当前档位的完整 Prompt。' : '当前档位 Prompt 为空，未发送。',
+    order: 15
+  })
+  modules.push(runtimeModule(
+    'runtime-output',
+    '本次输出要求',
+    '反映本次语言、回答种类、骨架/完整回答和结构热切换。',
+    languageAndStructureRule({ ...request, interactionMode }),
+    70
+  ))
+  modules.push(runtimeModule('runtime-role', '目标岗位', '帮助模型理解本场岗位方向。', request.role.trim() || '未填写', 100))
+  modules.push(runtimeModule(
+    'runtime-current-input',
+    interactionMode === 'chat' ? '面试官当前表达' : '面试官当前问题',
+    '本次需要模型回应的当前输入。',
+    request.question.trim() || '未填写',
+    110
+  ))
+  modules.push(runtimeModule('runtime-transcript', '最近对话', '帮助模型理解追问、指代和上下文。', request.transcriptContext.trim() || '无', 120))
+  modules.push(runtimeModule('runtime-candidate-facts', '候选人简历事实', '来自本场已绑定简历的预扫描事实。', candidateFacts(request), 130))
+  modules.push(runtimeModule('runtime-evidence', 'JD 与检索资料', '本次从已绑定 JD、简历和补充资料中检索到的片段。', evidenceText(request), 140))
+  const prior = request.priorAnswer?.trim()
+  modules.push(runtimeModule(
+    'runtime-prior-answer',
+    '上一版回答',
+    '仅在用户热切换回答策略并要求重写时提供。',
+    prior?.slice(0, 1600) ?? '',
+    150,
+    Boolean(prior),
+    prior ? '本次为重写请求，已发送上一版回答。' : '本次没有上一版回答，未发送。'
+  ))
+
+  modules.sort((a, b) => a.order - b.order)
+  return { source: resolved, modules, messages: buildMessages(modules) }
+}

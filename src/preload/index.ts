@@ -3,6 +3,7 @@ import type {
   AppApi,
   GenerateAnswerRequest,
   PersistedState,
+  PromptPreviewInput,
   PromptWorkspace,
   StreamChunk
 } from '../shared/types'
@@ -40,6 +41,7 @@ const api: AppApi = {
   },
   llm: {
     generate: (request: GenerateAnswerRequest) => ipcRenderer.invoke('llm:generate', request),
+    preview: (input: PromptPreviewInput) => ipcRenderer.invoke('llm:preview', input),
     cancel: (requestId) => ipcRenderer.invoke('llm:cancel', requestId),
     test: (provider) => ipcRenderer.invoke('llm:test', provider),
     onChunk: (callback) => {

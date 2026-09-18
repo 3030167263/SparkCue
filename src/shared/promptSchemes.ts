@@ -58,6 +58,15 @@ export function promptSchemeSnapshot(workspace: PromptWorkspace, schemeId: strin
   return version.snapshot
 }
 
+/** Returns only an immutable published snapshot. Drafts are preview/editing state. */
+export function publishedPromptSchemeSnapshot(workspace: PromptWorkspace, schemeId: string): PromptSchemeSnapshot {
+  const scheme = workspace.schemes.find((item) => item.id === schemeId)
+  if (!scheme) throw new Error('AI 方案不存在。')
+  const version = workspace.versions.find((item) => item.id === scheme.activeVersionId && item.schemeId === scheme.id)
+  if (!version) throw new Error('AI 方案的当前发布版本不存在。')
+  return version.snapshot
+}
+
 function createUserScheme(
   workspace: PromptWorkspace,
   name: string,
@@ -173,7 +182,7 @@ export function promptSchemeAvailability(
 ): PromptSchemeAvailability {
   let snapshot: PromptSchemeSnapshot
   try {
-    snapshot = promptSchemeSnapshot(workspace, schemeId)
+    snapshot = publishedPromptSchemeSnapshot(workspace, schemeId)
   } catch (error) {
     return { available: false, message: error instanceof Error ? error.message : 'AI 方案不可用。' }
   }
@@ -204,7 +213,7 @@ export function preparePromptSchemeActivation(
   next.updatedAt = now
   return {
     workspace: next,
-    snapshot: clone(promptSchemeSnapshot(next, schemeId)),
+    snapshot: clone(publishedPromptSchemeSnapshot(next, schemeId)),
     provider: clone(availability.provider)
   }
 }

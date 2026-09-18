@@ -8,6 +8,7 @@ import {
   CircleStop,
   Columns3,
   FileSearch,
+  Eye,
   LoaderCircle,
   Languages,
   Mic,
@@ -39,6 +40,7 @@ import type {
   InterviewBinding,
   InteractionMode,
   ProviderProfile,
+  PromptExecutionTrace,
   StreamChunk,
   TranscriptSegment
 } from '../../../shared/types'
@@ -73,6 +75,7 @@ import {
   type AsrRuntime
 } from '../services/audio'
 import { LiquidAudioSignal } from './LiquidAudioSignal'
+import { PromptTraceDialog } from './PromptTraceDialog'
 import { rankEvidence, scoreAnswerBasis } from '../services/knowledge'
 import { LanguageTracker, languageDecisionLabel, realtimeLanguages } from '../services/language'
 import { QuestionMachine, questionConfidence as calculateQuestionConfidence, type QuestionState } from '../services/questionMachine'
@@ -286,6 +289,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const [groundingFeedback, setGroundingFeedback] = useState<GroundingFeedback | null>(null)
   const [answerLengthFeedback, setAnswerLengthFeedback] = useState<AnswerLengthFeedback | null>(null)
   const [groundingDetailsOpen, setGroundingDetailsOpen] = useState(false)
+  const [activePromptTrace, setActivePromptTrace] = useState<PromptExecutionTrace>()
+  const [promptTraceDialogOpen, setPromptTraceDialogOpen] = useState(false)
   const runtimesRef = useRef<AsrRuntime[]>([])
   const transcriptionPausedRef = useRef(false)
   const autoGeneratePausedRef = useRef(false)
@@ -631,7 +636,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             status: chunk.error ? 'error' : chunk.done ? 'done' : 'streaming',
             error: chunk.error,
             latencyMs: chunk.done ? Date.now() - comparisonMeta.startedAt : item.latencyMs,
-            citations: chunk.done ? extractAnswerCitations(comparisonMeta.buffer, comparisonMeta.evidence) : item.citations
+            citations: chunk.done ? extractAnswerCitations(comparisonMeta.buffer, comparisonMeta.evidence) : item.citations,
+            ...(chunk.promptTrace ? { promptTrace: chunk.promptTrace } : {})
           }
         : item))
       if (chunk.done) {
@@ -642,6 +648,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           answer: comparisonMeta.buffer,
           latencyMs: Date.now() - comparisonMeta.startedAt,
           citations: extractAnswerCitations(comparisonMeta.buffer, comparisonMeta.evidence),
+          ...(chunk.promptTrace ? { promptTrace: chunk.promptTrace } : {}),
           ...(chunk.error ? { error: chunk.error } : {})
         }
         if (currentAnswerIdRef.current) useAppStore.getState().updateAnswerComparison(currentAnswerIdRef.current, comparison)
@@ -658,6 +665,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       if (chunk.done) outlineRequestRef.current = ''
     }
     if (chunk.requestId === finalRequestRef.current) {
+      if (chunk.promptTrace) setActivePromptTrace(chunk.promptTrace)
       if (chunk.error) setError(chunk.error)
       else if (chunk.text) {
         answerBufferRef.current += chunk.text
@@ -704,6 +712,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             groundingLevel: meta.groundingLevel,
             groundingPolicy: groundingGuidance(meta.groundingLevel).policy,
             sourceMix: sourceMixFor(finalText),
+            ...(chunk.promptTrace ? { promptTrace: chunk.promptTrace } : {}),
             createdAt: Date.now()
           }
           if (latestSession && finalText.trim()) {
@@ -739,6 +748,14 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const outlineInteractionModeRef = useRef<InteractionMode>('question')
   const answerBufferRef = useRef('')
 
+  const publishedPromptSelection = (): GenerateAnswerRequest['promptScheme'] | undefined => {
+    const workspace = useAppStore.getState().promptWorkspace
+    if (!workspace) return undefined
+    const scheme = workspace.schemes.find((item) => item.id === workspace.currentSchemeId)
+    if (!scheme) return undefined
+    return { schemeId: scheme.id, versionId: scheme.activeVersionId }
+  }
+
   const prepare = (
     question: string,
     interactionMode: InteractionMode = 'question',
@@ -770,6 +787,11 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     dialogue?: DialogueClassification,
     options: GenerateOptions = {}
   ): Promise<void> => {
+    const promptScheme = publishedPromptSelection()
+    if (!promptScheme) {
+      setError('AI 方案尚未加载完成，请稍后重试。')
+      return
+    }
     const prepared = prepare(question, interactionMode, dialogue)
     const ranked = prepared.ranked
     const requestId = makeId(stage)
@@ -797,6 +819,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       setComparisonResults([])
       setSelectedComparisonProviderIds([])
       currentAnswerIdRef.current = ''
+      setActivePromptTrace(undefined)
+      setPromptTraceDialogOpen(false)
       setCurrentAnswerProviderId(settings.activeProviderId)
       answerBufferRef.current = ''
       requestMetaRef.current[requestId] = {
@@ -829,7 +853,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       candidateContext,
       customInstructions: settings.customInstructions,
       language: prepared.language,
-      framework: prepared.framework
+      framework: prepared.framework,
+      promptScheme
     }
     await window.interviewApi.llm.generate(request)
   }
@@ -864,6 +889,11 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
 
   const runComparison = (): void => {
     if (!currentQuestion || !answer || selectedComparisonProviderIds.length < 2) return
+    const promptScheme = publishedPromptSelection()
+    if (!promptScheme) {
+      setError('AI 方案尚未加载完成，暂时无法进行多模型对比。')
+      return
+    }
     for (const requestId of Object.keys(comparisonRequestsRef.current)) {
       void window.interviewApi.llm.cancel(requestId)
       delete comparisonRequestsRef.current[requestId]
@@ -888,13 +918,15 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     setComparisonResults(rows)
 
     if (sourceProvider && currentAnswerIdRef.current) {
+      const currentRecord = currentSession(useAppStore.getState())?.answers.find((item) => item.id === currentAnswerIdRef.current)
       store.updateAnswerComparison(currentAnswerIdRef.current, {
         providerId: sourceProvider.id,
         providerName: sourceProvider.name,
         model: sourceProvider.model,
         answer,
         latencyMs: 0,
-        citations
+        citations,
+        ...(currentRecord?.promptTrace ? { promptTrace: currentRecord.promptTrace } : {})
       })
     }
 
@@ -922,7 +954,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         candidateContext,
         customInstructions: settings.customInstructions,
         language: prepared.language,
-        framework: prepared.framework
+        framework: prepared.framework,
+        promptScheme
       }
       void window.interviewApi.llm.generate(request)
     }
@@ -1475,7 +1508,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         </section>
 
         <section className="answer-panel panel">
-          <div className="panel-header"><div><BrainCircuit size={16} />{isChatAssistance ? 'AI 聊天辅助' : 'AI 回答建议'}</div><div className="panel-actions">{!running && <><span className="model-badge">{activeProvider.name}</span><button className="icon-button" title={detailsCollapsed ? '展开回答详情' : '收起回答详情'} onClick={() => setDetailsCollapsed((value) => !value)}>{detailsCollapsed ? <ChevronsDown size={14} /> : <ChevronsUp size={14} />}</button></>}</div></div>
+          <div className="panel-header"><div><BrainCircuit size={16} />{isChatAssistance ? 'AI 聊天辅助' : 'AI 回答建议'}</div><div className="panel-actions">{activePromptTrace && <button className="icon-button" title="查看 AI 实际收到的内容" onClick={() => setPromptTraceDialogOpen(true)}><Eye size={14} /></button>}{!running && <><span className="model-badge">{activeProvider.name}</span><button className="icon-button" title={detailsCollapsed ? '展开回答详情' : '收起回答详情'} onClick={() => setDetailsCollapsed((value) => !value)}>{detailsCollapsed ? <ChevronsDown size={14} /> : <ChevronsUp size={14} />}</button></>}</div></div>
           <div className="status-strip" data-signal={signalMode}><span className={`status-icon ${running ? 'active' : ''}`}>{status === 'generating' || status === 'preparing' ? <LoaderCircle size={14} className="spin" /> : status === 'listening' || status === 'chatting' ? <Mic size={14} /> : <CheckCircle2 size={14} />}</span><span>{STATUS_LABELS[status]}</span></div>
           <div className="answer-content">
             {running && <div className={`grounding-live-feedback ${groundingFeedback?.state ?? 'ready'}`} role="status" aria-live="polite">
@@ -1523,6 +1556,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         </div>
       </footer>}
       {groundingDetailsOpen && <GroundingStrategyDialog currentLevel={settings.groundingLevel} onClose={() => setGroundingDetailsOpen(false)} />}
+      {activePromptTrace && promptTraceDialogOpen && <PromptTraceDialog trace={activePromptTrace} title={currentQuestion || '当前 AI 回答'} onClose={() => setPromptTraceDialogOpen(false)} />}
     </div>
   )
 }

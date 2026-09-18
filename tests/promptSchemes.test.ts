@@ -11,6 +11,7 @@ import {
   updatePromptSchemeConfigurationDraft
 } from '../src/shared/promptSchemes'
 import { createPromptWorkspaceFromState, SYSTEM_PROMPT_SCHEME_ID, validatePromptWorkspace } from '../src/shared/promptWorkspace'
+import { publishPromptSchemeVersion } from '../src/shared/promptVersions'
 
 describe('prompt scheme management', () => {
   it('creates a named user scheme from the system default without mutating its source', () => {
@@ -81,17 +82,20 @@ describe('prompt scheme management', () => {
     expect(() => deletePromptScheme(deleted, SYSTEM_PROMPT_SCHEME_ID, 400)).toThrow('不能删除')
   })
 
-  it('rejects unavailable providers instead of silently changing models', () => {
+  it('keeps model drafts out of formal activation and rejects an unavailable provider after publication', () => {
     const state = createDefaultState()
     const base = createPromptWorkspaceFromState(state, 100)
     const edited = updatePromptSchemeConfigurationDraft(base, {
       model: { providerId: 'deepseek', model: 'deepseek-chat' }
     }, 200)
 
-    const unavailable = promptSchemeAvailability(edited, edited.currentSchemeId, state.providers)
+    const draftIgnored = promptSchemeAvailability(edited, edited.currentSchemeId, state.providers)
+    expect(draftIgnored).toMatchObject({ available: true, provider: { id: 'mock' } })
+    const published = publishPromptSchemeVersion(edited, '切换到 DeepSeek', 250).workspace
+    const unavailable = promptSchemeAvailability(published, published.currentSchemeId, state.providers)
     expect(unavailable).toMatchObject({ available: false })
     expect(unavailable.message).toContain('API Key')
-    expect(() => preparePromptSchemeActivation(edited, edited.currentSchemeId, state.providers, 300)).toThrow('API Key')
+    expect(() => preparePromptSchemeActivation(published, published.currentSchemeId, state.providers, 300)).toThrow('API Key')
     expect(base.currentSchemeId).toBe(SYSTEM_PROMPT_SCHEME_ID)
   })
 
@@ -104,7 +108,8 @@ describe('prompt scheme management', () => {
       answerLength: 'standard',
       model: { providerId: 'deepseek', model: 'deepseek-chat', temperature: 0.45, maxOutputTokens: 1500 }
     }, 200)
-    const activation = preparePromptSchemeActivation(edited, edited.currentSchemeId, state.providers, 300)
+    const published = publishPromptSchemeVersion(edited, '发布正式模型配置', 250).workspace
+    const activation = preparePromptSchemeActivation(published, published.currentSchemeId, state.providers, 300)
 
     expect(activation.snapshot).toMatchObject({
       groundingLevel: 7,

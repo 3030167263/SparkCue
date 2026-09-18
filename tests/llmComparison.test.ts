@@ -23,6 +23,12 @@ vi.mock('../src/main/services/storage', () => ({
   getSecret: async () => ''
 }))
 
+vi.mock('../src/main/services/promptStorage', async () => {
+  const { createDefaultState } = await import('../src/shared/defaults')
+  const { createPromptWorkspaceFromState } = await import('../src/shared/promptWorkspace')
+  return { loadPromptWorkspace: async () => createPromptWorkspaceFromState(createDefaultState(), 100) }
+})
+
 import { generateAnswer } from '../src/main/services/llm'
 
 const request = (requestId: string, providerId: string, withEvidence = false): GenerateAnswerRequest => ({
@@ -59,6 +65,7 @@ describe('multi-model generation', () => {
     for (const requestId of ['a', 'b']) {
       expect(chunks.filter((chunk) => chunk.requestId === requestId && chunk.text).length).toBeGreaterThan(3)
       expect(chunks.some((chunk) => chunk.requestId === requestId && chunk.done && !chunk.error)).toBe(true)
+      expect(chunks.find((chunk) => chunk.requestId === requestId && chunk.done)?.promptTrace?.versionSource).toBe('published')
     }
     expect(chunks.filter((chunk) => chunk.requestId === 'a').map((chunk) => chunk.text).join('')).toContain('[资料1]')
     expect(chunks.some((chunk) => chunk.requestId === 'failed' && chunk.done && chunk.error?.includes('API Key'))).toBe(true)

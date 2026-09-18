@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Clock3,
   Download,
+  Eye,
   FileText,
   MessageSquareText,
   Search,
@@ -12,8 +13,9 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 import { frameworkLabel } from '../../../shared/answerEnhancements'
 import { buildSessionRounds, chatAssistanceRecords, reviewSession, unassignedReviewTranscripts, type SessionInterviewRound } from '../../../shared/sessionReview'
-import type { InterviewSession, SessionReview, SessionRoundReview } from '../../../shared/types'
+import type { InterviewSession, PromptExecutionTrace, SessionReview, SessionRoundReview } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
+import { PromptTraceDialog } from './PromptTraceDialog'
 
 export function HistoryView(): JSX.Element {
   const sessions = useAppStore((state) => state.sessions)
@@ -25,6 +27,7 @@ export function HistoryView(): JSX.Element {
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [exporting, setExporting] = useState('')
   const [detailSection, setDetailSection] = useState<'overview' | 'rounds' | 'chat' | 'transcripts'>('overview')
+  const [traceView, setTraceView] = useState<{ trace: PromptExecutionTrace; title: string }>()
 
   const filteredSessions = useMemo(() => {
     const keyword = search.trim().toLowerCase()
@@ -97,6 +100,7 @@ export function HistoryView(): JSX.Element {
   }
 
   return (
+    <>
     <div className="history-layout">
       <aside className="history-list-panel">
         <div className="history-list-header"><div><span className="eyebrow">本地记录</span><h1>历史面试</h1></div><span>{sessions.length} 场</span></div>
@@ -161,6 +165,7 @@ export function HistoryView(): JSX.Element {
                     review={roundReviewById.get(round.id)}
                     index={index}
                     onToggleImportant={() => round.aiAnswer && toggleAnswerImportant(selected.id, round.aiAnswer.id)}
+                    onViewTrace={(trace, title) => setTraceView({ trace, title })}
                   />
                 )) : <div className="panel history-empty-section">本场面试没有可归并的问答回合。</div>}
               </div>
@@ -170,7 +175,7 @@ export function HistoryView(): JSX.Element {
               <div className="history-section-title"><MessageSquareText size={17} /><div><h2>聊天辅助记录</h2><p>这是系统基于资料给出的透明表达建议，不代表系统替你发言，也不等同于你的实际回答。</p></div></div>
               <div className="history-answer-list">
                 {chatSuggestions.map((item, index) => <article className="panel history-answer" key={item.id}>
-                  <header><div><span>交流 {index + 1} · {item.dialogueAct ?? 'chat'}</span><strong>{item.question}</strong></div></header>
+                  <header><div><span>交流 {index + 1} · {item.dialogueAct ?? 'chat'}</span><strong>{item.question}</strong></div>{item.promptTrace && <button className="secondary-button history-trace-button" onClick={() => setTraceView({ trace: item.promptTrace!, title: `聊天辅助 · ${item.question}` })}><Eye size={13} />查看 AI 请求</button>}</header>
                   <div className="history-turn-block interviewer"><span>面试官表达</span><p>{item.question}</p></div>
                   <div className="history-turn-block ai"><span>AI 聊天辅助建议（请核实后自行表达）</span><div className="history-answer-text">{item.answer}</div>{item.evidence.length > 0 && <details><summary>资料依据（{item.evidence.length}）</summary>{item.evidence.map((evidence, evidenceIndex) => <blockquote key={evidence.documentId}><strong>[资料{evidenceIndex + 1}] {evidence.documentName}</strong><span>{evidence.quote}</span></blockquote>)}</details>}</div>
                 </article>)}
@@ -189,6 +194,8 @@ export function HistoryView(): JSX.Element {
         )}
       </main>
     </div>
+    {traceView && <PromptTraceDialog trace={traceView.trace} title={traceView.title} onClose={() => setTraceView(undefined)} />}
+    </>
   )
 }
 
@@ -196,11 +203,23 @@ function ReviewMetric({ label, value }: { label: string; value: number }): JSX.E
   return <div><span>{label}</span><strong>{value}</strong><i><b style={{ width: `${value}%` }} /></i></div>
 }
 
-function HistoryRound({ round, review, index, onToggleImportant }: { round: SessionInterviewRound; review?: SessionRoundReview; index: number; onToggleImportant(): void }): JSX.Element {
+function HistoryRound({
+  round,
+  review,
+  index,
+  onToggleImportant,
+  onViewTrace
+}: {
+  round: SessionInterviewRound
+  review?: SessionRoundReview
+  index: number
+  onToggleImportant(): void
+  onViewTrace(trace: PromptExecutionTrace, title: string): void
+}): JSX.Element {
   const answer = round.aiAnswer
   return (
     <article className={`panel history-answer ${answer?.important ? 'important' : ''}`}>
-      <header><div><span>回合 {index + 1}</span><strong>{round.question}</strong></div>{answer && <button className={`icon-button ${answer.important ? 'starred' : ''}`} title={answer.important ? '取消重点' : '标记为重点'} onClick={onToggleImportant}><Star size={15} fill={answer.important ? 'currentColor' : 'none'} /></button>}</header>
+      <header><div><span>回合 {index + 1}</span><strong>{round.question}</strong></div><div className="history-answer-header-actions">{answer?.promptTrace && <button className="secondary-button history-trace-button" onClick={() => onViewTrace(answer.promptTrace!, `回合 ${index + 1} · ${round.question}`)}><Eye size={13} />查看 AI 请求</button>}{answer && <button className={`icon-button ${answer.important ? 'starred' : ''}`} title={answer.important ? '取消重点' : '标记为重点'} onClick={onToggleImportant}><Star size={15} fill={answer.important ? 'currentColor' : 'none'} /></button>}</div></header>
       <div className="history-turn-block interviewer"><span>面试官提问</span><p>{round.question}</p></div>
       <div className="history-turn-block ai">
         <span>AI 回答建议</span>
@@ -209,7 +228,7 @@ function HistoryRound({ round, review, index, onToggleImportant }: { round: Sess
           <div className="history-answer-text">{answer.answer}</div>
           {answer.evidence.length > 0 && <details><summary>资料依据（{answer.evidence.length}）</summary>{answer.evidence.map((item, evidenceIndex) => <blockquote key={item.documentId}><strong>[资料{evidenceIndex + 1}] {item.documentName}</strong><span>{item.quote}</span></blockquote>)}</details>}
           {answer.followUpQuestions?.length ? <details><summary>可能追问（{answer.followUpQuestions.length}）</summary><ul>{answer.followUpQuestions.map((item) => <li key={item}>{item}</li>)}</ul></details> : null}
-          {answer.comparisons?.length ? <details><summary>多模型对比（{answer.comparisons.length}）</summary><div className="history-comparisons">{answer.comparisons.map((item) => <div key={item.providerId}><strong>{item.providerName} · {item.model}</strong><p className={item.error ? 'failed' : ''}>{item.error ? `失败：${item.error}` : item.answer}</p></div>)}</div></details> : null}
+          {answer.comparisons?.length ? <details><summary>多模型对比（{answer.comparisons.length}）</summary><div className="history-comparisons">{answer.comparisons.map((item) => <div key={item.providerId}><header><strong>{item.providerName} · {item.model}</strong>{item.promptTrace && <button className="secondary-button history-trace-button" onClick={() => onViewTrace(item.promptTrace!, `${item.providerName} 对比请求`)}><Eye size={12} />请求</button>}</header><p className={item.error ? 'failed' : ''}>{item.error ? `失败：${item.error}` : item.answer}</p></div>)}</div></details> : null}
         </> : <p className="history-turn-missing">本回合未生成或未保存 AI 回答建议。</p>}
       </div>
       <div className="history-turn-block actual"><span>我的实际回答</span>{round.candidateResponses.length ? round.candidateResponses.map((segment) => <p key={segment.id}>{segment.text}</p>) : <p className="history-turn-missing">本回合未记录到求职者语音；不会把 AI 建议当作实际回答。</p>}</div>

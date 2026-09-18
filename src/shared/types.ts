@@ -271,6 +271,7 @@ export interface PromptResolvedModule {
   origin: PromptModuleOrigin | 'runtime'
   editable: boolean
   included: boolean
+  inclusionReason: string
   order: number
 }
 
@@ -281,6 +282,7 @@ export interface PromptMessage {
 
 export interface PromptProviderRequestSnapshot {
   providerId: string
+  providerKind: ProviderKind
   model: string
   endpoint: string
   body: Record<string, unknown>
@@ -291,8 +293,13 @@ export interface PromptExecutionTrace {
   schemeName: string
   versionId: string
   version: number
+  versionSource: 'published' | 'draft'
   groundingLevel: GroundingLevel
   answerLength: AnswerLength
+  stage: GenerateAnswerRequest['stage']
+  interactionMode: InteractionMode
+  language: AnswerLanguage
+  framework: AnswerFramework
   model: PromptModelConfig
   modules: PromptResolvedModule[]
   messages: PromptMessage[]
@@ -605,6 +612,7 @@ export interface AnswerComparison {
   answer: string
   latencyMs: number
   citations: AnswerCitation[]
+  promptTrace?: PromptExecutionTrace
   error?: string
 }
 
@@ -640,7 +648,7 @@ export interface GenerateAnswerRequest {
   customInstructions: string
   language: AnswerLanguage
   framework: AnswerFramework
-  /** Optional until the modular prompt runtime becomes authoritative in Phase 7. */
+  /** Required by the live UI; optional only for legacy callers migrated at main-process validation. */
   promptScheme?: {
     schemeId: string
     versionId: string
@@ -659,6 +667,12 @@ export interface StreamChunk {
   text: string
   done: boolean
   error?: string
+  promptTrace?: PromptExecutionTrace
+}
+
+export interface PromptPreviewInput {
+  request: GenerateAnswerRequest
+  source: 'published' | 'draft'
 }
 
 export interface IngestResult {
@@ -693,6 +707,7 @@ export interface AppApi {
   }
   llm: {
     generate(request: GenerateAnswerRequest): Promise<void>
+    preview(input: PromptPreviewInput): Promise<PromptExecutionTrace>
     cancel(requestId: string): Promise<void>
     test(provider: ProviderProfile): Promise<ProviderTestResult>
     onChunk(callback: (chunk: StreamChunk) => void): () => void

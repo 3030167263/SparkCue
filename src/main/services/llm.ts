@@ -1,12 +1,16 @@
 import type { BrowserWindow } from 'electron'
 import type {
   GenerateAnswerRequest,
+  PromptExecutionTrace,
+  PromptPreviewInput,
   ProviderProfile,
   ProviderTestResult,
   StreamChunk
 } from '../../shared/types'
 import { groundingGuidance } from '../../shared/grounding'
 import { normalizeProviderProfile } from '../../shared/providerNormalization'
+import { loadPromptWorkspace } from './promptStorage'
+import { preparePromptExecution, type PreparedPromptExecution } from './promptRuntime'
 import { getSecret, loadState } from './storage'
 
 const activeRequests = new Map<string, AbortController>()
@@ -250,19 +254,13 @@ async function streamOpenAi(
   provider: ProviderProfile,
   apiKey: string,
   request: GenerateAnswerRequest,
+  prepared: PreparedPromptExecution,
   signal: AbortSignal
 ): Promise<void> {
-  const response = await fetch(provider.endpoint, {
+  const response = await fetch(prepared.endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({
-      model: provider.model,
-      stream: true,
-      temperature: clampTemperature(provider.temperature),
-      messages: [{ role: 'user', content: buildPrompt(request) }],
-      ...openAiTokenLimit(provider, outputTokens(provider, request)),
-      ...latencyTuning(provider)
-    }),
+    body: JSON.stringify(prepared.body),
     signal
   })
   await parseSse(response, signal, (data) => {
@@ -282,22 +280,17 @@ async function streamAnthropic(
   provider: ProviderProfile,
   apiKey: string,
   request: GenerateAnswerRequest,
+  prepared: PreparedPromptExecution,
   signal: AbortSignal
 ): Promise<void> {
-  const response = await fetch(provider.endpoint, {
+  const response = await fetch(prepared.endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'x-api-key': apiKey,
       'anthropic-version': '2023-06-01'
     },
-    body: JSON.stringify({
-      model: provider.model,
-      max_tokens: outputTokens(provider, request),
-      temperature: clampTemperature(provider.temperature),
-      stream: true,
-      messages: [{ role: 'user', content: buildPrompt(request) }]
-    }),
+    body: JSON.stringify(prepared.body),
     signal
   })
   await parseSse(response, signal, (data) => {
@@ -317,19 +310,13 @@ async function streamGemini(
   provider: ProviderProfile,
   apiKey: string,
   request: GenerateAnswerRequest,
+  prepared: PreparedPromptExecution,
   signal: AbortSignal
 ): Promise<void> {
-  const endpoint = `${provider.endpoint}/models/${provider.model}:streamGenerateContent?alt=sse`
-  const response = await fetch(endpoint, {
+  const response = await fetch(prepared.endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: buildPrompt(request) }] }],
-      generationConfig: {
-        temperature: clampTemperature(provider.temperature),
-        maxOutputTokens: outputTokens(provider, request)
-      }
-    }),
+    body: JSON.stringify(prepared.body),
     signal
   })
   await parseSse(response, signal, (data) => {
@@ -346,33 +333,40 @@ async function streamGemini(
 }
 
 export async function generateAnswer(window: BrowserWindow, request: GenerateAnswerRequest): Promise<void> {
-  const state = await loadState()
-  const configuredProvider = state.providers.find((item) => item.id === request.providerId)
-  if (!configuredProvider) throw new Error('没有找到所选模型配置')
-  const provider = normalizeProviderProfile(configuredProvider).provider
   const controller = new AbortController()
   activeRequests.set(request.requestId, controller)
+  let promptTrace: PromptExecutionTrace | undefined
 
   try {
+    const [state, workspace] = await Promise.all([loadState(), loadPromptWorkspace()])
+    const prepared = preparePromptExecution(workspace, state, request, 'published')
+    const provider = prepared.provider
+    promptTrace = prepared.trace
     const apiKey = provider.kind === 'mock' ? '' : await getSecret(provider.id)
     if (provider.kind !== 'mock' && !apiKey) throw new Error(`请先为 ${provider.name} 配置 API Key`)
     if (provider.kind === 'mock') await streamMock(window, request, controller.signal)
-    else if (provider.kind === 'anthropic') await streamAnthropic(window, provider, apiKey, request, controller.signal)
-    else if (provider.kind === 'gemini') await streamGemini(window, provider, apiKey, request, controller.signal)
-    else await streamOpenAi(window, provider, apiKey, request, controller.signal)
-    if (!controller.signal.aborted) emit(window, { requestId: request.requestId, text: '', done: true })
+    else if (provider.kind === 'anthropic') await streamAnthropic(window, provider, apiKey, request, prepared, controller.signal)
+    else if (provider.kind === 'gemini') await streamGemini(window, provider, apiKey, request, prepared, controller.signal)
+    else await streamOpenAi(window, provider, apiKey, request, prepared, controller.signal)
+    if (!controller.signal.aborted) emit(window, { requestId: request.requestId, text: '', done: true, promptTrace })
   } catch (error) {
     if (!controller.signal.aborted) {
       emit(window, {
         requestId: request.requestId,
         text: '',
         done: true,
-        error: error instanceof Error ? error.message : '生成失败'
+        error: error instanceof Error ? error.message : '生成失败',
+        ...(promptTrace ? { promptTrace } : {})
       })
     }
   } finally {
     activeRequests.delete(request.requestId)
   }
+}
+
+export async function previewPrompt(input: PromptPreviewInput): Promise<PromptExecutionTrace> {
+  const [state, workspace] = await Promise.all([loadState(), loadPromptWorkspace()])
+  return preparePromptExecution(workspace, state, input.request, input.source).trace
 }
 
 export function cancelAnswer(requestId: string): void {

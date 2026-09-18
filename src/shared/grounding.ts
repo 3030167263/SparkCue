@@ -70,7 +70,7 @@ const GUIDANCE: Record<GroundingLevel, GroundingGuidance> = {
 const DEFAULT_PROMPT_METADATA = createDefaultGroundingPrompts()
 
 /** Returns the compatibility response contract used until the modular runtime
- * activates the full 0.5.5 templates in Phase 7. Names already come from the
+ * activates the full 0.5.5 templates through the Phase 7 assembler. Names come from the
  * single default catalog so the UI and demo model do not maintain duplicates. */
 export function groundingGuidance(level: GroundingLevel): GroundingGuidance {
   return {

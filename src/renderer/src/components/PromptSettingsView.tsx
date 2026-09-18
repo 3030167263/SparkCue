@@ -5,6 +5,7 @@ import {
   Copy,
   FileText,
   History,
+  Eye,
   Layers3,
   LoaderCircle,
   Pencil,
@@ -37,7 +38,6 @@ import {
   createPromptScheme,
   deletePromptScheme,
   promptSchemeAvailability,
-  promptSchemeSnapshot,
   renamePromptScheme,
   updatePromptSchemeConfigurationDraft
 } from '../../../shared/promptSchemes'
@@ -51,10 +51,21 @@ import {
   setPromptSchemeActiveVersion,
   summarizePromptVersionChanges
 } from '../../../shared/promptVersions'
-import type { GroundingLevel, PromptModule, PromptSchemeVersion, PromptWorkspace } from '../../../shared/types'
+import type {
+  AnswerFramework,
+  AnswerLanguage,
+  AnswerLength,
+  GroundingLevel,
+  InteractionMode,
+  PromptExecutionTrace,
+  PromptModule,
+  PromptSchemeVersion,
+  PromptWorkspace
+} from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
+import { PromptTraceViewer } from './PromptTraceDialog'
 
-type PromptEditorArea = 'overview' | 'grounding' | 'modules' | 'history'
+type PromptEditorArea = 'overview' | 'grounding' | 'modules' | 'preview' | 'history'
 type SchemeDialog = { mode: 'create' | 'copy' | 'rename' | 'delete'; schemeId?: string } | null
 type VersionDialog = { mode: 'publish' | 'copy' | 'restore' | 'delete' | 'discard'; versionId?: string } | null
 
@@ -120,6 +131,20 @@ export function PromptSettingsView(): JSX.Element {
   const [versionDialog, setVersionDialog] = useState<VersionDialog>(null)
   const [versionNotes, setVersionNotes] = useState('')
   const [versionCopyName, setVersionCopyName] = useState('')
+  const [previewSource, setPreviewSource] = useState<'published' | 'draft'>('published')
+  const [previewQuestion, setPreviewQuestion] = useState('请介绍一下你最相关的项目经历。')
+  const [previewRole, setPreviewRole] = useState('产品经理')
+  const [previewMode, setPreviewMode] = useState<InteractionMode>('question')
+  const [previewStage, setPreviewStage] = useState<'outline' | 'final'>('final')
+  const [previewLevel, setPreviewLevel] = useState<GroundingLevel>(5)
+  const [previewLength, setPreviewLength] = useState<AnswerLength>('standard')
+  const [previewLanguage, setPreviewLanguage] = useState<AnswerLanguage>('zh')
+  const [previewFramework, setPreviewFramework] = useState<AnswerFramework>('direct')
+  const [previewFacts, setPreviewFacts] = useState('项目经历：负责智能体产品的需求拆解与验证。')
+  const [previewEvidence, setPreviewEvidence] = useState('岗位职责：负责 AI 产品规划、跨团队协作和效果验证。')
+  const [previewTrace, setPreviewTrace] = useState<PromptExecutionTrace>()
+  const [previewBusy, setPreviewBusy] = useState(false)
+  const [previewError, setPreviewError] = useState('')
 
   if (loading) {
     return <section className="settings-section panel prompt-loading"><LoaderCircle className="spin" size={20} /><strong>正在加载 AI 回答规则…</strong></section>
@@ -138,6 +163,7 @@ export function PromptSettingsView(): JSX.Element {
   const snapshot = activePromptSnapshot(workspace)
   const systemSnapshot = latestSystemPromptSnapshot(workspace)
   const activeVersion = workspace.versions.find((item) => item.id === scheme.activeVersionId && item.schemeId === scheme.id)
+  const publishedSnapshot = activeVersion?.snapshot ?? snapshot
   const versions = promptSchemeVersions(workspace, scheme.id)
   const selectedVersion = versions.find((item) => item.id === versionId) ?? activeVersion ?? versions[0]
   const previousVersion = selectedVersion
@@ -160,15 +186,15 @@ export function PromptSettingsView(): JSX.Element {
   const systemModule = systemSnapshot.modules.find((item) => item.id === moduleId)
   const moduleWarnings = selectedModule ? validatePromptModule(selectedModule) : []
   const editable = scheme.source === 'user-custom'
-  const configuredProvider = providers.find((item) => item.id === snapshot.model.providerId)
+  const configuredProvider = providers.find((item) => item.id === publishedSnapshot.model.providerId)
   const schemeStatus = promptSchemeAvailability(workspace, scheme.id, providers)
   const runtimeProvider = providers.find((item) => item.id === settings.activeProviderId)
-  const runtimeApplied = settings.activeProviderId === snapshot.model.providerId
-    && settings.answerLength === snapshot.answerLength
-    && settings.groundingLevel === snapshot.groundingLevel
-    && runtimeProvider?.model === snapshot.model.model
-    && runtimeProvider?.temperature === snapshot.model.temperature
-    && runtimeProvider?.maxOutputTokens === snapshot.model.maxOutputTokens
+  const runtimeApplied = settings.activeProviderId === publishedSnapshot.model.providerId
+    && settings.answerLength === publishedSnapshot.answerLength
+    && settings.groundingLevel === publishedSnapshot.groundingLevel
+    && runtimeProvider?.model === publishedSnapshot.model.model
+    && runtimeProvider?.temperature === publishedSnapshot.model.temperature
+    && runtimeProvider?.maxOutputTokens === publishedSnapshot.model.maxOutputTokens
 
   const apply = (operation: () => PromptWorkspace): void => {
     try {
@@ -192,7 +218,7 @@ export function PromptSettingsView(): JSX.Element {
     try {
       await saveWorkspace(workspace)
       setSaveState('saved')
-      setMessage('草稿已保存到本机。它尚未发布为新版本，也不会在 Phase 7 前改变正式回答。')
+      setMessage('草稿已保存到本机。它尚未发布为新版本，不会改变正式面试回答。')
     } catch (error) {
       setSaveState('error')
       setMessage(error instanceof Error ? error.message : 'Prompt 草稿保存失败。')
@@ -354,15 +380,58 @@ export function PromptSettingsView(): JSX.Element {
   const versionDialogTarget = versionDialog?.versionId
     ? versions.find((item) => item.id === versionDialog.versionId)
     : selectedVersion
+  const effectivePreviewSource = previewSource === 'draft' && !scheme.draft ? 'published' : previewSource
+  const previewSnapshot = effectivePreviewSource === 'draft' && scheme.draft ? scheme.draft.snapshot : activeVersion?.snapshot ?? snapshot
+
+  const runPromptPreview = async (): Promise<void> => {
+    if (!activeVersion) {
+      setPreviewError('当前方案没有可用的发布版本。')
+      return
+    }
+    setPreviewBusy(true)
+    setPreviewError('')
+    try {
+      const trace = await window.interviewApi.llm.preview({
+        source: effectivePreviewSource,
+        request: {
+          requestId: `preview-${Date.now()}`,
+          providerId: previewSnapshot.model.providerId,
+          stage: previewStage,
+          interactionMode: previewMode,
+          dialogueAct: previewMode === 'chat' ? 'chat' : 'question',
+          question: previewQuestion,
+          role: previewRole,
+          answerLength: previewLength,
+          groundingLevel: previewLevel,
+          transcriptContext: '上一轮讨论了候选人的相关项目背景。',
+          evidence: previewEvidence.trim() ? [{ documentId: 'preview-jd', documentName: '预览资料', documentType: 'job-description', quote: previewEvidence.trim(), score: 1 }] : [],
+          candidateContext: {
+            facts: previewFacts.split(/\r?\n/u).map((item) => item.trim()).filter(Boolean),
+            sourceDocumentIds: previewFacts.trim() ? ['preview-resume'] : []
+          },
+          customInstructions: '',
+          language: previewLanguage,
+          framework: previewFramework,
+          promptScheme: { schemeId: scheme.id, versionId: activeVersion.id }
+        }
+      })
+      setPreviewTrace(trace)
+    } catch (error) {
+      setPreviewTrace(undefined)
+      setPreviewError(error instanceof Error ? error.message : 'AI 请求预览失败。')
+    } finally {
+      setPreviewBusy(false)
+    }
+  }
 
   return (
     <>
     <section className="settings-section panel prompt-settings-shell">
       <header className="prompt-settings-summary">
         <div>
-          <span className="eyebrow">AI 行为控制 · Phase 6</span>
+          <span className="eyebrow">AI 行为控制 · Phase 7</span>
           <h2>Prompt 与资料使用规则</h2>
-          <p>通过不可变版本记录保存每次 AI 规则调整，可随时查看、恢复、复制或切换；Prompt 正文仍将在 Phase 7 通过统一组装器接入。</p>
+          <p>正式面试只读取当前已发布版本；可在这里查看模型实际收到的结构化模块与脱敏请求，不会调用模型。</p>
         </div>
         <div className="prompt-scheme-meta">
           <span className={scheme.source === 'system-default' ? 'system' : 'custom'}>{scheme.source === 'system-default' ? '系统默认' : '我的自定义'}</span>
@@ -381,15 +450,15 @@ export function PromptSettingsView(): JSX.Element {
             <button className={area === 'overview' ? 'active' : ''} onClick={() => setArea('overview')}><Settings2 size={15} />方案概览</button>
             <button className={area === 'grounding' ? 'active' : ''} onClick={() => setArea('grounding')}><FileText size={15} />10 档规则</button>
             <button className={area === 'modules' ? 'active' : ''} onClick={() => setArea('modules')}><Layers3 size={15} />Prompt 模块</button>
+            <button className={area === 'preview' ? 'active' : ''} onClick={() => setArea('preview')}><Eye size={15} />AI 将看到什么</button>
             <button className={area === 'history' ? 'active' : ''} onClick={() => { setArea('history'); setVersionId(activeVersion?.id ?? versions[0]?.id ?? '') }}><History size={15} />版本历史</button>
           </div>
 
           {area === 'overview' ? (
             <div className="prompt-item-list prompt-scheme-list" aria-label="AI 方案列表">
               {workspace.schemes.map((item) => {
-                const itemSnapshot = promptSchemeSnapshot(workspace, item.id)
-                const itemProvider = providers.find((provider) => provider.id === itemSnapshot.model.providerId)
                 const itemVersion = workspace.versions.find((version) => version.id === item.activeVersionId && version.schemeId === item.id)
+                const itemProvider = providers.find((provider) => provider.id === itemVersion?.snapshot.model.providerId)
                 return (
                   <div key={item.id} className={`prompt-scheme-list-item ${scheme.id === item.id ? 'selected' : ''}`}>
                     <button disabled={schemeBusy} onClick={() => void runActivation(workspace, item.id, `已切换到“${item.name}”，模型与回答配置已同步。`)}>
@@ -433,6 +502,15 @@ export function PromptSettingsView(): JSX.Element {
                 )
               })}
             </div>
+          ) : area === 'preview' ? (
+            <div className="prompt-item-list prompt-preview-source-list" aria-label="Prompt 预览来源">
+              <button className={effectivePreviewSource === 'published' ? 'selected' : ''} onClick={() => { setPreviewSource('published'); setPreviewTrace(undefined) }}>
+                <b>V{activeVersion?.version ?? 1}</b><span><strong>当前发布版本</strong><small>正式面试实际使用</small></span><i>正式</i>
+              </button>
+              <button disabled={!scheme.draft} className={effectivePreviewSource === 'draft' && scheme.draft ? 'selected' : ''} onClick={() => { setPreviewSource('draft'); setPreviewTrace(undefined) }}>
+                <b>草</b><span><strong>未发布草稿</strong><small>{scheme.draft ? '仅预览，不影响正式面试' : '当前没有草稿'}</small></span>{scheme.draft && <i>预览</i>}
+              </button>
+            </div>
           ) : (
             <div className="prompt-item-list prompt-version-list" aria-label="方案版本历史">
               {versions.map((item) => (
@@ -456,6 +534,8 @@ export function PromptSettingsView(): JSX.Element {
               {editable && scheme.draft ? <button className="secondary-button" disabled={schemeBusy} onClick={() => openVersionDialog('discard')}><RotateCcw size={14} />放弃草稿</button> : null}
               {!editable && <button className="primary-button" disabled={schemeBusy || !selectedVersion} onClick={() => openVersionDialog('copy')}><Copy size={14} />复制所选版本</button>}
             </div>
+          ) : area === 'preview' ? (
+            <div className="prompt-preview-nav-note"><Eye size={14} /><span>只组装请求，不联网、不调用模型。</span></div>
           ) : !editable && <button className="primary-button prompt-copy-scheme" onClick={startEditing}><Copy size={15} />编辑为我的方案</button>}
         </aside>
 
@@ -471,7 +551,7 @@ export function PromptSettingsView(): JSX.Element {
                 {schemeStatus.available ? <Check size={16} /> : <AlertTriangle size={16} />}
                 <div>
                   <strong>{runtimeApplied ? '已应用到实时面试' : schemeStatus.available ? '方案可用，等待应用' : '方案暂不可用'}</strong>
-                  <span>{runtimeApplied ? `${configuredProvider?.name ?? snapshot.model.providerId}、回答长度与松紧度已同步。` : schemeStatus.message}</span>
+                  <span>{runtimeApplied ? `${configuredProvider?.name ?? publishedSnapshot.model.providerId}、已发布版本的回答长度与松紧度已同步。` : schemeStatus.message}</span>
                 </div>
               </div>
 
@@ -540,6 +620,32 @@ export function PromptSettingsView(): JSX.Element {
                 <button className="secondary-button" disabled={!editable} onClick={() => apply(() => restoreGroundingPromptDefault(workspace, level))}><RotateCcw size={14} />恢复系统默认</button>
               </div>
             </>
+          ) : area === 'preview' ? (
+            <div className="prompt-preview-workspace">
+              <header className="prompt-editor-heading">
+                <div><span>请求透明化</span><h3>AI 将看到什么</h3><p>预览与正式回答使用同一个组装器和供应商请求构建器。未发布草稿仅能在这里查看。</p></div>
+                <span className={`prompt-origin-badge ${effectivePreviewSource === 'draft' ? 'custom' : 'system'}`}>{effectivePreviewSource === 'draft' ? '草稿预览' : `正式 V${activeVersion?.version ?? 1}`}</span>
+              </header>
+              {effectivePreviewSource === 'draft' && <div className="prompt-preview-warning"><AlertTriangle size={15} /><span>此草稿不会用于正式面试；发布为新版本后才能生效。</span></div>}
+              <div className="prompt-preview-controls">
+                <label className="field wide"><span>当前问题或聊天内容</span><input aria-label="Prompt 预览问题" value={previewQuestion} onChange={(event) => setPreviewQuestion(event.target.value)} /></label>
+                <label className="field"><span>目标岗位</span><input aria-label="Prompt 预览岗位" value={previewRole} onChange={(event) => setPreviewRole(event.target.value)} /></label>
+                <label className="field"><span>对话模式</span><select aria-label="Prompt 预览对话模式" value={previewMode} onChange={(event) => setPreviewMode(event.target.value as InteractionMode)}><option value="question">提问 / 追问</option><option value="chat">聊天交流</option></select></label>
+                <label className="field"><span>资料约束</span><select aria-label="Prompt 预览资料约束" value={previewLevel} onChange={(event) => setPreviewLevel(Number(event.target.value) as GroundingLevel)}>{Array.from({ length: 10 }, (_, index) => (index + 1) as GroundingLevel).map((item) => <option key={item} value={item}>{item}/10 · {previewSnapshot.groundingPrompts[item].name}</option>)}</select></label>
+                <label className="field"><span>回答种类</span><select aria-label="Prompt 预览回答种类" value={previewLength} onChange={(event) => setPreviewLength(event.target.value as AnswerLength)}><option value="brief">简短提示</option><option value="standard">标准 · 30 秒</option><option value="detailed">详细 · 60 秒</option></select></label>
+                <label className="field"><span>输出阶段</span><select aria-label="Prompt 预览输出阶段" value={previewStage} onChange={(event) => setPreviewStage(event.target.value as 'outline' | 'final')}><option value="outline">回答骨架</option><option value="final">完整回答</option></select></label>
+                <label className="field"><span>语言</span><select aria-label="Prompt 预览语言" value={previewLanguage} onChange={(event) => setPreviewLanguage(event.target.value as AnswerLanguage)}><option value="zh">中文</option><option value="en">英文</option></select></label>
+                <label className="field"><span>回答结构</span><select aria-label="Prompt 预览回答结构" value={previewFramework} onChange={(event) => setPreviewFramework(event.target.value as AnswerFramework)}><option value="direct">直接回答</option><option value="star">STAR</option></select></label>
+                <label className="field wide"><span>示例简历事实（每行一条）</span><textarea aria-label="Prompt 预览简历事实" value={previewFacts} onChange={(event) => setPreviewFacts(event.target.value)} /></label>
+                <label className="field wide"><span>示例 JD / 检索资料</span><textarea aria-label="Prompt 预览资料" value={previewEvidence} onChange={(event) => setPreviewEvidence(event.target.value)} /></label>
+              </div>
+              <div className="prompt-editor-actions prompt-preview-actions">
+                <button className="primary-button" disabled={previewBusy || !previewQuestion.trim()} onClick={() => void runPromptPreview()}>{previewBusy ? <LoaderCircle className="spin" size={14} /> : <Eye size={14} />}{previewBusy ? '正在组装…' : '查看 AI 将收到的内容'}</button>
+                <span>{previewSnapshot.model.providerId} · {previewSnapshot.model.model}</span>
+              </div>
+              {previewError && <div className="prompt-preview-error"><AlertTriangle size={14} />{previewError}</div>}
+              {previewTrace && <PromptTraceViewer key={`${previewTrace.versionId}-${previewTrace.assembledAt}`} trace={previewTrace} />}
+            </div>
           ) : area === 'history' && selectedVersion ? (
             <div className="prompt-version-overview">
               <header className="prompt-editor-heading">
@@ -592,7 +698,7 @@ export function PromptSettingsView(): JSX.Element {
                 <span className={`prompt-origin-badge ${selectedModule.origin === 'system-default' ? 'system' : 'custom'}`}>{selectedModule.origin === 'system-default' ? '系统默认' : '我的自定义'}</span>
               </header>
               <div className="prompt-module-impact"><strong>修改影响</strong><span>{selectedModule.impact}</span></div>
-              <label className="toggle-row prompt-module-toggle"><div><strong>启用此模块</strong><span>关闭后，未来统一组装器不会把此模块发送给模型。</span></div><input type="checkbox" disabled={!editable} checked={selectedModule.enabled} onChange={(event) => apply(() => updatePromptModuleDraft(workspace, selectedModule.id, { enabled: event.target.checked }))} /></label>
+              <label className="toggle-row prompt-module-toggle"><div><strong>启用此模块</strong><span>关闭后，此模块不会进入新的 AI 请求；预览中仍会标记为“未发送”。</span></div><input type="checkbox" disabled={!editable} checked={selectedModule.enabled} onChange={(event) => apply(() => updatePromptModuleDraft(workspace, selectedModule.id, { enabled: event.target.checked }))} /></label>
               <label className="prompt-editor-field">
                 <span>模块内容</span>
                 <textarea aria-label={`${selectedModule.label} Prompt`} value={selectedModule.content} readOnly={!editable} onChange={(event) => apply(() => updatePromptModuleDraft(workspace, selectedModule.id, { content: event.target.value }))} />
