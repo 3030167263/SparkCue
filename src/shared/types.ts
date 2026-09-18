@@ -675,6 +675,16 @@ export interface PromptPreviewInput {
   source: 'published' | 'draft'
 }
 
+/**
+ * Explicit sandbox request used by the Prompt test workbench. Unlike the live
+ * interview path, it may resolve an unpublished draft, but it never writes an
+ * AnswerRecord or mutates an interview session.
+ */
+export interface PromptTestInput {
+  request: GenerateAnswerRequest
+  source: 'published' | 'draft'
+}
+
 export interface IngestResult {
   documents: KnowledgeDocument[]
   errors: Array<{ path: string; message: string }>
@@ -708,6 +718,7 @@ export interface AppApi {
   llm: {
     generate(request: GenerateAnswerRequest): Promise<void>
     preview(input: PromptPreviewInput): Promise<PromptExecutionTrace>
+    promptTest(input: PromptTestInput): Promise<void>
     cancel(requestId: string): Promise<void>
     test(provider: ProviderProfile): Promise<ProviderTestResult>
     onChunk(callback: (chunk: StreamChunk) => void): () => void

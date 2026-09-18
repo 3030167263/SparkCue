@@ -4992,6 +4992,66 @@ body,
 .prompt-preview-actions { align-items: center; }
 .prompt-preview-actions > span { color: var(--sc-muted); font-size: 10px; }
 
+/* Phase 8 · Prompt test sandbox. The workbench uses the same neutral glass
+   surfaces and restrained motion as preview/version management. */
+.prompt-test-workspace { display: grid; min-width: 0; gap: 14px; animation: section-rise .36s cubic-bezier(.2, .8, .2, 1) both; }
+.prompt-test-safety-note { display: flex; align-items: flex-start; gap: 9px; padding: 11px 12px; color: #775019; border: 1px solid rgba(220, 165, 78, .34); border-radius: 12px; background: rgba(255, 247, 229, .56); font-size: 10px; line-height: 1.55; }
+.prompt-test-safety-note > svg { flex: 0 0 auto; margin-top: 1px; }
+.prompt-test-safety-note > div { display: grid; gap: 2px; }
+.prompt-test-safety-note strong { color: #71440f; font-size: 10px; }
+.prompt-test-safety-note span { color: #80643f; }
+.prompt-test-section { display: grid; min-width: 0; gap: 12px; padding: 14px; border: 1px solid rgba(177, 151, 240, .22); border-radius: 15px; background: rgba(250, 246, 255, .32); box-shadow: inset 0 1px rgba(255, 255, 255, .72), 0 10px 28px rgba(91, 64, 176, .04); backdrop-filter: blur(16px) saturate(1.05); -webkit-backdrop-filter: blur(16px) saturate(1.05); }
+.prompt-test-section > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(177, 151, 240, .18); }
+.prompt-test-section > header > div { display: grid; gap: 3px; }
+.prompt-test-section h4 { margin: 0; color: var(--sc-ink); font-size: 13px; }
+.prompt-test-section > header > small { max-width: 50%; overflow: hidden; color: var(--sc-muted); font-size: 9px; line-height: 1.45; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.prompt-test-grid, .prompt-test-material-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.prompt-test-workspace .field { display: grid; min-width: 0; gap: 6px; margin: 0; }
+.prompt-test-workspace .field.wide { grid-column: 1 / -1; }
+.prompt-test-workspace .field > span { color: var(--sc-ink); font-size: 11px; font-weight: 750; }
+.prompt-test-workspace .field > small { min-height: 30px; color: #665a86; font-size: 10px; font-weight: 500; line-height: 1.5; }
+.prompt-test-workspace :is(input, select, textarea) { box-sizing: border-box; width: 100%; color: var(--sc-ink); border-color: var(--sc-line); background: rgba(255, 255, 255, .76); font-size: 11px; }
+.prompt-test-workspace :is(input, select) { min-height: 39px; }
+.prompt-test-workspace textarea { min-height: 72px; padding: 10px 11px; resize: vertical; line-height: 1.55; }
+.prompt-test-workspace :is(input, textarea)::placeholder { color: #988eb0; opacity: .82; }
+.prompt-test-supplementary { display: grid; min-width: 0; gap: 9px; padding-top: 2px; }
+.prompt-test-supplementary > div:first-child { display: grid; gap: 2px; }
+.prompt-test-supplementary > div:first-child strong { color: var(--sc-ink); font-size: 11px; }
+.prompt-test-supplementary > div:first-child span { color: var(--sc-muted); font-size: 10px; line-height: 1.5; }
+.prompt-test-document-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 210px; gap: 8px; overflow: auto; padding: 2px 3px 2px 1px; scrollbar-gutter: stable; }
+.prompt-test-document-list > label { display: grid; grid-template-columns: auto auto minmax(0, 1fr); min-width: 0; align-items: center; gap: 8px; padding: 10px; color: var(--sc-copy); border: 1px solid var(--sc-line); border-radius: 11px; background: rgba(255, 255, 255, .54); cursor: pointer; transition: border-color .18s ease, background-color .18s ease, transform .16s ease, box-shadow .18s ease; }
+.prompt-test-document-list > label:hover { border-color: rgba(116, 91, 210, .36); background: rgba(248, 244, 255, .78); transform: translateY(-1px); }
+.prompt-test-document-list > label.selected { border-color: rgba(116, 91, 210, .48); background: rgba(237, 231, 255, .66); box-shadow: 0 7px 18px rgba(91, 64, 176, .07); }
+.prompt-test-document-list input { width: 14px; min-height: 14px; margin: 0; accent-color: var(--sc-purple); }
+.prompt-test-document-list > label > span { display: grid; min-width: 0; gap: 2px; }
+.prompt-test-document-list strong { overflow: hidden; color: var(--sc-ink); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.prompt-test-document-list small { color: var(--sc-muted); font-size: 9px; }
+.prompt-test-no-documents { padding: 11px 12px; color: var(--sc-muted); border: 1px dashed rgba(177, 151, 240, .28); border-radius: 11px; background: rgba(255, 255, 255, .40); font-size: 10px; }
+.prompt-test-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.prompt-test-actions > :is(button) { display: inline-flex; min-height: 35px; align-items: center; gap: 6px; padding: 0 12px; }
+.prompt-test-actions > span { margin-left: auto; color: var(--sc-muted); font-size: 10px; }
+.prompt-test-result { display: grid; min-width: 0; gap: 11px; padding: 14px; border: 1px solid rgba(177, 151, 240, .22); border-radius: 15px; background: rgba(250, 248, 255, .40); box-shadow: inset 0 1px rgba(255, 255, 255, .72); }
+.prompt-test-result.done { border-color: rgba(61, 181, 139, .28); background: rgba(235, 251, 246, .42); }
+.prompt-test-result.error { border-color: rgba(222, 112, 140, .30); background: rgba(255, 235, 241, .44); }
+.prompt-test-result.cancelled { border-color: rgba(220, 165, 78, .32); background: rgba(255, 247, 229, .44); }
+.prompt-test-result > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.prompt-test-result > header > div:first-child { display: flex; min-width: 0; align-items: flex-start; gap: 8px; color: var(--sc-purple); }
+.prompt-test-result > header > div:first-child > svg { flex: 0 0 auto; margin-top: 1px; }
+.prompt-test-result > header span { display: grid; min-width: 0; gap: 2px; }
+.prompt-test-result > header strong { color: var(--sc-ink); font-size: 11px; }
+.prompt-test-result > header small { color: var(--sc-muted); font-size: 9px; }
+.prompt-test-result-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.prompt-test-result-actions .secondary-button { display: inline-flex; min-height: 30px; align-items: center; gap: 5px; padding: 0 9px; font-size: 9px; }
+.prompt-test-result > :is(pre, p) { margin: 0; color: var(--sc-copy); font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif; font-size: 11px; line-height: 1.75; white-space: pre-wrap; }
+.prompt-test-result > pre { max-height: 360px; overflow: auto; padding: 12px; border: 1px solid rgba(177, 151, 240, .18); border-radius: 11px; background: rgba(255, 255, 255, .64); scrollbar-gutter: stable; }
+.prompt-test-error { display: flex; align-items: flex-start; gap: 7px; padding: 9px 10px; color: #a4324a; border: 1px solid rgba(222, 112, 140, .30); border-radius: 10px; background: rgba(255, 235, 241, .62); font-size: 10px; line-height: 1.5; }
+.prompt-test-notice { padding: 8px 10px; color: #5d46c8; border-radius: 9px; background: rgba(241, 236, 255, .56); font-size: 10px; line-height: 1.45; }
+.prompt-test-trace { min-width: 0; padding: 0 2px 4px; }
+.prompt-test-unavailable { display: flex; align-items: flex-start; gap: 10px; padding: 14px; color: #986315; border: 1px solid rgba(220, 165, 78, .34); border-radius: 14px; background: rgba(255, 247, 229, .56); }
+.prompt-test-unavailable > div { display: grid; gap: 3px; }
+.prompt-test-unavailable strong { color: #71440f; font-size: 12px; }
+.prompt-test-unavailable span { color: #80643f; font-size: 10px; line-height: 1.5; }
+
 /* Phase 7.1 · local FunASR card geometry. This class is intentionally local
    so cloud ASR cards retain their current spacing and shape. */
 .app-shell .funasr-runtime-card {
@@ -5044,15 +5104,18 @@ body,
 .history-comparisons > div > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
 @media (max-width: 920px) {
-  .prompt-preview-control-grid, .prompt-trace-summary { grid-template-columns: 1fr 1fr; }
+  .prompt-preview-control-grid, .prompt-trace-summary, .prompt-test-grid, .prompt-test-material-grid { grid-template-columns: 1fr 1fr; }
 }
 
 @media (max-width: 680px) {
-  .prompt-preview-control-grid, .prompt-trace-summary { grid-template-columns: 1fr; }
-  .prompt-preview-controls .field.wide { grid-column: auto; }
+  .prompt-preview-control-grid, .prompt-trace-summary, .prompt-test-grid, .prompt-test-material-grid, .prompt-test-document-list { grid-template-columns: 1fr; }
+  .prompt-preview-controls .field.wide, .prompt-test-workspace .field.wide { grid-column: auto; }
+  .prompt-test-actions > span { width: 100%; margin-left: 0; }
+  .prompt-test-result > header { flex-direction: column; }
+  .prompt-test-result-actions { justify-content: flex-start; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .prompt-preview-workspace, .prompt-trace-tabs button.active, .prompt-trace-dialog { animation-duration: 1ms !important; }
-  .prompt-trace-tabs button { transition: none !important; }
+  .prompt-preview-workspace, .prompt-test-workspace, .prompt-trace-tabs button.active, .prompt-trace-dialog { animation-duration: 1ms !important; }
+  .prompt-trace-tabs button, .prompt-test-document-list > label { transition: none !important; }
 }

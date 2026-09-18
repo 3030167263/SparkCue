@@ -6,6 +6,7 @@ import {
   FileText,
   History,
   Eye,
+  FlaskConical,
   Layers3,
   LoaderCircle,
   Pencil,
@@ -64,8 +65,9 @@ import type {
 } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
 import { PromptTraceViewer } from './PromptTraceDialog'
+import { PromptTestWorkbench } from './PromptTestWorkbench'
 
-type PromptEditorArea = 'overview' | 'grounding' | 'modules' | 'preview' | 'history'
+type PromptEditorArea = 'overview' | 'grounding' | 'modules' | 'preview' | 'test' | 'history'
 type SchemeDialog = { mode: 'create' | 'copy' | 'rename' | 'delete'; schemeId?: string } | null
 type VersionDialog = { mode: 'publish' | 'copy' | 'restore' | 'delete' | 'discard'; versionId?: string } | null
 
@@ -429,9 +431,9 @@ export function PromptSettingsView(): JSX.Element {
     <section className="settings-section panel prompt-settings-shell">
       <header className="prompt-settings-summary">
         <div>
-          <span className="eyebrow">AI 行为控制 · Phase 7</span>
+          <span className="eyebrow">AI 行为控制 · Phase 8</span>
           <h2>Prompt 与资料使用规则</h2>
-          <p>正式面试只读取当前已发布版本；可在这里查看模型实际收到的结构化模块与脱敏请求，不会调用模型。</p>
+          <p>正式面试只读取当前已发布版本；可预览模型收到的内容，也可在安全沙盒中测试正式版本或未发布草稿。</p>
         </div>
         <div className="prompt-scheme-meta">
           <span className={scheme.source === 'system-default' ? 'system' : 'custom'}>{scheme.source === 'system-default' ? '系统默认' : '我的自定义'}</span>
@@ -451,6 +453,7 @@ export function PromptSettingsView(): JSX.Element {
             <button className={area === 'grounding' ? 'active' : ''} onClick={() => setArea('grounding')}><FileText size={15} />10 档规则</button>
             <button className={area === 'modules' ? 'active' : ''} onClick={() => setArea('modules')}><Layers3 size={15} />Prompt 模块</button>
             <button className={area === 'preview' ? 'active' : ''} onClick={() => setArea('preview')}><Eye size={15} />AI 将看到什么</button>
+            <button className={area === 'test' ? 'active' : ''} onClick={() => setArea('test')}><FlaskConical size={15} />Prompt 测试</button>
             <button className={area === 'history' ? 'active' : ''} onClick={() => { setArea('history'); setVersionId(activeVersion?.id ?? versions[0]?.id ?? '') }}><History size={15} />版本历史</button>
           </div>
 
@@ -502,7 +505,7 @@ export function PromptSettingsView(): JSX.Element {
                 )
               })}
             </div>
-          ) : area === 'preview' ? (
+          ) : area === 'preview' || area === 'test' ? (
             <div className="prompt-item-list prompt-preview-source-list" aria-label="Prompt 预览来源">
               <button className={effectivePreviewSource === 'published' ? 'selected' : ''} onClick={() => { setPreviewSource('published'); setPreviewTrace(undefined) }}>
                 <b>V{activeVersion?.version ?? 1}</b><span><strong>当前发布版本</strong><small>正式面试实际使用</small></span><i>正式</i>
@@ -536,6 +539,8 @@ export function PromptSettingsView(): JSX.Element {
             </div>
           ) : area === 'preview' ? (
             <div className="prompt-preview-nav-note"><Eye size={14} /><span>只组装请求，不联网、不调用模型。</span></div>
+          ) : area === 'test' ? (
+            <div className="prompt-preview-nav-note prompt-test-nav-note"><FlaskConical size={14} /><span>会调用当前模型，但不会写入面试记录。</span></div>
           ) : !editable && <button className="primary-button prompt-copy-scheme" onClick={startEditing}><Copy size={15} />编辑为我的方案</button>}
         </aside>
 
@@ -710,6 +715,8 @@ export function PromptSettingsView(): JSX.Element {
               {previewError && <div className="prompt-preview-error"><AlertTriangle size={14} />{previewError}</div>}
               {previewTrace && <PromptTraceViewer key={`${previewTrace.versionId}-${previewTrace.assembledAt}`} trace={previewTrace} />}
             </div>
+          ) : area === 'test' ? (
+            <PromptTestWorkbench key={`${scheme.id}-${activeVersion?.id ?? 'none'}-${effectivePreviewSource}`} scheme={scheme} activeVersion={activeVersion} source={effectivePreviewSource} />
           ) : area === 'history' && selectedVersion ? (
             <div className="prompt-version-overview">
               <header className="prompt-editor-heading">

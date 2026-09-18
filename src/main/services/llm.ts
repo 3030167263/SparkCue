@@ -3,6 +3,7 @@ import type {
   GenerateAnswerRequest,
   PromptExecutionTrace,
   PromptPreviewInput,
+  PromptTestInput,
   ProviderProfile,
   ProviderTestResult,
   StreamChunk
@@ -332,14 +333,18 @@ async function streamGemini(
   })
 }
 
-export async function generateAnswer(window: BrowserWindow, request: GenerateAnswerRequest): Promise<void> {
+async function executeAnswer(
+  window: BrowserWindow,
+  request: GenerateAnswerRequest,
+  source: 'published' | 'draft'
+): Promise<void> {
   const controller = new AbortController()
   activeRequests.set(request.requestId, controller)
   let promptTrace: PromptExecutionTrace | undefined
 
   try {
     const [state, workspace] = await Promise.all([loadState(), loadPromptWorkspace()])
-    const prepared = preparePromptExecution(workspace, state, request, 'published')
+    const prepared = preparePromptExecution(workspace, state, request, source)
     const provider = prepared.provider
     promptTrace = prepared.trace
     const apiKey = provider.kind === 'mock' ? '' : await getSecret(provider.id)
@@ -362,6 +367,14 @@ export async function generateAnswer(window: BrowserWindow, request: GenerateAns
   } finally {
     activeRequests.delete(request.requestId)
   }
+}
+
+export async function generateAnswer(window: BrowserWindow, request: GenerateAnswerRequest): Promise<void> {
+  return executeAnswer(window, request, 'published')
+}
+
+export async function generatePromptTest(window: BrowserWindow, input: PromptTestInput): Promise<void> {
+  return executeAnswer(window, input.request, input.source)
 }
 
 export async function previewPrompt(input: PromptPreviewInput): Promise<PromptExecutionTrace> {

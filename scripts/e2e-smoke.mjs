@@ -857,6 +857,86 @@ try {
   await page.getByRole('button', { name: '查看 AI 将收到的内容' }).click()
   await page.getByText(/正式 V\d+/, { exact: false }).waitFor({ timeout: 5_000 })
   assert(!(await page.locator('.prompt-trace-viewer').textContent())?.includes('E2E 草稿补充'), '正式版本预览错误读取了未发布草稿')
+
+  const promptTestSessionsBefore = JSON.parse(await readFile(path.join(testProfile, 'interview-state.json'), 'utf8')).sessions.length
+  await page.getByRole('button', { name: 'Prompt 测试' }).click()
+  await page.getByRole('button', { name: /未发布草稿/ }).click()
+  await page.getByText('安全沙盒', { exact: true }).waitFor({ timeout: 5_000 })
+  assert(await page.getByText('点击生成会真实调用模型', { exact: true }).isVisible(), 'Prompt 测试缺少真实调用与配额提示')
+  assert(await page.getByText(/不会写入面试记录或历史复盘/).isVisible(), 'Prompt 测试缺少正式记录隔离说明')
+  const promptTestHelp = await page.locator('.prompt-test-workspace :is(input:not([type="checkbox"]), select, textarea)').evaluateAll((controls) => controls.map((control) => {
+    const describedBy = control.getAttribute('aria-describedby')
+    const help = describedBy ? document.getElementById(describedBy) : null
+    return {
+      label: control.getAttribute('aria-label'),
+      describedBy,
+      help: help?.textContent?.trim() ?? '',
+      visible: Boolean(help && help.getClientRects().length)
+    }
+  }))
+  assert(promptTestHelp.length === 11 && promptTestHelp.every((item) => item.describedBy && item.visible && item.help.length >= 12), `Prompt 测试仍有输入项缺少清晰的常驻说明：${JSON.stringify(promptTestHelp)}`)
+  await page.waitForFunction(() => document.querySelector('[aria-label="Prompt 测试主简历"]')?.value === 'e2e-resume' && document.querySelector('[aria-label="Prompt 测试岗位 JD"]')?.value === 'e2e-jd', undefined, { timeout: 5_000 })
+  await page.getByLabel('Prompt 测试问题').fill('请结合资料介绍一次最相关的实时语音产品经历。')
+  await page.getByLabel('Prompt 测试目标岗位').fill('AI 产品经理')
+  await page.getByLabel('Prompt 测试资料约束').selectOption('5')
+  await page.getByLabel('Prompt 测试回答种类').selectOption('brief')
+  await page.locator('.prompt-test-document-list label').filter({ hasText: '实时语音项目复盘.md' }).click()
+  assert(await page.getByText('已选择 3 份', { exact: true }).isVisible(), 'Prompt 测试没有正确选择主简历、JD 与补充资料')
+
+  const verifyPromptTestViewport = async (width, height, label) => {
+    await application.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setContentSize(size.width, size.height), { width, height })
+    await page.waitForFunction((size) => window.innerWidth === size.width && window.innerHeight === size.height, { width, height }, { timeout: 5_000 })
+    const layout = await page.evaluate(() => {
+      const shell = document.querySelector('.prompt-settings-shell')
+      const pane = document.querySelector('.prompt-editor-pane')
+      const workbench = document.querySelector('.prompt-test-workspace')
+      const paneStyle = pane ? getComputedStyle(pane) : null
+      return {
+        rootHorizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+        shellHorizontalOverflow: shell ? shell.scrollWidth > shell.clientWidth + 1 : true,
+        paneHorizontalOverflow: pane ? pane.scrollWidth > pane.clientWidth + 1 : true,
+        workbenchHorizontalOverflow: workbench ? workbench.scrollWidth > workbench.clientWidth + 1 : true,
+        paneOverflowY: paneStyle?.overflowY,
+        paneCanScroll: pane ? pane.scrollHeight > pane.clientHeight : false
+      }
+    })
+    assert(!layout.rootHorizontalOverflow && !layout.shellHorizontalOverflow && !layout.paneHorizontalOverflow && !layout.workbenchHorizontalOverflow && layout.paneOverflowY === 'auto' && layout.paneCanScroll, `${label} 下 Prompt 测试发生横向溢出或没有保持工作台内部滚动：${JSON.stringify(layout)}`)
+    await page.locator('.prompt-settings-shell').screenshot({ path: path.join(artifactDir, `e2e-prompt-test-${width}x${height}.png`) })
+  }
+  await verifyPromptTestViewport(1366, 768, '1366×768')
+  await verifyPromptTestViewport(1920, 1080, '1920×1080')
+  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1586, 992))
+  await page.waitForFunction(() => window.innerWidth === 1586 && window.innerHeight === 992, undefined, { timeout: 5_000 })
+
+  await page.getByRole('button', { name: '生成测试回答' }).click()
+  await page.getByText('测试回答已完成', { exact: true }).waitFor({ timeout: 10_000 })
+  const draftTestAnswer = await page.locator('.prompt-test-result pre').textContent()
+  assert((draftTestAnswer?.trim().length ?? 0) >= 30, '未发布草稿测试没有收到流式回答')
+  await page.getByRole('button', { name: '查看本次 AI 请求' }).click()
+  assert((await page.locator('.prompt-test-trace').textContent())?.includes('E2E 草稿补充'), 'Prompt 测试没有使用未发布草稿')
+  assert((await page.locator('.prompt-test-trace').textContent())?.includes('验收候选人-简历.pdf'), 'Prompt 测试没有把所选简历资料放入实际请求')
+  await page.locator('.prompt-test-trace').getByRole('button', { name: '脱敏原始请求' }).click()
+  const promptTestRawRequest = await page.locator('.prompt-test-trace .prompt-trace-raw pre').textContent()
+  assert(promptTestRawRequest?.includes('AI 产品经理') && promptTestRawRequest.includes('实时语音产品'), 'Prompt 测试的脱敏原始请求缺少岗位或问题')
+  assert(!/api[_-]?key|authorization|password|bearer\s+/iu.test(promptTestRawRequest ?? ''), 'Prompt 测试的脱敏原始请求仍包含敏感字段')
+  assert(JSON.parse(await readFile(path.join(testProfile, 'interview-state.json'), 'utf8')).sessions.length === promptTestSessionsBefore, 'Prompt 测试错误写入了正式面试记录')
+
+  await page.getByRole('button', { name: '重新测试' }).click()
+  await page.getByLabel('Prompt 测试回答种类').selectOption('detailed')
+  await page.getByRole('button', { name: '生成测试回答' }).click()
+  await page.getByRole('button', { name: '停止生成' }).waitFor({ timeout: 5_000 })
+  await page.getByRole('button', { name: '停止生成' }).click()
+  await page.getByText('测试生成已停止', { exact: true }).waitFor({ timeout: 5_000 })
+  assert(await page.getByText(/已生成的内容和请求快照仍保留/).isVisible(), 'Prompt 测试取消后没有保留已有结果与快照')
+
+  await page.getByRole('button', { name: /当前发布版本/ }).click()
+  await page.getByLabel('Prompt 测试回答种类').selectOption('brief')
+  await page.getByRole('button', { name: '生成测试回答' }).click()
+  await page.getByText('测试回答已完成', { exact: true }).waitFor({ timeout: 10_000 })
+  await page.getByRole('button', { name: '查看本次 AI 请求' }).click()
+  assert(!(await page.locator('.prompt-test-trace').textContent())?.includes('E2E 草稿补充'), '已发布版本测试错误读取了未发布草稿')
+  assert(JSON.parse(await readFile(path.join(testProfile, 'interview-state.json'), 'utf8')).sessions.length === promptTestSessionsBefore, '多次 Prompt 测试污染了正式面试或复盘记录')
+  await page.locator('.prompt-settings-shell').screenshot({ path: path.join(artifactDir, 'e2e-prompt-test-result.png') })
   await page.locator('.prompt-settings-shell').screenshot({ path: path.join(artifactDir, 'e2e-prompt-editor.png') })
   await page.getByRole('tab', { name: '实时控制' }).click()
   const opacity = page.getByLabel('窗口透明度')
@@ -934,7 +1014,7 @@ try {
   process.stdout.write(JSON.stringify({
     passed: true,
     answerCharacters: answerText.length,
-    checked: ['应用启动', '0.5.5 Prompt 工作区迁移与原子保存', '十档正式 Prompt 模板与新安装激活状态', '正式回答只读取已发布版本', '设置页正式/草稿请求预览隔离', '统一 Prompt 组装与供应商真实请求体', '实时回答 Prompt Trace', '历史复盘 Prompt Trace 追溯', '请求体敏感字段脱敏', 'AI 方案新建、复制、重命名与删除', '方案模型、Token、回答长度和资料约束联动', '不可用模型发布后阻断且不静默切换', 'API Key 与 Prompt 方案隔离', '系统 Prompt 只读与用户草稿隔离', '十档 Prompt 和模块编辑持久化', 'Prompt 格式检查建议', '全窗口 WebGL2 稳定流体与无拼块 Canvas 降级', '高/平衡/性能三档自适应质量', '前台 60Hz 与 P95 帧间隔', '第四张参考图加载与七组随机烟墨流', '0/10/20/30 秒画面不重复', '45–75 秒宏观状态与最近四态避让', '减少动态效果冻结画布', '顶框与侧栏同令牌半透融入', '面试准备/运行/跨页侧栏材质一致', '全局玻璃无方向性斜纹', '目标岗位单一焦点环与 40px 控件统一', '模型和回答紫白雾玻璃下拉及键盘操作', '设置下半段完整圆角卡与可读文案', '跨根页面背景实例和帧计数连续', '面试进行中 60Hz 静谧流速', '演示转写', '液态声音信号绘制', '跨 Tab 面试悬浮窗与会话恢复', '问题识别', '中英文混说与三档锁定', '0.5 对话状态与透明聊天辅助', '问题置信度', '十档资料约束差异与热更新', '实时回答种类热切换', '补充简历轻量资料架', '资料库、复盘、设置和弹层的全局中等透明卡片', '无问题飞入动画', '暂停转写与生成', 'STAR 与直接回答结构', '追问预测', '多模型并行与独立失败', '流式答案', '依据提示与评分', '来源标签', '回答详情折叠', '极简面板与快捷键', '历史搜索与重点标记', '面试后评分与边界说明', 'Markdown/TXT 导出入口', '窗口透明度', '模型参数与连接测试', '更多 ASR 预设与 Paraformer', '手机通话单麦克风模式与本人声纹开关', '设置页', 'OCR 状态与资料库']
+    checked: ['应用启动', '0.5.5 Prompt 工作区迁移与原子保存', '十档正式 Prompt 模板与新安装激活状态', '正式回答只读取已发布版本', '设置页正式/草稿请求预览隔离', 'Prompt 测试真实资料选择', 'Prompt 测试草稿与正式版本隔离', 'Prompt 测试流式生成与取消', 'Prompt 测试请求追踪与敏感字段脱敏', 'Prompt 测试不写入面试或复盘记录', 'Prompt 测试 1366×768 与 1920×1080 工作台布局', '统一 Prompt 组装与供应商真实请求体', '实时回答 Prompt Trace', '历史复盘 Prompt Trace 追溯', '请求体敏感字段脱敏', 'AI 方案新建、复制、重命名与删除', '方案模型、Token、回答长度和资料约束联动', '不可用模型发布后阻断且不静默切换', 'API Key 与 Prompt 方案隔离', '系统 Prompt 只读与用户草稿隔离', '十档 Prompt 和模块编辑持久化', 'Prompt 格式检查建议', '全窗口 WebGL2 稳定流体与无拼块 Canvas 降级', '高/平衡/性能三档自适应质量', '前台 60Hz 与 P95 帧间隔', '第四张参考图加载与七组随机烟墨流', '0/10/20/30 秒画面不重复', '45–75 秒宏观状态与最近四态避让', '减少动态效果冻结画布', '顶框与侧栏同令牌半透融入', '面试准备/运行/跨页侧栏材质一致', '全局玻璃无方向性斜纹', '目标岗位单一焦点环与 40px 控件统一', '模型和回答紫白雾玻璃下拉及键盘操作', '设置下半段完整圆角卡与可读文案', '跨根页面背景实例和帧计数连续', '面试进行中 60Hz 静谧流速', '演示转写', '液态声音信号绘制', '跨 Tab 面试悬浮窗与会话恢复', '问题识别', '中英文混说与三档锁定', '0.5 对话状态与透明聊天辅助', '问题置信度', '十档资料约束差异与热更新', '实时回答种类热切换', '补充简历轻量资料架', '资料库、复盘、设置和弹层的全局中等透明卡片', '无问题飞入动画', '暂停转写与生成', 'STAR 与直接回答结构', '追问预测', '多模型并行与独立失败', '流式答案', '依据提示与评分', '来源标签', '回答详情折叠', '极简面板与快捷键', '历史搜索与重点标记', '面试后评分与边界说明', 'Markdown/TXT 导出入口', '窗口透明度', '模型参数与连接测试', '更多 ASR 预设与 Paraformer', '手机通话单麦克风模式与本人声纹开关', '设置页', 'OCR 状态与资料库']
   }, null, 2))
 } finally {
   if (application) await application.close().catch(() => undefined)

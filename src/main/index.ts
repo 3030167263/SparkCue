@@ -1,12 +1,12 @@
 import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell } from 'electron'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { GenerateAnswerRequest, PersistedState, PromptPreviewInput, PromptWorkspace } from '../shared/types'
+import type { GenerateAnswerRequest, PersistedState, PromptPreviewInput, PromptTestInput, PromptWorkspace } from '../shared/types'
 import { transcribeCloud } from './services/asr'
 import { DocumentService } from './services/documents'
 import { LocalAsrManager } from './services/localAsrManager'
 import { OcrManager } from './services/ocrManager'
-import { cancelAnswer, generateAnswer, previewPrompt, testProvider } from './services/llm'
+import { cancelAnswer, generateAnswer, generatePromptTest, previewPrompt, testProvider } from './services/llm'
 import { exportSession } from './services/sessionExport'
 import { RealtimeAsrManager } from './services/realtimeAsr'
 import { ensurePromptWorkspace, loadPromptWorkspace, savePromptWorkspace } from './services/promptStorage'
@@ -96,6 +96,10 @@ function registerIpc(): void {
     void generateAnswer(mainWindow, request)
   })
   ipcMain.handle('llm:preview', (_event, input: PromptPreviewInput) => previewPrompt(input))
+  ipcMain.handle('llm:promptTest', (_event, input: PromptTestInput) => {
+    if (!mainWindow) throw new Error('应用窗口尚未准备好')
+    void generatePromptTest(mainWindow, input)
+  })
   ipcMain.handle('llm:cancel', (_event, requestId: string) => cancelAnswer(requestId))
   ipcMain.handle('llm:test', (_event, provider) => testProvider(provider))
   ipcMain.handle('media:selectSystemSource', async () => {
