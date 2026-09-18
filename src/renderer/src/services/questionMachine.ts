@@ -9,6 +9,7 @@ export type QuestionState =
   | 'chatting'
   | 'candidate-pause'
   | 'finalizing'
+  | 'awaiting-review'
   | 'generating'
   | 'updating'
   | 'transcription-paused'

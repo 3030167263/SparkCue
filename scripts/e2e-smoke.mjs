@@ -81,10 +81,9 @@ try {
   const activePromptVersion = promptWorkspace.versions.find((version) => version.id === activePromptScheme?.activeVersionId)
   assert(promptWorkspace.templateRevision === 'sparkcue-0.5.5-default-v1' && activePromptVersion?.templateRevision === 'sparkcue-0.5.5-default-v1', '新安装未启用 0.5.5 正式系统模板')
   assert(activePromptVersion.snapshot.groundingPrompts['5'].prompt.includes('## 资料使用') && !promptWorkspace.templateUpdate, '十档正式 Prompt 内容或新安装更新状态错误')
-  promptWorkspace.mode = 'advanced'
   await page.evaluate((workspace) => window.interviewApi.prompts.save(workspace), promptWorkspace)
   const persistedPromptWorkspace = JSON.parse(await readFile(path.join(testProfile, 'prompt-workspace.json'), 'utf8'))
-  assert(persistedPromptWorkspace.mode === 'advanced' && persistedPromptWorkspace.currentSchemeId === promptWorkspace.currentSchemeId, 'Prompt 工作区未通过 IPC 原子保存')
+  assert(persistedPromptWorkspace.mode === 'basic' && persistedPromptWorkspace.reviewBeforeSend === false && persistedPromptWorkspace.currentSchemeId === promptWorkspace.currentSchemeId, 'Prompt 工作区普通模式或发送前审阅默认值未通过 IPC 原子保存')
   assert(!(await readdir(testProfile)).some((name) => name.endsWith('.tmp')), 'Prompt 工作区原子保存遗留临时文件')
   await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.maximize())
   await page.locator('.app-shell.display-expanded').waitFor({ state: 'visible', timeout: 5_000 })
@@ -563,7 +562,7 @@ try {
 
   const endInterviewStartedAt = Date.now()
   await page.getByRole('button', { name: '结束面试' }).click()
-  await page.getByText('历史面试', { exact: true }).waitFor({ timeout: 3_000 })
+  await page.getByText('历史面试', { exact: true }).waitFor({ timeout: 10_000 })
   assert(Date.now() - endInterviewStartedAt < 1_500, '结束面试后未在 1.5 秒内进入复盘')
   assert(await page.locator('.session-exit-layer').count() === 0, '结束面试后不应显示会阻塞页面的整理遮罩')
   assert(await page.getByText('历史面试', { exact: true }).isVisible(), '历史复盘页未正确加载')
@@ -740,6 +739,27 @@ try {
   await page.getByText('演示模型可用', { exact: true }).waitFor({ timeout: 5_000 })
   await page.getByRole('tab', { name: 'AI 回答' }).click()
   await page.getByText('Prompt 与资料使用规则', { exact: true }).waitFor({ timeout: 5_000 })
+  assert(await page.getByText('当前正式配置', { exact: true }).isVisible(), '普通模式没有显示当前正式方案摘要')
+  assert(await page.getByRole('checkbox', { name: '发送前审阅' }).isChecked() === false, '发送前审阅默认应关闭')
+  assert(await page.getByRole('button', { name: '查看 AI 将收到什么' }).isVisible(), '普通模式缺少请求透明化入口')
+  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1366, 768))
+  await page.waitForFunction(() => window.innerWidth === 1366 && window.innerHeight === 768, undefined, { timeout: 5_000 })
+  const basicPromptLayout = await page.evaluate(() => {
+    const shell = document.querySelector('.prompt-settings-shell')
+    const workspace = document.querySelector('.prompt-basic-workspace')
+    return {
+      rootHorizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      shellHorizontalOverflow: shell ? shell.scrollWidth > shell.clientWidth + 1 : true,
+      workspaceHorizontalOverflow: workspace ? workspace.scrollWidth > workspace.clientWidth + 1 : true,
+      workspaceOverflowY: workspace ? getComputedStyle(workspace).overflowY : ''
+    }
+  })
+  assert(!basicPromptLayout.rootHorizontalOverflow && !basicPromptLayout.shellHorizontalOverflow && !basicPromptLayout.workspaceHorizontalOverflow && basicPromptLayout.workspaceOverflowY === 'auto', `1366×768 普通模式发生溢出或没有保持工作台内部滚动：${JSON.stringify(basicPromptLayout)}`)
+  await page.locator('.prompt-settings-shell').screenshot({ path: path.join(artifactDir, 'e2e-prompt-basic-1366x768.png') })
+  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1586, 992))
+  await page.waitForFunction(() => window.innerWidth === 1586 && window.innerHeight === 992, undefined, { timeout: 5_000 })
+  await page.getByRole('button', { name: '高级模式' }).click()
+  await page.getByRole('button', { name: '方案概览' }).waitFor({ timeout: 5_000 })
   await page.getByRole('button', { name: '方案概览' }).click()
   assert(await page.getByText(/已应用到实时面试|方案可用，等待应用/).isVisible(), 'AI 方案未显示运行时同步状态')
   await page.getByRole('button', { name: '新建', exact: true }).click()
@@ -938,6 +958,44 @@ try {
   assert(JSON.parse(await readFile(path.join(testProfile, 'interview-state.json'), 'utf8')).sessions.length === promptTestSessionsBefore, '多次 Prompt 测试污染了正式面试或复盘记录')
   await page.locator('.prompt-settings-shell').screenshot({ path: path.join(artifactDir, 'e2e-prompt-test-result.png') })
   await page.locator('.prompt-settings-shell').screenshot({ path: path.join(artifactDir, 'e2e-prompt-editor.png') })
+
+  // Phase 9: ordinary mode and the live pre-send review must share the exact
+  // assembled trace while keeping the model untouched until confirmation.
+  await page.getByRole('tab', { name: '语音与设备' }).click()
+  await page.getByText('演示模式', { exact: true }).click()
+  await speakerRouting.click()
+  await page.getByRole('tab', { name: 'AI 回答' }).click()
+  await page.getByRole('button', { name: '普通模式' }).click()
+  await page.getByText('当前正式配置', { exact: true }).waitFor({ timeout: 5_000 })
+  const reviewBeforeSend = page.getByRole('checkbox', { name: '发送前审阅' })
+  await reviewBeforeSend.check()
+  await page.getByText(/发送前审阅已开启/).waitFor({ timeout: 5_000 })
+  await page.getByRole('button', { name: '实时面试' }).click()
+  assert(await page.locator('.live-scheme-pill').getByText(/V\d+/).isVisible(), '面试准备页没有展示当前 AI 方案版本')
+  await page.getByRole('button', { name: '开始面试' }).click()
+  const sendReviewDialog = page.getByRole('dialog', { name: '确认发送 AI 请求' })
+  await sendReviewDialog.waitFor({ state: 'visible', timeout: 12_000 })
+  await sendReviewDialog.screenshot({ path: path.join(artifactDir, 'e2e-prompt-send-review.png') })
+  assert(await page.getByText('等待确认后发送', { exact: true }).isVisible(), '发送前审阅没有进入明确的等待确认状态')
+  assert(await page.locator('.final-answer').count() === 0, '用户确认前模型已经返回正式回答')
+  assert(await page.locator('.live-runtime-identity').getByText(/V\d+/).isVisible(), '面试进行中没有展示当前 AI 方案版本')
+  await sendReviewDialog.getByRole('button', { name: '脱敏原始请求' }).click()
+  const reviewedRawRequest = await sendReviewDialog.locator('.prompt-trace-raw pre').textContent()
+  assert(reviewedRawRequest?.includes('messages') && !/api[_-]?key|authorization|password|bearer\s+/iu.test(reviewedRawRequest), '发送前审阅没有展示正确脱敏的实际请求')
+  await sendReviewDialog.getByRole('button', { name: '确认发送并生成' }).click()
+  await page.locator('.final-answer .answer-text').waitFor({ timeout: 10_000 })
+  await page.getByPlaceholder('输入测试问题…').fill('请说明发送前审阅的取消流程。')
+  await page.getByPlaceholder('输入测试问题…').press('Enter')
+  await sendReviewDialog.waitFor({ state: 'visible', timeout: 8_000 })
+  await sendReviewDialog.getByRole('button', { name: '取消本次回答' }).click()
+  await sendReviewDialog.waitFor({ state: 'detached', timeout: 3_000 })
+  assert(await page.getByText('正在听取面试官', { exact: true }).isVisible(), '取消发送前审阅后没有恢复聆听状态')
+  await page.getByRole('button', { name: '结束面试' }).click()
+  await page.getByText('历史面试', { exact: true }).waitFor({ timeout: 10_000 })
+  await page.getByRole('button', { name: '设置' }).click()
+  await page.getByRole('tab', { name: 'AI 回答' }).click()
+  await page.getByRole('checkbox', { name: '发送前审阅' }).uncheck()
+  await page.getByText(/发送前审阅已关闭/).waitFor({ timeout: 5_000 })
   await page.getByRole('tab', { name: '实时控制' }).click()
   const opacity = page.getByLabel('窗口透明度')
   assert(await opacity.isDisabled(), '沉浸式白底下窗口透明度应锁定为不透明')
@@ -1014,7 +1072,7 @@ try {
   process.stdout.write(JSON.stringify({
     passed: true,
     answerCharacters: answerText.length,
-    checked: ['应用启动', '0.5.5 Prompt 工作区迁移与原子保存', '十档正式 Prompt 模板与新安装激活状态', '正式回答只读取已发布版本', '设置页正式/草稿请求预览隔离', 'Prompt 测试真实资料选择', 'Prompt 测试草稿与正式版本隔离', 'Prompt 测试流式生成与取消', 'Prompt 测试请求追踪与敏感字段脱敏', 'Prompt 测试不写入面试或复盘记录', 'Prompt 测试 1366×768 与 1920×1080 工作台布局', '统一 Prompt 组装与供应商真实请求体', '实时回答 Prompt Trace', '历史复盘 Prompt Trace 追溯', '请求体敏感字段脱敏', 'AI 方案新建、复制、重命名与删除', '方案模型、Token、回答长度和资料约束联动', '不可用模型发布后阻断且不静默切换', 'API Key 与 Prompt 方案隔离', '系统 Prompt 只读与用户草稿隔离', '十档 Prompt 和模块编辑持久化', 'Prompt 格式检查建议', '全窗口 WebGL2 稳定流体与无拼块 Canvas 降级', '高/平衡/性能三档自适应质量', '前台 60Hz 与 P95 帧间隔', '第四张参考图加载与七组随机烟墨流', '0/10/20/30 秒画面不重复', '45–75 秒宏观状态与最近四态避让', '减少动态效果冻结画布', '顶框与侧栏同令牌半透融入', '面试准备/运行/跨页侧栏材质一致', '全局玻璃无方向性斜纹', '目标岗位单一焦点环与 40px 控件统一', '模型和回答紫白雾玻璃下拉及键盘操作', '设置下半段完整圆角卡与可读文案', '跨根页面背景实例和帧计数连续', '面试进行中 60Hz 静谧流速', '演示转写', '液态声音信号绘制', '跨 Tab 面试悬浮窗与会话恢复', '问题识别', '中英文混说与三档锁定', '0.5 对话状态与透明聊天辅助', '问题置信度', '十档资料约束差异与热更新', '实时回答种类热切换', '补充简历轻量资料架', '资料库、复盘、设置和弹层的全局中等透明卡片', '无问题飞入动画', '暂停转写与生成', 'STAR 与直接回答结构', '追问预测', '多模型并行与独立失败', '流式答案', '依据提示与评分', '来源标签', '回答详情折叠', '极简面板与快捷键', '历史搜索与重点标记', '面试后评分与边界说明', 'Markdown/TXT 导出入口', '窗口透明度', '模型参数与连接测试', '更多 ASR 预设与 Paraformer', '手机通话单麦克风模式与本人声纹开关', '设置页', 'OCR 状态与资料库']
+    checked: ['应用启动', '0.5.5 Prompt 工作区迁移与原子保存', '普通与高级模式持久化', '发送前审阅默认关闭', '发送前审阅确认与取消', '面试准备和进行中方案版本可见', '十档正式 Prompt 模板与新安装激活状态', '正式回答只读取已发布版本', '设置页正式/草稿请求预览隔离', 'Prompt 测试真实资料选择', 'Prompt 测试草稿与正式版本隔离', 'Prompt 测试流式生成与取消', 'Prompt 测试请求追踪与敏感字段脱敏', 'Prompt 测试不写入面试或复盘记录', 'Prompt 测试 1366×768 与 1920×1080 工作台布局', '统一 Prompt 组装与供应商真实请求体', '实时回答 Prompt Trace', '历史复盘 Prompt Trace 追溯', '请求体敏感字段脱敏', 'AI 方案新建、复制、重命名与删除', '方案模型、Token、回答长度和资料约束联动', '不可用模型发布后阻断且不静默切换', 'API Key 与 Prompt 方案隔离', '系统 Prompt 只读与用户草稿隔离', '十档 Prompt 和模块编辑持久化', 'Prompt 格式检查建议', '全窗口 WebGL2 稳定流体与无拼块 Canvas 降级', '高/平衡/性能三档自适应质量', '前台 60Hz 与 P95 帧间隔', '第四张参考图加载与七组随机烟墨流', '0/10/20/30 秒画面不重复', '45–75 秒宏观状态与最近四态避让', '减少动态效果冻结画布', '顶框与侧栏同令牌半透融入', '面试准备/运行/跨页侧栏材质一致', '全局玻璃无方向性斜纹', '目标岗位单一焦点环与 40px 控件统一', '模型和回答紫白雾玻璃下拉及键盘操作', '设置下半段完整圆角卡与可读文案', '跨根页面背景实例和帧计数连续', '面试进行中 60Hz 静谧流速', '演示转写', '液态声音信号绘制', '跨 Tab 面试悬浮窗与会话恢复', '问题识别', '中英文混说与三档锁定', '0.5 对话状态与透明聊天辅助', '问题置信度', '十档资料约束差异与热更新', '实时回答种类热切换', '补充简历轻量资料架', '资料库、复盘、设置和弹层的全局中等透明卡片', '无问题飞入动画', '暂停转写与生成', 'STAR 与直接回答结构', '追问预测', '多模型并行与独立失败', '流式答案', '依据提示与评分', '来源标签', '回答详情折叠', '极简面板与快捷键', '历史搜索与重点标记', '面试后评分与边界说明', 'Markdown/TXT 导出入口', '窗口透明度', '模型参数与连接测试', '更多 ASR 预设与 Paraformer', '手机通话单麦克风模式与本人声纹开关', '设置页', 'OCR 状态与资料库']
   }, null, 2))
 } finally {
   if (application) await application.close().catch(() => undefined)

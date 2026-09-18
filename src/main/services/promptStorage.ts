@@ -51,9 +51,12 @@ export async function loadPromptWorkspace(): Promise<PromptWorkspace> {
   const filePath = promptWorkspacePath()
   try {
     const workspace = sanitizePromptWorkspace(JSON.parse(await readFile(filePath, 'utf8')) as PromptWorkspace)
-    const issues = validatePromptWorkspace(workspace)
-    if (issues.length > 0) throw new Error(issues.join('；'))
+    // Normalize additive workspace preferences before validation so a valid
+    // Phase 8 file is upgraded in place instead of being mistaken for a
+    // corrupt file and rebuilt from the legacy state.
     const upgraded = upgradePromptWorkspaceDefaults(workspace)
+    const issues = validatePromptWorkspace(upgraded.workspace)
+    if (issues.length > 0) throw new Error(issues.join('；'))
     if (upgraded.changed) await savePromptWorkspace(upgraded.workspace)
     return upgraded.workspace
   } catch (error) {

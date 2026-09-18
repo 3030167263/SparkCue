@@ -38,6 +38,8 @@ describe('prompt workspace migration', () => {
 
     expect(JSON.stringify(state)).toBe(before)
     expect(workspace.currentSchemeId).toBe(SYSTEM_PROMPT_SCHEME_ID)
+    expect(workspace.mode).toBe('basic')
+    expect(workspace.reviewBeforeSend).toBe(false)
     expect(workspace.schemes).toHaveLength(1)
     expect(workspace.versions).toHaveLength(1)
     expect(workspace.versions[0]).toMatchObject({
@@ -144,6 +146,20 @@ describe('prompt workspace migration', () => {
     expect(second.workspace).toEqual(first.workspace)
     expect(second.workspace.templateUpdate?.detectedAt).toBe(1_700_000_000_031)
     expect(new Set(second.workspace.versions.map((version) => version.id)).size).toBe(second.workspace.versions.length)
+  })
+
+  it('fills Phase 9 display preferences without changing active prompt content', () => {
+    const legacy = createPromptWorkspaceFromState(createDefaultState(), 1_700_000_000_040)
+    Reflect.deleteProperty(legacy, 'reviewBeforeSend')
+    const before = JSON.stringify({ schemes: legacy.schemes, versions: legacy.versions })
+
+    const upgraded = upgradePromptWorkspaceDefaults(legacy, 1_700_000_000_041)
+
+    expect(upgraded.changed).toBe(true)
+    expect(upgraded.workspace.mode).toBe('basic')
+    expect(upgraded.workspace.reviewBeforeSend).toBe(false)
+    expect(JSON.stringify({ schemes: upgraded.workspace.schemes, versions: upgraded.workspace.versions })).toBe(before)
+    expect(validatePromptWorkspace(upgraded.workspace)).toEqual([])
   })
 
   it('reports broken references and duplicate identifiers', () => {

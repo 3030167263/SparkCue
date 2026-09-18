@@ -1657,6 +1657,55 @@ select { appearance: none; }
   }
 }
 
+/* SparkCue 0.5.5 Phase 9 — ordinary/advanced AI controls --------------- */
+.prompt-summary-actions { display: flex; align-items: flex-start; gap: 10px; }
+.prompt-mode-switch { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--sc-line); border-radius: 12px; background: rgba(250, 248, 255, .52); box-shadow: inset 0 1px rgba(255, 255, 255, .78); }
+.prompt-mode-switch button { min-height: 30px; padding: 0 11px; color: var(--sc-copy); border: 0; border-radius: 8px; background: transparent; font-size: 10px; font-weight: 750; white-space: nowrap; cursor: pointer; transition: color .18s ease, background-color .18s ease, transform .16s ease; }
+.prompt-mode-switch button:hover { color: var(--sc-purple); background: var(--sc-purple-wash); }
+.prompt-mode-switch button:active { transform: scale(.98); }
+.prompt-mode-switch button.active { color: #fff; background: var(--sc-purple); box-shadow: 0 5px 14px rgba(100, 75, 212, .20); animation: selection-lock .3s cubic-bezier(.2, .8, .2, 1) both; }
+.prompt-basic-workspace { min-height: 0; overflow-y: auto; padding: 18px 22px; scrollbar-gutter: stable; }
+.prompt-basic-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 380px); align-items: end; gap: 18px; padding: 16px 18px; border: 1px solid var(--sc-line); border-radius: 16px; background: rgba(252, 249, 255, .50); box-shadow: inset 0 1px rgba(255, 255, 255, .78); backdrop-filter: blur(18px) saturate(1.04); -webkit-backdrop-filter: blur(18px) saturate(1.04); }
+.prompt-basic-hero h3 { margin: 5px 0; color: var(--sc-ink); font-size: 18px; }
+.prompt-basic-hero p { margin: 0; color: var(--sc-copy); font-size: 11px; line-height: 1.55; }
+.prompt-basic-scheme-picker { margin: 0; }
+.prompt-basic-card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.prompt-basic-card-grid article { display: flex; min-width: 0; align-items: flex-start; gap: 10px; padding: 14px; border: 1px solid var(--sc-line); border-radius: 14px; background: rgba(252, 250, 255, .48); box-shadow: inset 0 1px rgba(255, 255, 255, .76); }
+.prompt-basic-card-grid article > svg { flex: 0 0 auto; color: var(--sc-purple); }
+.prompt-basic-card-grid article > div { display: grid; min-width: 0; gap: 4px; }
+.prompt-basic-card-grid span { color: var(--sc-muted); font-size: 9px; }
+.prompt-basic-card-grid strong { overflow: hidden; color: var(--sc-ink); font-size: 12px; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+.prompt-basic-card-grid small { display: -webkit-box; overflow: hidden; color: var(--sc-copy) !important; font-size: 9px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.prompt-review-toggle-card { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 12px; padding: 14px 16px; color: var(--sc-copy); border: 1px solid #d9d2ff; border-radius: 15px; background: linear-gradient(125deg, rgba(246, 242, 255, .68), rgba(237, 252, 250, .52)); box-shadow: inset 0 1px rgba(255, 255, 255, .82); cursor: pointer; }
+.prompt-review-toggle-card > div { display: flex; min-width: 0; align-items: flex-start; gap: 10px; }
+.prompt-review-toggle-card > div > svg { flex: 0 0 auto; color: var(--sc-purple); }
+.prompt-review-toggle-card span { display: grid; gap: 4px; }
+.prompt-review-toggle-card strong { color: var(--sc-ink); font-size: 12px; }
+.prompt-review-toggle-card small { color: var(--sc-copy) !important; font-size: 10px; line-height: 1.55; }
+.prompt-review-toggle-card input { width: 36px; height: 20px; flex: 0 0 auto; accent-color: var(--sc-purple); }
+.prompt-basic-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.prompt-basic-safety { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 11px 13px; color: #72531b; border: 1px solid #ead8b9; border-radius: 12px; background: rgba(255, 247, 229, .62); font-size: 10px; line-height: 1.55; }
+.prompt-basic-safety > svg { flex: 0 0 auto; margin-top: 1px; }
+
+@media (max-width: 1120px) {
+  .prompt-summary-actions { width: 100%; justify-content: space-between; }
+  .prompt-basic-card-grid { grid-template-columns: 1fr 1fr; }
+  .prompt-basic-card-grid article:last-child { grid-column: 1 / -1; }
+}
+
+@media (max-width: 760px) {
+  .prompt-summary-actions { display: grid; }
+  .prompt-mode-switch { width: max-content; }
+  .prompt-basic-hero, .prompt-basic-card-grid { grid-template-columns: 1fr; }
+  .prompt-basic-card-grid article:last-child { grid-column: auto; }
+  .prompt-review-toggle-card { align-items: flex-start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prompt-mode-switch button.active { animation-duration: 1ms !important; }
+  .prompt-mode-switch button { transition: none !important; }
+}
+
 /* Active interviews remain in the same workspace frame as the setup screen.
    The previous reference-only treatment collapsed navigation and rebuilt the
    toolbar/grid, which made Start look like navigation to another product. */
@@ -5118,4 +5167,31 @@ body,
 @media (prefers-reduced-motion: reduce) {
   .prompt-preview-workspace, .prompt-test-workspace, .prompt-trace-tabs button.active, .prompt-trace-dialog { animation-duration: 1ms !important; }
   .prompt-trace-tabs button, .prompt-test-document-list > label { transition: none !important; }
+}
+
+/* Phase 9 · live scheme identity and optional pre-send review. */
+.live-scheme-pill { display: grid; width: 138px; min-width: 0; gap: 2px; padding: 7px 10px; color: var(--sc-copy); border: 1px solid var(--sc-line); border-radius: 11px; background: rgba(250, 247, 255, .50); box-shadow: inset 0 1px rgba(255, 255, 255, .76); }
+.live-scheme-pill span { color: var(--sc-muted); font-size: 8px; }
+.live-scheme-pill strong { overflow: hidden; color: var(--sc-ink); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.live-runtime-identity { display: grid; min-width: 0; gap: 1px; }
+.live-runtime-identity strong { color: var(--sc-ink); font-size: 11px; line-height: 1.2; }
+.live-runtime-identity small { max-width: 150px; overflow: hidden; color: var(--sc-muted) !important; font-size: 8px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.prompt-send-review-layer { z-index: 120; background: rgba(29, 21, 57, .18); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.prompt-send-review-dialog { grid-template-rows: auto minmax(0, 1fr) auto; }
+.prompt-send-review-dialog > header p { max-width: 760px; margin: 5px 0 0; color: var(--sc-copy); font-size: 10px; line-height: 1.55; }
+.prompt-send-review-dialog > footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-top: 12px; border-top: 1px solid var(--sc-line); }
+.prompt-send-review-dialog > footer > div { display: flex; min-width: 0; align-items: center; gap: 7px; color: var(--sc-copy); font-size: 10px; }
+.prompt-send-review-dialog > footer > div > svg { flex: 0 0 auto; color: var(--sc-purple); }
+.prompt-send-review-dialog > footer > div span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prompt-send-review-actions { display: flex; flex: 0 0 auto; gap: 8px; }
+.prompt-send-review-actions button { display: inline-flex; min-height: 35px; align-items: center; gap: 6px; }
+
+@media (max-width: 1380px) {
+  .live-ready .live-scheme-pill { width: 104px; }
+  .live-ready .live-scheme-pill span { display: none; }
+}
+
+@media (max-width: 760px) {
+  .prompt-send-review-dialog > footer { align-items: stretch; flex-direction: column; }
+  .prompt-send-review-actions { justify-content: flex-end; }
 }

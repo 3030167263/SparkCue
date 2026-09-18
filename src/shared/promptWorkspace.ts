@@ -188,6 +188,7 @@ export function createPromptWorkspaceFromState(state: PersistedState, now = Date
     templateRevision: SYSTEM_DEFAULT_TEMPLATE_REVISION,
     currentSchemeId,
     mode: 'basic',
+    reviewBeforeSend: false,
     schemes,
     versions,
     ...(templateUpdate ? { templateUpdate } : {}),
@@ -214,10 +215,20 @@ export function upgradePromptWorkspaceDefaults(
   now = Date.now()
 ): { workspace: PromptWorkspace; changed: boolean } {
   const upgraded = cloneWorkspace(workspace)
-  const systemScheme = upgraded.schemes.find((scheme) => scheme.id === SYSTEM_PROMPT_SCHEME_ID)
-  if (!systemScheme) return { workspace: upgraded, changed: false }
-
   let changed = false
+  if (upgraded.mode !== 'basic' && upgraded.mode !== 'advanced') {
+    upgraded.mode = 'basic'
+    changed = true
+  }
+  if (typeof upgraded.reviewBeforeSend !== 'boolean') {
+    upgraded.reviewBeforeSend = false
+    changed = true
+  }
+  const systemScheme = upgraded.schemes.find((scheme) => scheme.id === SYSTEM_PROMPT_SCHEME_ID)
+  if (!systemScheme) {
+    if (changed) upgraded.updatedAt = now
+    return { workspace: upgraded, changed }
+  }
   let latestVersion = upgraded.versions.find((version) => (
     version.schemeId === SYSTEM_PROMPT_SCHEME_ID
     && version.templateRevision === SYSTEM_DEFAULT_TEMPLATE_REVISION
@@ -282,6 +293,8 @@ export function sanitizePromptWorkspace(workspace: PromptWorkspace): PromptWorks
 export function validatePromptWorkspace(workspace: PromptWorkspace): string[] {
   const issues: string[] = []
   if (workspace.schemaVersion !== PROMPT_WORKSPACE_SCHEMA_VERSION) issues.push('Prompt 工作区版本不受支持。')
+  if (workspace.mode !== 'basic' && workspace.mode !== 'advanced') issues.push('Prompt 工作区显示模式不受支持。')
+  if (typeof workspace.reviewBeforeSend !== 'boolean') issues.push('发送前审阅配置无效。')
   const schemeIds = new Set<string>()
   const versionIds = new Set<string>()
   for (const scheme of workspace.schemes) {

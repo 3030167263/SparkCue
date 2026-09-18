@@ -75,7 +75,7 @@ import {
   type AsrRuntime
 } from '../services/audio'
 import { LiquidAudioSignal } from './LiquidAudioSignal'
-import { PromptTraceDialog } from './PromptTraceDialog'
+import { PromptTraceDialog, PromptTraceViewer } from './PromptTraceDialog'
 import { rankEvidence, scoreAnswerBasis } from '../services/knowledge'
 import { LanguageTracker, languageDecisionLabel, realtimeLanguages } from '../services/language'
 import { QuestionMachine, questionConfidence as calculateQuestionConfidence, type QuestionState } from '../services/questionMachine'
@@ -91,6 +91,7 @@ const STATUS_LABELS: Record<QuestionState, string> = {
   chatting: '正在识别聊天交流',
   'candidate-pause': '正在准备答案骨架',
   finalizing: '正在确认问题结束',
+  'awaiting-review': '等待确认后发送',
   generating: '正在生成完整回答',
   updating: '面试官继续讲话，正在更新',
   'transcription-paused': '转写已暂停',
@@ -138,6 +139,11 @@ interface AnswerLengthFeedback {
 interface GenerateOptions {
   priorAnswer?: string
   refreshKind?: 'grounding' | 'answer-length'
+}
+
+interface PendingPromptReview {
+  request: GenerateAnswerRequest
+  trace: PromptExecutionTrace
 }
 
 const makeId = (prefix: string): string => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
@@ -188,7 +194,7 @@ function signalModeFor(
   if (!running) return 'ready'
   if (transcriptionPaused || autoGeneratePaused) return 'paused'
   if (status === 'possible-question' || status === 'finalizing') return 'capturing'
-  if (status === 'preparing' || status === 'candidate-pause' || status === 'generating' || status === 'updating') return 'generating'
+  if (status === 'preparing' || status === 'candidate-pause' || status === 'awaiting-review' || status === 'generating' || status === 'updating') return 'generating'
   if (status === 'chatting') return 'capturing'
   return 'listening'
 }
@@ -248,6 +254,10 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const settings = store.settings
   const providers = store.providers
   const activeProvider = providers.find((item) => item.id === settings.activeProviderId) ?? providers[0]
+  const livePromptScheme = store.promptWorkspace?.schemes.find((item) => item.id === store.promptWorkspace?.currentSchemeId)
+  const livePromptVersion = livePromptScheme
+    ? store.promptWorkspace?.versions.find((item) => item.id === livePromptScheme.activeVersionId && item.schemeId === livePromptScheme.id)
+    : undefined
   const [role, setRole] = useState('')
   const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>(documents.map((item) => item.id))
   const [primaryResumeReference, setPrimaryResumeReference] = useState('')
@@ -291,6 +301,9 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const [groundingDetailsOpen, setGroundingDetailsOpen] = useState(false)
   const [activePromptTrace, setActivePromptTrace] = useState<PromptExecutionTrace>()
   const [promptTraceDialogOpen, setPromptTraceDialogOpen] = useState(false)
+  const [pendingPromptReview, setPendingPromptReview] = useState<PendingPromptReview>()
+  const [sendingReviewedPrompt, setSendingReviewedPrompt] = useState(false)
+  const pendingPromptReviewRef = useRef<PendingPromptReview>()
   const runtimesRef = useRef<AsrRuntime[]>([])
   const transcriptionPausedRef = useRef(false)
   const autoGeneratePausedRef = useRef(false)
@@ -794,6 +807,16 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     }
     const prepared = prepare(question, interactionMode, dialogue)
     const ranked = prepared.ranked
+    const reviewBeforeSend = useAppStore.getState().promptWorkspace?.reviewBeforeSend === true
+    if (stage === 'outline' && reviewBeforeSend) {
+      if (outlineRequestRef.current) await window.interviewApi.llm.cancel(outlineRequestRef.current)
+      outlineRequestRef.current = ''
+      setOutline('')
+      outlineBufferRef.current = ''
+      outlineForRef.current = question
+      outlineInteractionModeRef.current = interactionMode
+      return
+    }
     const requestId = makeId(stage)
     if (stage === 'outline') {
       if (outlineRequestRef.current) await window.interviewApi.llm.cancel(outlineRequestRef.current)
@@ -810,7 +833,14 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         outlineBufferRef.current = ''
         outlineForRef.current = ''
       }
-      if (finalRequestRef.current) await window.interviewApi.llm.cancel(finalRequestRef.current)
+      if (finalRequestRef.current) {
+        await window.interviewApi.llm.cancel(finalRequestRef.current)
+        delete requestMetaRef.current[finalRequestRef.current]
+      }
+      if (pendingPromptReviewRef.current) {
+        pendingPromptReviewRef.current = undefined
+        setPendingPromptReview(undefined)
+      }
       finalRequestRef.current = requestId
       setAnswer('')
       setCitations([])
@@ -856,14 +886,66 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       framework: prepared.framework,
       promptScheme
     }
+    if (stage === 'final' && reviewBeforeSend) {
+      try {
+        const trace = await window.interviewApi.llm.preview({ request, source: 'published' })
+        if (finalRequestRef.current !== requestId) return
+        const pending = { request, trace }
+        pendingPromptReviewRef.current = pending
+        setPendingPromptReview(pending)
+        setStatus('awaiting-review')
+      } catch (previewError) {
+        delete requestMetaRef.current[requestId]
+        if (finalRequestRef.current === requestId) finalRequestRef.current = ''
+        setStatus('listening')
+        setError(previewError instanceof Error ? previewError.message : '发送前审阅准备失败。')
+      }
+      return
+    }
     await window.interviewApi.llm.generate(request)
+  }
+
+  const confirmPromptReview = async (): Promise<void> => {
+    const pending = pendingPromptReviewRef.current
+    if (!pending || sendingReviewedPrompt) return
+    setSendingReviewedPrompt(true)
+    pendingPromptReviewRef.current = undefined
+    setPendingPromptReview(undefined)
+    setStatus('generating')
+    try {
+      await window.interviewApi.llm.generate(pending.request)
+    } catch (sendError) {
+      delete requestMetaRef.current[pending.request.requestId]
+      if (finalRequestRef.current === pending.request.requestId) finalRequestRef.current = ''
+      setStatus('listening')
+      setError(sendError instanceof Error ? sendError.message : '确认后的模型请求发送失败。')
+    } finally {
+      setSendingReviewedPrompt(false)
+    }
+  }
+
+  const cancelPromptReview = (): void => {
+    const pending = pendingPromptReviewRef.current
+    if (!pending) return
+    delete requestMetaRef.current[pending.request.requestId]
+    if (finalRequestRef.current === pending.request.requestId) finalRequestRef.current = ''
+    pendingPromptReviewRef.current = undefined
+    setPendingPromptReview(undefined)
+    setStatus('listening')
   }
 
   const cancelActiveGeneration = (): void => {
     if (outlineRequestRef.current) void window.interviewApi.llm.cancel(outlineRequestRef.current)
     if (finalRequestRef.current) void window.interviewApi.llm.cancel(finalRequestRef.current)
+    if (finalRequestRef.current) delete requestMetaRef.current[finalRequestRef.current]
     outlineRequestRef.current = ''
     finalRequestRef.current = ''
+    const pendingReview = pendingPromptReviewRef.current
+    if (pendingReview) {
+      delete requestMetaRef.current[pendingReview.request.requestId]
+      pendingPromptReviewRef.current = undefined
+      setPendingPromptReview(undefined)
+    }
     for (const requestId of Object.keys(comparisonRequestsRef.current)) {
       void window.interviewApi.llm.cancel(requestId)
       delete comparisonRequestsRef.current[requestId]
@@ -1165,6 +1247,10 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   }, [running, settings.compactMode])
 
   const start = async (): Promise<void> => {
+    // LiveView stays mounted while the user visits history/settings. A
+    // completed prior interview must not leave the next session in the old
+    // stop guard state.
+    stoppingRef.current = false
     if (!bindingReady || !analyzedBinding) {
       setError(bindingValidation.ok ? '请先点击“识别并校验资料”，确认绑定资料准备就绪后再开始面试。' : bindingValidation.issues.join(' '))
       return
@@ -1370,6 +1456,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     if (openReview) {
       exitTimerRef.current = window.setTimeout(() => {
         exitTimerRef.current = undefined
+        stoppingRef.current = false
         window.dispatchEvent(new Event('interview-ended'))
       }, 0)
     } else {
@@ -1405,6 +1492,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     <div className={`live-page ${running ? 'live-running' : 'live-ready'} ${!isForeground ? 'live-backgrounded' : ''}`} data-signal={signalMode}>
       <header className="live-toolbar">
         {!running ? <>
+          <div className="live-scheme-pill" title="正式面试使用当前已发布版本"><span>AI 方案</span><strong>{livePromptScheme?.name ?? '正在加载'} · V{livePromptVersion?.version ?? '—'}</strong></div>
           <label className="role-input"><span>目标岗位</span><input aria-label="目标岗位" value={role} placeholder="例如：产品经理" onChange={(event) => setRole(event.target.value)} /></label>
           <GlassSelect
             className="toolbar-select"
@@ -1427,7 +1515,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             </div>
           </div>
           <div className="live-model-meta">
-            <span>{activeProvider.name}</span>
+            <span className="live-runtime-identity"><strong>{activeProvider.name}</strong><small>{livePromptScheme?.name ?? 'AI 方案加载中'} · V{livePromptVersion?.version ?? '—'}</small></span>
             {answer && <button className="icon-button" title="多模型回答对比" onClick={openComparison}><Columns3 size={14} /></button>}
             <button className="icon-button" title={detailsCollapsed ? '展开回答详情' : '收起回答详情'} onClick={() => setDetailsCollapsed((value) => !value)}>{detailsCollapsed ? <ChevronsDown size={14} /> : <ChevronsUp size={14} />}</button>
           </div>
@@ -1557,7 +1645,40 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       </footer>}
       {groundingDetailsOpen && <GroundingStrategyDialog currentLevel={settings.groundingLevel} onClose={() => setGroundingDetailsOpen(false)} />}
       {activePromptTrace && promptTraceDialogOpen && <PromptTraceDialog trace={activePromptTrace} title={currentQuestion || '当前 AI 回答'} onClose={() => setPromptTraceDialogOpen(false)} />}
+      {pendingPromptReview && <PromptSendReviewDialog pending={pendingPromptReview} busy={sendingReviewedPrompt} onCancel={cancelPromptReview} onConfirm={() => void confirmPromptReview()} />}
     </div>
+  )
+}
+
+function PromptSendReviewDialog({
+  pending,
+  busy,
+  onCancel,
+  onConfirm
+}: {
+  pending: PendingPromptReview
+  busy: boolean
+  onCancel(): void
+  onConfirm(): void
+}): JSX.Element {
+  return createPortal(
+    <div className="document-preview-layer prompt-trace-dialog-layer prompt-send-review-layer" role="dialog" aria-modal="true" aria-label="确认发送 AI 请求">
+      <section className="prompt-trace-dialog prompt-send-review-dialog">
+        <header>
+          <div><span className="eyebrow">发送前审阅 · 尚未调用模型</span><h2>确认本次 AI 请求</h2><p>请检查问题、资料与规则。点击确认后才会把下列脱敏结构对应的请求发送给 {pending.trace.providerRequest.providerId}。</p></div>
+          <button className="icon-button" aria-label="取消本次 AI 请求" disabled={busy} onClick={onCancel}><X size={18} /></button>
+        </header>
+        <PromptTraceViewer trace={pending.trace} />
+        <footer>
+          <div><Eye size={14} /><span>问题：{pending.request.question}</span></div>
+          <span className="prompt-send-review-actions">
+            <button className="secondary-button" disabled={busy} onClick={onCancel}>取消本次回答</button>
+            <button className="primary-button" disabled={busy} onClick={onConfirm}>{busy ? <LoaderCircle className="spin" size={14} /> : <CheckCircle2 size={14} />}{busy ? '正在发送…' : '确认发送并生成'}</button>
+          </span>
+        </footer>
+      </section>
+    </div>,
+    globalThis.document.body
   )
 }
 

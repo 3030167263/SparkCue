@@ -385,6 +385,32 @@ export function PromptSettingsView(): JSX.Element {
   const effectivePreviewSource = previewSource === 'draft' && !scheme.draft ? 'published' : previewSource
   const previewSnapshot = effectivePreviewSource === 'draft' && scheme.draft ? scheme.draft.snapshot : activeVersion?.snapshot ?? snapshot
 
+  const updateWorkspacePreferences = async (
+    patch: Partial<Pick<PromptWorkspace, 'mode' | 'reviewBeforeSend'>>,
+    success: string
+  ): Promise<void> => {
+    const next = { ...workspace, ...patch, updatedAt: Date.now() }
+    setWorkspace(next)
+    setSaveState('saving')
+    setMessage('正在保存界面与发送偏好…')
+    try {
+      await saveWorkspace(next)
+      setSaveState('saved')
+      setMessage(success)
+    } catch (error) {
+      setWorkspace(workspace)
+      setSaveState('error')
+      setMessage(error instanceof Error ? error.message : '偏好保存失败。')
+    }
+  }
+
+  const openAdvancedArea = async (target: PromptEditorArea): Promise<void> => {
+    setArea(target)
+    if (workspace.mode !== 'advanced') {
+      await updateWorkspacePreferences({ mode: 'advanced' }, '已进入高级模式；完整 Prompt 与版本工具已显示。')
+    }
+  }
+
   const runPromptPreview = async (): Promise<void> => {
     if (!activeVersion) {
       setPreviewError('当前方案没有可用的发布版本。')
@@ -431,14 +457,20 @@ export function PromptSettingsView(): JSX.Element {
     <section className="settings-section panel prompt-settings-shell">
       <header className="prompt-settings-summary">
         <div>
-          <span className="eyebrow">AI 行为控制 · Phase 8</span>
+          <span className="eyebrow">AI 行为控制 · Phase 9</span>
           <h2>Prompt 与资料使用规则</h2>
-          <p>正式面试只读取当前已发布版本；可预览模型收到的内容，也可在安全沙盒中测试正式版本或未发布草稿。</p>
+          <p>{workspace.mode === 'basic' ? '普通模式只保留日常面试需要的设置；切换高级模式可编辑 Prompt、测试草稿和管理版本。' : '正式面试只读取当前已发布版本；可预览模型收到的内容，也可在安全沙盒中测试正式版本或未发布草稿。'}</p>
         </div>
-        <div className="prompt-scheme-meta">
-          <span className={scheme.source === 'system-default' ? 'system' : 'custom'}>{scheme.source === 'system-default' ? '系统默认' : '我的自定义'}</span>
-          <strong>{scheme.name}</strong>
-          <small>当前基线 V{activeVersion?.version ?? 1}{scheme.draft ? ' · 有未发布草稿' : ''}</small>
+        <div className="prompt-summary-actions">
+          <div className="prompt-mode-switch" role="group" aria-label="AI 回答设置显示模式">
+            <button className={workspace.mode === 'basic' ? 'active' : ''} onClick={() => void updateWorkspacePreferences({ mode: 'basic' }, '已切换到普通模式。')}>普通模式</button>
+            <button className={workspace.mode === 'advanced' ? 'active' : ''} onClick={() => void updateWorkspacePreferences({ mode: 'advanced' }, '已切换到高级模式。')}>高级模式</button>
+          </div>
+          <div className="prompt-scheme-meta">
+            <span className={scheme.source === 'system-default' ? 'system' : 'custom'}>{scheme.source === 'system-default' ? '系统默认' : '我的自定义'}</span>
+            <strong>{scheme.name}</strong>
+            <small>当前基线 V{activeVersion?.version ?? 1}{scheme.draft ? ' · 有未发布草稿' : ''}</small>
+          </div>
         </div>
       </header>
 
@@ -446,7 +478,45 @@ export function PromptSettingsView(): JSX.Element {
         <div className="prompt-update-notice"><AlertTriangle size={16} /><span>发现新版系统模板 {workspace.templateUpdate.toRevision}。当前方案和草稿均未被覆盖。</span></div>
       )}
 
-      <div className="prompt-workbench">
+      {workspace.mode === 'basic' ? (
+        <div className="prompt-basic-workspace">
+          <section className="prompt-basic-hero">
+            <div>
+              <span className="eyebrow">当前正式配置</span>
+              <h3>{scheme.name} · V{activeVersion?.version ?? 1}</h3>
+              <p>实时面试会使用这个已发布版本。未发布草稿不会悄悄影响回答。</p>
+            </div>
+            <label className="field prompt-basic-scheme-picker">
+              <span>切换 AI 方案</span>
+              <select aria-label="普通模式切换 AI 方案" disabled={schemeBusy} value={scheme.id} onChange={(event) => void runActivation(workspace, event.target.value, 'AI 方案与模型参数已同步到实时面试。')}>
+                {workspace.schemes.map((item) => {
+                  const itemVersion = workspace.versions.find((version) => version.id === item.activeVersionId && version.schemeId === item.id)
+                  return <option key={item.id} value={item.id}>{item.name} · V{itemVersion?.version ?? 1}</option>
+                })}
+              </select>
+              <small>会同步该方案的模型、默认回答长度和资料约束，不会复制 API Key。</small>
+            </label>
+          </section>
+
+          <div className="prompt-basic-card-grid">
+            <article><Bot size={18} /><div><span>当前模型</span><strong>{configuredProvider?.name ?? publishedSnapshot.model.providerId}</strong><small>{publishedSnapshot.model.model}</small></div></article>
+            <article><FileText size={18} /><div><span>默认资料约束</span><strong>{publishedSnapshot.groundingLevel}/10 · {publishedSnapshot.groundingPrompts[publishedSnapshot.groundingLevel].name}</strong><small>{publishedSnapshot.groundingPrompts[publishedSnapshot.groundingLevel].description}</small></div></article>
+            <article><Layers3 size={18} /><div><span>默认回答种类</span><strong>{answerLengthLabels[publishedSnapshot.answerLength]}</strong><small>面试中仍可热切换，不会改写方案版本。</small></div></article>
+          </div>
+
+          <label className="prompt-review-toggle-card">
+            <div><ShieldAlert size={18} /><span><strong>发送前审阅</strong><small>开启后，自动识别到问题时先在本机展示完整请求；只有点击“确认发送”才会调用大模型。为避免重复确认，预回答骨架会暂停。</small></span></div>
+            <input aria-label="发送前审阅" type="checkbox" checked={workspace.reviewBeforeSend} onChange={(event) => void updateWorkspacePreferences({ reviewBeforeSend: event.target.checked }, event.target.checked ? '发送前审阅已开启；正式回答发送前会等待确认。' : '发送前审阅已关闭；恢复实时自动生成。')} />
+          </label>
+
+          <div className="prompt-basic-actions">
+            <button className="secondary-button" onClick={() => void openAdvancedArea('preview')}><Eye size={15} />查看 AI 将收到什么</button>
+            <button className="secondary-button" onClick={() => void openAdvancedArea('test')}><FlaskConical size={15} />测试当前方案</button>
+            <button className="primary-button" onClick={() => void openAdvancedArea('overview')}><Settings2 size={15} />进入高级设置</button>
+          </div>
+          <div className="prompt-basic-safety"><ShieldAlert size={15} /><span><strong>事实边界仍然有效</strong>：提高资料松紧度只会增加通用知识、方法论与假设示例，不会把未经确认的内容包装成你的真实经历。</span></div>
+        </div>
+      ) : <div className="prompt-workbench">
         <aside className="prompt-workbench-nav">
           <div className="prompt-area-tabs" role="tablist" aria-label="Prompt 编辑区域">
             <button className={area === 'overview' ? 'active' : ''} onClick={() => setArea('overview')}><Settings2 size={15} />方案概览</button>
@@ -791,11 +861,13 @@ export function PromptSettingsView(): JSX.Element {
             </div>
           )}
         </div>
-      </div>
+      </div>}
 
       <footer className="prompt-settings-footer">
         <div className={saveState === 'error' ? 'error' : saveState === 'saved' ? 'success' : ''}>{message || (scheme.draft ? '当前有未发布草稿。' : '当前没有未发布修改。')}</div>
-        <button className="primary-button" disabled={!scheme.draft || saveState === 'saving'} onClick={() => void saveDraft()}>{saveState === 'saving' ? <LoaderCircle className="spin" size={15} /> : saveState === 'saved' ? <Check size={15} /> : <Save size={15} />}{saveState === 'saving' ? '保存中…' : saveState === 'saved' ? '已保存' : '保存草稿'}</button>
+        {workspace.mode === 'advanced'
+          ? <button className="primary-button" disabled={!scheme.draft || saveState === 'saving'} onClick={() => void saveDraft()}>{saveState === 'saving' ? <LoaderCircle className="spin" size={15} /> : saveState === 'saved' ? <Check size={15} /> : <Save size={15} />}{saveState === 'saving' ? '保存中…' : saveState === 'saved' ? '已保存' : '保存草稿'}</button>
+          : <button className="secondary-button" onClick={() => void openAdvancedArea('overview')}><Settings2 size={15} />高级设置</button>}
       </footer>
     </section>
     {schemeDialog && createPortal(

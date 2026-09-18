@@ -255,6 +255,9 @@ export interface PromptWorkspace {
   templateRevision: string
   currentSchemeId: string
   mode: PromptWorkspaceMode
+  /** When enabled, live final answers pause after local Prompt assembly and
+   * require an explicit confirmation before any model request is sent. */
+  reviewBeforeSend: boolean
   schemes: PromptScheme[]
   versions: PromptSchemeVersion[]
   templateUpdate?: PromptTemplateUpdate
