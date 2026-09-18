@@ -627,17 +627,81 @@ export function PromptSettingsView(): JSX.Element {
                 <span className={`prompt-origin-badge ${effectivePreviewSource === 'draft' ? 'custom' : 'system'}`}>{effectivePreviewSource === 'draft' ? '草稿预览' : `正式 V${activeVersion?.version ?? 1}`}</span>
               </header>
               {effectivePreviewSource === 'draft' && <div className="prompt-preview-warning"><AlertTriangle size={15} /><span>此草稿不会用于正式面试；发布为新版本后才能生效。</span></div>}
+              <div className="prompt-preview-scope-note">
+                <Eye size={15} />
+                <div>
+                  <strong>这里只模拟本次请求</strong>
+                  <span>修改下方内容只会改变本次预览，不调用模型，也不会写入简历、JD、资料库或正式面试配置。</span>
+                </div>
+              </div>
               <div className="prompt-preview-controls">
-                <label className="field wide"><span>当前问题或聊天内容</span><input aria-label="Prompt 预览问题" value={previewQuestion} onChange={(event) => setPreviewQuestion(event.target.value)} /></label>
-                <label className="field"><span>目标岗位</span><input aria-label="Prompt 预览岗位" value={previewRole} onChange={(event) => setPreviewRole(event.target.value)} /></label>
-                <label className="field"><span>对话模式</span><select aria-label="Prompt 预览对话模式" value={previewMode} onChange={(event) => setPreviewMode(event.target.value as InteractionMode)}><option value="question">提问 / 追问</option><option value="chat">聊天交流</option></select></label>
-                <label className="field"><span>资料约束</span><select aria-label="Prompt 预览资料约束" value={previewLevel} onChange={(event) => setPreviewLevel(Number(event.target.value) as GroundingLevel)}>{Array.from({ length: 10 }, (_, index) => (index + 1) as GroundingLevel).map((item) => <option key={item} value={item}>{item}/10 · {previewSnapshot.groundingPrompts[item].name}</option>)}</select></label>
-                <label className="field"><span>回答种类</span><select aria-label="Prompt 预览回答种类" value={previewLength} onChange={(event) => setPreviewLength(event.target.value as AnswerLength)}><option value="brief">简短提示</option><option value="standard">标准 · 30 秒</option><option value="detailed">详细 · 60 秒</option></select></label>
-                <label className="field"><span>输出阶段</span><select aria-label="Prompt 预览输出阶段" value={previewStage} onChange={(event) => setPreviewStage(event.target.value as 'outline' | 'final')}><option value="outline">回答骨架</option><option value="final">完整回答</option></select></label>
-                <label className="field"><span>语言</span><select aria-label="Prompt 预览语言" value={previewLanguage} onChange={(event) => setPreviewLanguage(event.target.value as AnswerLanguage)}><option value="zh">中文</option><option value="en">英文</option></select></label>
-                <label className="field"><span>回答结构</span><select aria-label="Prompt 预览回答结构" value={previewFramework} onChange={(event) => setPreviewFramework(event.target.value as AnswerFramework)}><option value="direct">直接回答</option><option value="star">STAR</option></select></label>
-                <label className="field wide"><span>示例简历事实（每行一条）</span><textarea aria-label="Prompt 预览简历事实" value={previewFacts} onChange={(event) => setPreviewFacts(event.target.value)} /></label>
-                <label className="field wide"><span>示例 JD / 检索资料</span><textarea aria-label="Prompt 预览资料" value={previewEvidence} onChange={(event) => setPreviewEvidence(event.target.value)} /></label>
+                <section className="prompt-preview-control-group" aria-labelledby="prompt-preview-scene-heading">
+                  <header><span>01</span><div><h4 id="prompt-preview-scene-heading">本轮场景</h4><p>告诉 AI 这是谁的面试、面试官刚说了什么，以及应该按答题还是聊天方式回应。</p></div></header>
+                  <div className="prompt-preview-control-grid">
+                    <label className="field wide">
+                      <span>当前问题或聊天内容</span>
+                      <input aria-label="Prompt 预览问题" aria-describedby="prompt-preview-question-help" placeholder="例如：请具体说说你如何推动跨部门项目。" value={previewQuestion} onChange={(event) => setPreviewQuestion(event.target.value)} />
+                      <small id="prompt-preview-question-help" className="prompt-field-help"><b>用途：</b>模拟面试官本轮刚说的话。<b>影响：</b>决定 AI 本次要回答或接住的核心内容。</small>
+                    </label>
+                    <label className="field">
+                      <span>目标岗位</span>
+                      <input aria-label="Prompt 预览岗位" aria-describedby="prompt-preview-role-help" placeholder="例如：AI 产品经理" value={previewRole} onChange={(event) => setPreviewRole(event.target.value)} />
+                      <small id="prompt-preview-role-help" className="prompt-field-help"><b>用途：</b>说明正在面试的岗位。<b>影响：</b>调整术语、回答重点和 JD 匹配方向，不会改写简历事实。</small>
+                    </label>
+                    <label className="field">
+                      <span>对话模式</span>
+                      <select aria-label="Prompt 预览对话模式" aria-describedby="prompt-preview-mode-help" value={previewMode} onChange={(event) => setPreviewMode(event.target.value as InteractionMode)}><option value="question">提问 / 追问</option><option value="chat">聊天交流</option></select>
+                      <small id="prompt-preview-mode-help" className="prompt-field-help"><b>用途：</b>告诉 AI 当前交流类型。<b>影响：</b>{previewMode === 'question' ? '生成直接回答，并优先解决面试官的问题。' : '生成自然的交流回应，不强行套用正式答题结构。'}</small>
+                    </label>
+                  </div>
+                </section>
+
+                <section className="prompt-preview-control-group" aria-labelledby="prompt-preview-answer-heading">
+                  <header><span>02</span><div><h4 id="prompt-preview-answer-heading">回答控制</h4><p>控制 AI 可以使用哪些信息，以及答案的长度、语言和组织方式。</p></div></header>
+                  <div className="prompt-preview-control-grid">
+                    <label className="field">
+                      <span>资料约束</span>
+                      <select aria-label="Prompt 预览资料约束" aria-describedby="prompt-preview-grounding-help" value={previewLevel} onChange={(event) => setPreviewLevel(Number(event.target.value) as GroundingLevel)}>{Array.from({ length: 10 }, (_, index) => (index + 1) as GroundingLevel).map((item) => <option key={item} value={item}>{item}/10 · {previewSnapshot.groundingPrompts[item].name}</option>)}</select>
+                      <small id="prompt-preview-grounding-help" className="prompt-field-help"><b>当前 {previewLevel} 档：</b>{previewSnapshot.groundingPrompts[previewLevel].description}<b>始终不允许：</b>把推测包装成你的真实经历。</small>
+                    </label>
+                    <label className="field">
+                      <span>回答种类</span>
+                      <select aria-label="Prompt 预览回答种类" aria-describedby="prompt-preview-length-help" value={previewLength} onChange={(event) => setPreviewLength(event.target.value as AnswerLength)}><option value="brief">简短提示</option><option value="standard">标准 · 30 秒</option><option value="detailed">详细 · 60 秒</option></select>
+                      <small id="prompt-preview-length-help" className="prompt-field-help"><b>用途：</b>设置可读时长。<b>影响：</b>{previewLength === 'brief' ? '只保留能快速扫读的关键提示。' : previewLength === 'standard' ? '生成约 30 秒的标准口述内容。' : '生成约 60 秒、展开更充分的详细回答。'}</small>
+                    </label>
+                    <label className="field">
+                      <span>输出阶段</span>
+                      <select aria-label="Prompt 预览输出阶段" aria-describedby="prompt-preview-stage-help" value={previewStage} onChange={(event) => setPreviewStage(event.target.value as 'outline' | 'final')}><option value="outline">回答骨架</option><option value="final">完整回答</option></select>
+                      <small id="prompt-preview-stage-help" className="prompt-field-help"><b>用途：</b>选择生成进度。<b>影响：</b>{previewStage === 'outline' ? '只生成便于快速浏览的回答要点。' : '生成可以直接参考的完整口述稿。'}</small>
+                    </label>
+                    <label className="field">
+                      <span>语言</span>
+                      <select aria-label="Prompt 预览语言" aria-describedby="prompt-preview-language-help" value={previewLanguage} onChange={(event) => setPreviewLanguage(event.target.value as AnswerLanguage)}><option value="zh">中文</option><option value="en">英文</option></select>
+                      <small id="prompt-preview-language-help" className="prompt-field-help"><b>用途：</b>设置本次输出语言。<b>影响：</b>只改变回答表达，不翻译或修改资料原文。</small>
+                    </label>
+                    <label className="field wide">
+                      <span>回答结构</span>
+                      <select aria-label="Prompt 预览回答结构" aria-describedby="prompt-preview-framework-help" value={previewFramework} onChange={(event) => setPreviewFramework(event.target.value as AnswerFramework)}><option value="direct">直接回答</option><option value="star">STAR</option></select>
+                      <small id="prompt-preview-framework-help" className="prompt-field-help"><b>用途：</b>控制答案组织方式。<b>影响：</b>{previewFramework === 'direct' ? '先给结论，再补充依据和细节。' : '按情境、任务、行动、结果组织经历类回答。'}</small>
+                    </label>
+                  </div>
+                </section>
+
+                <section className="prompt-preview-control-group" aria-labelledby="prompt-preview-material-heading">
+                  <header><span>03</span><div><h4 id="prompt-preview-material-heading">测试资料</h4><p>模拟正式面试中已绑定的简历事实和 JD 检索结果，仅用于检查最终请求内容。</p></div></header>
+                  <div className="prompt-preview-control-grid">
+                    <label className="field wide">
+                      <span>示例简历事实（每行一条）</span>
+                      <textarea aria-label="Prompt 预览简历事实" aria-describedby="prompt-preview-facts-help" placeholder="例如：负责智能体产品的需求拆解与验证。" value={previewFacts} onChange={(event) => setPreviewFacts(event.target.value)} />
+                      <small id="prompt-preview-facts-help" className="prompt-field-help"><b>用途：</b>模拟已绑定简历中的真实信息。<b>影响：</b>AI 可以把这些内容作为候选人事实引用；不会写入正式资料库。</small>
+                    </label>
+                    <label className="field wide">
+                      <span>示例 JD / 检索资料</span>
+                      <textarea aria-label="Prompt 预览资料" aria-describedby="prompt-preview-evidence-help" placeholder="例如：岗位要求具备跨团队协作和数据分析能力。" value={previewEvidence} onChange={(event) => setPreviewEvidence(event.target.value)} />
+                      <small id="prompt-preview-evidence-help" className="prompt-field-help"><b>用途：</b>模拟本场 JD 或检索命中的资料片段。<b>影响：</b>用于判断岗位匹配并支撑回答；不会修改正式 JD。</small>
+                    </label>
+                  </div>
+                </section>
               </div>
               <div className="prompt-editor-actions prompt-preview-actions">
                 <button className="primary-button" disabled={previewBusy || !previewQuestion.trim()} onClick={() => void runPromptPreview()}>{previewBusy ? <LoaderCircle className="spin" size={14} /> : <Eye size={14} />}{previewBusy ? '正在组装…' : '查看 AI 将收到的内容'}</button>

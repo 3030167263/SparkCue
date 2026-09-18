@@ -4967,14 +4967,48 @@ body,
 .prompt-preview-workspace { animation: section-rise .36s cubic-bezier(.2, .8, .2, 1) both; }
 .prompt-preview-warning, .prompt-preview-error { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 10px 12px; color: #986315; border: 1px solid rgba(220, 165, 78, .34); border-radius: 11px; background: rgba(255, 247, 229, .56); font-size: 10px; line-height: 1.55; }
 .prompt-preview-error { color: #b43c52; border-color: rgba(222, 112, 140, .32); background: rgba(255, 235, 241, .56); }
-.prompt-preview-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.prompt-preview-scope-note { display: flex; align-items: flex-start; gap: 9px; margin-top: 12px; padding: 11px 12px; color: #5d46c8; border: 1px solid rgba(131, 101, 229, .24); border-radius: 12px; background: rgba(241, 236, 255, .47); font-size: 10px; line-height: 1.55; }
+.prompt-preview-scope-note > svg { flex: 0 0 auto; margin-top: 1px; }
+.prompt-preview-scope-note > div { display: grid; gap: 2px; }
+.prompt-preview-scope-note strong { color: var(--sc-ink); font-size: 10px; }
+.prompt-preview-scope-note span { color: var(--sc-copy); }
+.prompt-preview-controls { display: grid; gap: 12px; margin-top: 14px; }
+.prompt-preview-control-group { display: grid; gap: 11px; padding: 13px; border: 1px solid rgba(177, 151, 240, .22); border-radius: 14px; background: rgba(250, 246, 255, .30); box-shadow: inset 0 1px rgba(255, 255, 255, .68), 0 8px 24px rgba(91, 64, 176, .035); backdrop-filter: blur(16px) saturate(1.05); -webkit-backdrop-filter: blur(16px) saturate(1.05); }
+.prompt-preview-control-group > header { display: flex; align-items: flex-start; gap: 9px; padding-bottom: 9px; border-bottom: 1px solid rgba(177, 151, 240, .18); }
+.prompt-preview-control-group > header > span { display: grid; width: 25px; height: 25px; flex: 0 0 auto; place-items: center; color: #6548d7; border: 1px solid rgba(131, 101, 229, .20); border-radius: 8px; background: rgba(241, 236, 255, .66); font-size: 9px; font-weight: 800; }
+.prompt-preview-control-group > header > div { display: grid; gap: 2px; }
+.prompt-preview-control-group h4, .prompt-preview-control-group p { margin: 0; }
+.prompt-preview-control-group h4 { color: var(--sc-ink); font-size: 12px; }
+.prompt-preview-control-group p { color: var(--sc-muted); font-size: 10px; line-height: 1.55; }
+.prompt-preview-control-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 12px; }
 .prompt-preview-controls .field { display: grid; min-width: 0; gap: 6px; }
 .prompt-preview-controls .field.wide { grid-column: 1 / -1; }
-.prompt-preview-controls .field > span { color: var(--sc-ink); font-size: 10px; font-weight: 750; }
+.prompt-preview-controls .field > span { color: var(--sc-ink); font-size: 11px; font-weight: 750; }
 .prompt-preview-controls :is(input, select, textarea) { box-sizing: border-box; width: 100%; min-height: 38px; color: var(--sc-ink); border-color: var(--sc-line); background: rgba(255, 255, 255, .74); font-size: 11px; }
+.prompt-preview-controls :is(input, textarea)::placeholder { color: #988eb0; opacity: .82; }
 .prompt-preview-controls textarea { min-height: 64px; resize: vertical; line-height: 1.55; }
+.prompt-field-help { display: block; min-height: 34px; color: #665a86 !important; font-size: 10px; font-weight: 500; line-height: 1.6; }
+.prompt-field-help b { margin-right: 2px; color: #5b42c8; font-weight: 800; }
 .prompt-preview-actions { align-items: center; }
 .prompt-preview-actions > span { color: var(--sc-muted); font-size: 10px; }
+
+/* Phase 7.1 · local FunASR card geometry. This class is intentionally local
+   so cloud ASR cards retain their current spacing and shape. */
+.app-shell .funasr-runtime-card {
+  overflow: hidden;
+  border-radius: 20px !important;
+}
+.app-shell .funasr-runtime-card :is(.runtime-status, .runtime-background-note, .toggle-row, .security-note) {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid rgba(177, 151, 240, .22) !important;
+  border-radius: 14px !important;
+}
+.app-shell .funasr-runtime-card .runtime-status { padding: 12px 13px; }
+.app-shell .funasr-runtime-card .runtime-background-note { padding: 10px 12px; }
+.app-shell .funasr-runtime-card .toggle-row { margin-top: 12px; padding: 13px 14px; border-top-width: 1px !important; }
+.app-shell .funasr-runtime-card .security-note { align-items: flex-start; margin-top: 12px; padding: 12px 13px; }
+.app-shell .funasr-runtime-card .security-note > svg { flex: 0 0 auto; margin-top: 1px; }
 
 .prompt-trace-viewer { display: grid; min-height: 0; gap: 11px; margin-top: 15px; }
 .prompt-trace-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); gap: 8px; }
@@ -5010,11 +5044,12 @@ body,
 .history-comparisons > div > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
 @media (max-width: 920px) {
-  .prompt-preview-controls, .prompt-trace-summary { grid-template-columns: 1fr 1fr; }
+  .prompt-preview-control-grid, .prompt-trace-summary { grid-template-columns: 1fr 1fr; }
 }
 
 @media (max-width: 680px) {
-  .prompt-preview-controls, .prompt-trace-summary { grid-template-columns: 1fr; }
+  .prompt-preview-control-grid, .prompt-trace-summary { grid-template-columns: 1fr; }
+  .prompt-preview-controls .field.wide { grid-column: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

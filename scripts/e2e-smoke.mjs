@@ -629,6 +629,31 @@ try {
     return { selector, exists: Boolean(element), background: style?.backgroundColor, image: style?.backgroundImage, blur: style?.backdropFilter }
   }))
   assert(settingsNestedGlass.every((surface) => surface.exists && surface.background !== 'rgb(255, 255, 255)' && surface.image === 'none' && surface.blur?.includes('blur')), `设置页嵌套状态卡仍存在实体白色卡片或方向性渐变：${JSON.stringify(settingsNestedGlass)}`)
+  const funasrCardGeometry = await page.evaluate(() => {
+    const outer = document.querySelector('.funasr-runtime-card')
+    const nested = [...document.querySelectorAll('.funasr-runtime-card :is(.runtime-status, .toggle-row, .security-note)')]
+    const outerStyle = outer ? getComputedStyle(outer) : null
+    return {
+      exists: Boolean(outer),
+      outerRadius: Number.parseFloat(outerStyle?.borderTopLeftRadius ?? '0'),
+      outerOverflow: outerStyle?.overflow,
+      clipped: outer ? outer.scrollWidth > outer.clientWidth + 1 : true,
+      nested: nested.map((element) => {
+        const style = getComputedStyle(element)
+        return {
+          className: element.className,
+          radius: Number.parseFloat(style.borderTopLeftRadius),
+          borderTop: Number.parseFloat(style.borderTopWidth),
+          borderRight: Number.parseFloat(style.borderRightWidth),
+          borderBottom: Number.parseFloat(style.borderBottomWidth),
+          borderLeft: Number.parseFloat(style.borderLeftWidth)
+        }
+      })
+    }
+  })
+  assert(funasrCardGeometry.exists && funasrCardGeometry.outerRadius >= 20 && funasrCardGeometry.outerOverflow === 'hidden' && !funasrCardGeometry.clipped, `本地 FunASR 外层卡片圆角或裁剪异常：${JSON.stringify(funasrCardGeometry)}`)
+  assert(funasrCardGeometry.nested.length >= 4 && funasrCardGeometry.nested.every((card) => card.radius >= 14 && card.borderTop >= .65 && card.borderRight >= .65 && card.borderBottom >= .65 && card.borderLeft >= .65), `本地 FunASR 内部卡片仍有直角或缺边：${JSON.stringify(funasrCardGeometry.nested)}`)
+  await page.locator('.funasr-runtime-card').screenshot({ path: path.join(artifactDir, 'e2e-funasr-card-rounded.png') })
   assert(await page.getByText('快速检查', { exact: true }).isVisible(), '缺少不下载模型的 FunASR 快速检查入口')
   assert(await page.getByText(/应用打开后会自动在后台准备组件并预热模型/, { exact: false }).isVisible(), '缺少 FunASR 自动预热说明')
   assert(await page.locator('.runtime-status').isVisible(), '缺少本地 FunASR 实时状态卡')
@@ -729,8 +754,45 @@ try {
   await page.getByText(/草稿已保存到本机/).waitFor({ timeout: 5_000 })
   await page.getByRole('button', { name: 'AI 将看到什么' }).click()
   await page.getByRole('button', { name: /未发布草稿/ }).click()
+  assert(await page.getByText('这里只模拟本次请求', { exact: true }).isVisible(), 'AI 请求预览缺少本次预览影响范围说明')
+  assert(await page.getByText('本轮场景', { exact: true }).isVisible() && await page.getByText('回答控制', { exact: true }).isVisible() && await page.getByText('测试资料', { exact: true }).isVisible(), 'AI 请求预览缺少场景、回答控制或测试资料分组')
+  const promptPreviewHelp = await page.locator('.prompt-preview-controls :is(input, select, textarea)').evaluateAll((controls) => controls.map((control) => {
+    const describedBy = control.getAttribute('aria-describedby')
+    const help = describedBy ? document.getElementById(describedBy) : null
+    return {
+      label: control.getAttribute('aria-label'),
+      describedBy,
+      help: help?.textContent?.trim() ?? '',
+      visible: Boolean(help && help.getClientRects().length)
+    }
+  }))
+  assert(promptPreviewHelp.length === 10 && promptPreviewHelp.every((item) => item.describedBy && item.visible && item.help.length >= 20), `AI 请求预览仍有输入项缺少清晰的常驻用途说明：${JSON.stringify(promptPreviewHelp)}`)
   await page.getByLabel('Prompt 预览问题').fill('请介绍一次最相关的产品经历。')
   await page.getByLabel('Prompt 预览资料约束').selectOption('6')
+  assert((await page.locator('#prompt-preview-grounding-help').textContent())?.includes('当前 6 档'), '资料约束说明没有随档位动态更新')
+  const verifyPromptPreviewViewport = async (width, height, label) => {
+    await application.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setContentSize(size.width, size.height), { width, height })
+    await page.waitForFunction((size) => window.innerWidth === size.width && window.innerHeight === size.height, { width, height }, { timeout: 5_000 })
+    const layout = await page.evaluate(() => {
+      const shell = document.querySelector('.prompt-settings-shell')
+      const pane = document.querySelector('.prompt-editor-pane')
+      const paneStyle = pane ? getComputedStyle(pane) : null
+      return {
+        viewportWidth: window.innerWidth,
+        rootHorizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+        shellHorizontalOverflow: shell ? shell.scrollWidth > shell.clientWidth + 1 : true,
+        paneHorizontalOverflow: pane ? pane.scrollWidth > pane.clientWidth + 1 : true,
+        paneOverflowY: paneStyle?.overflowY,
+        paneCanScroll: pane ? pane.scrollHeight > pane.clientHeight : false
+      }
+    })
+    assert(!layout.rootHorizontalOverflow && !layout.shellHorizontalOverflow && !layout.paneHorizontalOverflow && layout.paneOverflowY === 'auto' && layout.paneCanScroll, `${label} 下 AI 请求预览发生横向溢出或没有保持工作台内部滚动：${JSON.stringify(layout)}`)
+    await page.locator('.prompt-settings-shell').screenshot({ path: path.join(artifactDir, `e2e-prompt-preview-${width}x${height}.png`) })
+  }
+  await verifyPromptPreviewViewport(1366, 768, '1366×768')
+  await verifyPromptPreviewViewport(1920, 1080, '1920×1080')
+  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1586, 992))
+  await page.waitForFunction(() => window.innerWidth === 1586 && window.innerHeight === 992, undefined, { timeout: 5_000 })
   await page.getByRole('button', { name: '查看 AI 将收到的内容' }).click()
   await page.getByText('草稿预览', { exact: true }).waitFor({ timeout: 5_000 })
   assert(await page.getByText('此草稿不会用于正式面试；发布为新版本后才能生效。', { exact: true }).isVisible(), '未发布草稿预览缺少隔离说明')

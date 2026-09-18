@@ -260,7 +260,7 @@ export function SettingsView(): JSX.Element {
           ))}
         </div>
         {settings.asr.mode === 'local-funasr' && (
-          <div className="local-runtime-card">
+          <div className="local-runtime-card funasr-runtime-card">
             <div className="form-grid">
               <label className="field"><span>FunASR WebSocket 地址</span><input value={settings.asr.localEndpoint} onChange={(event) => setAsrSettings({ localEndpoint: event.target.value })} /></label>
               <label className="field"><span>运行设备</span><select value={settings.asr.localDevice} onChange={(event) => setAsrSettings({ localDevice: event.target.value as 'cpu' | 'gpu' })}><option value="gpu">GPU · RTX 4060 推荐</option><option value="cpu">CPU · 兼容模式</option></select></label>
