@@ -40,14 +40,14 @@ const phaseDefaults = {
     evidence: 'docs/p0/phase-1-report.md；work/p0/phase-1/'
   },
   P2: {
-    source: '推进计划 §五', currentStatus: 'NOT_STARTED', baseline: 'PARTIAL',
-    existing: '现有 InterviewBinding 与 InterviewBindingSnapshot 固定主简历、补充简历和 JD 版本，但没有独立 InterviewProject 聚合根。',
+    source: '推进计划 §五', currentStatus: 'VERIFIED', baseline: 'PARTIAL',
+    existing: '已建立 InterviewProject 聚合根、七步创建向导、固定资料快照、阻断状态、项目详情与正式会话关联。',
     target: 'InterviewProject、ProjectDocumentSnapshot、ProjectStatus',
-    implementation: 'src/shared/interviewProjects.ts；src/renderer/src/components/InterviewProjectsView.tsx',
+    implementation: 'src/shared/interviewProjects.ts；src/shared/types.ts；src/main/services/storage.ts；src/renderer/src/components/InterviewProjectsView.tsx；src/renderer/src/store/appStore.ts',
     ui: '侧栏 → 面试准备 → 项目列表/项目详情/新建项目',
-    unit: 'tests/interviewProjects.test.ts', integration: 'tests/interviewProjects.integration.test.ts',
+    unit: 'tests/interviewProjects.test.ts', integration: 'npm run test:e2e:projects',
     e2e: 'scripts/e2e-p0-projects.mjs', real: '固定资料创建两个相互隔离项目并从项目启动正式面试',
-    evidence: 'work/p0/phase-2/'
+    evidence: 'docs/p0/phase-2-report.md；work/p0/phase-2/project-detail-1366x768.png'
   },
   P3: {
     source: '推进计划 §六', currentStatus: 'NOT_STARTED', baseline: 'PARTIAL',

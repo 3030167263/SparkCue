@@ -472,6 +472,57 @@ export interface InterviewBindingSnapshot {
   capturedAt: number
 }
 
+export type InterviewProjectStatus = 'draft' | 'ready' | 'blocked' | 'needs-reanalysis'
+
+export interface InterviewProjectDocumentSnapshot {
+  id: string
+  revision: number
+  reason: 'created' | 'binding-changed' | 'reanalyzed'
+  primaryResume: DocumentSessionSnapshot
+  supplementaryResumes: DocumentSessionSnapshot[]
+  jobDescription: DocumentSessionSnapshot
+  workMaterials: DocumentSessionSnapshot[]
+  capturedAt: number
+}
+
+export interface InterviewProjectLinks {
+  capabilityCardIds: string[]
+  jobMatrixIds: string[]
+  preparationTaskIds: string[]
+  practiceSessionIds: string[]
+  simulationSessionIds: string[]
+  formalSessionIds: string[]
+}
+
+/** Shared aggregate root for every preparation and interview artifact. */
+export interface InterviewProject {
+  id: string
+  name: string
+  companyName: string
+  targetRole: string
+  round: string
+  interviewDate?: number
+  binding: InterviewBinding
+  workMaterialIds: string[]
+  status: InterviewProjectStatus
+  issues: string[]
+  currentSnapshotId: string
+  snapshots: InterviewProjectDocumentSnapshot[]
+  links: InterviewProjectLinks
+  createdAt: number
+  updatedAt: number
+}
+
+export interface InterviewProjectSessionSnapshot {
+  projectId: string
+  projectName: string
+  companyName: string
+  targetRole: string
+  round: string
+  documentSnapshot: InterviewProjectDocumentSnapshot
+  capturedAt: number
+}
+
 export interface InterviewSession {
   id: string
   title: string
@@ -479,6 +530,9 @@ export interface InterviewSession {
   documentIds: string[]
   binding?: InterviewBinding
   bindingSnapshot?: InterviewBindingSnapshot
+  /** Optional for legacy/direct sessions; always set when launched from a project. */
+  projectId?: string
+  projectSnapshot?: InterviewProjectSessionSnapshot
   groundingSummary?: {
     answerCount: number
     latestLevel: GroundingLevel
@@ -625,6 +679,7 @@ export interface PersistedState {
   providers: ProviderProfile[]
   documents: KnowledgeDocument[]
   importFeedback: DocumentImportFeedback[]
+  projects: InterviewProject[]
   sessions: InterviewSession[]
   userProfile: UserProfile
 }
@@ -666,6 +721,7 @@ export interface BackupManifest {
   counts: {
     documents: number
     documentVersions: number
+    projects: number
     sessions: number
     promptSchemes: number
     promptVersions: number

@@ -21,7 +21,7 @@ function nonEmpty(value: string | undefined): boolean {
   return Boolean(value?.trim())
 }
 
-function snapshot(document: KnowledgeDocument): DocumentSessionSnapshot {
+export function createDocumentSessionSnapshot(document: KnowledgeDocument): DocumentSessionSnapshot {
   return {
     id: document.id,
     rootId: document.rootId || document.id,
@@ -67,9 +67,9 @@ export function createBindingSnapshot(validation: BindingValidation, capturedAt 
     throw new Error('绑定资料尚未通过校验，不能创建面试快照。')
   }
   return {
-    primaryResume: snapshot(validation.primaryResume),
-    supplementaryResumes: validation.supplementaryResumes.map(snapshot),
-    jobDescription: snapshot(validation.jobDescription),
+    primaryResume: createDocumentSessionSnapshot(validation.primaryResume),
+    supplementaryResumes: validation.supplementaryResumes.map(createDocumentSessionSnapshot),
+    jobDescription: createDocumentSessionSnapshot(validation.jobDescription),
     capturedAt
   }
 }

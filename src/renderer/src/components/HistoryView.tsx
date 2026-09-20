@@ -46,6 +46,19 @@ export function HistoryView(): JSX.Element {
     }
   }, [filteredSessions, selectedId])
 
+  useEffect(() => {
+    const openProject = (event: Event): void => {
+      const projectId = (event as CustomEvent<{ projectId?: string }>).detail?.projectId
+      const session = sessions.find((item) => item.projectId === projectId)
+      if (!session) return
+      setSelectedId(session.id)
+      setDetailSection('overview')
+      setSearch('')
+    }
+    window.addEventListener('open-project-history', openProject)
+    return () => window.removeEventListener('open-project-history', openProject)
+  }, [sessions])
+
   const selected = sessions.find((session) => session.id === selectedId)
   const review = useMemo(() => selected ? reviewSession(selected) : null, [selected])
   const displayedRounds = useMemo(() => {
@@ -123,7 +136,7 @@ export function HistoryView(): JSX.Element {
         {selected && review && (
           <div className="history-detail-content" key={selected.id}>
             <header className="history-detail-header">
-            <div><span className="eyebrow">面试复盘</span><h1>{selected.title}</h1><p>{new Date(selected.startedAt).toLocaleString()} · {selected.endedAt ? `持续 ${durationLabel(selected)}` : '进行中'}</p>{selected.bindingSnapshot && <p className="session-binding-meta">主简历 {selected.bindingSnapshot.primaryResume.shortId} · JD {selected.bindingSnapshot.jobDescription.shortId}{selected.bindingSnapshot.supplementaryResumes.length ? ` · 补充简历 ${selected.bindingSnapshot.supplementaryResumes.map((item) => item.shortId).join('、')}` : ''}</p>}</div>
+            <div><span className="eyebrow">面试复盘</span><h1>{selected.title}</h1><p>{new Date(selected.startedAt).toLocaleString()} · {selected.endedAt ? `持续 ${durationLabel(selected)}` : '进行中'}</p>{selected.projectSnapshot && <p className="session-project-meta">项目 {selected.projectSnapshot.projectName} · {selected.projectSnapshot.companyName} · {selected.projectSnapshot.round} · 资料快照 V{selected.projectSnapshot.documentSnapshot.revision}</p>}{selected.bindingSnapshot && <p className="session-binding-meta">主简历 {selected.bindingSnapshot.primaryResume.shortId} · JD {selected.bindingSnapshot.jobDescription.shortId}{selected.bindingSnapshot.supplementaryResumes.length ? ` · 补充简历 ${selected.bindingSnapshot.supplementaryResumes.map((item) => item.shortId).join('、')}` : ''}</p>}</div>
               <div className="history-actions">
                 <button className="secondary-button" disabled={Boolean(exporting)} onClick={() => void exportRecord('markdown')}><Download size={14} />{exporting === 'markdown' ? '导出中…' : 'Markdown'}</button>
                 <button className="secondary-button" disabled={Boolean(exporting)} onClick={() => void exportRecord('text')}><FileText size={14} />{exporting === 'text' ? '导出中…' : 'TXT'}</button>

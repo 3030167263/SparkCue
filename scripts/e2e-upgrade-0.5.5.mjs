@@ -98,7 +98,7 @@ try {
     }
   }
 
-  assert(afterState.schemaVersion === 2, '0.5.5 主状态未迁移到 Schema V2')
+  assert(afterState.schemaVersion === 3, '0.5.5 主状态未迁移到当前 Schema V3')
   assert(isSubset(beforeState.settings, afterState.settings), '真实 0.5.5 数据升级后旧设置值未被完整保留')
   assert(isSubset(beforeState.documents, afterState.documents), '真实 0.5.5 数据升级后旧资料字段未被完整保留')
   assert(isSubset(beforeState.sessions, afterState.sessions), '真实 0.5.5 数据升级后旧会话字段未被完整保留')

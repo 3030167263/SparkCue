@@ -1,7 +1,7 @@
 import type { PersistedState, ProviderProfile } from './types'
 import { createEmptyUserProfile } from './userProfile'
 
-export const PERSISTED_STATE_SCHEMA_VERSION = 2
+export const PERSISTED_STATE_SCHEMA_VERSION = 3
 
 export const DEFAULT_PROVIDERS: ProviderProfile[] = [
   {
@@ -144,6 +144,7 @@ export const createDefaultState = (): PersistedState => ({
   providers: DEFAULT_PROVIDERS,
   documents: [],
   importFeedback: [],
+  projects: [],
   sessions: [],
   userProfile: createEmptyUserProfile()
 })

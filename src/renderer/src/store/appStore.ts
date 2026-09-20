@@ -12,6 +12,8 @@ import type {
   DocumentImportFeedback,
   InterviewSession,
   InterviewBinding,
+  InterviewProject,
+  InterviewProjectSessionSnapshot,
   KnowledgeDocument,
   PersistedState,
   PromptWorkspace,
@@ -54,6 +56,9 @@ interface AppStore extends PersistedState {
   setSettings(settings: Partial<AppSettings>): void
   setAsrSettings(settings: Partial<AppSettings['asr']>): void
   updateProvider(id: string, patch: Partial<ProviderProfile>): void
+  createProject(project: InterviewProject): void
+  updateProject(id: string, project: InterviewProject): void
+  removeProject(id: string): void
   addDocuments(documents: KnowledgeDocument[], feedback?: DocumentImportFeedback[]): void
   updateDocument(id: string, patch: Partial<KnowledgeDocument>): void
   removeDocument(id: string, mode?: 'library-only' | 'everywhere'): void
@@ -66,7 +71,8 @@ interface AppStore extends PersistedState {
   startSession(
     role: string,
     selection: string[] | InterviewBinding,
-    metadata?: Pick<InterviewSession, 'asrMode' | 'providerId' | 'providerName' | 'modelName'>
+    metadata?: Pick<InterviewSession, 'asrMode' | 'providerId' | 'providerName' | 'modelName'>,
+    project?: { projectId: string; snapshot: InterviewProjectSessionSnapshot }
   ): InterviewSession
   endSession(): void
   deleteSession(sessionId: string): void
@@ -123,9 +129,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async persist() {
-    const { schemaVersion, settings, providers, documents, importFeedback, sessions, userProfile } = get()
+    const { schemaVersion, settings, providers, documents, importFeedback, projects, sessions, userProfile } = get()
     try {
-      await window.interviewApi.state.save({ schemaVersion, settings, providers, documents, importFeedback, sessions, userProfile })
+      await window.interviewApi.state.save({ schemaVersion, settings, providers, documents, importFeedback, projects, sessions, userProfile })
       set({ storageError: undefined })
     } catch (error) {
       set({ storageError: error instanceof Error ? error.message : '本地数据保存失败，请立即检查数据与隐私设置。' })
@@ -144,7 +150,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async applyPromptWorkspace(workspace, schemeId) {
-    const { schemaVersion, settings, providers, documents, importFeedback, sessions, userProfile } = get()
+    const { schemaVersion, settings, providers, documents, importFeedback, projects, sessions, userProfile } = get()
     const activation = preparePromptSchemeActivation(
       workspace,
       schemeId ?? workspace.currentSchemeId,
@@ -171,6 +177,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       providers: nextProviders,
       documents,
       importFeedback,
+      projects,
       sessions,
       userProfile
     }
@@ -217,6 +224,21 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   updateProvider(id, patch) {
     set((state) => ({ providers: state.providers.map((provider) => provider.id === id ? { ...provider, ...patch } : provider) }))
+    void get().persist()
+  },
+
+  createProject(project) {
+    set((state) => ({ projects: [project, ...state.projects.filter((item) => item.id !== project.id)] }))
+    void get().persist()
+  },
+
+  updateProject(id, project) {
+    set((state) => ({ projects: state.projects.map((item) => item.id === id ? project : item) }))
+    void get().persist()
+  },
+
+  removeProject(id) {
+    set((state) => ({ projects: state.projects.filter((item) => item.id !== id) }))
     void get().persist()
   },
 
@@ -279,9 +301,21 @@ export const useAppStore = create<AppStore>((set, get) => ({
           session.bindingSnapshot.jobDescription.id
         ].includes(id) ? undefined : session.bindingSnapshot
       })) : state.sessions
+      const projects = state.projects.map((project) => {
+        const boundIds = [
+          project.binding.primaryResumeId,
+          ...project.binding.supplementaryResumeIds,
+          project.binding.jobDescriptionId,
+          ...project.workMaterialIds
+        ]
+        return boundIds.includes(id)
+          ? { ...project, status: 'blocked' as const, issues: [...new Set([...project.issues, '当前绑定资料已从资料库删除；历史快照仍可查看。'])], updatedAt: Date.now() }
+          : project
+      })
       return {
         documents,
         importFeedback: state.importFeedback.filter((item) => item.documentId !== id),
+        projects,
         sessions,
         userProfile: source?.type === 'resume' && state.userProfile.autoUpdateFromResumes
           ? refreshUserProfile(state.userProfile, documents, sessions, 'resume')
@@ -334,9 +368,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
     return revision
   },
 
-  startSession(role, selection, metadata) {
+  startSession(role, selection, metadata, project) {
     const binding = Array.isArray(selection) ? undefined : selection
-    const validation = binding ? validateInterviewBinding(get().documents, binding) : undefined
+    const validation = binding && !project ? validateInterviewBinding(get().documents, binding) : undefined
     if (validation && !validation.ok) throw new Error(validation.issues.join(' '))
     const documentIds: string[] = Array.isArray(selection) ? selection : bindingDocumentIds(selection)
     const session: InterviewSession = {
@@ -344,13 +378,30 @@ export const useAppStore = create<AppStore>((set, get) => ({
       title: `${role || '未命名岗位'}面试`,
       targetRole: role,
       documentIds,
-      ...(binding && validation ? { binding: { ...binding, status: 'ready', analyzedAt: Date.now(), issues: [] }, bindingSnapshot: createBindingSnapshot(validation) } : {}),
+      ...(binding ? {
+        binding: { ...binding, status: 'ready' as const, analyzedAt: Date.now(), issues: [] },
+        ...(project
+          ? { bindingSnapshot: {
+              primaryResume: project.snapshot.documentSnapshot.primaryResume,
+              supplementaryResumes: project.snapshot.documentSnapshot.supplementaryResumes,
+              jobDescription: project.snapshot.documentSnapshot.jobDescription,
+              capturedAt: project.snapshot.capturedAt
+            } }
+          : validation ? { bindingSnapshot: createBindingSnapshot(validation) } : {})
+      } : {}),
+      ...(project ? { projectId: project.projectId, projectSnapshot: project.snapshot } : {}),
       transcripts: [],
       answers: [],
       startedAt: Date.now(),
       ...metadata
     }
-    set((state) => ({ sessions: [session, ...state.sessions], activeSessionId: session.id }))
+    set((state) => ({
+      sessions: [session, ...state.sessions],
+      projects: project ? state.projects.map((item) => item.id === project.projectId
+        ? { ...item, links: { ...item.links, formalSessionIds: [...new Set([...item.links.formalSessionIds, session.id])] }, updatedAt: Date.now() }
+        : item) : state.projects,
+      activeSessionId: session.id
+    }))
     void get().persist()
     return session
   },

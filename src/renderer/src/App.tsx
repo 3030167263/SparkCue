@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowUpRight, Download, FileText, History, LoaderCircle, Maximize2, Minimize2, Minus, Radio, RotateCcw, Settings, Upload, Volume2, X } from 'lucide-react'
+import { AlertTriangle, ArrowUpRight, BriefcaseBusiness, Download, FileText, History, LoaderCircle, Maximize2, Minimize2, Minus, Radio, RotateCcw, Settings, Upload, Volume2, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { DocumentsView, type DocumentPreviewRequest } from './components/DocumentsView'
 import { FluidInkBackdrop } from './components/FluidInkBackdrop'
@@ -6,11 +6,12 @@ import { LiveView } from './components/LiveView'
 import { HistoryView } from './components/HistoryView'
 import { LiquidAudioSignal } from './components/LiquidAudioSignal'
 import { SettingsView } from './components/SettingsView'
+import { InterviewProjectsView } from './components/InterviewProjectsView'
 import { type InterviewRuntimeUi, useAppStore } from './store/appStore'
 import sparkCueLogo from './assets/sparkcue-logo.png'
 import type { DataRecoveryState } from '../../shared/types'
 
-type View = 'live' | 'documents' | 'history' | 'settings'
+type View = 'live' | 'projects' | 'documents' | 'history' | 'settings'
 
 const RUNTIME_STATUS_LABELS: Record<string, string> = {
   idle: '等待下一段声音',
@@ -138,6 +139,16 @@ export default function App(): JSX.Element {
     return () => window.removeEventListener('interview-ended', openReview)
   }, [changeView])
 
+  const startProjectInterview = useCallback((projectId: string): void => {
+    changeView('live')
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent('prepare-project-interview', { detail: { projectId } })), 0)
+  }, [changeView])
+
+  const openProjectHistory = useCallback((projectId: string): void => {
+    changeView('history')
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent('open-project-history', { detail: { projectId } })), 0)
+  }, [changeView])
+
   useEffect(() => {
     const openDocument = (event: Event): void => {
       const request = (event as CustomEvent<DocumentPreviewRequest>).detail
@@ -194,6 +205,9 @@ export default function App(): JSX.Element {
           <button className={view === 'live' ? 'active' : ''} aria-current={view === 'live' ? 'page' : undefined} onClick={() => changeView('live')}>
             <Radio size={17} /> 实时面试
           </button>
+          <button className={view === 'projects' ? 'active' : ''} aria-current={view === 'projects' ? 'page' : undefined} onClick={() => changeView('projects')}>
+            <BriefcaseBusiness size={17} /> 面试准备
+          </button>
           <button className={view === 'documents' ? 'active' : ''} aria-current={view === 'documents' ? 'page' : undefined} onClick={() => changeView('documents')}>
             <FileText size={17} /> 资料库
           </button>
@@ -213,6 +227,7 @@ export default function App(): JSX.Element {
         </div>
         {view !== 'live' && <div className={`view-frame view-frame-${view}`} key={view}>
           {view === 'documents' && <DocumentsView previewRequest={documentPreviewRequest} onPreviewRequestHandled={() => setDocumentPreviewRequest(undefined)} />}
+          {view === 'projects' && <InterviewProjectsView onStartInterview={startProjectInterview} onOpenHistory={openProjectHistory} />}
           {view === 'history' && <HistoryView />}
           {view === 'settings' && <SettingsView />}
         </div>}

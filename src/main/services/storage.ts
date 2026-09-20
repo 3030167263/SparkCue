@@ -7,7 +7,8 @@ import { fingerprintContent, formatDocumentShortId } from '../../shared/document
 import { inferJobDescriptionMetadata, structureForDocument } from '../../shared/documentStructure'
 import { createEmptyUserProfile, refreshUserProfile } from '../../shared/userProfile'
 import { normalizeProviderProfile } from '../../shared/providerNormalization'
-import type { DataRecoveryState, KnowledgeDocument, PersistedState, ProviderProfile, StateMigrationResult } from '../../shared/types'
+import { refreshProjectAvailability } from '../../shared/interviewProjects'
+import type { DataRecoveryState, InterviewProject, KnowledgeDocument, PersistedState, ProviderProfile, StateMigrationResult } from '../../shared/types'
 import { DurableJsonStore, DurableStoreError, type DurableNormalized } from './durableJsonStore'
 
 const statePath = (): string => path.join(app.getPath('userData'), 'interview-state.json')
@@ -81,6 +82,15 @@ function migrateDocuments(stored: KnowledgeDocument[] | undefined): KnowledgeDoc
   })
 }
 
+function migrateProjects(stored: unknown[] | undefined, documents: KnowledgeDocument[]): InterviewProject[] {
+  return (stored ?? []).map((value, index) => {
+    if (!isRecord(value) || typeof value.id !== 'string' || !isRecord(value.binding) || !Array.isArray(value.snapshots) || !isRecord(value.links)) {
+      throw new Error(`第 ${index + 1} 个面试项目结构无效。`)
+    }
+    return refreshProjectAvailability(value as unknown as InterviewProject, documents)
+  })
+}
+
 async function ensureUserData(): Promise<void> {
   await mkdir(app.getPath('userData'), { recursive: true })
 }
@@ -109,15 +119,18 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
     (raw.settings !== undefined && !isRecord(raw.settings)) ||
     (raw.providers !== undefined && !Array.isArray(raw.providers)) ||
     (raw.documents !== undefined && !Array.isArray(raw.documents)) ||
+    (raw.projects !== undefined && !Array.isArray(raw.projects)) ||
     (raw.sessions !== undefined && !Array.isArray(raw.sessions)) ||
     (raw.userProfile !== undefined && !isRecord(raw.userProfile))
-  if (invalidKnownField || (!isLegacy && (!isRecord(raw.settings) || !Array.isArray(raw.providers) || !Array.isArray(raw.documents) || !Array.isArray(raw.sessions)))) {
+  if (invalidKnownField || (!isLegacy && (!isRecord(raw.settings) || !Array.isArray(raw.providers) || !Array.isArray(raw.documents) || !Array.isArray(raw.sessions))) || (sourceVersion >= 3 && !Array.isArray(raw.projects))) {
     throw new Error('状态缺少设置、模型、资料或面试记录等必要字段。')
   }
 
   const stored = raw as unknown as Partial<PersistedState>
   const providers = migrateProviders(Array.isArray(stored.providers) ? stored.providers : undefined, defaults.providers)
   const documents = migrateDocuments(Array.isArray(stored.documents) ? stored.documents : undefined)
+  const storedProjects = Array.isArray(stored.projects) ? stored.projects : []
+  const projects = migrateProjects(storedProjects, documents)
   const sessions = Array.isArray(stored.sessions) ? stored.sessions : []
   const baseProfile = { ...createEmptyUserProfile(), ...stored.userProfile, revisions: stored.userProfile?.revisions ?? [] }
   const userProfile = stored.userProfile ? baseProfile : documents.some((document) => document.type === 'resume')
@@ -133,6 +146,7 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
     providers,
     documents,
     importFeedback: Array.isArray(stored.importFeedback) ? stored.importFeedback : [],
+    projects,
     sessions,
     userProfile
   }
@@ -140,7 +154,7 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
     state,
     sourceVersion,
     targetVersion: PERSISTED_STATE_SCHEMA_VERSION,
-    migrated: sourceVersion !== PERSISTED_STATE_SCHEMA_VERSION || raw.schemaVersion === undefined
+    migrated: sourceVersion !== PERSISTED_STATE_SCHEMA_VERSION || raw.schemaVersion === undefined || JSON.stringify(storedProjects) !== JSON.stringify(projects)
   }
 }
 
@@ -161,6 +175,7 @@ function sanitizeState(state: PersistedState): PersistedState {
     providers: state.providers.map(({ hasApiKey: _hasApiKey, ...provider }) => provider),
     documents: state.documents,
     importFeedback: state.importFeedback,
+    projects: state.projects,
     sessions: state.sessions,
     userProfile: state.userProfile
   }

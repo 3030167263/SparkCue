@@ -63,6 +63,7 @@ export function createDataBackup(
     counts: {
       documents: sanitizedState.documents.length,
       documentVersions: sanitizedState.documents.filter((document) => (document.version ?? 1) > 1 || Boolean(document.supersedesId)).length,
+      projects: sanitizedState.projects.length,
       sessions: sanitizedState.sessions.length,
       promptSchemes: promptWorkspace.schemes.length,
       promptVersions: promptWorkspace.versions.length,

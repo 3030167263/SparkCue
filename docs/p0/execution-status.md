@@ -1,12 +1,12 @@
 # SparkCue P0 执行状态
 
-- Current Phase：Phase 2｜Interview Project 聚合根
-- Current Requirement：P2-001｜项目基本信息与版本绑定
-- Completed Requirements：P0-001～P0-009，P1-001～P1-021
+- Current Phase：Phase 3｜能力卡片与来源锚点
+- Current Requirement：P3-001｜候选人事实提取与字段化确认
+- Completed Requirements：P0-001～P0-009，P1-001～P1-021，P2-001～P2-017
 - Blocked Requirements：无
 - Open Risks：后续阶段的外部真实账号、商业签名证书和 60 分钟长时稳定性尚未验收
 - Important Decisions：见 `decision-log.md`
-- Next Action：实现 Interview Project 数据结构、创建向导、项目列表/详情、资料版本快照与正式面试关联
+- Next Action：实现能力卡片、不可变来源锚点、候选提取校验、用户确认/修改/拒绝和版本过期联动
 
 ## 阶段 Gate
 
@@ -14,8 +14,9 @@
 |---|---|---|
 | 0 | VERIFIED | 281 条追踪矩阵、固定样例、专项/全量测试、构建与五组 Electron E2E 全部通过 |
 | 1 | VERIFIED | 21 项数据可靠性、备份恢复、隐私与真实 0.5.5 升级验证全部通过 |
-| 2 | IN_PROGRESS | Phase 1 Gate 已通过，开始 Interview Project 聚合根改造 |
-| 3～10 | NOT_STARTED | 不得提前标记 VERIFIED |
+| 2 | VERIFIED | 17 项项目聚合根、固定资料版本、阻断与正式会话关联全部通过 |
+| 3 | IN_PROGRESS | Phase 2 Gate 已通过，开始能力卡片与来源锚点改造 |
+| 4～10 | NOT_STARTED | 不得提前标记 VERIFIED |
 
 ## 基线身份
 

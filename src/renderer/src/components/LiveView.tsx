@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   BadgeCheck,
+  BriefcaseBusiness,
   BrainCircuit,
   CheckCircle2,
   ChevronsDown,
@@ -53,6 +54,7 @@ import {
 import { groundingGuidance } from '../../../shared/grounding'
 import { buildAsrHotwordList } from '../../../shared/asrHotwords'
 import { analyzeInterviewBinding, bindingDocumentIds, findDocumentByReference, validateInterviewBinding } from '../../../shared/interviewBinding'
+import { createProjectSessionSnapshot } from '../../../shared/interviewProjects'
 import { speakerRouteLabel } from '../../../shared/audioRouting'
 import { GlassSelect } from './GlassSelect'
 import {
@@ -264,6 +266,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const [jobDescriptionReference, setJobDescriptionReference] = useState('')
   const [supplementaryResumeIds, setSupplementaryResumeIds] = useState<string[]>([])
   const [analyzedBinding, setAnalyzedBinding] = useState<InterviewBinding | null>(null)
+  const [activeProjectId, setActiveProjectId] = useState('')
   const [analyzingBinding, setAnalyzingBinding] = useState(false)
   const [running, setRunning] = useState(false)
   const [status, setStatus] = useState<QuestionState>('idle')
@@ -353,6 +356,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const phoneAudioMode = settings.asr.audioRouting === 'phone'
   const phoneVoiceprintRequired = phoneAudioMode && settings.asr.mode === 'local-funasr' && settings.asr.phoneVoiceprintEnabled
   const isChatAssistance = activeInteractionMode === 'chat'
+  const activeProject = store.projects.find((project) => project.id === activeProjectId)
 
   const setAudioInputState = (channel: AudioChannel, next: AudioInputState): void => {
     setAudioInputs((current) => current[channel] === next ? current : { ...current, [channel]: next })
@@ -420,8 +424,42 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   }, [documents])
 
   useEffect(() => {
-    setAnalyzedBinding(null)
-  }, [bindingSignature])
+    const project = store.projects.find((item) => item.id === activeProjectId)
+    const matchesProject = project
+      && project.binding.primaryResumeId === bindingDraft.primaryResumeId
+      && project.binding.jobDescriptionId === bindingDraft.jobDescriptionId
+      && project.binding.supplementaryResumeIds.join('|') === bindingDraft.supplementaryResumeIds.join('|')
+    setAnalyzedBinding(matchesProject ? project.binding : null)
+  }, [activeProjectId, bindingDraft.jobDescriptionId, bindingDraft.primaryResumeId, bindingDraft.supplementaryResumeIds, bindingSignature, store.projects])
+
+  useEffect(() => {
+    const prepareProject = (event: Event): void => {
+      if (running) {
+        setError('当前面试正在进行，请先结束当前会话再切换项目。')
+        return
+      }
+      const projectId = (event as CustomEvent<{ projectId?: string }>).detail?.projectId
+      const project = store.projects.find((item) => item.id === projectId)
+      if (!project) {
+        setError('未找到要启动的面试项目。')
+        return
+      }
+      if (project.status !== 'ready') {
+        setError(project.issues.join(' ') || '项目资料尚未准备就绪。')
+        return
+      }
+      setActiveProjectId(project.id)
+      setRole(project.targetRole)
+      setPrimaryResumeReference(project.binding.primaryResumeId)
+      setJobDescriptionReference(project.binding.jobDescriptionId)
+      setSupplementaryResumeIds(project.binding.supplementaryResumeIds)
+      setSelectedDocumentIds([project.binding.primaryResumeId, ...project.binding.supplementaryResumeIds, project.binding.jobDescriptionId, ...project.workMaterialIds])
+      setAnalyzedBinding(project.binding)
+      setError('')
+    }
+    window.addEventListener('prepare-project-interview', prepareProject)
+    return () => window.removeEventListener('prepare-project-interview', prepareProject)
+  }, [running, store.projects])
 
   useEffect(() => window.interviewApi.llm.onChunk((chunk) => handleChunk(chunk)), [])
 
@@ -1255,7 +1293,9 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       setError(bindingValidation.ok ? '请先点击“识别并校验资料”，确认绑定资料准备就绪后再开始面试。' : bindingValidation.issues.join(' '))
       return
     }
-    const latestBindingValidation = validateInterviewBinding(documents, analyzedBinding)
+    const latestBindingValidation = activeProject
+      ? { ok: activeProject.status === 'ready', issues: activeProject.issues }
+      : validateInterviewBinding(documents, analyzedBinding)
     if (!latestBindingValidation.ok) {
       setAnalyzedBinding(null)
       setError(latestBindingValidation.issues.join(' '))
@@ -1313,7 +1353,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       providerId: activeProvider.id,
       providerName: activeProvider.name,
       modelName: activeProvider.model
-    })
+    }, activeProject ? { projectId: activeProject.id, snapshot: createProjectSessionSnapshot(activeProject) } : undefined)
     const machine = createMachine()
     machineRef.current = machine
     machine.start()
@@ -1525,6 +1565,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         </>}
       </header>
 
+      {!running && activeProject && <div className="project-live-context"><BriefcaseBusiness size={15} /><div><strong>来自面试项目：{activeProject.name}</strong><span>本场会保存项目 ID 和当前资料快照，后续复盘不会与其他岗位混合。</span></div><button className="text-button" onClick={() => setActiveProjectId('')}>改为独立面试</button></div>}
       {!running && <InterviewBindingSetup
         resumes={resumes}
         jobDescriptions={jobDescriptions}
@@ -1538,12 +1579,13 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         analyzing={analyzingBinding}
         grounding={grounding}
         onPrimaryReferenceChange={(value) => {
+          setActiveProjectId('')
           setPrimaryResumeReference(value)
           const selected = findDocumentByReference(documents, value)
           if (selected) setSupplementaryResumeIds((current) => current.filter((id) => id !== selected.id))
         }}
-        onJobDescriptionReferenceChange={setJobDescriptionReference}
-        onToggleSupplementary={toggleSupplementaryResume}
+        onJobDescriptionReferenceChange={(value) => { setActiveProjectId(''); setJobDescriptionReference(value) }}
+        onToggleSupplementary={(id) => { setActiveProjectId(''); toggleSupplementaryResume(id) }}
         onAnalyze={() => void analyzeBinding()}
       />}
 

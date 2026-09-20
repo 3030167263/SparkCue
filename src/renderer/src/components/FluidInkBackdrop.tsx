@@ -484,14 +484,23 @@ function createWebglRenderer(canvas: HTMLCanvasElement): FluidRenderer {
 function createCanvasRenderer(canvas: HTMLCanvasElement): FluidRenderer {
   const context = canvas.getContext('2d', { alpha: false })
   if (!context) throw new Error('Canvas 不可用')
+  const referenceLayer = document.createElement('canvas')
+  const referenceContext = referenceLayer.getContext('2d', { alpha: false })
   let width = 1
   let height = 1
   let destroyed = false
   let referenceReady = false
   let quality: FluidQualityTier = 'high'
   const referenceImage = new Image()
+  const rebuildReferenceLayer = (): void => {
+    if (!referenceReady || !referenceContext || width <= 1 || height <= 1) return
+    referenceLayer.width = width
+    referenceLayer.height = height
+    referenceContext.drawImage(referenceImage, 0, 0, width, height)
+  }
   referenceImage.onload = () => {
     referenceReady = true
+    rebuildReferenceLayer()
     canvas.dataset.fluidReference = 'purple-white-fluid-reference'
     canvas.dispatchEvent(new Event('fluid-reference-ready'))
   }
@@ -501,18 +510,19 @@ function createCanvasRenderer(canvas: HTMLCanvasElement): FluidRenderer {
     width = Math.max(320, Math.min(profile.maxCanvasWidth, Math.round(canvas.clientWidth * profile.canvasScale)))
     height = Math.max(190, Math.round(width * canvas.clientHeight / Math.max(canvas.clientWidth, 1)))
     canvas.width = width; canvas.height = height
+    rebuildReferenceLayer()
   }
   const paint = (sources: InkSource[], strength: number): void => {
     context.clearRect(0, 0, width, height)
     if (referenceReady) {
       /* Paint the reference as continuous full-frame layers. Never split it
          into tiles: tile edges become directional seams after deformation. */
-      context.drawImage(referenceImage, 0, 0, width, height)
+      context.drawImage(referenceLayer, 0, 0)
       const drift = sources[0]
       const offsetX = drift ? Math.cos(drift.angle) * 5 * strength : 0
       const offsetY = drift ? Math.sin(drift.angle) * 5 * strength : 0
       context.save(); context.globalAlpha = .13
-      context.drawImage(referenceImage, -9 + offsetX, -7 + offsetY, width + 18, height + 14)
+      context.drawImage(referenceLayer, -9 + offsetX, -7 + offsetY, width + 18, height + 14)
       context.restore()
     } else {
       const paper = context.createRadialGradient(width * .48, height * .42, 0, width * .48, height * .42, Math.max(width, height) * .72)
@@ -521,10 +531,12 @@ function createCanvasRenderer(canvas: HTMLCanvasElement): FluidRenderer {
     }
     sources.slice(0, QUALITY_PROFILES[quality].canvasSourceLimit).forEach((source) => {
       const radius = source.radius * width * 1.8; const alpha = (.035 + source.injection * .09) * strength
-      context.save(); context.globalCompositeOperation = 'multiply'; context.filter = `blur(${Math.max(7, radius * .13)}px)`
-      context.strokeStyle = `rgba(106, 54, 178, ${alpha})`; context.lineCap = 'round'; context.lineWidth = Math.max(8, radius * .55)
+      context.save(); context.globalCompositeOperation = 'multiply'; context.lineCap = 'round'
+      context.strokeStyle = `rgba(116, 68, 185, ${alpha * .42})`; context.lineWidth = Math.max(12, radius * .82)
       context.beginPath(); context.moveTo(source.fromX * width, source.fromY * height)
-      context.quadraticCurveTo(source.controlX * width, source.controlY * height, source.x * width, source.y * height); context.stroke(); context.restore()
+      context.quadraticCurveTo(source.controlX * width, source.controlY * height, source.x * width, source.y * height); context.stroke()
+      context.strokeStyle = `rgba(96, 42, 166, ${alpha * .72})`; context.lineWidth = Math.max(7, radius * .46)
+      context.stroke(); context.restore()
     })
   }
   return {
