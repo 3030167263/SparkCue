@@ -8,7 +8,8 @@ import { inferJobDescriptionMetadata, structureForDocument } from '../../shared/
 import { createEmptyUserProfile, refreshUserProfile } from '../../shared/userProfile'
 import { normalizeProviderProfile } from '../../shared/providerNormalization'
 import { refreshProjectAvailability } from '../../shared/interviewProjects'
-import type { DataRecoveryState, InterviewProject, KnowledgeDocument, PersistedState, ProviderProfile, StateMigrationResult } from '../../shared/types'
+import { validatePreparationTask } from '../../shared/preparationTasks'
+import type { DataRecoveryState, InterviewProject, KnowledgeDocument, PersistedState, PreparationTask, ProviderProfile, StateMigrationResult } from '../../shared/types'
 import { DurableJsonStore, DurableStoreError, type DurableNormalized } from './durableJsonStore'
 
 const statePath = (): string => path.join(app.getPath('userData'), 'interview-state.json')
@@ -87,7 +88,35 @@ function migrateProjects(stored: unknown[] | undefined, documents: KnowledgeDocu
     if (!isRecord(value) || typeof value.id !== 'string' || !isRecord(value.binding) || !Array.isArray(value.snapshots) || !isRecord(value.links)) {
       throw new Error(`第 ${index + 1} 个面试项目结构无效。`)
     }
-    return refreshProjectAvailability(value as unknown as InterviewProject, documents)
+    const project = value as unknown as InterviewProject
+    return refreshProjectAvailability({
+      ...project,
+      links: {
+        capabilityCardIds: Array.isArray(project.links.capabilityCardIds) ? project.links.capabilityCardIds : [],
+        jobMatrixIds: Array.isArray(project.links.jobMatrixIds) ? project.links.jobMatrixIds : [],
+        preparationTaskIds: Array.isArray(project.links.preparationTaskIds) ? project.links.preparationTaskIds : [],
+        practiceSessionIds: Array.isArray(project.links.practiceSessionIds) ? project.links.practiceSessionIds : [],
+        simulationSessionIds: Array.isArray(project.links.simulationSessionIds) ? project.links.simulationSessionIds : [],
+        formalSessionIds: Array.isArray(project.links.formalSessionIds) ? project.links.formalSessionIds : []
+      }
+    }, documents)
+  })
+}
+
+function migratePreparationTasks(stored: unknown[] | undefined, projects: InterviewProject[]): PreparationTask[] {
+  const projectsById = new Map(projects.map((project) => [project.id, project]))
+  return (stored ?? []).map((value, index) => {
+    if (!isRecord(value)) throw new Error(`第 ${index + 1} 个准备任务结构无效。`)
+    const task = value as unknown as PreparationTask
+    const project = projectsById.get(task.projectId)
+    const migrated = {
+      ...task,
+      projectSnapshotId: task.projectSnapshotId || project?.currentSnapshotId || '',
+      occurrences: Array.isArray(task.occurrences) ? task.occurrences : []
+    }
+    const errors = validatePreparationTask(migrated)
+    if (errors.length) throw new Error(`第 ${index + 1} 个准备任务无效：${errors.join(' ')}`)
+    return migrated
   })
 }
 
@@ -122,9 +151,10 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
     (raw.projects !== undefined && !Array.isArray(raw.projects)) ||
     (raw.capabilityCards !== undefined && !Array.isArray(raw.capabilityCards)) ||
     (raw.jobCapabilities !== undefined && !Array.isArray(raw.jobCapabilities)) ||
+    (raw.preparationTasks !== undefined && !Array.isArray(raw.preparationTasks)) ||
     (raw.sessions !== undefined && !Array.isArray(raw.sessions)) ||
     (raw.userProfile !== undefined && !isRecord(raw.userProfile))
-  if (invalidKnownField || (!isLegacy && (!isRecord(raw.settings) || !Array.isArray(raw.providers) || !Array.isArray(raw.documents) || !Array.isArray(raw.sessions))) || (sourceVersion >= 3 && !Array.isArray(raw.projects)) || (sourceVersion >= 4 && !Array.isArray(raw.capabilityCards)) || (sourceVersion >= 5 && !Array.isArray(raw.jobCapabilities))) {
+  if (invalidKnownField || (!isLegacy && (!isRecord(raw.settings) || !Array.isArray(raw.providers) || !Array.isArray(raw.documents) || !Array.isArray(raw.sessions))) || (sourceVersion >= 3 && !Array.isArray(raw.projects)) || (sourceVersion >= 4 && !Array.isArray(raw.capabilityCards)) || (sourceVersion >= 5 && !Array.isArray(raw.jobCapabilities)) || (sourceVersion >= 6 && !Array.isArray(raw.preparationTasks))) {
     throw new Error('状态缺少设置、模型、资料或面试记录等必要字段。')
   }
 
@@ -133,6 +163,7 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
   const documents = migrateDocuments(Array.isArray(stored.documents) ? stored.documents : undefined)
   const storedProjects = Array.isArray(stored.projects) ? stored.projects : []
   const projects = migrateProjects(storedProjects, documents)
+  const preparationTasks = migratePreparationTasks(Array.isArray(stored.preparationTasks) ? stored.preparationTasks : [], projects)
   const sessions = Array.isArray(stored.sessions) ? stored.sessions : []
   const baseProfile = { ...createEmptyUserProfile(), ...stored.userProfile, revisions: stored.userProfile?.revisions ?? [] }
   const userProfile = stored.userProfile ? baseProfile : documents.some((document) => document.type === 'resume')
@@ -151,6 +182,7 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
     projects,
     capabilityCards: Array.isArray(stored.capabilityCards) ? stored.capabilityCards : [],
     jobCapabilities: Array.isArray(stored.jobCapabilities) ? stored.jobCapabilities : [],
+    preparationTasks,
     sessions,
     userProfile
   }
@@ -182,6 +214,7 @@ function sanitizeState(state: PersistedState): PersistedState {
     projects: state.projects,
     capabilityCards: state.capabilityCards,
     jobCapabilities: state.jobCapabilities,
+    preparationTasks: state.preparationTasks,
     sessions: state.sessions,
     userProfile: state.userProfile
   }

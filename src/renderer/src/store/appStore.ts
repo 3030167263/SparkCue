@@ -7,6 +7,12 @@ import { preparePromptSchemeActivation } from '../../../shared/promptSchemes'
 import { createEmptyUserProfile, refreshUserProfile, restoreUserProfileRevision, setUserProfileManualNotes } from '../../../shared/userProfile'
 import { reconcileCardsWithDocumentRevision } from '../../../shared/capabilityCards'
 import { recalculateJobCapabilityMatrix } from '../../../shared/jobCapabilityMatrix'
+import {
+  completePreparationTask as completePreparationTaskState,
+  generatePreparationTasks as generatePreparationTaskSet,
+  transitionPreparationTask,
+  validatePreparationTask
+} from '../../../shared/preparationTasks'
 import type {
   AnswerComparison,
   AnswerRecord,
@@ -20,6 +26,9 @@ import type {
   JobCapability,
   KnowledgeDocument,
   PersistedState,
+  PreparationTask,
+  PreparationTaskArtifact,
+  PreparationTaskStatus,
   PromptWorkspace,
   ProviderProfile,
   TranscriptSegment
@@ -66,6 +75,10 @@ interface AppStore extends PersistedState {
   upsertCapabilityCards(projectId: string, cards: CapabilityCard[]): void
   updateCapabilityCard(card: CapabilityCard): void
   upsertJobCapabilities(projectId: string, capabilities: JobCapability[]): void
+  regeneratePreparationTasks(projectId: string): PreparationTask[]
+  addPreparationTask(task: PreparationTask): void
+  completePreparationTask(taskId: string, artifact: PreparationTaskArtifact): void
+  updatePreparationTaskStatus(taskId: string, status: PreparationTaskStatus): void
   addDocuments(documents: KnowledgeDocument[], feedback?: DocumentImportFeedback[]): void
   updateDocument(id: string, patch: Partial<KnowledgeDocument>): void
   removeDocument(id: string, mode?: 'library-only' | 'everywhere'): void
@@ -136,9 +149,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async persist() {
-    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, sessions, userProfile } = get()
+    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, sessions, userProfile } = get()
     try {
-      await window.interviewApi.state.save({ schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, sessions, userProfile })
+      await window.interviewApi.state.save({ schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, sessions, userProfile })
       set({ storageError: undefined })
     } catch (error) {
       set({ storageError: error instanceof Error ? error.message : '本地数据保存失败，请立即检查数据与隐私设置。' })
@@ -157,7 +170,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async applyPromptWorkspace(workspace, schemeId) {
-    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, sessions, userProfile } = get()
+    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, sessions, userProfile } = get()
     const activation = preparePromptSchemeActivation(
       workspace,
       schemeId ?? workspace.currentSchemeId,
@@ -187,6 +200,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       projects,
       capabilityCards,
       jobCapabilities,
+      preparationTasks,
       sessions,
       userProfile
     }
@@ -242,14 +256,18 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   updateProject(id, project) {
+    const now = Date.now()
     set((state) => ({
       projects: state.projects.map((item) => item.id === id
-        ? { ...project, links: { ...project.links, jobMatrixIds: [] } }
+        ? { ...project, links: { ...project.links, jobMatrixIds: [], preparationTaskIds: item.links.preparationTaskIds } }
         : item),
       capabilityCards: state.capabilityCards.map((card) => card.projectId === id && card.projectSnapshotId !== project.currentSnapshotId
-        ? { ...card, status: 'source-stale' as const, updatedAt: Date.now() }
+        ? { ...card, status: 'source-stale' as const, updatedAt: now }
         : card),
-      jobCapabilities: state.jobCapabilities.filter((capability) => capability.projectId !== id)
+      jobCapabilities: state.jobCapabilities.filter((capability) => capability.projectId !== id),
+      preparationTasks: state.preparationTasks.map((task) => task.projectId === id && task.projectSnapshotId !== project.currentSnapshotId && !['completed', 'dismissed'].includes(task.status)
+        ? { ...task, status: 'dismissed' as const, updatedAt: now }
+        : task)
     }))
     void get().persist()
   },
@@ -258,7 +276,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set((state) => ({
       projects: state.projects.filter((item) => item.id !== id),
       capabilityCards: state.capabilityCards.filter((item) => item.projectId !== id),
-      jobCapabilities: state.jobCapabilities.filter((item) => item.projectId !== id)
+      jobCapabilities: state.jobCapabilities.filter((item) => item.projectId !== id),
+      preparationTasks: state.preparationTasks.filter((item) => item.projectId !== id)
     }))
     void get().persist()
   },
@@ -299,6 +318,64 @@ export const useAppStore = create<AppStore>((set, get) => ({
       projects: state.projects.map((project) => project.id === projectId
         ? { ...project, links: { ...project.links, jobMatrixIds: ids }, updatedAt: Date.now() }
         : project)
+    }))
+    void get().persist()
+  },
+
+  regeneratePreparationTasks(projectId) {
+    const state = get()
+    const project = state.projects.find((item) => item.id === projectId)
+    if (!project) throw new Error('面试项目不存在。')
+    const projectTasks = generatePreparationTaskSet(
+      project,
+      state.jobCapabilities.filter((item) => item.projectId === projectId),
+      state.capabilityCards.filter((item) => item.projectId === projectId),
+      state.preparationTasks.filter((item) => item.projectId === projectId)
+    )
+    const ids = projectTasks.map((item) => item.id)
+    set({
+      preparationTasks: [...state.preparationTasks.filter((item) => item.projectId !== projectId), ...projectTasks],
+      projects: state.projects.map((item) => item.id === projectId
+        ? { ...item, links: { ...item.links, preparationTaskIds: ids }, updatedAt: Date.now() }
+        : item)
+    })
+    void get().persist()
+    return projectTasks
+  },
+
+  addPreparationTask(task) {
+    const errors = validatePreparationTask(task)
+    if (errors.length) throw new Error(errors.join(' '))
+    set((state) => {
+      const duplicate = state.preparationTasks.find((item) => item.dedupeKey === task.dedupeKey && !['completed', 'dismissed'].includes(item.status))
+      if (duplicate) return state
+      return {
+        preparationTasks: [...state.preparationTasks, task],
+        projects: state.projects.map((project) => project.id === task.projectId
+          ? { ...project, links: { ...project.links, preparationTaskIds: [...new Set([...project.links.preparationTaskIds, task.id])] }, updatedAt: Date.now() }
+          : project)
+      }
+    })
+    void get().persist()
+  },
+
+  completePreparationTask(taskId, artifact) {
+    const state = get()
+    const result = completePreparationTaskState({
+      taskId,
+      artifact,
+      tasks: state.preparationTasks,
+      cards: state.capabilityCards,
+      matrix: state.jobCapabilities
+    })
+    set({ preparationTasks: result.tasks, capabilityCards: result.cards, jobCapabilities: result.matrix })
+    void get().persist()
+  },
+
+  updatePreparationTaskStatus(taskId, status) {
+    if (status === 'completed') throw new Error('完成任务前必须保存完成产物。')
+    set((state) => ({
+      preparationTasks: state.preparationTasks.map((task) => task.id === taskId ? transitionPreparationTask(task, status) : task)
     }))
     void get().persist()
   },

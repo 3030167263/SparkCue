@@ -68,13 +68,13 @@ const phaseDefaults = {
     real: '固定 JD 重复分析 10 次、卡片拒绝/过期联动、来源与卡片桌面跳转', evidence: 'docs/p0/phase-4-report.md；work/p0/phase-4/'
   },
   P5: {
-    source: '推进计划 §八', currentStatus: 'NOT_STARTED', baseline: 'MISSING',
-    existing: '现有复盘产生文本型 preparationItems，但没有任务对象、来源关系、完成条件和产物。',
+    source: '推进计划 §八', currentStatus: 'VERIFIED', baseline: 'MISSING',
+    existing: '已建立项目级准备任务、确定性生成与排序、来源/发生记录、完成产物、本地状态机和卡片/矩阵同步闭环。',
     target: 'PreparationTask、TaskOrigin、TaskArtifact、TaskStatus',
     implementation: 'src/shared/preparationTasks.ts；PreparationTasksView.tsx',
     ui: '面试项目 → 准备任务', unit: 'tests/preparationTasks.test.ts',
-    integration: 'tests/preparationTasks.integration.test.ts', e2e: 'scripts/e2e-p0-preparation-tasks.mjs',
-    real: '高优先级缺口生成、事实补全联动、重复刷新与重启', evidence: 'work/p0/phase-5/'
+    integration: 'npm run test:e2e:preparation-tasks', e2e: 'scripts/e2e-p0-preparation-tasks.mjs',
+    real: '高优先级缺口生成、事实补全联动、重复刷新与重启', evidence: 'docs/p0/phase-5-report.md；work/p0/phase-5/'
   },
   P6: {
     source: '推进计划 §九', currentStatus: 'NOT_STARTED', baseline: 'MISSING',

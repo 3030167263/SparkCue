@@ -29,6 +29,7 @@ import type { InterviewProject, KnowledgeDocument } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
 import { CapabilityCardsView } from './CapabilityCardsView'
 import { JobCapabilityMatrixView } from './JobCapabilityMatrixView'
+import { PreparationTasksView } from './PreparationTasksView'
 
 type ProjectSection = 'overview' | 'cards' | 'matrix' | 'tasks' | 'practice' | 'simulation' | 'sessions'
 
@@ -81,6 +82,7 @@ export function InterviewProjectsView({
   const createProject = useAppStore((state) => state.createProject)
   const updateProject = useAppStore((state) => state.updateProject)
   const removeProject = useAppStore((state) => state.removeProject)
+  const regeneratePreparationTasks = useAppStore((state) => state.regeneratePreparationTasks)
   const [selectedId, setSelectedId] = useState(projects[0]?.id ?? '')
   const [section, setSection] = useState<ProjectSection>('overview')
   const [wizardOpen, setWizardOpen] = useState(false)
@@ -90,6 +92,7 @@ export function InterviewProjectsView({
   const [message, setMessage] = useState('')
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [focusCapabilityCardId, setFocusCapabilityCardId] = useState('')
+  const [focusJobCapabilityId, setFocusJobCapabilityId] = useState('')
   const selected = projects.find((item) => item.id === selectedId) ?? projects[0]
   const resumes = documents.filter((item) => item.type === 'resume')
   const jds = documents.filter((item) => item.type === 'job-description')
@@ -149,9 +152,16 @@ export function InterviewProjectsView({
             ? <JobCapabilityMatrixView
                 project={selected}
                 onOpenCard={(cardId) => { setFocusCapabilityCardId(cardId); setSection('cards') }}
-                onCreateTask={(capability) => { setMessage(`已定位“${capability.name}”的证据缺口，正在进入准备任务。`); setSection('tasks') }}
+                onCreateTask={(capability) => {
+                  const tasks = regeneratePreparationTasks(selected.id)
+                  setFocusJobCapabilityId(capability.id)
+                  setMessage(`已将“${capability.name}”的证据缺口纳入准备任务；当前项目共有 ${tasks.filter((task) => ['pending', 'in-progress'].includes(task.status)).length} 个未完成任务。`)
+                  setSection('tasks')
+                }}
               />
-            : <ProjectModulePlaceholder section={section} project={selected} onStartInterview={onStartInterview} onOpenHistory={onOpenHistory} />}
+            : section === 'tasks'
+              ? <PreparationTasksView project={selected} focusJobCapabilityId={focusJobCapabilityId} />
+              : <ProjectModulePlaceholder section={section} project={selected} onStartInterview={onStartInterview} onOpenHistory={onOpenHistory} />}
       <footer className="project-danger-zone"><button className={`secondary-button danger-action ${deleteConfirm ? 'confirm' : ''}`} onClick={() => { if (!deleteConfirm) { setDeleteConfirm(true); setMessage('删除项目不会删除资料和历史面试；请再次点击确认。'); return } removeProject(selected.id); setSelectedId(projects.find((item) => item.id !== selected.id)?.id ?? ''); setDeleteConfirm(false); setMessage('') }}><Trash2 size={13} />{deleteConfirm ? '确认删除项目' : '删除项目'}</button></footer>
     </>}</main>
     {wizardOpen && <ProjectWizard {...{ draft, setDraft, step, setStep, documents, resumes, jds, materials, editing: Boolean(editingId), onClose: () => setWizardOpen(false), onSave: saveProject, message }} />}
@@ -160,10 +170,11 @@ export function InterviewProjectsView({
 
 function ProjectOverview({ project, documents, sessions, onSection }: { project: InterviewProject; documents: KnowledgeDocument[]; sessions: ReturnType<typeof useAppStore.getState>['sessions']; onSection(section: ProjectSection): void }): JSX.Element {
   const currentSnapshot = project.snapshots.find((item) => item.id === project.currentSnapshotId)
+  const openTaskCount = useAppStore((state) => state.preparationTasks.filter((task) => task.projectId === project.id && ['pending', 'in-progress'].includes(task.status)).length)
   const stats: Array<{ id: ProjectSection; label: string; value: number; detail: string }> = [
     { id: 'cards', label: '能力卡片', value: project.links.capabilityCardIds.length, detail: '已确认经历与项目事实' },
     { id: 'matrix', label: '岗位匹配', value: project.links.jobMatrixIds.length, detail: 'JD 要求与个人依据' },
-    { id: 'tasks', label: '未完成任务', value: project.links.preparationTaskIds.length, detail: '待准备的缺口与练习' },
+    { id: 'tasks', label: '未完成任务', value: openTaskCount, detail: '待准备的缺口与练习' },
     { id: 'practice', label: '最近练习', value: project.links.practiceSessionIds.length, detail: '定向练习记录' },
     { id: 'simulation', label: '模拟面试', value: project.links.simulationSessionIds.length, detail: '结构化模拟记录' },
     { id: 'sessions', label: '正式面试', value: project.links.formalSessionIds.length, detail: '已保存的面试与复盘' }
@@ -179,9 +190,8 @@ function ProjectDocumentRow({ label, document, live }: { label: string; document
   return <div><span>{label}</span><strong>{document.shortId} · V{document.version} · {document.name}</strong><small className={live ? 'available' : 'snapshot-only'}>{live ? '资料库可用' : '仅历史快照可用'}</small></div>
 }
 
-function ProjectModulePlaceholder({ section, project, onStartInterview, onOpenHistory }: { section: Exclude<ProjectSection, 'overview' | 'cards' | 'matrix'>; project: InterviewProject; onStartInterview(projectId: string): void; onOpenHistory(projectId: string): void }): JSX.Element {
-  const config: Record<Exclude<ProjectSection, 'overview' | 'cards' | 'matrix'>, { title: string; copy: string; action: string }> = {
-    tasks: { title: '准备任务', copy: '后续将根据证据缺口和复盘自动生成可完成、可追溯的准备任务。', action: '等待任务生成' },
+function ProjectModulePlaceholder({ section, project, onStartInterview, onOpenHistory }: { section: Exclude<ProjectSection, 'overview' | 'cards' | 'matrix' | 'tasks'>; project: InterviewProject; onStartInterview(projectId: string): void; onOpenHistory(projectId: string): void }): JSX.Element {
+  const config: Record<Exclude<ProjectSection, 'overview' | 'cards' | 'matrix' | 'tasks'>, { title: string; copy: string; action: string }> = {
     practice: { title: '定向练习', copy: '使用当前项目快照和岗位缺口进行 3～5 题的短练习。', action: '准备练习' },
     simulation: { title: '结构化模拟面试', copy: '使用当前 JD、能力卡片与时间预算生成可预览的模拟计划。', action: '准备模拟' },
     sessions: { title: '正式面试记录', copy: `当前项目已关联 ${project.links.formalSessionIds.length} 场正式面试，每场都保留启动时的项目和资料快照。`, action: '打开历史复盘' }

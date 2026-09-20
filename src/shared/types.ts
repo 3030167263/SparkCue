@@ -622,6 +622,75 @@ export interface JobCapability {
   updatedAt: number
 }
 
+export type PreparationTaskType = 'fact-completion' | 'answer-preparation' | 'expression-practice' | 'environment-check'
+export type PreparationTaskStatus = 'pending' | 'in-progress' | 'completed' | 'dismissed'
+export type PreparationTaskOriginType = 'job-capability' | 'capability-card' | 'simulation-review' | 'formal-review' | 'user'
+export type PreparationArtifactType = 'fact-confirmation' | 'no-information' | 'answer-material' | 'practice-session' | 'environment-check'
+
+export interface PreparationTaskOrigin {
+  type: PreparationTaskOriginType
+  sourceId: string
+  sourceLabel: string
+  reason: string
+  createdAt: number
+}
+
+export interface PreparationTaskOccurrence {
+  id: string
+  originType: 'simulation-review' | 'formal-review'
+  sourceId: string
+  sourceLabel: string
+  questionId?: string
+  reason: string
+  occurredAt: number
+}
+
+export interface PreparationTaskArtifact {
+  id: string
+  type: PreparationArtifactType
+  title: string
+  content: string
+  cardId?: string
+  factId?: string
+  practiceSessionId?: string
+  questionReview?: string
+  environmentChecks?: {
+    systemAudio: boolean
+    microphone: boolean
+    asr: boolean
+    model: boolean
+  }
+  createdAt: number
+}
+
+/** Project-scoped preparation work item with an explainable origin and completion artifact. */
+export interface PreparationTask {
+  id: string
+  projectId: string
+  projectSnapshotId: string
+  dedupeKey: string
+  title: string
+  type: PreparationTaskType
+  reason: string
+  jobCapabilityId?: string
+  capabilityCardId?: string
+  capabilityFactId?: string
+  unknownField?: string
+  historicalQuestionId?: string
+  question?: string
+  targetAnswerLength?: AnswerLength
+  completionCriteria: string
+  status: PreparationTaskStatus
+  artifact?: PreparationTaskArtifact
+  origin: PreparationTaskOrigin
+  /** Repeated review hits for the same gap are appended here instead of creating duplicate unfinished tasks. */
+  occurrences: PreparationTaskOccurrence[]
+  priority: number
+  createdAt: number
+  updatedAt: number
+  completedAt?: number
+}
+
 export interface InterviewSession {
   id: string
   title: string
@@ -783,6 +852,7 @@ export interface PersistedState {
   projects: InterviewProject[]
   capabilityCards: CapabilityCard[]
   jobCapabilities: JobCapability[]
+  preparationTasks: PreparationTask[]
   sessions: InterviewSession[]
   userProfile: UserProfile
 }
@@ -827,6 +897,7 @@ export interface BackupManifest {
     projects: number
     capabilityCards: number
     jobCapabilities: number
+    preparationTasks: number
     sessions: number
     promptSchemes: number
     promptVersions: number
