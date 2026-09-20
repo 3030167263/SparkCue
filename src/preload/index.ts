@@ -12,7 +12,15 @@ import type {
 const api: AppApi = {
   state: {
     load: () => ipcRenderer.invoke('state:load'),
-    save: (state: PersistedState) => ipcRenderer.invoke('state:save', state)
+    save: (state: PersistedState) => ipcRenderer.invoke('state:save', state),
+    recoveryStatus: () => ipcRenderer.invoke('state:recoveryStatus')
+  },
+  data: {
+    exportBackup: () => ipcRenderer.invoke('data:exportBackup'),
+    importBackup: () => ipcRenderer.invoke('data:importBackup'),
+    restoreLatest: () => ipcRenderer.invoke('data:restoreLatest'),
+    exportCorrupt: () => ipcRenderer.invoke('data:exportCorrupt'),
+    deleteAll: () => ipcRenderer.invoke('data:deleteAll')
   },
   prompts: {
     load: () => ipcRenderer.invoke('prompts:load'),

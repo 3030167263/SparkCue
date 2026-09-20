@@ -620,12 +620,72 @@ export interface AnswerComparison {
 }
 
 export interface PersistedState {
+  schemaVersion: number
   settings: AppSettings
   providers: ProviderProfile[]
   documents: KnowledgeDocument[]
   importFeedback: DocumentImportFeedback[]
   sessions: InterviewSession[]
   userProfile: UserProfile
+}
+
+export interface StateMigrationResult {
+  state: PersistedState
+  sourceVersion: number
+  targetVersion: number
+  migrated: boolean
+}
+
+export interface StateBackupEntry {
+  id: string
+  createdAt: number
+  fileName: string
+  schemaVersion: number
+}
+
+export interface DataRecoveryState {
+  status: 'healthy' | 'recovery-required'
+  schemaVersion: number
+  backupCount: number
+  backups: StateBackupEntry[]
+  latestBackupAt?: number
+  errorCode?: 'parse-failed' | 'migration-failed' | 'validation-failed' | 'write-failed'
+  message?: string
+  corruptFileName?: string
+  canRestore: boolean
+  canExportCorrupt: boolean
+}
+
+export interface BackupManifest {
+  kind: 'sparkcue-full-backup'
+  formatVersion: 1
+  createdAt: number
+  appVersion: string
+  stateSchemaVersion: number
+  promptSchemaVersion: number
+  counts: {
+    documents: number
+    documentVersions: number
+    sessions: number
+    promptSchemes: number
+    promptVersions: number
+    profileRevisions: number
+  }
+  excluded: string[]
+}
+
+export interface SparkCueDataBackup {
+  manifest: BackupManifest
+  state: PersistedState
+  promptWorkspace: PromptWorkspace
+}
+
+export interface DataOperationResult {
+  ok: boolean
+  cancelled?: boolean
+  message: string
+  filePath?: string
+  recovery: DataRecoveryState
 }
 
 export interface GenerateAnswerRequest {
@@ -699,6 +759,14 @@ export interface AppApi {
   state: {
     load(): Promise<PersistedState>
     save(state: PersistedState): Promise<void>
+    recoveryStatus(): Promise<DataRecoveryState>
+  }
+  data: {
+    exportBackup(): Promise<DataOperationResult>
+    importBackup(): Promise<DataOperationResult>
+    restoreLatest(): Promise<DataOperationResult>
+    exportCorrupt(): Promise<DataOperationResult>
+    deleteAll(): Promise<DataOperationResult>
   }
   prompts: {
     load(): Promise<PromptWorkspace>

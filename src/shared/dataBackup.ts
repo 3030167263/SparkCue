@@ -1,0 +1,98 @@
+import type { BackupManifest, PersistedState, PromptWorkspace, SparkCueDataBackup } from './types'
+
+export const DATA_BACKUP_FORMAT_VERSION = 1 as const
+
+function redactSensitiveEndpoint(endpoint: string): string {
+  try {
+    const url = new URL(endpoint)
+    for (const key of [...url.searchParams.keys()]) {
+      if (/(?:api[-_]?key|access[-_]?token|authorization|password|secret)/iu.test(key)) {
+        url.searchParams.set(key, '[REDACTED]')
+      }
+    }
+    return url.toString()
+  } catch {
+    return endpoint.replace(/([?&](?:api[-_]?key|access[-_]?token|authorization|password|secret)=)[^&\s]+/giu, '$1[REDACTED]')
+  }
+}
+
+export function sanitizeStateForBackup(state: PersistedState): PersistedState {
+  return {
+    ...state,
+    providers: state.providers.map(({ hasApiKey: _hasApiKey, ...provider }) => ({
+      ...provider,
+      endpoint: redactSensitiveEndpoint(provider.endpoint)
+    }))
+  }
+}
+
+function assertNoSecretMaterial(value: unknown, location = 'backup'): void {
+  if (typeof value === 'string') {
+    if (/\bBearer\s+[A-Za-z0-9._~-]{16,}/u.test(value) || /\bsk-[A-Za-z0-9_-]{16,}/u.test(value)) {
+      throw new Error(`${location} 中检测到疑似密钥，已停止导出。`)
+    }
+    return
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => assertNoSecretMaterial(item, `${location}[${index}]`))
+    return
+  }
+  if (!value || typeof value !== 'object') return
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    if (/^(?:api[-_]?key|authorization|password|secret|ciphertext)$/iu.test(key)) {
+      throw new Error(`${location}.${key} 不允许进入备份。`)
+    }
+    assertNoSecretMaterial(item, `${location}.${key}`)
+  }
+}
+
+export function createDataBackup(
+  state: PersistedState,
+  promptWorkspace: PromptWorkspace,
+  appVersion: string,
+  createdAt = Date.now()
+): SparkCueDataBackup {
+  const sanitizedState = sanitizeStateForBackup(state)
+  const manifest: BackupManifest = {
+    kind: 'sparkcue-full-backup',
+    formatVersion: DATA_BACKUP_FORMAT_VERSION,
+    createdAt,
+    appVersion,
+    stateSchemaVersion: sanitizedState.schemaVersion,
+    promptSchemaVersion: promptWorkspace.schemaVersion,
+    counts: {
+      documents: sanitizedState.documents.length,
+      documentVersions: sanitizedState.documents.filter((document) => (document.version ?? 1) > 1 || Boolean(document.supersedesId)).length,
+      sessions: sanitizedState.sessions.length,
+      promptSchemes: promptWorkspace.schemes.length,
+      promptVersions: promptWorkspace.versions.length,
+      profileRevisions: sanitizedState.userProfile.revisions.length
+    },
+    excluded: [
+      'API Key 明文',
+      'Windows safeStorage 密文',
+      'Authorization Header',
+      '离线 FunASR/OCR 运行环境与模型',
+      '资料原始文件'
+    ]
+  }
+  const backup: SparkCueDataBackup = { manifest, state: sanitizedState, promptWorkspace }
+  assertNoSecretMaterial(backup)
+  return backup
+}
+
+export function parseDataBackup(raw: unknown): SparkCueDataBackup {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('备份文件根节点无效。')
+  const backup = raw as Partial<SparkCueDataBackup>
+  if (backup.manifest?.kind !== 'sparkcue-full-backup' || backup.manifest.formatVersion !== DATA_BACKUP_FORMAT_VERSION) {
+    throw new Error('这不是受支持的 SparkCue 完整备份。')
+  }
+  if (!backup.state || !backup.promptWorkspace) throw new Error('备份缺少主状态或 AI Prompt 工作区。')
+  assertNoSecretMaterial(backup)
+  return backup as SparkCueDataBackup
+}
+
+export function serializeDataBackup(backup: SparkCueDataBackup): string {
+  assertNoSecretMaterial(backup)
+  return JSON.stringify(backup, null, 2)
+}

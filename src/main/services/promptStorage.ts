@@ -1,5 +1,6 @@
 import { app } from 'electron'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import {
   createPromptWorkspaceFromState,
@@ -11,6 +12,7 @@ import type { PromptWorkspace } from '../../shared/types'
 import { loadState } from './storage'
 
 const promptWorkspacePath = (): string => path.join(app.getPath('userData'), 'prompt-workspace.json')
+let promptWriteQueue: Promise<void> = Promise.resolve()
 
 async function ensureUserData(): Promise<void> {
   await mkdir(app.getPath('userData'), { recursive: true })
@@ -18,7 +20,7 @@ async function ensureUserData(): Promise<void> {
 
 async function atomicWrite(filePath: string, content: string): Promise<void> {
   await ensureUserData()
-  const temporaryPath = `${filePath}.${process.pid}.tmp`
+  const temporaryPath = `${filePath}.${process.pid}.${randomUUID()}.tmp`
   await writeFile(temporaryPath, content, 'utf8')
   await rename(temporaryPath, filePath)
 }
@@ -44,10 +46,13 @@ export async function savePromptWorkspace(workspace: PromptWorkspace): Promise<v
     throw new Error(`Prompt 工作区校验失败：${issues.join('；')}`)
   }
   sanitized.updatedAt = Date.now()
-  await atomicWrite(promptWorkspacePath(), JSON.stringify(sanitized, null, 2))
+  const task = promptWriteQueue.then(() => atomicWrite(promptWorkspacePath(), JSON.stringify(sanitized, null, 2)))
+  promptWriteQueue = task.then(() => undefined, () => undefined)
+  await task
 }
 
 export async function loadPromptWorkspace(): Promise<PromptWorkspace> {
+  await promptWriteQueue
   const filePath = promptWorkspacePath()
   try {
     const workspace = sanitizePromptWorkspace(JSON.parse(await readFile(filePath, 'utf8')) as PromptWorkspace)
@@ -69,6 +74,17 @@ export async function loadPromptWorkspace(): Promise<PromptWorkspace> {
     await savePromptWorkspace(workspace)
     return workspace
   }
+}
+
+export function currentPromptWorkspacePath(): string {
+  return promptWorkspacePath()
+}
+
+export async function clearPromptRecoveryCopies(): Promise<void> {
+  const directory = app.getPath('userData')
+  const prefix = `${path.basename(promptWorkspacePath())}.corrupt-`
+  const entries = await readdir(directory).catch(() => [] as string[])
+  await Promise.all(entries.filter((entry) => entry.startsWith(prefix)).map((entry) => rm(path.join(directory, entry), { force: true })))
 }
 
 export async function ensurePromptWorkspace(): Promise<void> {

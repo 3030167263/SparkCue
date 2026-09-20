@@ -1,4 +1,4 @@
-import { ArrowUpRight, FileText, History, LoaderCircle, Maximize2, Minimize2, Minus, Radio, Settings, Volume2, X } from 'lucide-react'
+import { AlertTriangle, ArrowUpRight, Download, FileText, History, LoaderCircle, Maximize2, Minimize2, Minus, Radio, RotateCcw, Settings, Upload, Volume2, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { DocumentsView, type DocumentPreviewRequest } from './components/DocumentsView'
 import { FluidInkBackdrop } from './components/FluidInkBackdrop'
@@ -8,6 +8,7 @@ import { LiquidAudioSignal } from './components/LiquidAudioSignal'
 import { SettingsView } from './components/SettingsView'
 import { type InterviewRuntimeUi, useAppStore } from './store/appStore'
 import sparkCueLogo from './assets/sparkcue-logo.png'
+import type { DataRecoveryState } from '../../shared/types'
 
 type View = 'live' | 'documents' | 'history' | 'settings'
 
@@ -48,6 +49,9 @@ function InterviewDock({ runtime, onResume }: { runtime: InterviewRuntimeUi; onR
 export default function App(): JSX.Element {
   const [view, setView] = useState<View>('live')
   const [bootError, setBootError] = useState('')
+  const [bootRecovery, setBootRecovery] = useState<DataRecoveryState | null>(null)
+  const [recoveryBusy, setRecoveryBusy] = useState('')
+  const [recoveryMessage, setRecoveryMessage] = useState('')
   const [documentPreviewRequest, setDocumentPreviewRequest] = useState<DocumentPreviewRequest | undefined>()
   const [largeSurface, setLargeSurface] = useState(false)
   const [windowMaximized, setWindowMaximized] = useState(false)
@@ -55,6 +59,8 @@ export default function App(): JSX.Element {
   const hydrate = useAppStore((state) => state.hydrate)
   const compactMode = useAppStore((state) => state.settings.compactMode)
   const interviewRuntime = useAppStore((state) => state.interviewRuntime)
+  const storageError = useAppStore((state) => state.storageError)
+  const retryPersist = useAppStore((state) => state.persist)
   const changeView = useCallback((nextView: View): void => {
     if (nextView === view) return
     if (compactMode) {
@@ -66,8 +72,29 @@ export default function App(): JSX.Element {
   useEffect(() => {
     void hydrate().catch((error) => {
       setBootError(error instanceof Error ? error.message : '本地配置加载失败')
+      void window.interviewApi.state.recoveryStatus().then(setBootRecovery).catch(() => undefined)
     })
   }, [hydrate])
+
+  const runBootRecovery = async (action: 'restore' | 'import' | 'export'): Promise<void> => {
+    setRecoveryBusy(action)
+    setRecoveryMessage('')
+    try {
+      const result = action === 'restore'
+        ? await window.interviewApi.data.restoreLatest()
+        : action === 'import'
+          ? await window.interviewApi.data.importBackup()
+          : await window.interviewApi.data.exportCorrupt()
+      setBootRecovery(result.recovery)
+      if (!result.cancelled) setRecoveryMessage(result.message)
+      if (result.ok && action !== 'export') window.location.reload()
+    } catch (error) {
+      setRecoveryMessage(error instanceof Error ? error.message : '恢复操作失败，请保留当前文件并重试。')
+      void window.interviewApi.state.recoveryStatus().then(setBootRecovery).catch(() => undefined)
+    } finally {
+      setRecoveryBusy('')
+    }
+  }
 
   useEffect(() => {
     let active = true
@@ -123,7 +150,22 @@ export default function App(): JSX.Element {
   }, [changeView])
 
   if (!hydrated) {
-    return <div className="boot-screen">{bootError ? <><strong>应用初始化失败</strong><span>{bootError}</span></> : <><LoaderCircle className="spin" size={28} /><span>正在加载本地配置…</span></>}</div>
+    return <div className="boot-screen">{bootError ? <section className="boot-recovery-card" data-testid="boot-recovery-card">
+      <span className="boot-recovery-logo"><img src={sparkCueLogo} alt="" /></span>
+      <div className="boot-recovery-heading"><AlertTriangle size={22} /><div><strong>本地数据需要恢复</strong><span>SparkCue 已停止自动写入，原文件不会被空状态覆盖。</span></div></div>
+      <p>{bootRecovery?.message ?? bootError}</p>
+      <div className="boot-recovery-facts">
+        <span>可用备份 <b>{bootRecovery?.backupCount ?? 0}</b></span>
+        <span>损坏副本 <b>{bootRecovery?.corruptFileName ?? '已保留原文件'}</b></span>
+      </div>
+      <div className="boot-recovery-actions">
+        <button className="primary-button" disabled={Boolean(recoveryBusy) || !bootRecovery?.canRestore} onClick={() => void runBootRecovery('restore')}>{recoveryBusy === 'restore' ? <LoaderCircle className="spin" size={14} /> : <RotateCcw size={14} />}恢复最近备份</button>
+        <button className="secondary-button" disabled={Boolean(recoveryBusy)} onClick={() => void runBootRecovery('import')}>{recoveryBusy === 'import' ? <LoaderCircle className="spin" size={14} /> : <Upload size={14} />}导入完整备份</button>
+        <button className="secondary-button" disabled={Boolean(recoveryBusy) || !bootRecovery?.canExportCorrupt} onClick={() => void runBootRecovery('export')}>{recoveryBusy === 'export' ? <LoaderCircle className="spin" size={14} /> : <Download size={14} />}导出损坏副本</button>
+      </div>
+      {recoveryMessage && <div className="boot-recovery-message" role="status">{recoveryMessage}</div>}
+      <small>API Key、离线语音/OCR 模型和电脑中的资料原文件不会被恢复操作改动。</small>
+    </section> : <><LoaderCircle className="spin" size={28} /><span>正在加载本地配置…</span></>}</div>
   }
 
   return (
@@ -176,6 +218,15 @@ export default function App(): JSX.Element {
         </div>}
       </main>
       {interviewRuntime.isRunning && view !== 'live' && <InterviewDock runtime={interviewRuntime} onResume={() => changeView('live')} />}
+      {storageError && <aside className="global-storage-alert" role="alert" data-testid="global-storage-alert">
+        <AlertTriangle size={17} />
+        <div><strong>本地数据尚未安全保存</strong><span>{storageError}</span></div>
+        <button className="secondary-button" onClick={() => void retryPersist()}><RotateCcw size={13} />重试保存</button>
+        <button className="secondary-button" onClick={() => {
+          changeView('settings')
+          window.setTimeout(() => window.dispatchEvent(new Event('open-data-settings')), 0)
+        }}>打开数据与隐私</button>
+      </aside>}
     </div>
   )
 }

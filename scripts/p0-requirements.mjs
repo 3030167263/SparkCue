@@ -30,14 +30,14 @@ const phaseDefaults = {
     evidence: 'docs/p0/phase-0-report.md；work/p0/phase-0/'
   },
   P1: {
-    source: '推进计划 §四', currentStatus: 'NOT_STARTED', baseline: 'RISK',
-    existing: '主状态有简单原子替换和字段兼容迁移；Prompt 工作区可保留损坏文件，但主状态无同等保护。',
-    target: 'PersistedStateV2、MigrationResult、BackupManifest、DataRecoveryState',
-    implementation: 'src/main/services/stateRepository.ts；src/shared/stateSchema.ts；设置/数据与隐私',
-    ui: '设置 → 数据与隐私', unit: 'tests/stateSchema.test.ts；tests/stateQueue.test.ts',
-    integration: 'tests/stateRecovery.integration.test.ts；tests/backupRestore.integration.test.ts',
-    e2e: 'scripts/e2e-p0-data-recovery.mjs', real: '真实 0.5.5 userData 升级、损坏注入、100 次并发保存',
-    evidence: 'work/p0/phase-1/'
+    source: '推进计划 §四', currentStatus: 'VERIFIED', baseline: 'RISK',
+    existing: '已完成顶层 Schema V2、只迁移已知字段、串行写队列、唯一临时文件、滚动备份、损坏文件保护和可操作恢复界面。',
+    target: 'PersistedState(schemaVersion=2)、StateMigrationResult、BackupManifest、DataRecoveryState',
+    implementation: 'src/main/services/durableJsonStore.ts；src/main/services/storage.ts；src/main/services/dataManagement.ts；src/shared/dataBackup.ts；DataPrivacySettings.tsx',
+    ui: '设置 → 数据与隐私', unit: 'tests/stateReliability.test.ts',
+    integration: 'tests/dataManagement.integration.test.ts',
+    e2e: 'scripts/e2e-data-reliability.mjs；scripts/e2e-upgrade-0.5.5.mjs', real: '真实本机 0.5.5 副本升级、损坏注入、100×10 连续写入、备份全生命周期',
+    evidence: 'docs/p0/phase-1-report.md；work/p0/phase-1/'
   },
   P2: {
     source: '推进计划 §五', currentStatus: 'NOT_STARTED', baseline: 'PARTIAL',

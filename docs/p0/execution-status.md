@@ -1,20 +1,21 @@
 # SparkCue P0 执行状态
 
-- Current Phase：Phase 1｜数据可靠性与隐私基础设施
-- Current Requirement：P1-001｜状态 Schema 与迁移链
-- Completed Requirements：P0-001～P0-009
+- Current Phase：Phase 2｜Interview Project 聚合根
+- Current Requirement：P2-001｜项目基本信息与版本绑定
+- Completed Requirements：P0-001～P0-009，P1-001～P1-021
 - Blocked Requirements：无
-- Open Risks：主状态损坏覆盖风险、保存乱序、无滚动备份、跨文件双写、外部真实账号、商业签名证书
+- Open Risks：后续阶段的外部真实账号、商业签名证书和 60 分钟长时稳定性尚未验收
 - Important Decisions：见 `decision-log.md`
-- Next Action：实现带版本的主状态仓库、串行写队列、唯一临时文件、滚动备份、损坏文件保护和可恢复错误界面
+- Next Action：实现 Interview Project 数据结构、创建向导、项目列表/详情、资料版本快照与正式面试关联
 
 ## 阶段 Gate
 
 | Phase | 状态 | Gate 说明 |
 |---|---|---|
 | 0 | VERIFIED | 281 条追踪矩阵、固定样例、专项/全量测试、构建与五组 Electron E2E 全部通过 |
-| 1 | IN_PROGRESS | Phase 0 Gate 已通过，开始数据可靠性改造 |
-| 2～10 | NOT_STARTED | 不得提前标记 VERIFIED |
+| 1 | VERIFIED | 21 项数据可靠性、备份恢复、隐私与真实 0.5.5 升级验证全部通过 |
+| 2 | IN_PROGRESS | Phase 1 Gate 已通过，开始 Interview Project 聚合根改造 |
+| 3～10 | NOT_STARTED | 不得提前标记 VERIFIED |
 
 ## 基线身份
 

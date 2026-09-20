@@ -8,10 +8,18 @@ import { LocalAsrManager } from './services/localAsrManager'
 import { OcrManager } from './services/ocrManager'
 import { cancelAnswer, generateAnswer, generatePromptTest, previewPrompt, testProvider } from './services/llm'
 import { exportSession } from './services/sessionExport'
+import {
+  deleteAllBusinessData,
+  exportCorruptData,
+  exportFullDataBackup,
+  importFullDataBackup,
+  restoreLatestBackup
+} from './services/dataManagement'
 import { RealtimeAsrManager } from './services/realtimeAsr'
 import { ensurePromptWorkspace, loadPromptWorkspace, savePromptWorkspace } from './services/promptStorage'
 import {
   hasSecret,
+  getDataRecoveryState,
   loadState,
   removeSecret,
   saveState,
@@ -81,6 +89,21 @@ async function configureDisplayCapture(): Promise<void> {
 function registerIpc(): void {
   ipcMain.handle('state:load', () => loadState())
   ipcMain.handle('state:save', (_event, state: PersistedState) => saveState(state))
+  ipcMain.handle('state:recoveryStatus', () => getDataRecoveryState())
+  ipcMain.handle('data:exportBackup', () => {
+    if (!mainWindow) throw new Error('应用窗口尚未准备完成')
+    return exportFullDataBackup(mainWindow)
+  })
+  ipcMain.handle('data:importBackup', () => {
+    if (!mainWindow) throw new Error('应用窗口尚未准备完成')
+    return importFullDataBackup(mainWindow)
+  })
+  ipcMain.handle('data:restoreLatest', () => restoreLatestBackup())
+  ipcMain.handle('data:exportCorrupt', () => {
+    if (!mainWindow) throw new Error('应用窗口尚未准备完成')
+    return exportCorruptData(mainWindow)
+  })
+  ipcMain.handle('data:deleteAll', () => deleteAllBusinessData())
   ipcMain.handle('prompts:load', () => loadPromptWorkspace())
   ipcMain.handle('prompts:save', (_event, workspace: PromptWorkspace) => savePromptWorkspace(workspace))
   ipcMain.handle('secrets:set', (_event, providerId: string, value: string) => setSecret(providerId, value))

@@ -32,8 +32,8 @@ for (const row of matrix.requirements) {
   assert(matrix.statusVocabulary.includes(row.final_status), `${row.requirement_id} final_status 非法`)
   assert(matrix.baselineAssessmentVocabulary.includes(row.baseline_assessment), `${row.requirement_id} baseline_assessment 非法`)
 }
-assert(matrix.requirements.filter((row) => row.phase === 'P0').every((row) => row.current_status === 'VERIFIED'), 'Phase 0 仍有未验证需求')
-assert(matrix.requirements.filter((row) => !['P0'].includes(row.phase)).every((row) => row.current_status !== 'VERIFIED'), '后续阶段不得在 Gate 前提前标记 VERIFIED')
+assert(matrix.requirements.filter((row) => ['P0', 'P1'].includes(row.phase)).every((row) => row.current_status === 'VERIFIED'), 'Phase 0 或 Phase 1 仍有未验证需求')
+assert(matrix.requirements.filter((row) => !['P0', 'P1'].includes(row.phase)).every((row) => row.current_status !== 'VERIFIED'), '后续阶段不得在 Gate 前提前标记 VERIFIED')
 
 const manifest = JSON.parse(await readFile(path.join(fixtureDir, 'manifest.json'), 'utf8'))
 assert(manifest.privacy === 'synthetic-only', '验收资料必须明确为纯合成数据')
@@ -75,6 +75,7 @@ process.stdout.write(JSON.stringify({
   version: packageJson.version,
   requirements: matrix.requirementCount,
   phase0Verified: matrix.counts.P0,
+  phase1Verified: matrix.counts.P1,
   e2eSteps: matrix.counts.E2E,
   completionGates: matrix.counts.DONE,
   fixtures: 5

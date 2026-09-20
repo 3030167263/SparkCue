@@ -1,6 +1,8 @@
 import type { PersistedState, ProviderProfile } from './types'
 import { createEmptyUserProfile } from './userProfile'
 
+export const PERSISTED_STATE_SCHEMA_VERSION = 2
+
 export const DEFAULT_PROVIDERS: ProviderProfile[] = [
   {
     id: 'mock',
@@ -105,6 +107,7 @@ export const DEFAULT_PROVIDERS: ProviderProfile[] = [
 ]
 
 export const createDefaultState = (): PersistedState => ({
+  schemaVersion: PERSISTED_STATE_SCHEMA_VERSION,
   settings: {
     activeProviderId: 'mock',
     answerLength: 'detailed',

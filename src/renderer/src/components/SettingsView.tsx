@@ -1,4 +1,4 @@
-import { Check, Cloud, Cpu, Download, Eye, KeyRound, LoaderCircle, Minimize2, Play, RefreshCw, Save, ShieldCheck, SlidersHorizontal, Square, Wifi, Zap } from 'lucide-react'
+import { Check, Cloud, Cpu, DatabaseBackup, Download, Eye, KeyRound, LoaderCircle, Minimize2, Play, RefreshCw, Save, ShieldCheck, SlidersHorizontal, Square, Wifi, Zap } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { CLOUD_ASR_PRESETS, REALTIME_ASR_PRESETS, cloudPresetPatch, realtimePresetPatch } from '../../../shared/asrPresets'
 import { normalizeMergeGap } from '../services/questionMachine'
@@ -6,6 +6,7 @@ import { deepSeekConfigurationHint, normalizeProviderProfile } from '../../../sh
 import type { AsrMode, AudioRoutingMode, CloudAsrPresetId, LanguageMode, LocalAsrProgress, LocalAsrStatus, RealtimeAsrPresetId, StreamingAsrProtocol, TriggerMode } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
 import { PromptSettingsView } from './PromptSettingsView'
+import { DataPrivacySettings } from './DataPrivacySettings'
 
 const localProgressLabel = (phase: LocalAsrProgress['phase']): string => {
   const labels: Record<string, string> = {
@@ -46,9 +47,15 @@ export function SettingsView(): JSX.Element {
   const [asrKeyConfigured, setAsrKeyConfigured] = useState(false)
   const [asrKeySaved, setAsrKeySaved] = useState(false)
   const [asrKeyError, setAsrKeyError] = useState('')
-  const [settingsSection, setSettingsSection] = useState<'speech' | 'model' | 'ai' | 'runtime'>('speech')
+  const [settingsSection, setSettingsSection] = useState<'speech' | 'model' | 'ai' | 'runtime' | 'data'>('speech')
   const localRuntimeBusy = Boolean(localBusy) || localStatus?.state === 'starting'
   const localPreparationActive = localStatus?.state === 'starting' && localStatus.progress?.total === 6
+
+  useEffect(() => {
+    const openDataSettings = (): void => setSettingsSection('data')
+    window.addEventListener('open-data-settings', openDataSettings)
+    return () => window.removeEventListener('open-data-settings', openDataSettings)
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -228,13 +235,14 @@ export function SettingsView(): JSX.Element {
       <header className="page-header">
         <div>
           <span className="eyebrow">配置中心</span>
-          <h1>{settingsSection === 'speech' ? '语音与设备' : settingsSection === 'model' ? '模型连接' : settingsSection === 'ai' ? 'AI 回答' : '实时控制'}</h1>
-          <p>{settingsSection === 'speech' ? '选择语音识别方式、语言、音频来源和本地运行组件。' : settingsSection === 'model' ? '配置回答模型、密钥和模型参数。' : settingsSection === 'ai' ? '管理 AI 方案、十档资料规则、Prompt 模块草稿与不可变版本历史。' : '管理问题触发节奏、自动拼接和窗口显示方式。'}</p>
+          <h1>{settingsSection === 'speech' ? '语音与设备' : settingsSection === 'model' ? '模型连接' : settingsSection === 'ai' ? 'AI 回答' : settingsSection === 'runtime' ? '实时控制' : '数据与隐私'}</h1>
+          <p>{settingsSection === 'speech' ? '选择语音识别方式、语言、音频来源和本地运行组件。' : settingsSection === 'model' ? '配置回答模型、密钥和模型参数。' : settingsSection === 'ai' ? '管理 AI 方案、十档资料规则、Prompt 模块草稿与不可变版本历史。' : settingsSection === 'runtime' ? '管理问题触发节奏、自动拼接和窗口显示方式。' : '查看本地数据健康状态，导出、恢复或清理 SparkCue 业务数据。'}</p>
           <div className="page-section-tabs" role="tablist" aria-label="设置入口">
             <button role="tab" aria-selected={settingsSection === 'speech'} className={settingsSection === 'speech' ? 'active' : ''} onClick={() => setSettingsSection('speech')}>语音与设备</button>
             <button role="tab" aria-selected={settingsSection === 'model'} className={settingsSection === 'model' ? 'active' : ''} onClick={() => setSettingsSection('model')}>模型连接</button>
             <button role="tab" aria-selected={settingsSection === 'ai'} className={settingsSection === 'ai' ? 'active' : ''} onClick={() => setSettingsSection('ai')}>AI 回答</button>
             <button role="tab" aria-selected={settingsSection === 'runtime'} className={settingsSection === 'runtime' ? 'active' : ''} onClick={() => setSettingsSection('runtime')}>实时控制</button>
+            <button role="tab" aria-selected={settingsSection === 'data'} className={settingsSection === 'data' ? 'active' : ''} onClick={() => setSettingsSection('data')}><DatabaseBackup size={13} />数据与隐私</button>
           </div>
         </div>
       </header>
@@ -367,6 +375,8 @@ export function SettingsView(): JSX.Element {
       </section></>}
 
       {settingsSection === 'ai' && <PromptSettingsView />}
+
+      {settingsSection === 'data' && <DataPrivacySettings />}
 
       {settingsSection === 'runtime' && <section className="settings-section panel">
         <div className="section-title"><SettingsIcon /><div><h2>实时触发</h2><p>默认平衡模式：面试官停顿约 0.8 秒后确认问题。</p></div></div>

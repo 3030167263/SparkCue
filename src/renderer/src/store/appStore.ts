@@ -42,6 +42,7 @@ interface AppStore extends PersistedState {
   promptWorkspace?: PromptWorkspace
   promptWorkspaceLoading: boolean
   promptWorkspaceError?: string
+  storageError?: string
   activeSessionId?: string
   interviewRuntime: InterviewRuntimeUi
   hydrate(): Promise<void>
@@ -122,8 +123,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async persist() {
-    const { settings, providers, documents, importFeedback, sessions, userProfile } = get()
-    await window.interviewApi.state.save({ settings, providers, documents, importFeedback, sessions, userProfile })
+    const { schemaVersion, settings, providers, documents, importFeedback, sessions, userProfile } = get()
+    try {
+      await window.interviewApi.state.save({ schemaVersion, settings, providers, documents, importFeedback, sessions, userProfile })
+      set({ storageError: undefined })
+    } catch (error) {
+      set({ storageError: error instanceof Error ? error.message : '本地数据保存失败，请立即检查数据与隐私设置。' })
+    }
   },
 
   setPromptWorkspace(workspace) {
@@ -138,7 +144,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async applyPromptWorkspace(workspace, schemeId) {
-    const { settings, providers, documents, importFeedback, sessions, userProfile } = get()
+    const { schemaVersion, settings, providers, documents, importFeedback, sessions, userProfile } = get()
     const activation = preparePromptSchemeActivation(
       workspace,
       schemeId ?? workspace.currentSchemeId,
@@ -160,6 +166,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       groundingLevel: activation.snapshot.groundingLevel
     }
     const nextState: PersistedState = {
+      schemaVersion,
       settings: nextSettings,
       providers: nextProviders,
       documents,

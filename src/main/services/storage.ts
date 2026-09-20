@@ -1,15 +1,21 @@
 import { app, safeStorage } from 'electron'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import path from 'node:path'
-import { createDefaultState } from '../../shared/defaults'
+import { createDefaultState, PERSISTED_STATE_SCHEMA_VERSION } from '../../shared/defaults'
 import { fingerprintContent, formatDocumentShortId } from '../../shared/documentIdentity'
 import { inferJobDescriptionMetadata, structureForDocument } from '../../shared/documentStructure'
 import { createEmptyUserProfile, refreshUserProfile } from '../../shared/userProfile'
 import { normalizeProviderProfile } from '../../shared/providerNormalization'
-import type { KnowledgeDocument, PersistedState, ProviderProfile } from '../../shared/types'
+import type { DataRecoveryState, KnowledgeDocument, PersistedState, ProviderProfile, StateMigrationResult } from '../../shared/types'
+import { DurableJsonStore, DurableStoreError, type DurableNormalized } from './durableJsonStore'
 
 const statePath = (): string => path.join(app.getPath('userData'), 'interview-state.json')
 const secretPath = (): string => path.join(app.getPath('userData'), 'provider-secrets.json')
+const stateBackupPath = (): string => path.join(app.getPath('userData'), 'state-backups')
+let activeStorePath = ''
+let activeStore: DurableJsonStore<PersistedState> | undefined
+let secretWriteQueue: Promise<void> = Promise.resolve()
 
 const LEGACY_MODELS: Record<string, Set<string>> = {
   deepseek: new Set(['deepseek-chat', 'deepseek-reasoner']),
@@ -81,49 +87,176 @@ async function ensureUserData(): Promise<void> {
 
 async function atomicWrite(filePath: string, content: string): Promise<void> {
   await ensureUserData()
-  const temporary = `${filePath}.tmp`
+  const temporary = `${filePath}.${process.pid}.${randomUUID()}.tmp`
   await writeFile(temporary, content, 'utf8')
   await rename(temporary, filePath)
 }
 
-export async function loadState(): Promise<PersistedState> {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+}
+
+export function migratePersistedState(raw: unknown): StateMigrationResult {
+  if (!isRecord(raw)) throw new Error('状态根节点必须是对象。')
   const defaults = createDefaultState()
-  try {
-    const stored = JSON.parse(await readFile(statePath(), 'utf8')) as Partial<PersistedState>
-    const providers = migrateProviders(stored.providers, defaults.providers)
-    const documents = migrateDocuments(stored.documents)
-    const sessions = stored.sessions ?? []
-    const baseProfile = { ...createEmptyUserProfile(), ...stored.userProfile, revisions: stored.userProfile?.revisions ?? [] }
-    const userProfile = stored.userProfile ? baseProfile : documents.some((document) => document.type === 'resume')
-      ? refreshUserProfile(baseProfile, documents, sessions, 'resume')
-      : baseProfile
-    const keyStatus = await Promise.all(providers.map(async (provider) => ({
-      ...provider,
-      hasApiKey: await hasSecret(provider.id)
-    })))
-    return {
-      settings: {
-        ...defaults.settings,
-        ...stored.settings,
-        asr: { ...defaults.settings.asr, ...stored.settings?.asr }
-      },
-      providers: keyStatus,
-      documents,
-      importFeedback: stored.importFeedback ?? [],
-      sessions,
-      userProfile
-    }
-  } catch {
-    return defaults
+  const sourceVersion = raw.schemaVersion === undefined ? 1 : Number(raw.schemaVersion)
+  if (!Number.isInteger(sourceVersion) || sourceVersion < 1) throw new Error('状态版本号无效。')
+  if (sourceVersion > PERSISTED_STATE_SCHEMA_VERSION) {
+    throw new Error(`数据来自更高版本（${sourceVersion}），当前版本无法安全打开。`)
+  }
+  const isLegacy = sourceVersion === 1
+  const invalidKnownField =
+    (raw.settings !== undefined && !isRecord(raw.settings)) ||
+    (raw.providers !== undefined && !Array.isArray(raw.providers)) ||
+    (raw.documents !== undefined && !Array.isArray(raw.documents)) ||
+    (raw.sessions !== undefined && !Array.isArray(raw.sessions)) ||
+    (raw.userProfile !== undefined && !isRecord(raw.userProfile))
+  if (invalidKnownField || (!isLegacy && (!isRecord(raw.settings) || !Array.isArray(raw.providers) || !Array.isArray(raw.documents) || !Array.isArray(raw.sessions)))) {
+    throw new Error('状态缺少设置、模型、资料或面试记录等必要字段。')
+  }
+
+  const stored = raw as unknown as Partial<PersistedState>
+  const providers = migrateProviders(Array.isArray(stored.providers) ? stored.providers : undefined, defaults.providers)
+  const documents = migrateDocuments(Array.isArray(stored.documents) ? stored.documents : undefined)
+  const sessions = Array.isArray(stored.sessions) ? stored.sessions : []
+  const baseProfile = { ...createEmptyUserProfile(), ...stored.userProfile, revisions: stored.userProfile?.revisions ?? [] }
+  const userProfile = stored.userProfile ? baseProfile : documents.some((document) => document.type === 'resume')
+    ? refreshUserProfile(baseProfile, documents, sessions, 'resume')
+    : baseProfile
+  const state: PersistedState = {
+    schemaVersion: PERSISTED_STATE_SCHEMA_VERSION,
+    settings: {
+      ...defaults.settings,
+      ...(isRecord(stored.settings) ? stored.settings : {}),
+      asr: { ...defaults.settings.asr, ...(isRecord(stored.settings?.asr) ? stored.settings.asr : {}) }
+    },
+    providers,
+    documents,
+    importFeedback: Array.isArray(stored.importFeedback) ? stored.importFeedback : [],
+    sessions,
+    userProfile
+  }
+  return {
+    state,
+    sourceVersion,
+    targetVersion: PERSISTED_STATE_SCHEMA_VERSION,
+    migrated: sourceVersion !== PERSISTED_STATE_SCHEMA_VERSION || raw.schemaVersion === undefined
   }
 }
 
-export async function saveState(state: PersistedState): Promise<void> {
-  const sanitized: PersistedState = {
-    ...state,
-    providers: state.providers.map(({ hasApiKey: _hasApiKey, ...provider }) => provider)
+function normalizeForStore(raw: unknown): DurableNormalized<PersistedState> {
+  const result = migratePersistedState(raw)
+  return {
+    value: sanitizeState(result.state),
+    schemaVersion: result.targetVersion,
+    sourceVersion: result.sourceVersion,
+    migrated: result.migrated
   }
-  await atomicWrite(statePath(), JSON.stringify(sanitized, null, 2))
+}
+
+function sanitizeState(state: PersistedState): PersistedState {
+  return {
+    schemaVersion: PERSISTED_STATE_SCHEMA_VERSION,
+    settings: state.settings,
+    providers: state.providers.map(({ hasApiKey: _hasApiKey, ...provider }) => provider),
+    documents: state.documents,
+    importFeedback: state.importFeedback,
+    sessions: state.sessions,
+    userProfile: state.userProfile
+  }
+}
+
+function store(): DurableJsonStore<PersistedState> {
+  const filePath = statePath()
+  if (!activeStore || activeStorePath !== filePath) {
+    activeStorePath = filePath
+    activeStore = new DurableJsonStore<PersistedState>({
+      filePath,
+      backupDirectory: stateBackupPath(),
+      backupPrefix: 'interview-state',
+      retainBackups: 3,
+      normalize: normalizeForStore,
+      serialize: (state) => JSON.stringify(sanitizeState(state), null, 2)
+    })
+  }
+  return activeStore
+}
+
+async function withKeyStatus(state: PersistedState): Promise<PersistedState> {
+  const providers = await Promise.all(state.providers.map(async (provider) => ({
+    ...provider,
+    hasApiKey: await hasSecret(provider.id)
+  })))
+  return { ...state, providers }
+}
+
+export async function loadState(): Promise<PersistedState> {
+  const target = store()
+  const loaded = await target.load()
+  if (!loaded) {
+    const defaults = createDefaultState()
+    await target.save(defaults)
+    return withKeyStatus(defaults)
+  }
+  if (loaded.migrated) await target.save(loaded.value)
+  return withKeyStatus(loaded.value)
+}
+
+export async function saveState(state: PersistedState): Promise<void> {
+  const normalized = migratePersistedState(state)
+  await store().save(normalized.state)
+}
+
+export async function replaceStateForRecovery(state: PersistedState): Promise<void> {
+  const normalized = migratePersistedState(state)
+  await store().save(normalized.state, true)
+}
+
+export async function restoreLatestStateBackup(): Promise<PersistedState> {
+  return withKeyStatus(await store().restoreLatest())
+}
+
+export async function getDataRecoveryState(): Promise<DataRecoveryState> {
+  const target = store()
+  const backups = await target.listBackups()
+  const failure = target.failure()
+  return {
+    status: failure ? 'recovery-required' : 'healthy',
+    schemaVersion: PERSISTED_STATE_SCHEMA_VERSION,
+    backupCount: backups.length,
+    backups: backups.map((backup) => ({
+      id: backup.id,
+      createdAt: backup.createdAt,
+      fileName: backup.fileName,
+      schemaVersion: backup.schemaVersion
+    })),
+    latestBackupAt: backups[0]?.createdAt,
+    errorCode: failure?.code,
+    message: failure?.message,
+    corruptFileName: failure?.corruptPath ? path.basename(failure.corruptPath) : undefined,
+    canRestore: backups.length > 0,
+    canExportCorrupt: Boolean(failure?.corruptPath)
+  }
+}
+
+export async function exportCorruptState(destination: string): Promise<void> {
+  await store().copyCorruptFile(destination)
+}
+
+export async function clearStateBackups(): Promise<void> {
+  await store().clearBackups()
+}
+
+export async function clearStateRecoveryCopies(): Promise<void> {
+  const directory = app.getPath('userData')
+  const prefix = `${path.basename(statePath())}.corrupt-`
+  const entries = await readdir(directory).catch(() => [] as string[])
+  await Promise.all(entries.filter((entry) => entry.startsWith(prefix)).map((entry) => rm(path.join(directory, entry), { force: true })))
+  store().clearFailure()
+}
+
+export function currentStateFilePath(): string {
+  return statePath()
 }
 
 async function loadSecretMap(): Promise<Record<string, string>> {
@@ -138,9 +271,13 @@ export async function setSecret(providerId: string, value: string): Promise<void
   if (!safeStorage.isEncryptionAvailable()) {
     throw new Error('当前 Windows 环境无法使用系统安全存储。')
   }
-  const secrets = await loadSecretMap()
-  secrets[providerId] = safeStorage.encryptString(value).toString('base64')
-  await atomicWrite(secretPath(), JSON.stringify(secrets, null, 2))
+  const task = secretWriteQueue.then(async () => {
+    const secrets = await loadSecretMap()
+    secrets[providerId] = safeStorage.encryptString(value).toString('base64')
+    await atomicWrite(secretPath(), JSON.stringify(secrets, null, 2))
+  })
+  secretWriteQueue = task.then(() => undefined, () => undefined)
+  await task
 }
 
 export async function getSecret(providerId: string): Promise<string> {
@@ -164,7 +301,13 @@ export async function hasSecret(providerId: string): Promise<boolean> {
 }
 
 export async function removeSecret(providerId: string): Promise<void> {
-  const secrets = await loadSecretMap()
-  delete secrets[providerId]
-  await atomicWrite(secretPath(), JSON.stringify(secrets, null, 2))
+  const task = secretWriteQueue.then(async () => {
+    const secrets = await loadSecretMap()
+    delete secrets[providerId]
+    await atomicWrite(secretPath(), JSON.stringify(secrets, null, 2))
+  })
+  secretWriteQueue = task.then(() => undefined, () => undefined)
+  await task
 }
+
+export { DurableStoreError }
