@@ -21,6 +21,7 @@
     "test:e2e:upgrade-0.5.5": "npm run build && node scripts/e2e-upgrade-0.5.5.mjs",
     "test:e2e:projects": "npm run build && node scripts/e2e-p0-projects.mjs",
     "test:e2e:capabilities": "npm run build && node scripts/e2e-p0-capability-cards.mjs",
+    "test:e2e:job-matrix": "npm run build && node scripts/e2e-p0-job-matrix.mjs",
     "test:e2e:deepseek": "node scripts/e2e-deepseek-real.mjs",
     "test:portable-startup": "node scripts/portable-startup-smoke.mjs",
     "dist:win": "npm run build && electron-builder --win portable --x64"

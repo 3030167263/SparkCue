@@ -59,13 +59,13 @@ const phaseDefaults = {
     real: '固定合成资料提取、用户确认/修改/拒绝、文档升级过期核验和实时 Prompt Trace', evidence: 'docs/p0/phase-3-report.md；work/p0/phase-3/'
   },
   P4: {
-    source: '推进计划 §七', currentStatus: 'NOT_STARTED', baseline: 'MISSING',
-    existing: '现有 JD 结构化区块与本地关键词可复用，但没有三层来源和确定性匹配矩阵。',
+    source: '推进计划 §七', currentStatus: 'VERIFIED', baseline: 'MISSING',
+    existing: '已建立 JD 明确、职责推断和固定八类通用框架的确定性岗位矩阵；来源、卡片事实、缺口与证据状态均可追溯。',
     target: 'JobCapability、JobCapabilityLink、EvidenceStrength',
     implementation: 'src/shared/jobCapabilityMatrix.ts；JobCapabilityMatrixView.tsx',
     ui: '面试项目 → 岗位匹配', unit: 'tests/jobCapabilityMatrix.test.ts',
-    integration: 'tests/jobCapabilityMatrix.integration.test.ts', e2e: 'scripts/e2e-p0-job-matrix.mjs',
-    real: '固定 JD 重复分析 10 次及卡片过期联动', evidence: 'work/p0/phase-4/'
+    integration: 'npm run test:e2e:job-matrix', e2e: 'scripts/e2e-p0-job-matrix.mjs',
+    real: '固定 JD 重复分析 10 次、卡片拒绝/过期联动、来源与卡片桌面跳转', evidence: 'docs/p0/phase-4-report.md；work/p0/phase-4/'
   },
   P5: {
     source: '推进计划 §八', currentStatus: 'NOT_STARTED', baseline: 'MISSING',

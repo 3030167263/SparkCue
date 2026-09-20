@@ -1,12 +1,12 @@
 # SparkCue P0 执行状态
 
-- Current Phase：Phase 4｜岗位能力矩阵
-- Current Requirement：P4-001｜JD 明确、职责推断与通用框架三层来源
-- Completed Requirements：P0-001～P0-009，P1-001～P1-021，P2-001～P2-017，P3-001～P3-026
+- Current Phase：Phase 5｜准备任务
+- Current Requirement：P5-001｜可追溯准备任务来源与去重
+- Completed Requirements：P0-001～P0-009，P1-001～P1-021，P2-001～P2-017，P3-001～P3-026，P4-001～P4-016
 - Blocked Requirements：无
 - Open Risks：后续阶段的外部真实账号、商业签名证书和 60 分钟长时稳定性尚未验收
 - Important Decisions：见 `decision-log.md`
-- Next Action：实现可追溯岗位能力矩阵、确定性证据强度和卡片联动重算
+- Next Action：实现准备任务对象、确定性生成排序、完成产物与事实补全联动
 
 ## 阶段 Gate
 
@@ -16,8 +16,9 @@
 | 1 | VERIFIED | 21 项数据可靠性、备份恢复、隐私与真实 0.5.5 升级验证全部通过 |
 | 2 | VERIFIED | 17 项项目聚合根、固定资料版本、阻断与正式会话关联全部通过 |
 | 3 | VERIFIED | 26 项能力卡片、来源锚点、用户裁决、版本过期和紧凑实时载荷全部通过 |
-| 4 | IN_PROGRESS | Phase 3 Gate 已通过，开始岗位能力矩阵改造 |
-| 5～10 | NOT_STARTED | 不得提前标记 VERIFIED |
+| 4 | VERIFIED | 16 项三层来源、确定性关联、证据状态、即时重算与跳转全部通过 |
+| 5 | IN_PROGRESS | Phase 4 Gate 已通过，开始准备任务闭环 |
+| 6～10 | NOT_STARTED | 不得提前标记 VERIFIED |
 
 ## 基线身份
 

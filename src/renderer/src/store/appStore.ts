@@ -6,6 +6,7 @@ import { inferJobDescriptionMetadata, parseDocumentStructure } from '../../../sh
 import { preparePromptSchemeActivation } from '../../../shared/promptSchemes'
 import { createEmptyUserProfile, refreshUserProfile, restoreUserProfileRevision, setUserProfileManualNotes } from '../../../shared/userProfile'
 import { reconcileCardsWithDocumentRevision } from '../../../shared/capabilityCards'
+import { recalculateJobCapabilityMatrix } from '../../../shared/jobCapabilityMatrix'
 import type {
   AnswerComparison,
   AnswerRecord,
@@ -16,6 +17,7 @@ import type {
   InterviewBinding,
   InterviewProject,
   InterviewProjectSessionSnapshot,
+  JobCapability,
   KnowledgeDocument,
   PersistedState,
   PromptWorkspace,
@@ -63,6 +65,7 @@ interface AppStore extends PersistedState {
   removeProject(id: string): void
   upsertCapabilityCards(projectId: string, cards: CapabilityCard[]): void
   updateCapabilityCard(card: CapabilityCard): void
+  upsertJobCapabilities(projectId: string, capabilities: JobCapability[]): void
   addDocuments(documents: KnowledgeDocument[], feedback?: DocumentImportFeedback[]): void
   updateDocument(id: string, patch: Partial<KnowledgeDocument>): void
   removeDocument(id: string, mode?: 'library-only' | 'everywhere'): void
@@ -133,9 +136,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async persist() {
-    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, sessions, userProfile } = get()
+    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, sessions, userProfile } = get()
     try {
-      await window.interviewApi.state.save({ schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, sessions, userProfile })
+      await window.interviewApi.state.save({ schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, sessions, userProfile })
       set({ storageError: undefined })
     } catch (error) {
       set({ storageError: error instanceof Error ? error.message : '本地数据保存失败，请立即检查数据与隐私设置。' })
@@ -154,7 +157,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async applyPromptWorkspace(workspace, schemeId) {
-    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, sessions, userProfile } = get()
+    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, sessions, userProfile } = get()
     const activation = preparePromptSchemeActivation(
       workspace,
       schemeId ?? workspace.currentSchemeId,
@@ -183,6 +186,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       importFeedback,
       projects,
       capabilityCards,
+      jobCapabilities,
       sessions,
       userProfile
     }
@@ -239,16 +243,23 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   updateProject(id, project) {
     set((state) => ({
-      projects: state.projects.map((item) => item.id === id ? project : item),
+      projects: state.projects.map((item) => item.id === id
+        ? { ...project, links: { ...project.links, jobMatrixIds: [] } }
+        : item),
       capabilityCards: state.capabilityCards.map((card) => card.projectId === id && card.projectSnapshotId !== project.currentSnapshotId
         ? { ...card, status: 'source-stale' as const, updatedAt: Date.now() }
-        : card)
+        : card),
+      jobCapabilities: state.jobCapabilities.filter((capability) => capability.projectId !== id)
     }))
     void get().persist()
   },
 
   removeProject(id) {
-    set((state) => ({ projects: state.projects.filter((item) => item.id !== id), capabilityCards: state.capabilityCards.filter((item) => item.projectId !== id) }))
+    set((state) => ({
+      projects: state.projects.filter((item) => item.id !== id),
+      capabilityCards: state.capabilityCards.filter((item) => item.projectId !== id),
+      jobCapabilities: state.jobCapabilities.filter((item) => item.projectId !== id)
+    }))
     void get().persist()
   },
 
@@ -260,8 +271,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
         return existing && ['confirmed', 'partial', 'rejected'].includes(existing.status) ? existing : card
       })
       const ids = merged.map((item) => item.id)
+      const allCards = [...state.capabilityCards.filter((item) => item.projectId !== projectId), ...merged]
       return {
-        capabilityCards: [...state.capabilityCards.filter((item) => item.projectId !== projectId), ...merged],
+        capabilityCards: allCards,
+        jobCapabilities: recalculateJobCapabilityMatrix(state.jobCapabilities, allCards),
         projects: state.projects.map((project) => project.id === projectId ? { ...project, links: { ...project.links, capabilityCardIds: ids }, updatedAt: Date.now() } : project)
       }
     })
@@ -269,7 +282,24 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   updateCapabilityCard(card) {
-    set((state) => ({ capabilityCards: state.capabilityCards.map((item) => item.id === card.id ? card : item) }))
+    set((state) => {
+      const capabilityCards = state.capabilityCards.map((item) => item.id === card.id ? card : item)
+      return {
+        capabilityCards,
+        jobCapabilities: recalculateJobCapabilityMatrix(state.jobCapabilities, capabilityCards)
+      }
+    })
+    void get().persist()
+  },
+
+  upsertJobCapabilities(projectId, capabilities) {
+    const ids = capabilities.map((item) => item.id)
+    set((state) => ({
+      jobCapabilities: [...state.jobCapabilities.filter((item) => item.projectId !== projectId), ...capabilities],
+      projects: state.projects.map((project) => project.id === projectId
+        ? { ...project, links: { ...project.links, jobMatrixIds: ids }, updatedAt: Date.now() }
+        : project)
+    }))
     void get().persist()
   },
 
@@ -343,13 +373,15 @@ export const useAppStore = create<AppStore>((set, get) => ({
           ? { ...project, status: 'blocked' as const, issues: [...new Set([...project.issues, '当前绑定资料已从资料库删除；历史快照仍可查看。'])], updatedAt: Date.now() }
           : project
       })
+      const capabilityCards = state.capabilityCards.map((card) => card.sourceAnchors.some((anchor) => anchor.documentId === id)
+        ? { ...card, status: 'source-stale' as const, updatedAt: Date.now() }
+        : card)
       return {
         documents,
         importFeedback: state.importFeedback.filter((item) => item.documentId !== id),
         projects,
-        capabilityCards: state.capabilityCards.map((card) => card.sourceAnchors.some((anchor) => anchor.documentId === id)
-          ? { ...card, status: 'source-stale' as const, updatedAt: Date.now() }
-          : card),
+        capabilityCards,
+        jobCapabilities: recalculateJobCapabilityMatrix(state.jobCapabilities, capabilityCards),
         sessions,
         userProfile: source?.type === 'resume' && state.userProfile.autoUpdateFromResumes
           ? refreshUserProfile(state.userProfile, documents, sessions, 'resume')
@@ -391,9 +423,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
     }
     set((state) => {
       const documents = [revision, ...state.documents]
+      const capabilityCards = reconcileCardsWithDocumentRevision(state.capabilityCards, revision, createdAt)
       return {
         documents,
-        capabilityCards: reconcileCardsWithDocumentRevision(state.capabilityCards, revision, createdAt),
+        capabilityCards,
+        jobCapabilities: recalculateJobCapabilityMatrix(state.jobCapabilities, capabilityCards),
         userProfile: revision.type === 'resume' && state.userProfile.autoUpdateFromResumes
           ? refreshUserProfile(state.userProfile, documents, state.sessions, 'resume')
           : state.userProfile

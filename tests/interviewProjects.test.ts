@@ -118,7 +118,7 @@ describe('legacy to V4 migration', () => {
       sessions: [{ id: 'legacy', title: '旧面试', targetRole: '产品', documentIds: ['resume-v1'], transcripts: [], answers: [], startedAt: 1 }]
     }
     const migrated = migratePersistedState(raw)
-    expect(migrated.state.schemaVersion).toBe(4)
+    expect(migrated.state.schemaVersion).toBe(5)
     expect(migrated.state.projects).toEqual([])
     expect(migrated.state.sessions[0].projectId).toBeUndefined()
     expect(migrated.state.documents).toHaveLength(fixtures().length)

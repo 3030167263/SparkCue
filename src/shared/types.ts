@@ -594,6 +594,34 @@ export interface CapabilityExtractionResult {
   processedBlocks: number
 }
 
+export type JobCapabilitySourceLevel = 'jd-explicit' | 'jd-inferred' | 'general-framework'
+export type JobCapabilityImportance = 'high' | 'medium' | 'low'
+export type EvidenceStrength = 'strong' | 'medium' | 'weak' | 'gap' | 'pending'
+
+export interface JobCapabilityLink {
+  cardId: string
+  reason: string
+  factIds: string[]
+}
+
+/** Deterministic, project-scoped JD-to-evidence matrix row. */
+export interface JobCapability {
+  id: string
+  projectId: string
+  projectSnapshotId: string
+  name: string
+  sourceLevel: JobCapabilitySourceLevel
+  sourceLabel: string
+  sourceAnchor?: SourceAnchor
+  importance: JobCapabilityImportance
+  links: JobCapabilityLink[]
+  evidenceStrength: EvidenceStrength
+  missingFields: string[]
+  questionDirections: string[]
+  createdAt: number
+  updatedAt: number
+}
+
 export interface InterviewSession {
   id: string
   title: string
@@ -754,6 +782,7 @@ export interface PersistedState {
   importFeedback: DocumentImportFeedback[]
   projects: InterviewProject[]
   capabilityCards: CapabilityCard[]
+  jobCapabilities: JobCapability[]
   sessions: InterviewSession[]
   userProfile: UserProfile
 }
@@ -797,6 +826,7 @@ export interface BackupManifest {
     documentVersions: number
     projects: number
     capabilityCards: number
+    jobCapabilities: number
     sessions: number
     promptSchemes: number
     promptVersions: number

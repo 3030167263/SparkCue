@@ -78,7 +78,7 @@ try {
   await restoreButton.click()
   await page.getByTestId('window-chrome').waitFor({ timeout: 15_000 })
   const restored = JSON.parse(await readFile(statePath, 'utf8'))
-  assert(restored.schemaVersion === 4, '恢复后的状态未升级到当前 Schema V4')
+  assert(restored.schemaVersion === 5, '恢复后的状态未升级到当前 Schema V5')
   assert(restored.settings.customInstructions === 'phase-one-backup', '未恢复最近一份完整备份')
   assert((await readFile(path.join(testProfile, 'provider-secrets.json'), 'utf8').catch(() => '{}')) === '{}', '恢复流程意外写入密钥文件')
 
@@ -87,7 +87,7 @@ try {
     checked: [
       '数据与隐私入口与用途说明',
       '1366×768 无横向溢出',
-      '当前 Schema V4 持久化',
+      '当前 Schema V5 持久化',
       '串行保存产生滚动备份',
       '损坏 JSON 启动时停止覆盖',
       '启动恢复界面',

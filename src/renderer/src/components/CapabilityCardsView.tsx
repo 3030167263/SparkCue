@@ -1,5 +1,5 @@
 import { AlertTriangle, Check, ChevronRight, CircleHelp, Filter, LoaderCircle, Quote, RotateCcw, ShieldCheck, Sparkles, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { confirmCapabilityCard, rejectCapabilityCard } from '../../../shared/capabilityCards'
 import type { CapabilityCard, CapabilityFact, InterviewProject } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
@@ -8,7 +8,7 @@ const STATUS_LABEL: Record<CapabilityCard['status'], string> = {
   pending: '待确认', confirmed: '已确认', partial: '部分确认', rejected: '已拒绝', 'source-stale': '来源已过期'
 }
 
-export function CapabilityCardsView({ project }: { project: InterviewProject }): JSX.Element {
+export function CapabilityCardsView({ project, focusCardId }: { project: InterviewProject; focusCardId?: string }): JSX.Element {
   const allCards = useAppStore((state) => state.capabilityCards)
   const cards = useMemo(() => allCards.filter((card) => card.projectId === project.id), [allCards, project.id])
   const upsert = useAppStore((state) => state.upsertCapabilityCards)
@@ -21,6 +21,14 @@ export function CapabilityCardsView({ project }: { project: InterviewProject }):
   const directions = useMemo(() => ['全部能力', ...new Set(cards.flatMap((card) => card.capabilityDirections))], [cards])
   const filtered = cards.filter((card) => direction === '全部能力' || card.capabilityDirections.includes(direction))
   const selected = cards.find((card) => card.id === selectedId) ?? filtered[0]
+
+  useEffect(() => {
+    if (focusCardId && cards.some((card) => card.id === focusCardId)) {
+      setDirection('全部能力')
+      setSelectedId(focusCardId)
+      setEdits({})
+    }
+  }, [cards, focusCardId])
 
   const extract = async (): Promise<void> => {
     setBusy(true); setMessage('正在按资料区块提取并校验来源…')

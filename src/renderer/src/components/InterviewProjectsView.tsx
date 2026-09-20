@@ -28,6 +28,7 @@ import {
 import type { InterviewProject, KnowledgeDocument } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
 import { CapabilityCardsView } from './CapabilityCardsView'
+import { JobCapabilityMatrixView } from './JobCapabilityMatrixView'
 
 type ProjectSection = 'overview' | 'cards' | 'matrix' | 'tasks' | 'practice' | 'simulation' | 'sessions'
 
@@ -88,6 +89,7 @@ export function InterviewProjectsView({
   const [draft, setDraft] = useState<InterviewProjectDraft>(emptyDraft)
   const [message, setMessage] = useState('')
   const [deleteConfirm, setDeleteConfirm] = useState(false)
+  const [focusCapabilityCardId, setFocusCapabilityCardId] = useState('')
   const selected = projects.find((item) => item.id === selectedId) ?? projects[0]
   const resumes = documents.filter((item) => item.type === 'resume')
   const jds = documents.filter((item) => item.type === 'job-description')
@@ -139,7 +141,17 @@ export function InterviewProjectsView({
       <div className="project-section-tabs" role="tablist" aria-label="面试项目功能">{([
         ['overview', '总览'], ['cards', '能力卡片'], ['matrix', '岗位匹配'], ['tasks', '准备任务'], ['practice', '定向练习'], ['simulation', '模拟面试'], ['sessions', '正式记录']
       ] as Array<[ProjectSection, string]>).map(([id, label]) => <button role="tab" aria-selected={section === id} key={id} className={section === id ? 'active' : ''} onClick={() => setSection(id)}>{label}</button>)}</div>
-      {section === 'overview' ? <ProjectOverview project={selected} documents={documents} sessions={sessions} onSection={setSection} /> : section === 'cards' ? <CapabilityCardsView project={selected} /> : <ProjectModulePlaceholder section={section} project={selected} onStartInterview={onStartInterview} onOpenHistory={onOpenHistory} />}
+      {section === 'overview'
+        ? <ProjectOverview project={selected} documents={documents} sessions={sessions} onSection={setSection} />
+        : section === 'cards'
+          ? <CapabilityCardsView project={selected} focusCardId={focusCapabilityCardId} />
+          : section === 'matrix'
+            ? <JobCapabilityMatrixView
+                project={selected}
+                onOpenCard={(cardId) => { setFocusCapabilityCardId(cardId); setSection('cards') }}
+                onCreateTask={(capability) => { setMessage(`已定位“${capability.name}”的证据缺口，正在进入准备任务。`); setSection('tasks') }}
+              />
+            : <ProjectModulePlaceholder section={section} project={selected} onStartInterview={onStartInterview} onOpenHistory={onOpenHistory} />}
       <footer className="project-danger-zone"><button className={`secondary-button danger-action ${deleteConfirm ? 'confirm' : ''}`} onClick={() => { if (!deleteConfirm) { setDeleteConfirm(true); setMessage('删除项目不会删除资料和历史面试；请再次点击确认。'); return } removeProject(selected.id); setSelectedId(projects.find((item) => item.id !== selected.id)?.id ?? ''); setDeleteConfirm(false); setMessage('') }}><Trash2 size={13} />{deleteConfirm ? '确认删除项目' : '删除项目'}</button></footer>
     </>}</main>
     {wizardOpen && <ProjectWizard {...{ draft, setDraft, step, setStep, documents, resumes, jds, materials, editing: Boolean(editingId), onClose: () => setWizardOpen(false), onSave: saveProject, message }} />}
@@ -167,9 +179,8 @@ function ProjectDocumentRow({ label, document, live }: { label: string; document
   return <div><span>{label}</span><strong>{document.shortId} · V{document.version} · {document.name}</strong><small className={live ? 'available' : 'snapshot-only'}>{live ? '资料库可用' : '仅历史快照可用'}</small></div>
 }
 
-function ProjectModulePlaceholder({ section, project, onStartInterview, onOpenHistory }: { section: Exclude<ProjectSection, 'overview' | 'cards'>; project: InterviewProject; onStartInterview(projectId: string): void; onOpenHistory(projectId: string): void }): JSX.Element {
-  const config: Record<Exclude<ProjectSection, 'overview' | 'cards'>, { title: string; copy: string; action: string }> = {
-    matrix: { title: '岗位匹配', copy: '后续将把 JD 要求与已确认能力依据逐项对齐。', action: '等待岗位矩阵' },
+function ProjectModulePlaceholder({ section, project, onStartInterview, onOpenHistory }: { section: Exclude<ProjectSection, 'overview' | 'cards' | 'matrix'>; project: InterviewProject; onStartInterview(projectId: string): void; onOpenHistory(projectId: string): void }): JSX.Element {
+  const config: Record<Exclude<ProjectSection, 'overview' | 'cards' | 'matrix'>, { title: string; copy: string; action: string }> = {
     tasks: { title: '准备任务', copy: '后续将根据证据缺口和复盘自动生成可完成、可追溯的准备任务。', action: '等待任务生成' },
     practice: { title: '定向练习', copy: '使用当前项目快照和岗位缺口进行 3～5 题的短练习。', action: '准备练习' },
     simulation: { title: '结构化模拟面试', copy: '使用当前 JD、能力卡片与时间预算生成可预览的模拟计划。', action: '准备模拟' },

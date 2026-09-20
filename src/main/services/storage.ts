@@ -121,9 +121,10 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
     (raw.documents !== undefined && !Array.isArray(raw.documents)) ||
     (raw.projects !== undefined && !Array.isArray(raw.projects)) ||
     (raw.capabilityCards !== undefined && !Array.isArray(raw.capabilityCards)) ||
+    (raw.jobCapabilities !== undefined && !Array.isArray(raw.jobCapabilities)) ||
     (raw.sessions !== undefined && !Array.isArray(raw.sessions)) ||
     (raw.userProfile !== undefined && !isRecord(raw.userProfile))
-  if (invalidKnownField || (!isLegacy && (!isRecord(raw.settings) || !Array.isArray(raw.providers) || !Array.isArray(raw.documents) || !Array.isArray(raw.sessions))) || (sourceVersion >= 3 && !Array.isArray(raw.projects)) || (sourceVersion >= 4 && !Array.isArray(raw.capabilityCards))) {
+  if (invalidKnownField || (!isLegacy && (!isRecord(raw.settings) || !Array.isArray(raw.providers) || !Array.isArray(raw.documents) || !Array.isArray(raw.sessions))) || (sourceVersion >= 3 && !Array.isArray(raw.projects)) || (sourceVersion >= 4 && !Array.isArray(raw.capabilityCards)) || (sourceVersion >= 5 && !Array.isArray(raw.jobCapabilities))) {
     throw new Error('状态缺少设置、模型、资料或面试记录等必要字段。')
   }
 
@@ -149,6 +150,7 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
     importFeedback: Array.isArray(stored.importFeedback) ? stored.importFeedback : [],
     projects,
     capabilityCards: Array.isArray(stored.capabilityCards) ? stored.capabilityCards : [],
+    jobCapabilities: Array.isArray(stored.jobCapabilities) ? stored.jobCapabilities : [],
     sessions,
     userProfile
   }
@@ -179,6 +181,7 @@ function sanitizeState(state: PersistedState): PersistedState {
     importFeedback: state.importFeedback,
     projects: state.projects,
     capabilityCards: state.capabilityCards,
+    jobCapabilities: state.jobCapabilities,
     sessions: state.sessions,
     userProfile: state.userProfile
   }
