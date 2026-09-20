@@ -42,6 +42,7 @@ async function launch() {
 async function openVersionHistory(page) {
   await page.getByRole('button', { name: '设置' }).click()
   await page.getByRole('tab', { name: 'AI 回答' }).click()
+  await page.getByRole('button', { name: '高级模式' }).click()
   await page.getByRole('button', { name: '版本历史' }).click()
   await page.getByText('不可变快照', { exact: false }).first().waitFor({ timeout: 5_000 })
 }
@@ -51,6 +52,7 @@ try {
   ;({ app: application, page } = await launch())
   await page.getByRole('button', { name: '设置' }).click()
   await page.getByRole('tab', { name: 'AI 回答' }).click()
+  await page.getByRole('button', { name: '高级模式' }).click()
   await page.getByRole('button', { name: '方案概览' }).waitFor({ timeout: 5_000 })
 
   await page.getByRole('button', { name: '新建', exact: true }).click()

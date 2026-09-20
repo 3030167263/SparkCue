@@ -39,7 +39,9 @@ try {
   await page.getByTestId('window-chrome').getByText('SparkCue', { exact: true }).waitFor({ timeout: 15_000 })
   await page.getByRole('button', { name: '设置' }).click()
   await page.getByRole('tab', { name: 'AI 回答' }).click()
+  await page.getByRole('button', { name: '高级模式' }).click()
   await page.getByText('Prompt 与资料使用规则', { exact: true }).waitFor({ timeout: 5_000 })
+  await page.getByRole('button', { name: '10 档规则' }).click()
 
   const editor = page.getByLabel('松紧度 5 Prompt')
   assert(await editor.isVisible(), '十档 Prompt 编辑器未显示')

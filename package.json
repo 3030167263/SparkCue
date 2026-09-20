@@ -15,6 +15,7 @@
     "test:e2e": "npm run build && node scripts/e2e-smoke.mjs",
     "test:e2e:prompt-schemes": "npm run build && node scripts/e2e-prompt-schemes.mjs",
     "test:e2e:prompt-versions": "npm run build && node scripts/e2e-prompt-versions.mjs",
+    "test:e2e:deepseek": "node scripts/e2e-deepseek-real.mjs",
     "test:portable-startup": "node scripts/portable-startup-smoke.mjs",
     "dist:win": "npm run build && electron-builder --win portable --x64"
   },

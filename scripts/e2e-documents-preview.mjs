@@ -7,6 +7,8 @@ import process from 'node:process'
 
 const projectDir = path.resolve(import.meta.dirname, '..')
 const require = createRequire(import.meta.url)
+const packagedExecutable = process.env.E2E_EXECUTABLE?.trim()
+const electronExecutable = packagedExecutable || require('electron')
 const testProfile = await mkdtemp(path.join(tmpdir(), 'interview-copilot-documents-e2e-'))
 const artifactDir = path.join(projectDir, 'work')
 const resumeContent = '[第 1 页]\n个人信息\n姓名：测试候选人。我应聘产品岗位时，会重点说明自己负责实时语音面试辅助产品的设计、用户研究、系统协同和交付复盘，并持续跟踪候选人使用反馈。\n\n专业技能\n用户研究、数据分析、需求拆解与质量验收。\n\n[第 2 页]\n项目经历\n通过缓存与异步队列将回答准备时间降低，并负责跨团队上线验证、灰度观察和异常回滚预案。\n\n实习经历\n曾负责项目规划、需求拆解、数据分析、质量验收和复盘沉淀，能够清晰说明个人贡献、关键决策、量化结果与后续改进方向。补充负责业务目标拆解、版本节奏管理、核心指标监测、用户访谈整理和跨团队风险协调，相关经验均已在项目文档中留下可核对的交付记录。'
@@ -93,8 +95,8 @@ try {
   }
   await writeFile(path.join(testProfile, 'interview-state.json'), JSON.stringify(fixtureState), 'utf8')
   application = await electron.launch({
-    executablePath: require('electron'),
-    args: [projectDir],
+    executablePath: electronExecutable,
+    args: packagedExecutable ? [`--user-data-dir=${testProfile}`] : [projectDir],
     cwd: projectDir,
     env: {
       ...process.env,
@@ -102,10 +104,11 @@ try {
       LOCALAPPDATA: testProfile,
       INTERVIEW_COPILOT_USER_DATA: testProfile,
       ELECTRON_DISABLE_SECURITY_WARNINGS: 'true'
-    }
+    },
+    timeout: packagedExecutable ? 90_000 : 30_000
   })
   const page = await application.firstWindow()
-  await page.getByText('面试助手', { exact: true }).waitFor({ timeout: 15_000 })
+  await page.getByTestId('window-chrome').getByText('SparkCue', { exact: true }).waitFor({ timeout: 15_000 })
   await page.getByRole('button', { name: '资料库' }).click()
   await page.getByText('面试资料', { exact: true }).waitFor({ timeout: 3_000 })
 
@@ -120,12 +123,15 @@ try {
   assert(await page.getByTestId('document-collection-resume').getByTestId('document-card').count() === 1, '简历没有被独立归类展示')
   assert(await page.getByTestId('document-collection-job-description').getByTestId('document-card').count() === 2, '岗位 JD 没有被独立归类展示')
   assert(await page.getByTestId('document-collection-supporting').getByTestId('document-card').count() === 1, '补充资料没有被独立归类展示')
-  assert(await page.getByText('可追溯的资料摘要', { exact: true }).isVisible(), '缺少本地用户画像')
-  assert(await page.getByLabel('随简历更新').isChecked(), '用户画像未默认开启随简历更新')
-  assert(!(await page.getByLabel('随面试复盘更新').isChecked()), '用户画像不应默认随面试复盘更新')
   await page.screenshot({ path: path.join(artifactDir, 'e2e-document-library.png'), fullPage: false, scale: 'css' })
   await page.getByTestId('document-collection-resume').scrollIntoViewIfNeeded()
   await page.screenshot({ path: path.join(artifactDir, 'e2e-document-library-groups.png'), fullPage: false, scale: 'css' })
+
+  await page.getByRole('tab', { name: '本地用户画像' }).click()
+  assert(await page.getByText('可追溯的资料摘要', { exact: true }).isVisible(), '缺少本地用户画像')
+  assert(await page.getByLabel('随简历更新').isChecked(), '用户画像未默认开启随简历更新')
+  assert(!(await page.getByLabel('随面试复盘更新').isChecked()), '用户画像不应默认随面试复盘更新')
+  await page.getByRole('tab', { name: '资料库' }).click()
 
   await resumeCard.getByRole('button', { name: '查看内容' }).click()
   const dialog = page.getByRole('dialog', { name: '测试候选人-简历.pdf 的 AI 读取内容' })
@@ -185,6 +191,7 @@ try {
   await page.screenshot({ path: path.join(artifactDir, 'e2e-photo-jd-autofill.png'), fullPage: false, scale: 'css' })
   await photoJdDialog.getByRole('button', { name: '关闭资料预览' }).click()
 
+  await page.getByRole('tab', { name: '本地用户画像' }).click()
   const profilePanel = page.getByLabel('用户画像')
   await profilePanel.getByLabel('我的补充备注').fill('优先练习 STAR 表达。')
   await profilePanel.getByRole('button', { name: '保存备注' }).click()
@@ -205,6 +212,7 @@ try {
   await page.waitForTimeout(300)
   await page.screenshot({ path: path.join(artifactDir, 'e2e-profile-overview.png'), fullPage: false, scale: 'css' })
 
+  await page.getByRole('tab', { name: '资料库' }).click()
   const feedback = page.getByTestId('import-feedback-panel')
   assert(await feedback.isVisible(), '缺少持久化导入反馈面板')
   assert(await feedback.getByText('项目作品集-扫描件.pdf', { exact: true }).isVisible(), '缺少 OCR 警告记录')

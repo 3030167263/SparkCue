@@ -38,6 +38,7 @@ try {
   await page.getByTestId('window-chrome').getByText('SparkCue', { exact: true }).waitFor({ timeout: 15_000 })
   await page.getByRole('button', { name: '设置' }).click()
   await page.getByRole('tab', { name: 'AI 回答' }).click()
+  await page.getByRole('button', { name: '高级模式' }).click()
   await page.getByRole('button', { name: '方案概览' }).waitFor({ timeout: 5_000 })
 
   assert(await page.getByText('已应用到实时面试', { exact: true }).isVisible(), '系统默认方案未显示为已应用')

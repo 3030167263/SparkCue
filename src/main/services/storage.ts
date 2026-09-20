@@ -156,7 +156,11 @@ export async function getSecret(providerId: string): Promise<string> {
 }
 
 export async function hasSecret(providerId: string): Promise<boolean> {
-  return Boolean((await loadSecretMap())[providerId])
+  // A ciphertext can survive an app or Windows migration while no longer
+  // being decryptable by safeStorage. Only report a key as configured when it
+  // can actually be used; otherwise the UI would promise a working provider
+  // and every request would fail with a misleading "missing API Key" error.
+  return Boolean(await getSecret(providerId))
 }
 
 export async function removeSecret(providerId: string): Promise<void> {
