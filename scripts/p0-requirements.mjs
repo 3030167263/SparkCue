@@ -1,0 +1,517 @@
+import { mkdir, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+
+const projectDir = path.resolve(import.meta.dirname, '..')
+const outputDir = path.join(projectDir, 'docs', 'p0')
+
+const phaseDefaults = {
+  GLOBAL: {
+    source: '推进计划 §一、§二',
+    currentStatus: 'PARTIAL', baseline: 'PARTIAL',
+    existing: '0.5.5 已具备本地资料、文档版本、会话快照、Prompt Trace、安全存储与流式取消的部分基础。',
+    target: 'SourceRef、EvidenceStatus、VerifiedQuote、RuleDecision、LatencyTrace',
+    implementation: 'src/shared/p0/*；src/main/services/*；src/renderer/src/components/*',
+    ui: '面试准备、实时面试、历史复盘、设置',
+    unit: 'tests/p0Sources.test.ts；tests/p0Rules.test.ts',
+    integration: 'tests/p0Traceability.integration.test.ts',
+    e2e: 'scripts/e2e-p0-full.mjs',
+    real: '全新 userData 与 0.5.5 升级 userData 双路径',
+    evidence: 'work/p0/final/traceability-audit.json'
+  },
+  P0: {
+    source: '推进计划 §三', currentStatus: 'VERIFIED', baseline: 'EXISTING',
+    existing: '本轮已建立匿名固定资料、需求追踪矩阵、架构/数据流基线、执行状态和 Phase 0 验收。',
+    target: 'P0FixtureManifest、RequirementTraceRow',
+    implementation: 'docs/p0；scripts/p0-requirements.mjs；scripts/validate-p0-baseline.mjs',
+    ui: '不新增业务 UI；使用正式资料导入入口作为后续主路径起点',
+    unit: 'tests/p0Baseline.test.ts', integration: 'npm run test:p0-baseline',
+    e2e: 'scripts/e2e-p0-full.mjs（Phase 1 后逐步实现）',
+    real: '固定合成简历、JD、项目资料和两场模拟历史',
+    evidence: 'docs/p0/phase-0-report.md；work/p0/phase-0/'
+  },
+  P1: {
+    source: '推进计划 §四', currentStatus: 'NOT_STARTED', baseline: 'RISK',
+    existing: '主状态有简单原子替换和字段兼容迁移；Prompt 工作区可保留损坏文件，但主状态无同等保护。',
+    target: 'PersistedStateV2、MigrationResult、BackupManifest、DataRecoveryState',
+    implementation: 'src/main/services/stateRepository.ts；src/shared/stateSchema.ts；设置/数据与隐私',
+    ui: '设置 → 数据与隐私', unit: 'tests/stateSchema.test.ts；tests/stateQueue.test.ts',
+    integration: 'tests/stateRecovery.integration.test.ts；tests/backupRestore.integration.test.ts',
+    e2e: 'scripts/e2e-p0-data-recovery.mjs', real: '真实 0.5.5 userData 升级、损坏注入、100 次并发保存',
+    evidence: 'work/p0/phase-1/'
+  },
+  P2: {
+    source: '推进计划 §五', currentStatus: 'NOT_STARTED', baseline: 'PARTIAL',
+    existing: '现有 InterviewBinding 与 InterviewBindingSnapshot 固定主简历、补充简历和 JD 版本，但没有独立 InterviewProject 聚合根。',
+    target: 'InterviewProject、ProjectDocumentSnapshot、ProjectStatus',
+    implementation: 'src/shared/interviewProjects.ts；src/renderer/src/components/InterviewProjectsView.tsx',
+    ui: '侧栏 → 面试准备 → 项目列表/项目详情/新建项目',
+    unit: 'tests/interviewProjects.test.ts', integration: 'tests/interviewProjects.integration.test.ts',
+    e2e: 'scripts/e2e-p0-projects.mjs', real: '固定资料创建两个相互隔离项目并从项目启动正式面试',
+    evidence: 'work/p0/phase-2/'
+  },
+  P3: {
+    source: '推进计划 §六', currentStatus: 'NOT_STARTED', baseline: 'PARTIAL',
+    existing: '现有 UserProfile 仅包含资料事实、推断和训练线索，不满足逐字段确认、来源引用和过期状态。',
+    target: 'CapabilityCard、CapabilityFact、SourceAnchor、CandidateFactExtraction',
+    implementation: 'src/shared/capabilityCards.ts；src/main/services/capabilityExtraction.ts；CapabilityCardsView.tsx',
+    ui: '面试项目 → 能力卡片', unit: 'tests/capabilityCards.test.ts；tests/sourceAnchors.test.ts',
+    integration: 'tests/capabilityExtraction.integration.test.ts', e2e: 'scripts/e2e-p0-capability-cards.mjs',
+    real: '固定资料真实模型提取、用户确认/修改/拒绝、文档升级过期核验', evidence: 'work/p0/phase-3/'
+  },
+  P4: {
+    source: '推进计划 §七', currentStatus: 'NOT_STARTED', baseline: 'MISSING',
+    existing: '现有 JD 结构化区块与本地关键词可复用，但没有三层来源和确定性匹配矩阵。',
+    target: 'JobCapability、JobCapabilityLink、EvidenceStrength',
+    implementation: 'src/shared/jobCapabilityMatrix.ts；JobCapabilityMatrixView.tsx',
+    ui: '面试项目 → 岗位匹配', unit: 'tests/jobCapabilityMatrix.test.ts',
+    integration: 'tests/jobCapabilityMatrix.integration.test.ts', e2e: 'scripts/e2e-p0-job-matrix.mjs',
+    real: '固定 JD 重复分析 10 次及卡片过期联动', evidence: 'work/p0/phase-4/'
+  },
+  P5: {
+    source: '推进计划 §八', currentStatus: 'NOT_STARTED', baseline: 'MISSING',
+    existing: '现有复盘产生文本型 preparationItems，但没有任务对象、来源关系、完成条件和产物。',
+    target: 'PreparationTask、TaskOrigin、TaskArtifact、TaskStatus',
+    implementation: 'src/shared/preparationTasks.ts；PreparationTasksView.tsx',
+    ui: '面试项目 → 准备任务', unit: 'tests/preparationTasks.test.ts',
+    integration: 'tests/preparationTasks.integration.test.ts', e2e: 'scripts/e2e-p0-preparation-tasks.mjs',
+    real: '高优先级缺口生成、事实补全联动、重复刷新与重启', evidence: 'work/p0/phase-5/'
+  },
+  P6: {
+    source: '推进计划 §九', currentStatus: 'NOT_STARTED', baseline: 'MISSING',
+    existing: '实时面试可语音/手动回答并保存会话，但没有项目内 3～5 题定向练习对象。',
+    target: 'PracticePlan、PracticeSession、PracticeQuestion、PracticeReview',
+    implementation: 'src/shared/practice.ts；DirectedPracticeView.tsx',
+    ui: '面试项目 → 定向练习', unit: 'tests/practicePlan.test.ts',
+    integration: 'tests/practiceSession.integration.test.ts', e2e: 'scripts/e2e-p0-directed-practice.mjs',
+    real: '3/4/5 题语音与手动输入、取消、复盘和再次练习', evidence: 'work/p0/phase-6/'
+  },
+  P7: {
+    source: '推进计划 §十', currentStatus: 'NOT_STARTED', baseline: 'MISSING',
+    existing: '现有 questionMachine 处理实时自然对话，不是可预览、可序列化的结构化模拟计划。',
+    target: 'SimulationConfig、SimulationPlan、PlannedQuestion、TimeBudget、DirectionWeight',
+    implementation: 'src/shared/simulationPlanner.ts；SimulationSetupView.tsx',
+    ui: '面试项目 → 模拟面试设置/计划预览', unit: 'tests/simulationPlanner.test.ts',
+    integration: 'tests/simulationPlanner.integration.test.ts', e2e: 'scripts/e2e-p0-simulation-plan.mjs',
+    real: '固定项目四档难度、30 分钟入门/深入对比、方向取消和来源核验', evidence: 'work/p0/phase-7/'
+  },
+  P8: {
+    source: '推进计划 §十一', currentStatus: 'NOT_STARTED', baseline: 'PARTIAL',
+    existing: '现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。',
+    target: 'SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision',
+    implementation: 'src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx',
+    ui: '结构化模拟运行页', unit: 'tests/simulationStateMachine.test.ts；tests/followUpRules.test.ts',
+    integration: 'tests/simulationRuntime.integration.test.ts', e2e: 'scripts/e2e-p0-simulation-runtime.mjs',
+    real: '真实语音、多类追问、暂停/恢复、强退重启和时间重排', evidence: 'work/p0/phase-8/'
+  },
+  P9: {
+    source: '推进计划 §十二', currentStatus: 'NOT_STARTED', baseline: 'PARTIAL',
+    existing: '现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。',
+    target: 'QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence',
+    implementation: 'src/shared/simulationReview.ts；StructuredReviewView.tsx',
+    ui: '面试项目 → 模拟复盘/再次练习比较', unit: 'tests/simulationReview.test.ts',
+    integration: 'tests/reviewTaskLoop.integration.test.ts', e2e: 'scripts/e2e-p0-review-loop.mjs',
+    real: '真实转写逐题复盘、任务去重回流和两次真实记录比较', evidence: 'work/p0/phase-9/'
+  },
+  P10: {
+    source: '推进计划 §十三', currentStatus: 'NOT_STARTED', baseline: 'PARTIAL',
+    existing: 'FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。',
+    target: 'RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence',
+    implementation: 'src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1',
+    ui: '设置 → 数据与隐私/诊断；正式发布物', unit: 'tests/runtimeTelemetry.test.ts',
+    integration: 'tests/providerReal.integration.test.ts；tests/longSession.integration.test.ts',
+    e2e: 'scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs',
+    real: 'FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE', evidence: 'work/p0/phase-10/'
+  },
+  E2E: {
+    source: '推进计划 §十四', currentStatus: 'NOT_STARTED', baseline: 'MISSING',
+    existing: '当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。',
+    target: 'P0AcceptanceRun', implementation: 'scripts/e2e-p0-full.mjs',
+    ui: '按 31 步逐一使用真实 UI', unit: 'tests/p0Baseline.test.ts',
+    integration: 'scripts/validate-p0-baseline.mjs', e2e: 'scripts/e2e-p0-full.mjs',
+    real: '全新与升级 userData 各执行一遍；签名便携版重复核心路径', evidence: 'work/p0/final/e2e-step-{id}.json'
+  },
+  DONE: {
+    source: '推进计划 §十五', currentStatus: 'NOT_STARTED', baseline: 'MISSING',
+    existing: '这是最终完成门槛，0.5.5 基线不满足。', target: 'P0CompletionAudit',
+    implementation: 'docs/p0/final-completion-audit.md；scripts/verify-p0-release.mjs',
+    ui: '所有正式入口与发布物', unit: 'tests/p0Completion.test.ts',
+    integration: 'scripts/verify-p0-release.mjs', e2e: 'scripts/e2e-p0-full.mjs',
+    real: 'Whole-System Audit 与最终签名 Windows 交付', evidence: 'work/p0/final/completion-audit.json'
+  }
+}
+
+const requirements = {
+  GLOBAL: [
+    '所有能力、问题、追问、匹配结果和准备任务必须记录允许的来源类型且无来源内容不得进入正式业务对象。',
+    'LLM 仅负责结构化候选提取、自然表达、候选追问、覆盖建议、过渡语和文字说明。',
+    '规则层确定考察方向、评价维度、时间预算、追问限制、完成状态、来源真实性和版本关系。',
+    '原始资料、卡片、矩阵、任务、计划、转写和复盘默认保存在现有本地 userData。',
+    '云端请求只发送当前步骤所需的最小资料片段、能力卡片、JD 片段和问题上下文。',
+    'API Key 不进入备份、Prompt 版本、Trace、能力卡片或模拟记录。',
+    '不得加入 P0-3 事实硬阻断、屏幕共享隐藏、自动发言、自动发送及其他明确排除功能。',
+    '任何 AI 事实结论必须经过结构校验、原文定位、字段验证、规则校验和必要的用户确认。',
+    '用户确认内容不得被后续模型运行静默覆盖，来源变化必须保留历史并显示过期状态。',
+    '所有失败必须在 UI 说明发生事项、未完成事项、数据损失状态和可操作下一步。',
+    '实时链路必须分阶段记录 Audio Start、ASR Partial/Stable、Question Finalized、Context Ready、LLM Request、First Token 和 Full Response。',
+    'Interview Project 是资料、卡片、矩阵、任务、练习、模拟、正式会话和复盘的共同聚合根。',
+    '能力卡片是 Personal Evidence Layer，必须参与匹配、任务、练习、模拟、追问、复盘和再次练习。',
+    '增量演进并保护现有实时面试、资料库、Prompt 版本、ASR、LLM、历史记录、复盘和设置。'
+  ],
+  P0: [
+    '固定 0.5.5 源码、版本与交付物作为升级前基线。',
+    '为计划所有功能细节分配唯一需求编号并持续维护追踪矩阵。',
+    '追踪矩阵包含阶段、需求、来源、状态、现有实现、目标结构、实现位置、UI、测试、真实验证和证据。',
+    '建立不含真实个人数据的一份简历、一份 JD、一份项目资料和两场模拟历史。',
+    '固定资料覆盖明确角色、模糊角色、量化结果、缺失结果、JD 明确要求和 JD 推断要求。',
+    '固定完整业务主路径并写入正式验收脚本或说明。',
+    '建立现有架构图、数据流图、AI 请求链路图和 Source of Truth 表。',
+    '建立执行状态、风险清单和 Decision Log。',
+    'Phase 0 的脚本、类型检查、单元测试、构建与现有 E2E 基线均通过。'
+  ],
+  P1: [
+    'PersistedState 增加明确顶层 schemaVersion。',
+    '建立从 0.5.5 到新结构的逐版本、只转换已知字段的迁移链。',
+    '启动时先读取、结构校验和迁移，成功后才保存新版本。',
+    '迁移失败停止写入、保留原文件、显示可恢复错误，并允许导出损坏文件和恢复备份。',
+    '所有状态保存进入同一串行队列，后发状态不得被先完成的旧请求覆盖。',
+    '每次保存使用唯一临时文件并安全替换目标文件。',
+    '每次成功保存保留滚动备份且至少可恢复最近三次完整状态。',
+    '主状态解析失败时保留损坏文件且不得返回空状态后覆盖原数据。',
+    '设置页提供导出完整本地备份入口。',
+    '设置页提供导入备份并在替换前完成结构校验。',
+    '设置页提供恢复最近一次可用备份入口。',
+    '设置页提供删除全部本地业务数据入口并明确列出删除范围。',
+    '备份包含资料文本与版本、项目、卡片、矩阵、任务、模拟、正式会话和用户画像。',
+    '备份不得包含 API Key 明文或密文。',
+    '真实 0.5.5 升级后资料、会话、设置、画像和 Prompt 当前版本保留率 100%。',
+    '连续 100 次更新重复 10 轮后磁盘状态始终等于最后一次内存状态。',
+    '在临时写入、重命名和完成写入节点异常时重启均恢复最近完整状态。',
+    '损坏 JSON 场景同时保留损坏文件和最近备份。',
+    '导出、清空、导入后所有业务对象和版本 100% 恢复。',
+    '删除全部数据不删除应用程序、离线引擎或用户未确认的范围。',
+    '所有数据管理失败路径提供可操作 UI 而非仅控制台错误。'
+  ],
+  P2: [
+    '新增 Interview Project 并保存项目名称、公司、岗位、轮次和可空面试日期。',
+    '项目固定绑定主简历版本、可空补充简历版本和 JD 版本。',
+    '项目可固定绑定多份项目资料和作品资料版本。',
+    '项目关联岗位矩阵、准备任务、定向练习、结构化模拟和正式面试记录。',
+    '公司、岗位和轮次只来自用户输入或 JD 元数据，不联网补充公司信息或面试风格。',
+    '新增面试准备入口和项目列表。',
+    '新建项目按公司岗位、轮次、主简历、JD、补充资料、可读状态、确认的固定顺序完成。',
+    '项目详情显示绑定版本、卡片完成度、岗位匹配、未完成任务和最近练习/模拟。',
+    '项目详情提供开始定向练习和开始模拟面试入口。',
+    '更换简历或 JD 创建新项目资料快照并提示重新分析，不静默覆盖。',
+    '缺少主简历、JD 或公司名称时项目不得进入准备完成并精确指出缺失项。',
+    '应用重启后项目所有绑定版本保持一致。',
+    '删除当前绑定资料后项目显示阻断且历史快照仍可查看。',
+    '同一资料创建两个项目时矩阵、任务和模拟记录相互隔离。',
+    '从项目启动正式面试时会话保存项目 ID 和本场资料快照。',
+    '项目详情所有统计数字均可点击到对应对象。',
+    '旧会话和旧资料在迁移后保持可读且不被强制归入错误项目。'
+  ],
+  P3: [
+    '能力卡片保存经历或项目名称及状态。',
+    '能力卡片分别保存已确认角色和待确认角色。',
+    '能力卡片保存已确认行动、结果、数据及单位、工具或方法。',
+    '能力卡片保存可空时间、可空团队信息和显式未知项。',
+    '能力卡片保存可支持能力方向和可回答题目类型。',
+    '每个事实保存文档 ID、版本、页码或区间、来源原句。',
+    '卡片状态支持待确认、已确认、部分确认、已拒绝和来源已过期。',
+    '提取读取项目绑定的主/补充简历、项目与作品资料的结构化区块。',
+    '本地规则先识别标题、经历段落、行动词、数字和结果表达。',
+    '云端模型每次只接收单个必要资料区块并返回固定 JSON 与原文引用。',
+    '模型输出经过 schema 校验且非法格式进入重试、修复或可恢复错误。',
+    '来源原句、数字、角色、行动和结果逐字段进行本地定位验证。',
+    '无法定位角色进入待确认，无法定位其他事实不得保存为已确认。',
+    '按项目、来源区间和事实内容确定性去重。',
+    '用户可确认、修改后确认、保持待确认或拒绝候选卡片。',
+    '用户修改后同时保留原文内容和用户确认内容。',
+    '文档升级后原文仍存在则迁移来源版本，原文变化则标记过期。',
+    '卡片生成紧凑载荷，仅含名称、角色、行动、结果、数据、未知项和来源标识。',
+    '实时回答和模拟只选择 2～4 张相关卡片且待确认字段明确标记。',
+    '本地用户画像升级为按经历/项目展示的能力卡片入口。',
+    '卡片显示确认状态、事实完整度、可支持能力和来源数量。',
+    '点击任一事实打开正确文档版本并定位来源原句。',
+    '未知项单独展示并支持按能力方向筛选。',
+    '固定资料标注的角色、行动、结果和数据候选提取覆盖率 100%。',
+    '资料外虚构已确认字段数量为 0，拒绝项重启后状态不反弹。',
+    '能力卡片请求比整份资料更短且保留本题所有选中事实。'
+  ],
+  P4: [
+    '岗位能力来源严格分为 JD 明确、JD 职责推断和内置通用框架。',
+    'JD 明确能力保存并显示对应 JD 原句。',
+    'JD 推断能力显示“根据职责推断”及对应职责原句。',
+    '通用能力只使用计划限定的八个方向并明确标记通用来源。',
+    '岗位能力保存名称、来源层级、来源原句和高/中/低重要程度。',
+    '岗位能力保存关联卡片、证据状态、缺失字段和可考察题目方向。',
+    '证据状态只使用强证据、中等证据、弱证据、缺口和待确认。',
+    '强证据必须同时具有场景、本人行动和可确认结果。',
+    '能力与卡片支持多对多关系且每条关联显示理由和事实。',
+    '项目详情提供可追溯岗位匹配矩阵和生成任务入口。',
+    '固定 JD 所有标注明确要求进入矩阵且推断/通用项不混淆来源。',
+    '卡片删除或过期后关联证据状态立即重新计算。',
+    '矩阵中的来源、卡片和缺失字段均可进入对应详情。',
+    '相同输入重复分析 10 次的来源层级、关联和证据状态一致。',
+    '不得生成不透明的岗位匹配百分比。',
+    '矩阵规则由本地确定性逻辑裁决，模型仅提供候选结构化能力。'
+  ],
+  P5: [
+    '任务只能来自岗位证据缺口、卡片未知/待确认、复盘缺口或用户主动创建。',
+    '事实补全任务以字段确认或用户明确没有信息作为完成条件。',
+    '回答准备任务产物绑定题目、卡片和目标长度。',
+    '表达练习任务必须完成真实语音练习并生成逐题复盘。',
+    '面试环境任务以系统音频、麦克风、ASR 和模型检查成功作为完成条件。',
+    '任务保存标题、类型、生成原因、岗位能力、卡片/未知项、可空历史问题。',
+    '任务保存完成条件、状态、完成产物、创建来源和时间。',
+    '任务排序依次为高重要缺口、高重要待确认/弱证据、历史主维度缺口、中重要缺口、用户任务、环境任务。',
+    '同一能力和缺口不得存在多个未完成重复任务。',
+    '每个高优先级缺口的任务生成覆盖率为 100%。',
+    '没有来源的任务数量为 0。',
+    '任务 UI 始终显示生成原因、来源和完成条件。',
+    '完成事实补全任务同步更新卡片和矩阵。',
+    '重复刷新或重启不生成重复任务。',
+    '没有可打开完成产物的任务不得标记完成。',
+    '复盘回流到既有任务时追加发生记录而非重复创建。',
+    '用户主动任务也必须保存明确来源和完成条件。',
+    '任务状态转换由本地规则控制而非模型自由文本。'
+  ],
+  P6: [
+    '定向练习绑定一个面试项目和一个主练习方向。',
+    '系统推荐关联能力卡片并允许用户确认。',
+    '题目数量仅允许 3、4 或 5，回答长度支持简短、30 秒、60 秒。',
+    '配置可选择是否使用上次薄弱问题。',
+    '题目来源包含 JD 原句、卡片、证据缺口、历史未覆盖维度和限定通用意图。',
+    '每题开始前生成结构化题目计划。',
+    '每题只有一个主方向且最多一个辅助方向。',
+    '用户必须通过真实语音或手动输入完成回答。',
+    '记录问题、实际回答、卡片、评价维度和追问。',
+    '练习结束生成逐题复盘和准备任务。',
+    '选择 3、4、5 题时主问题数量准确且不多不少。',
+    '每道题展示来源、方向、辅助方向和关联卡片。',
+    '练习记录只进入项目练习记录而不写入正式面试记录。',
+    '中途取消只保留已完成题目且不伪造未完成复盘。',
+    '每个未覆盖维度生成或关联准备任务。',
+    '再次练习读取并显示上一次薄弱维度及来源。'
+  ],
+  P7: [
+    '模拟普通设置包含项目、HR/业务/专业/主管轮次。',
+    '模拟时长支持 10/20/30/45/60 分钟和自定义。',
+    '难度支持入门、标准、深入和压力。',
+    '考察方向支持多选且默认来自岗位矩阵。',
+    '高级设置支持方向重要程度、优先缺口、简历风险题、重复薄弱题和压力追问。',
+    '高级设置支持单题最长时间、表达评价和卡片一致性核对。',
+    '默认重要程度来自 JD 明确程度与岗位能力重要程度。',
+    '默认薄弱方向来自历史逐题复盘。',
+    '用户可增加、移除和调整本场方向。',
+    '轮次只决定题型比例且不生成无来源公司风格。',
+    '难度明确是 SparkCue 控制参数而非公司事实。',
+    '每题严格一个主方向、最多两个辅助方向和三至五个评价维度。',
+    '方向权重严格合计 100%，默认 50/25/25 或 60/40。',
+    '普通模式不直接暴露权重百分比编辑。',
+    '通用评价维度仅使用计划限定的九项。',
+    '专业维度仅来自 JD 明确或标记为 JD 推断的能力。',
+    '入门/标准/深入/压力追问上限分别为 1/2/3/4。',
+    '难度决定深度和上限但维度充分或时间不足时提前停止。',
+    '总时长预留开场收尾并为主问、回答和追问分配预算。',
+    '入门广度优先，压力深度优先。',
+    '每题保存主问时间、回答预算、追问预算和总上限。',
+    '题目超时后保留未覆盖高重要方向并取消未开始低重要题。',
+    '不得截断用户正在回答的内容。',
+    '模拟结束条件由用户结束、总时长或高重要方向完成且无法开始新题决定。',
+    '题目计划保存问题、方向、维度权重、来源、卡片、难度、时间和追问规则。',
+    '计划保存已覆盖与未覆盖维度。',
+    '开始前预览时长、难度、轮次、方向、主问题范围、追问范围和三类来源数量。',
+    '用户确认计划后才开始模拟。',
+    '相同输入重复计划时考察目标与来源一致，允许自然措辞变化。',
+    '30 分钟入门比深入覆盖更多主问题，深入每题追问预算更高。',
+    '取消方向后计划中该方向为 0；高重要方向未安排时阻止开始并解释原因。'
+  ],
+  P8: [
+    '模拟运行使用可序列化的 PLANNED、READY、ASKING、ANSWERING、EVALUATING、FOLLOW_UP、NEXT_QUESTION、PAUSED、COMPLETED、CANCELLED 状态。',
+    '每次回答后模型返回维度 ID、充分/部分/未覆盖、引用原句、缺失内容、追问建议和意图。',
+    '本地 schema 验证所有模型覆盖评价。',
+    '支撑原句必须存在于用户转写，否则不得标记充分。',
+    '追问触发仅限角色不清、行动抽象、结果缺失、决策缺失、卡片不一致、难度要求的反思/风险/反事实。',
+    '每次追问只选择一个最高优先级原因。',
+    '维度充分、达到轮次、达到单题时间、总时间不足或用户跳过时停止追问。',
+    '模拟提问可用卡片决定深挖方向但不得提前泄露卡片答案。',
+    '复盘显示可用但用户未提到的卡片事实。',
+    '练习中新事实只成为待确认信息且自动写入已确认卡片数量为 0。',
+    '运行界面显示剩余总时间、当前题用时和追问轮次。',
+    '题目超时后在题末重新安排剩余问题。',
+    '被取消问题记录时间不足或低优先级原因且不标记完成。',
+    '总时长到达后不开始新题但允许完成当前句子并收尾。',
+    '每次追问保存触发原因、目标维度和依据原句，完整率 100%。',
+    '全部必考维度充分时不得继续机械追问。',
+    '四档实际追问次数不得超过 1/2/3/4。',
+    '标准以上在角色、行动或结果缺失时选择对应缺失项追问。',
+    '回答已覆盖全部维度时提前停止追问。',
+    '时间重排后高重要未覆盖方向优先于低重要方向。',
+    '模拟支持暂停、恢复和用户取消。',
+    '应用重启恢复已完成问题、当前问题、剩余时间和追问状态。',
+    '流式中断和模型失败进入可恢复错误状态且不产生错误完成记录。',
+    '模拟 Session、规则决定和模型候选均持久化并可追溯。'
+  ],
+  P9: [
+    '每题复盘显示主问题、全部追问、主/辅助方向和来源。',
+    '每题复盘显示用户实际回答转写。',
+    '每个评价维度使用充分、部分、未覆盖并引用用户原句。',
+    '复盘显示已使用、可用未表达和需澄清的卡片事实。',
+    '每题显示产生或关联的准备任务。',
+    '不生成无法解释的综合面试表现分数。',
+    '资料与记录完整度必须声明不代表真实面试表现。',
+    '没有候选人转写不得评价表达质量或实际作答。',
+    '角色不清回流事实补全任务。',
+    '行动不具体回流回答准备或表达练习任务。',
+    '结果缺失回流事实补全任务，决策缺失回流回答准备任务。',
+    '表达过长或语气词过多回流表达练习任务。',
+    '新事实待确认回流对应卡片确认任务。',
+    '同题同维度已有未完成任务时追加记录且不重复创建。',
+    '再次练习比较上次/本次覆盖、时长、追问数、卡片字段和未完成任务。',
+    '比较只使用两次真实记录而不生成凭空进步结论。',
+    '模拟问题与逐题复盘数量一致率 100%，未覆盖必考维度任务覆盖率 100%。',
+    '复盘新事实不得自动变为已确认能力卡片事实。'
+  ],
+  P10: [
+    '完成本地 FunASR 真实音频转写验收。',
+    '完成至少一种已配置账号的云端 ASR 真实音频转写验收。',
+    '完成 DeepSeek 真实流式回答验收。',
+    '完成 OpenAI 真实流式回答验收。',
+    '完成通义千问真实流式回答验收。',
+    '完成能力卡片提取真实模型调用验收。',
+    '完成定向练习真实模型调用验收。',
+    '完成模拟主问和动态追问真实模型调用验收。',
+    '完成正式实时面试原有回答链路真实调用验收。',
+    '每条真实链路保存音频开始到完整回答的全部阶段时间。',
+    '本地与云端 ASR 首个可用文本 P95 均小于等于 1 秒。',
+    'Prompt 上下文在问题确认前完成预选或记录明确未完成原因。',
+    '覆盖 API Key 缺失和失效失败场景。',
+    '覆盖 ASR 中途断线恢复和 LLM 请求失败。',
+    '生成中继续说话时取消旧生成或更新且不保存旧答案为最终答案。',
+    '覆盖用户取消、模拟暂停恢复、应用重启恢复。',
+    '连续运行 60 分钟模拟或正式面试不崩溃、不丢记录、不重复生成、无保存错误。',
+    '最终 EXE 使用商业代码签名证书并通过 Windows 签名校验。',
+    '设置页统一说明本地数据、第三方发送范围、当前服务、导出和删除。',
+    'Windows 自动化覆盖类型、单元、OCR、源码 E2E、win-unpacked E2E、便携启动、签名、图标版本和哈希。',
+    '发布清单包含 EXE、哈希、签名、验收报告、版本、迁移和隐私说明。',
+    '所有失败在界面给出明确状态且不产生错误完成记录。',
+    '源码、win-unpacked 和最终签名便携版通过同一核心业务路径。',
+    '发布 SHA-256 与报告和清单完全一致。',
+    '真实链路不得以 Mock 结果代替。',
+    '商业签名证书或真实账号缺失时记录 BLOCKER 但继续所有不依赖工作。'
+  ],
+  E2E: [
+    '启动 SparkCue。', '导入简历、JD 和项目资料。', '创建项目并绑定固定资料版本。', '生成能力卡片候选项。',
+    '确认完整卡片、保留待确认项、拒绝错误候选项。', '生成岗位能力矩阵。', '验证明确、推断和通用来源标签。',
+    '验证强、中、弱、缺口、待确认五种状态。', '自动生成准备任务。', '完成事实补全任务并验证卡片与矩阵同步。',
+    '运行 3 题定向练习。', '验证每题来源、方向、维度、回答和复盘。', '创建 30 分钟深入模拟。',
+    '多选考察方向并查看计划预览。', '验证每题一个主方向且最多两个辅助方向。', '完成一道多维度主问题。',
+    '分别触发角色、行动、结果和决策四类追问。', '验证深入追问轮次不超过 3。', '验证回答充分时提前停止追问。',
+    '验证超时后取消低优先题并保留高优先方向。', '完成模拟并查看逐题复盘。', '验证每个维度结论都有回答原句。',
+    '验证未覆盖必考维度生成或关联任务。', '完成任务并再次练习同一方向。', '查看两次练习真实数据比较。',
+    '从同一项目启动现有实时面试。', '验证转写、回答、Trace、引用、暂停恢复和历史复盘无回归。',
+    '导出完整本地备份。', '删除全部业务数据。', '导入备份并验证所有对象恢复。', '在最终签名便携版重复核心路径。'
+  ],
+  DONE: [
+    '需求追踪表完成率 100%。', '所有功能有真实 UI 入口且呈现率 100%。', '来源、关联、状态和回流可追溯率 100%。',
+    '自动化测试通过率 100% 且无计划相关跳过项。', '全新安装和 0.5.5 升级两条路径通过率 100%。',
+    '最终 31 步 E2E 通过率 100%。', 'FunASR、云 ASR、DeepSeek、OpenAI、通义千问真实链路通过率 100%。',
+    '能力卡片已确认字段来源定位成功率 100%。', '模拟题目和追问来源、维度、原因记录完整率 100%。',
+    '未覆盖必考维度到准备任务回流覆盖率 100%。', '迁移、备份、恢复和删除通过率 100%。',
+    '源码、win-unpacked、签名便携版核心功能一致率 100%。', '现有实时面试、资料库、Prompt、设置、ASR 和复盘回归通过率 100%。',
+    'EXE、签名、版本、哈希、报告和迁移说明齐备率 100%。'
+  ]
+}
+
+function requirementId(phase, index) {
+  if (phase === 'GLOBAL') return `G-${String(index + 1).padStart(3, '0')}`
+  if (phase === 'E2E') return `E2E-${String(index + 1).padStart(3, '0')}`
+  if (phase === 'DONE') return `DONE-${String(index + 1).padStart(3, '0')}`
+  return `${phase}-${String(index + 1).padStart(3, '0')}`
+}
+
+const rows = Object.entries(requirements).flatMap(([phase, items]) => items.map((requirement, index) => {
+  const defaults = phaseDefaults[phase]
+  const id = requirementId(phase, index)
+  return {
+    requirement_id: id,
+    phase,
+    requirement,
+    source: defaults.source,
+    baseline_assessment: defaults.baseline,
+    current_status: defaults.currentStatus,
+    existing_implementation: defaults.existing,
+    target_data_structure: defaults.target,
+    implementation_location: defaults.implementation,
+    UI_entry: defaults.ui,
+    unit_test: defaults.unit,
+    integration_test: defaults.integration,
+    E2E_test: phase === 'E2E' ? `${defaults.e2e}#step-${String(index + 1).padStart(2, '0')}` : defaults.e2e,
+    real_world_validation: defaults.real,
+    acceptance_evidence: defaults.evidence.replace('{id}', id.toLowerCase()),
+    final_status: defaults.currentStatus
+  }
+}))
+
+const allowedStatuses = new Set(['NOT_STARTED', 'PARTIAL', 'IMPLEMENTED', 'VERIFIED', 'BLOCKED'])
+const allowedAssessments = new Set(['EXISTING', 'PARTIAL', 'MISSING', 'CONFLICT', 'RISK'])
+const ids = new Set()
+for (const row of rows) {
+  if (ids.has(row.requirement_id)) throw new Error(`重复需求编号：${row.requirement_id}`)
+  ids.add(row.requirement_id)
+  if (!allowedStatuses.has(row.current_status) || !allowedStatuses.has(row.final_status)) throw new Error(`非法状态：${row.requirement_id}`)
+  if (!allowedAssessments.has(row.baseline_assessment)) throw new Error(`非法基线判断：${row.requirement_id}`)
+  for (const [key, value] of Object.entries(row)) {
+    if (typeof value !== 'string' || !value.trim()) throw new Error(`${row.requirement_id} 缺少 ${key}`)
+  }
+}
+
+const counts = Object.fromEntries(Object.keys(requirements).map((phase) => [phase, rows.filter((row) => row.phase === phase).length]))
+const payload = {
+  matrixVersion: 1,
+  sourcePlan: 'SparkCue-能力卡片与结构化模拟面试推进计划.md v1.0',
+  generatedAt: '2026-09-20T00:00:00.000Z',
+  statusVocabulary: [...allowedStatuses],
+  baselineAssessmentVocabulary: [...allowedAssessments],
+  requirementCount: rows.length,
+  counts,
+  requirements: rows
+}
+
+const md = [
+  '# SparkCue P0 Requirement Traceability Matrix',
+  '',
+  '> 机器可读完整矩阵见 `requirement-traceability.json`。本文件由 `scripts/p0-requirements.mjs` 生成；需求数组只允许在末尾追加，已有 ID 不得重排。',
+  '',
+  `- 总需求数：${rows.length}`,
+  `- Phase 0 已验证：${rows.filter((row) => row.phase === 'P0' && row.current_status === 'VERIFIED').length}/${counts.P0}`,
+  `- 最终 E2E 步骤：${counts.E2E}`,
+  `- 最终完成门槛：${counts.DONE}`,
+  '',
+  '| 范围 | 数量 | 当前状态 | 基线判断 |',
+  '|---|---:|---|---|',
+  ...Object.entries(counts).map(([phase, count]) => {
+    const sample = rows.find((row) => row.phase === phase)
+    return `| ${phase} | ${count} | ${sample.current_status} | ${sample.baseline_assessment} |`
+  }),
+  '',
+  '## Phase 0 已验证需求',
+  '',
+  '| ID | 需求 | 证据 |',
+  '|---|---|---|',
+  ...rows.filter((row) => row.phase === 'P0').map((row) => `| ${row.requirement_id} | ${row.requirement} | ${row.acceptance_evidence} |`),
+  '',
+  '## 使用规则',
+  '',
+  '- `baseline_assessment` 只允许 EXISTING / PARTIAL / MISSING / CONFLICT / RISK。',
+  '- `current_status` 与 `final_status` 只允许 NOT_STARTED / PARTIAL / IMPLEMENTED / VERIFIED / BLOCKED。',
+  '- 只有实现、UI、真实数据、自动化和验收证据同时成立时才能标记 VERIFIED。',
+  '- 每个 Phase Gate 通过后必须更新对应行，不得只改阶段报告。',
+  ''
+].join('\n')
+
+await mkdir(outputDir, { recursive: true })
+await writeFile(path.join(outputDir, 'requirement-traceability.json'), `${JSON.stringify(payload, null, 2)}\n`, 'utf8')
+await writeFile(path.join(outputDir, 'requirement-traceability-matrix.md'), md, 'utf8')
+process.stdout.write(JSON.stringify({ passed: true, requirementCount: rows.length, counts }, null, 2))

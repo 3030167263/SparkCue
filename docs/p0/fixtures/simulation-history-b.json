@@ -1,0 +1,25 @@
+{
+  "fixtureVersion": 1,
+  "id": "fixture-simulation-b",
+  "projectKey": "fixture-ai-pm",
+  "direction": "跨团队项目推进",
+  "startedAt": "2026-09-08T02:00:00.000Z",
+  "completedAt": "2026-09-08T02:05:00.000Z",
+  "questions": [
+    {
+      "questionId": "b-q1",
+      "question": "请介绍一次你推动跨团队项目落地的经历。",
+      "source": "HISTORICAL_WEAKNESS",
+      "primaryDirection": "沟通协作",
+      "actualAnswer": "我在客户服务智能体项目中担任产品负责人，先访谈 26 名客服并拆出 42 个意图，再协调 8 人团队完成评测、人工兜底和两轮灰度。最终自动解决率从 50% 提升到 78%，平均处理时长下降 32%。",
+      "durationMs": 39000,
+      "followUpCount": 0,
+      "dimensions": {
+        "role_clarity": "SUFFICIENT",
+        "action_specificity": "SUFFICIENT",
+        "result_evidence": "SUFFICIENT",
+        "decision_reasoning": "PARTIAL"
+      }
+    }
+  ]
+}

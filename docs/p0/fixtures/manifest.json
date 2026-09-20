@@ -1,0 +1,68 @@
+{
+  "fixtureVersion": 1,
+  "privacy": "synthetic-only",
+  "projectKey": "fixture-ai-pm",
+  "documents": {
+    "resume": "resume.md",
+    "jobDescription": "job-description.md",
+    "projectMaterial": "project-material.md"
+  },
+  "histories": [
+    "simulation-history-a.json",
+    "simulation-history-b.json"
+  ],
+  "coverage": {
+    "explicitRole": "客户服务智能体产品负责人",
+    "ambiguousRole": "招聘助手检索优化",
+    "quantifiedResults": [
+      "50% 提升到 78%",
+      "下降 32%",
+      "26 名",
+      "42 个",
+      "8 人"
+    ],
+    "missingResult": "多轮对话实验没有稳定业务结果指标",
+    "jdExplicitRequirements": [
+      "AI 产品或企业软件产品经验",
+      "用户研究、需求拆解和产品方案设计",
+      "跨团队项目推进",
+      "RAG、Prompt Engineering 或 Agent 工作流",
+      "数据分析与指标验证"
+    ],
+    "jdInferredRequirements": [
+      "风险识别与人工兜底",
+      "灰度发布与故障恢复",
+      "复杂失败案例归因"
+    ]
+  },
+  "expectedEvidence": {
+    "confirmedFactsMustExist": [
+      "产品负责人",
+      "协调 8 人",
+      "访谈 26 名",
+      "42 个意图",
+      "50% 提升到 78%",
+      "下降 32%"
+    ],
+    "mustRemainUnknown": [
+      "绝对人力成本",
+      "个人绩效评级",
+      "多轮对话实验业务结果"
+    ],
+    "rejectedCandidate": "招聘助手检索优化项目正式负责人"
+  },
+  "acceptancePath": [
+    "导入资料",
+    "创建面试项目",
+    "生成并确认能力卡片",
+    "生成岗位能力矩阵",
+    "生成准备任务",
+    "完成一项事实补全任务",
+    "完成一次定向练习",
+    "配置并运行一次结构化模拟",
+    "查看逐题复盘",
+    "生成下一轮任务",
+    "再次练习并比较变化",
+    "进入现有实时面试并确认无回归"
+  ]
+}

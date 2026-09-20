@@ -12,6 +12,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
+    "requirements:p0": "node scripts/p0-requirements.mjs",
+    "test:p0-baseline": "node scripts/p0-requirements.mjs && node scripts/validate-p0-baseline.mjs && vitest run tests/p0Baseline.test.ts",
     "test:e2e": "npm run build && node scripts/e2e-smoke.mjs",
     "test:e2e:prompt-schemes": "npm run build && node scripts/e2e-prompt-schemes.mjs",
     "test:e2e:prompt-versions": "npm run build && node scripts/e2e-prompt-versions.mjs",
