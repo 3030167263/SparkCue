@@ -523,6 +523,77 @@ export interface InterviewProjectSessionSnapshot {
   capturedAt: number
 }
 
+export type CapabilityCardStatus = 'pending' | 'confirmed' | 'partial' | 'rejected' | 'source-stale'
+export type CapabilityFactStatus = 'pending' | 'confirmed' | 'rejected' | 'source-stale'
+export type CapabilityFactKind = 'role' | 'action' | 'result' | 'metric' | 'tool' | 'time' | 'team'
+
+export interface SourceAnchor {
+  documentId: string
+  documentRootId: string
+  documentName: string
+  documentVersion: number
+  contentHash: string
+  page?: number
+  range: { start: number; end: number }
+  quote: string
+}
+
+export interface CapabilityFact {
+  id: string
+  kind: CapabilityFactKind
+  /** Exact model/local candidate before any user edit. */
+  originalText: string
+  /** User-approved wording; never overwrites originalText or source.quote. */
+  confirmedText?: string
+  status: CapabilityFactStatus
+  source: SourceAnchor
+}
+
+export interface CapabilityMetric extends CapabilityFact {
+  kind: 'metric'
+  value: string
+  unit: string
+}
+
+/** Project-scoped personal evidence card. It is not a free-form profile summary. */
+export interface CapabilityCard {
+  id: string
+  projectId: string
+  projectSnapshotId: string
+  name: string
+  status: CapabilityCardStatus
+  confirmedRoles: CapabilityFact[]
+  pendingRoles: CapabilityFact[]
+  confirmedActions: CapabilityFact[]
+  confirmedResults: CapabilityFact[]
+  confirmedMetrics: CapabilityMetric[]
+  toolsAndMethods: CapabilityFact[]
+  timeInfo?: CapabilityFact
+  teamInfo?: CapabilityFact
+  unknowns: string[]
+  capabilityDirections: string[]
+  questionTypes: string[]
+  sourceAnchors: SourceAnchor[]
+  completeness: number
+  extractionSource: 'local-rules' | 'model-assisted'
+  extractionWarnings: string[]
+  createdAt: number
+  updatedAt: number
+}
+
+export interface CapabilityExtractionInput {
+  projectId: string
+}
+
+export interface CapabilityExtractionResult {
+  projectId: string
+  cards: CapabilityCard[]
+  warnings: string[]
+  providerId: string
+  usedModel: boolean
+  processedBlocks: number
+}
+
 export interface InterviewSession {
   id: string
   title: string
@@ -583,6 +654,8 @@ export interface AnswerRecord {
   sourceMix?: { evidencePercent: number; generalPercent: number }
   /** Exact, secret-free AI request context used to explain a generated answer. */
   promptTrace?: PromptExecutionTrace
+  /** Capability cards selected for this answer from the active project's immutable snapshot. */
+  capabilityCardIds?: string[]
   createdAt: number
 }
 
@@ -680,6 +753,7 @@ export interface PersistedState {
   documents: KnowledgeDocument[]
   importFeedback: DocumentImportFeedback[]
   projects: InterviewProject[]
+  capabilityCards: CapabilityCard[]
   sessions: InterviewSession[]
   userProfile: UserProfile
 }
@@ -722,6 +796,7 @@ export interface BackupManifest {
     documents: number
     documentVersions: number
     projects: number
+    capabilityCards: number
     sessions: number
     promptSchemes: number
     promptVersions: number
@@ -764,6 +839,13 @@ export interface GenerateAnswerRequest {
     facts: string[]
     sourceDocumentIds: string[]
   }
+  /** Compact, user-confirmed capability cards selected for this turn. */
+  capabilityContext?: Array<{
+    cardId: string
+    name: string
+    payload: string
+    sourceDocumentIds: string[]
+  }>
   customInstructions: string
   language: AnswerLanguage
   framework: AnswerFramework
@@ -849,6 +931,9 @@ export interface AppApi {
     cancel(requestId: string): Promise<void>
     test(provider: ProviderProfile): Promise<ProviderTestResult>
     onChunk(callback: (chunk: StreamChunk) => void): () => void
+  }
+  capabilities: {
+    extract(input: CapabilityExtractionInput): Promise<CapabilityExtractionResult>
   }
   sessions: {
     export(session: InterviewSession, format: 'markdown' | 'text'): Promise<SessionExportResult>

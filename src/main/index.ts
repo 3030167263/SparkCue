@@ -7,6 +7,7 @@ import { DocumentService } from './services/documents'
 import { LocalAsrManager } from './services/localAsrManager'
 import { OcrManager } from './services/ocrManager'
 import { cancelAnswer, generateAnswer, generatePromptTest, previewPrompt, testProvider } from './services/llm'
+import { extractCapabilityCandidates } from './services/capabilityExtraction'
 import { exportSession } from './services/sessionExport'
 import {
   deleteAllBusinessData,
@@ -125,6 +126,7 @@ function registerIpc(): void {
   })
   ipcMain.handle('llm:cancel', (_event, requestId: string) => cancelAnswer(requestId))
   ipcMain.handle('llm:test', (_event, provider) => testProvider(provider))
+  ipcMain.handle('capabilities:extract', (_event, input) => extractCapabilityCandidates(input))
   ipcMain.handle('media:selectSystemSource', async () => {
     const sources = await desktopCapturer.getSources({ types: ['screen'] })
     const source = sources[0]

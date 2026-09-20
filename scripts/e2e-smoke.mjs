@@ -1034,7 +1034,7 @@ try {
   assert(previewTheme.background !== 'rgb(255, 255, 255)' && previewTheme.backgroundImage === 'none' && previewTheme.opacity === '1' && previewTheme.titleColor === 'rgb(36, 27, 75)', `资料预览未使用无方向高可读云母表面：${JSON.stringify(previewTheme)}`)
   await documentPreview.screenshot({ path: path.join(artifactDir, 'e2e-document-preview-content.png') })
   await documentPreview.getByRole('button', { name: '关闭资料预览' }).click()
-  await page.getByRole('tab', { name: '本地用户画像' }).click()
+  await page.getByRole('tab', { name: '能力卡片与画像' }).click()
   assert(await page.getByText('可追溯的资料摘要', { exact: true }).isVisible(), '资料库未提供独立的本地用户画像入口')
   assert(await page.getByRole('button', { name: /查看.*条|查看推断依据|查看.*关联题目/ }).count() > 0, '用户画像缺少可查看详情入口')
   await page.screenshot({ path: path.join(artifactDir, 'e2e-documents-profile.png'), fullPage: true })

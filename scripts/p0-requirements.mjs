@@ -50,13 +50,13 @@ const phaseDefaults = {
     evidence: 'docs/p0/phase-2-report.md；work/p0/phase-2/project-detail-1366x768.png'
   },
   P3: {
-    source: '推进计划 §六', currentStatus: 'NOT_STARTED', baseline: 'PARTIAL',
-    existing: '现有 UserProfile 仅包含资料事实、推断和训练线索，不满足逐字段确认、来源引用和过期状态。',
+    source: '推进计划 §六', currentStatus: 'VERIFIED', baseline: 'PARTIAL',
+    existing: '已建立项目级能力卡片、逐字段来源锚点、本地规则与可修复模型候选提取、用户确认/拒绝、文档版本联动和实时请求紧凑载荷。',
     target: 'CapabilityCard、CapabilityFact、SourceAnchor、CandidateFactExtraction',
     implementation: 'src/shared/capabilityCards.ts；src/main/services/capabilityExtraction.ts；CapabilityCardsView.tsx',
-    ui: '面试项目 → 能力卡片', unit: 'tests/capabilityCards.test.ts；tests/sourceAnchors.test.ts',
-    integration: 'tests/capabilityExtraction.integration.test.ts', e2e: 'scripts/e2e-p0-capability-cards.mjs',
-    real: '固定资料真实模型提取、用户确认/修改/拒绝、文档升级过期核验', evidence: 'work/p0/phase-3/'
+    ui: '面试项目 → 能力卡片', unit: 'tests/capabilityCards.test.ts；tests/capabilityExtraction.test.ts；tests/promptAssembler.test.ts',
+    integration: 'npm run test:e2e:capabilities', e2e: 'scripts/e2e-p0-capability-cards.mjs',
+    real: '固定合成资料提取、用户确认/修改/拒绝、文档升级过期核验和实时 Prompt Trace', evidence: 'docs/p0/phase-3-report.md；work/p0/phase-3/'
   },
   P4: {
     source: '推进计划 §七', currentStatus: 'NOT_STARTED', baseline: 'MISSING',

@@ -60,6 +60,9 @@ const api: AppApi = {
       return () => ipcRenderer.removeListener('llm:chunk', listener)
     }
   },
+  capabilities: {
+    extract: (input) => ipcRenderer.invoke('capabilities:extract', input)
+  },
   sessions: {
     export: (session, format) => ipcRenderer.invoke('sessions:export', session, format)
   },

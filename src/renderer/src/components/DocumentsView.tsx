@@ -167,10 +167,10 @@ export function DocumentsView({ previewRequest, onPreviewRequestHandled }: { pre
         <div>
           <span className="eyebrow">本地知识库</span>
           <h1>面试资料</h1>
-          <p>{librarySection === 'library' ? '查看并管理已经导入的简历、JD 与项目资料。' : librarySection === 'profile' ? '查看可追溯的资料摘要与逐题训练线索。' : '准备并管理只在本机运行的扫描 PDF 与图片 OCR。'}</p>
+          <p>{librarySection === 'library' ? '查看并管理已经导入的简历、JD 与项目资料。' : librarySection === 'profile' ? '查看跨项目的本地资料摘要；可确认的经历事实请在面试项目中使用能力卡片。' : '准备并管理只在本机运行的扫描 PDF 与图片 OCR。'}</p>
           <div className="page-section-tabs" role="tablist" aria-label="资料库入口">
             <button role="tab" aria-selected={librarySection === 'library'} className={librarySection === 'library' ? 'active' : ''} onClick={() => setLibrarySection('library')}>资料库</button>
-            <button role="tab" aria-selected={librarySection === 'profile'} className={librarySection === 'profile' ? 'active' : ''} onClick={() => setLibrarySection('profile')}>本地用户画像</button>
+            <button role="tab" aria-selected={librarySection === 'profile'} className={librarySection === 'profile' ? 'active' : ''} onClick={() => setLibrarySection('profile')}>能力卡片与画像</button>
             <button role="tab" aria-selected={librarySection === 'ocr'} className={librarySection === 'ocr' ? 'active' : ''} onClick={() => setLibrarySection('ocr')}>导入与 OCR</button>
           </div>
         </div>
@@ -453,7 +453,7 @@ function DocumentPreview({ document, initialSearch, onUpdate, onCreateRevision, 
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [metadataSaved, setMetadataSaved] = useState(false)
   const [jobMetadata, setJobMetadata] = useState(() => document.metadata?.jobDescription ?? { companyName: '', jobRequirements: '' })
-  const [activeTab, setActiveTab] = useState<'smart' | 'full' | 'source'>('smart')
+  const [activeTab, setActiveTab] = useState<'smart' | 'full' | 'source'>(initialSearch ? 'full' : 'smart')
   const [editingVersion, setEditingVersion] = useState(false)
   const [draftName, setDraftName] = useState(document.name)
   const [draftContent, setDraftContent] = useState(document.content)
@@ -469,7 +469,7 @@ function DocumentPreview({ document, initialSearch, onUpdate, onCreateRevision, 
     setSearchTerm(initialSearch ?? '')
     setMetadataSaved(false)
     setJobMetadata(document.metadata?.jobDescription ?? { companyName: '', jobRequirements: '' })
-    setActiveTab('smart')
+    setActiveTab(initialSearch ? 'full' : 'smart')
     setEditingVersion(false)
     setDraftName(document.name)
     setDraftContent(document.content)

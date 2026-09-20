@@ -105,4 +105,20 @@ describe('unified Prompt assembler', () => {
     expect(sent).not.toContain('资料事实使用对应')
     expect(sent).not.toContain(base.request.customInstructions)
   })
+
+  it('sends only the compact selected capability cards as a transparent runtime module', () => {
+    const { workspace, request } = fixture()
+    const assembly = assemblePrompt(workspace, {
+      ...request,
+      candidateContext: { name: '陈昌强', facts: [], sourceDocumentIds: ['cv'] },
+      capabilityContext: [
+        { cardId: 'card-1', name: '智能体项目', payload: '行动：访谈 26 名用户\n结果：解决率提升', sourceDocumentIds: ['cv'] },
+        { cardId: 'card-2', name: '跨团队交付', payload: '行动：协调 8 人团队', sourceDocumentIds: ['cv'] }
+      ]
+    })
+    const module = assembly.modules.find((item) => item.id === 'runtime-capability-cards')
+    expect(module).toMatchObject({ included: true, inclusionReason: '已发送 2 张与本轮相关的能力卡片。' })
+    expect(module?.content).toContain('访谈 26 名用户')
+    expect(assembly.messages.map((item) => item.content).join('\n')).toContain('跨团队交付')
+  })
 })

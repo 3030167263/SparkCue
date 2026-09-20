@@ -55,6 +55,7 @@ import { groundingGuidance } from '../../../shared/grounding'
 import { buildAsrHotwordList } from '../../../shared/asrHotwords'
 import { analyzeInterviewBinding, bindingDocumentIds, findDocumentByReference, validateInterviewBinding } from '../../../shared/interviewBinding'
 import { createProjectSessionSnapshot } from '../../../shared/interviewProjects'
+import { compactCapabilityPayload, selectCapabilityCards } from '../../../shared/capabilityCards'
 import { speakerRouteLabel } from '../../../shared/audioRouting'
 import { GlassSelect } from './GlassSelect'
 import {
@@ -111,6 +112,7 @@ interface RequestMeta {
   framework: AnswerFramework
   providerId: string
   groundingLevel: GroundingLevel
+  capabilityCardIds: string[]
   refreshKind?: 'grounding' | 'answer-length'
 }
 
@@ -633,6 +635,15 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       sourceDocumentIds: boundDocuments.filter((document) => document.type === 'resume').map((document) => document.id)
     }
   }, [analyzedBinding?.analysis, boundDocuments])
+  const capabilityContextFor = (question: string): NonNullable<GenerateAnswerRequest['capabilityContext']> => {
+    if (!activeProjectId) return []
+    return selectCapabilityCards(useAppStore.getState().capabilityCards, activeProjectId, question, 4).map((card) => ({
+      cardId: card.id,
+      name: card.name,
+      payload: compactCapabilityPayload(card),
+      sourceDocumentIds: [...new Set(card.sourceAnchors.map((anchor) => anchor.documentId))]
+    }))
+  }
   // Keep the bounded hotword set visible and deterministic for the whole
   // interview. It comes only from the exact resume/JD analysis that unlocked
   // the Start button, never from arbitrary open documents.
@@ -764,6 +775,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             groundingPolicy: groundingGuidance(meta.groundingLevel).policy,
             sourceMix: sourceMixFor(finalText),
             ...(chunk.promptTrace ? { promptTrace: chunk.promptTrace } : {}),
+            capabilityCardIds: meta.capabilityCardIds,
             createdAt: Date.now()
           }
           if (latestSession && finalText.trim()) {
@@ -815,7 +827,11 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     setCurrentQuestion(question)
     setActiveInteractionMode(interactionMode)
     if (dialogue) setActiveDialogue(dialogue)
-    const ranked = rankEvidence(question, boundDocuments.length ? boundDocuments : selectedDocuments)
+    const sourceDocuments = boundDocuments.length ? boundDocuments : selectedDocuments
+    const ranked = rankEvidence(
+      question,
+      activeProjectId ? sourceDocuments.filter((document) => document.type === 'job-description') : sourceDocuments
+    )
     const languageDecision = languageTrackerRef.current.decideQuestion(question)
     const language = languageDecision.language
     const confidence = interactionMode === 'question'
@@ -845,6 +861,10 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     }
     const prepared = prepare(question, interactionMode, dialogue)
     const ranked = prepared.ranked
+    const capabilityContext = capabilityContextFor(question)
+    const requestCandidateContext = capabilityContext.length
+      ? candidateContext && { ...candidateContext, facts: [] }
+      : candidateContext
     const reviewBeforeSend = useAppStore.getState().promptWorkspace?.reviewBeforeSend === true
     if (stage === 'outline' && reviewBeforeSend) {
       if (outlineRequestRef.current) await window.interviewApi.llm.cancel(outlineRequestRef.current)
@@ -902,6 +922,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         framework: prepared.framework,
         providerId: settings.activeProviderId,
         groundingLevel: settings.groundingLevel,
+        capabilityCardIds: capabilityContext.map((item) => item.cardId),
         refreshKind: options.refreshKind
       }
     }
@@ -918,7 +939,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       priorAnswer: options.priorAnswer,
       transcriptContext: transcriptContext(),
       evidence: ranked,
-      candidateContext,
+      candidateContext: requestCandidateContext,
+      capabilityContext,
       customInstructions: settings.customInstructions,
       language: prepared.language,
       framework: prepared.framework,
@@ -1019,6 +1041,10 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       delete comparisonRequestsRef.current[requestId]
     }
     const prepared = prepare(currentQuestion, activeInteractionMode, activeDialogue ?? undefined)
+    const capabilityContext = capabilityContextFor(currentQuestion)
+    const requestCandidateContext = capabilityContext.length
+      ? candidateContext && { ...candidateContext, facts: [] }
+      : candidateContext
     const sourceProvider = providers.find((provider) => provider.id === currentAnswerProviderId)
     const rows: ComparisonView[] = selectedComparisonProviderIds.flatMap((providerId) => {
       const provider = providers.find((item) => item.id === providerId)
@@ -1071,7 +1097,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         groundingLevel: settings.groundingLevel,
         transcriptContext: transcriptContext(),
         evidence: prepared.ranked,
-        candidateContext,
+        candidateContext: requestCandidateContext,
+        capabilityContext,
         customInstructions: settings.customInstructions,
         language: prepared.language,
         framework: prepared.framework,

@@ -107,7 +107,7 @@ describe('Interview Project aggregate root', () => {
   })
 })
 
-describe('V2 to V3 migration', () => {
+describe('legacy to V4 migration', () => {
   it('preserves old sessions and documents without assigning a wrong project', () => {
     const old = createDefaultState()
     const raw = {
@@ -118,7 +118,7 @@ describe('V2 to V3 migration', () => {
       sessions: [{ id: 'legacy', title: '旧面试', targetRole: '产品', documentIds: ['resume-v1'], transcripts: [], answers: [], startedAt: 1 }]
     }
     const migrated = migratePersistedState(raw)
-    expect(migrated.state.schemaVersion).toBe(3)
+    expect(migrated.state.schemaVersion).toBe(4)
     expect(migrated.state.projects).toEqual([])
     expect(migrated.state.sessions[0].projectId).toBeUndefined()
     expect(migrated.state.documents).toHaveLength(fixtures().length)

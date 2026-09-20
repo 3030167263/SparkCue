@@ -124,6 +124,16 @@ function evidenceText(request: GenerateAnswerRequest): string {
     .join('\n')
 }
 
+function capabilityText(request: GenerateAnswerRequest): string {
+  const cards = request.capabilityContext?.slice(0, 4) ?? []
+  if (!cards.length) return '本次没有已确认且与当前问题相关的能力卡片。'
+  return cards.map((card, index) => [
+    `【能力卡片${index + 1} · ${card.name}】`,
+    card.payload,
+    `来源文档：${card.sourceDocumentIds.join('、') || '未记录'}`
+  ].join('\n')).join('\n\n')
+}
+
 function latestSystemModules(workspace: PromptWorkspace): PromptSchemeSnapshot['modules'] {
   const version = workspace.versions
     .filter((item) => item.schemeId === SYSTEM_PROMPT_SCHEME_ID)
@@ -263,7 +273,17 @@ export function assemblePrompt(
   ))
   modules.push(runtimeModule('runtime-transcript', '最近对话', '帮助模型理解追问、指代和上下文。', request.transcriptContext.trim() || '无', 120))
   modules.push(runtimeModule('runtime-candidate-facts', '候选人简历事实', '来自本场已绑定简历的预扫描事实。', candidateFacts(request), 130))
-  modules.push(runtimeModule('runtime-evidence', 'JD 与检索资料', '本次从已绑定 JD、简历和补充资料中检索到的片段。', evidenceText(request), 140))
+  const capabilities = request.capabilityContext?.length ?? 0
+  modules.push(runtimeModule(
+    'runtime-capability-cards',
+    '本轮相关能力卡片',
+    '从当前面试项目中只选择与问题最相关的已确认能力事实，减少整份简历重复发送。',
+    capabilityText(request),
+    135,
+    capabilities > 0,
+    capabilities > 0 ? `已发送 ${capabilities} 张与本轮相关的能力卡片。` : '本轮没有可用的已确认能力卡片，未发送。'
+  ))
+  modules.push(runtimeModule('runtime-evidence', 'JD 与检索资料', '本次从已绑定 JD 和必要资料中检索到的片段。', evidenceText(request), 140))
   const prior = request.priorAnswer?.trim()
   modules.push(runtimeModule(
     'runtime-prior-answer',

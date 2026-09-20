@@ -120,9 +120,10 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
     (raw.providers !== undefined && !Array.isArray(raw.providers)) ||
     (raw.documents !== undefined && !Array.isArray(raw.documents)) ||
     (raw.projects !== undefined && !Array.isArray(raw.projects)) ||
+    (raw.capabilityCards !== undefined && !Array.isArray(raw.capabilityCards)) ||
     (raw.sessions !== undefined && !Array.isArray(raw.sessions)) ||
     (raw.userProfile !== undefined && !isRecord(raw.userProfile))
-  if (invalidKnownField || (!isLegacy && (!isRecord(raw.settings) || !Array.isArray(raw.providers) || !Array.isArray(raw.documents) || !Array.isArray(raw.sessions))) || (sourceVersion >= 3 && !Array.isArray(raw.projects))) {
+  if (invalidKnownField || (!isLegacy && (!isRecord(raw.settings) || !Array.isArray(raw.providers) || !Array.isArray(raw.documents) || !Array.isArray(raw.sessions))) || (sourceVersion >= 3 && !Array.isArray(raw.projects)) || (sourceVersion >= 4 && !Array.isArray(raw.capabilityCards))) {
     throw new Error('状态缺少设置、模型、资料或面试记录等必要字段。')
   }
 
@@ -147,6 +148,7 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
     documents,
     importFeedback: Array.isArray(stored.importFeedback) ? stored.importFeedback : [],
     projects,
+    capabilityCards: Array.isArray(stored.capabilityCards) ? stored.capabilityCards : [],
     sessions,
     userProfile
   }
@@ -176,6 +178,7 @@ function sanitizeState(state: PersistedState): PersistedState {
     documents: state.documents,
     importFeedback: state.importFeedback,
     projects: state.projects,
+    capabilityCards: state.capabilityCards,
     sessions: state.sessions,
     userProfile: state.userProfile
   }

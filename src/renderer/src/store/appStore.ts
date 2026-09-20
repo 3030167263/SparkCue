@@ -5,10 +5,12 @@ import { bindingDocumentIds, createBindingSnapshot, validateInterviewBinding } f
 import { inferJobDescriptionMetadata, parseDocumentStructure } from '../../../shared/documentStructure'
 import { preparePromptSchemeActivation } from '../../../shared/promptSchemes'
 import { createEmptyUserProfile, refreshUserProfile, restoreUserProfileRevision, setUserProfileManualNotes } from '../../../shared/userProfile'
+import { reconcileCardsWithDocumentRevision } from '../../../shared/capabilityCards'
 import type {
   AnswerComparison,
   AnswerRecord,
   AppSettings,
+  CapabilityCard,
   DocumentImportFeedback,
   InterviewSession,
   InterviewBinding,
@@ -59,6 +61,8 @@ interface AppStore extends PersistedState {
   createProject(project: InterviewProject): void
   updateProject(id: string, project: InterviewProject): void
   removeProject(id: string): void
+  upsertCapabilityCards(projectId: string, cards: CapabilityCard[]): void
+  updateCapabilityCard(card: CapabilityCard): void
   addDocuments(documents: KnowledgeDocument[], feedback?: DocumentImportFeedback[]): void
   updateDocument(id: string, patch: Partial<KnowledgeDocument>): void
   removeDocument(id: string, mode?: 'library-only' | 'everywhere'): void
@@ -129,9 +133,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async persist() {
-    const { schemaVersion, settings, providers, documents, importFeedback, projects, sessions, userProfile } = get()
+    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, sessions, userProfile } = get()
     try {
-      await window.interviewApi.state.save({ schemaVersion, settings, providers, documents, importFeedback, projects, sessions, userProfile })
+      await window.interviewApi.state.save({ schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, sessions, userProfile })
       set({ storageError: undefined })
     } catch (error) {
       set({ storageError: error instanceof Error ? error.message : '本地数据保存失败，请立即检查数据与隐私设置。' })
@@ -150,7 +154,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async applyPromptWorkspace(workspace, schemeId) {
-    const { schemaVersion, settings, providers, documents, importFeedback, projects, sessions, userProfile } = get()
+    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, sessions, userProfile } = get()
     const activation = preparePromptSchemeActivation(
       workspace,
       schemeId ?? workspace.currentSchemeId,
@@ -178,6 +182,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       documents,
       importFeedback,
       projects,
+      capabilityCards,
       sessions,
       userProfile
     }
@@ -233,12 +238,38 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   updateProject(id, project) {
-    set((state) => ({ projects: state.projects.map((item) => item.id === id ? project : item) }))
+    set((state) => ({
+      projects: state.projects.map((item) => item.id === id ? project : item),
+      capabilityCards: state.capabilityCards.map((card) => card.projectId === id && card.projectSnapshotId !== project.currentSnapshotId
+        ? { ...card, status: 'source-stale' as const, updatedAt: Date.now() }
+        : card)
+    }))
     void get().persist()
   },
 
   removeProject(id) {
-    set((state) => ({ projects: state.projects.filter((item) => item.id !== id) }))
+    set((state) => ({ projects: state.projects.filter((item) => item.id !== id), capabilityCards: state.capabilityCards.filter((item) => item.projectId !== id) }))
+    void get().persist()
+  },
+
+  upsertCapabilityCards(projectId, cards) {
+    set((state) => {
+      const existingById = new Map(state.capabilityCards.filter((item) => item.projectId === projectId).map((item) => [item.id, item]))
+      const merged = cards.map((card) => {
+        const existing = existingById.get(card.id)
+        return existing && ['confirmed', 'partial', 'rejected'].includes(existing.status) ? existing : card
+      })
+      const ids = merged.map((item) => item.id)
+      return {
+        capabilityCards: [...state.capabilityCards.filter((item) => item.projectId !== projectId), ...merged],
+        projects: state.projects.map((project) => project.id === projectId ? { ...project, links: { ...project.links, capabilityCardIds: ids }, updatedAt: Date.now() } : project)
+      }
+    })
+    void get().persist()
+  },
+
+  updateCapabilityCard(card) {
+    set((state) => ({ capabilityCards: state.capabilityCards.map((item) => item.id === card.id ? card : item) }))
     void get().persist()
   },
 
@@ -316,6 +347,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
         documents,
         importFeedback: state.importFeedback.filter((item) => item.documentId !== id),
         projects,
+        capabilityCards: state.capabilityCards.map((card) => card.sourceAnchors.some((anchor) => anchor.documentId === id)
+          ? { ...card, status: 'source-stale' as const, updatedAt: Date.now() }
+          : card),
         sessions,
         userProfile: source?.type === 'resume' && state.userProfile.autoUpdateFromResumes
           ? refreshUserProfile(state.userProfile, documents, sessions, 'resume')
@@ -359,6 +393,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       const documents = [revision, ...state.documents]
       return {
         documents,
+        capabilityCards: reconcileCardsWithDocumentRevision(state.capabilityCards, revision, createdAt),
         userProfile: revision.type === 'resume' && state.userProfile.autoUpdateFromResumes
           ? refreshUserProfile(state.userProfile, documents, state.sessions, 'resume')
           : state.userProfile

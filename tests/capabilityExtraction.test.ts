@@ -1,0 +1,45 @@
+import { describe, expect, it, vi } from 'vitest'
+import { parseModelCapabilityCandidate, verifyCapabilityBlockWithRetry } from '../src/main/services/capabilityExtraction'
+import type { CapabilityCard } from '../src/shared/types'
+
+const quote = '访谈 26 名一线客服，将高频问题拆成 42 个意图。'
+const card: CapabilityCard = {
+  id: 'card-test', projectId: 'project', projectSnapshotId: 'snapshot', name: '客户服务智能体', status: 'pending',
+  confirmedRoles: [], pendingRoles: [], confirmedActions: [], confirmedResults: [], confirmedMetrics: [], toolsAndMethods: [], unknowns: [],
+  capabilityDirections: ['用户研究'], questionTypes: ['项目介绍'], completeness: 20, extractionSource: 'local-rules', extractionWarnings: [],
+  sourceAnchors: [{ documentId: 'resume', documentRootId: 'resume', documentName: '简历', documentVersion: 1, contentHash: 'hash', range: { start: 10, end: 10 + quote.length }, quote }],
+  createdAt: 1, updatedAt: 1
+}
+
+function validPayload(): string {
+  return JSON.stringify({
+    name: '客户服务智能体', roles: [],
+    actions: [{ text: '访谈 26 名一线客服', quote }], results: [], metrics: [{ text: '26 名', quote }], tools: [], unknowns: [],
+    capabilityDirections: ['用户研究'], questionTypes: ['项目介绍']
+  })
+}
+
+describe('capability model candidate validation', () => {
+  it('accepts only fixed-shape fields whose value and quote both exist in the source block', () => {
+    expect(parseModelCapabilityCandidate(validPayload(), quote).actions[0].text).toBe('访谈 26 名一线客服')
+    expect(() => parseModelCapabilityCandidate(JSON.stringify({
+      name: '客户服务智能体', roles: [], actions: [{ text: '管理 100 人', quote }], results: [], metrics: [], tools: [], unknowns: [], capabilityDirections: [], questionTypes: []
+    }), quote)).toThrow('无法定位')
+  })
+
+  it('retries malformed JSON once with a repair instruction and then succeeds', async () => {
+    const invoke = vi.fn().mockResolvedValueOnce('{bad json').mockResolvedValueOnce(validPayload())
+    const result = await verifyCapabilityBlockWithRetry(card, invoke)
+    expect(result.attempts).toBe(2)
+    expect(result.candidate?.metrics[0].text).toBe('26 名')
+    expect(invoke.mock.calls[1][0]).toContain('上一次响应格式无效')
+  })
+
+  it('returns a recoverable warning after two invalid responses without creating facts', async () => {
+    const invoke = vi.fn().mockResolvedValue('not-json')
+    const result = await verifyCapabilityBlockWithRetry(card, invoke)
+    expect(result.attempts).toBe(2)
+    expect(result.candidate).toBeUndefined()
+    expect(result.warning).toContain('已保留本地规则候选，可稍后重试')
+  })
+})
