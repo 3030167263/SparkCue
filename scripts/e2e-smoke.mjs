@@ -838,7 +838,7 @@ try {
   await page.getByRole('button', { name: '查看 AI 将收到的内容' }).click()
   await page.getByText('草稿预览', { exact: true }).waitFor({ timeout: 5_000 })
   assert(await page.getByText('此草稿不会用于正式面试；发布为新版本后才能生效。', { exact: true }).isVisible(), '未发布草稿预览缺少隔离说明')
-  assert(await page.getByText(/配置上限 1200 Token/).isVisible(), '草稿预览没有展示草稿版本的模型生成参数')
+  await page.getByText(/配置上限 1200 Token/).waitFor({ timeout: 5_000 })
   await page.getByRole('button', { name: '脱敏原始请求' }).click()
   const draftRawRequest = await page.locator('.prompt-trace-raw pre').textContent()
   assert(draftRawRequest?.includes('"max_tokens": 520'), '草稿预览没有展示标准回答本次实际发送的 Token 上限')

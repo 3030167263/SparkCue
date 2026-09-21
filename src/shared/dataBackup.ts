@@ -68,6 +68,7 @@ export function createDataBackup(
       jobCapabilities: sanitizedState.jobCapabilities.length,
       preparationTasks: sanitizedState.preparationTasks.length,
       practiceSessions: sanitizedState.practiceSessions.length,
+      simulationPlans: sanitizedState.simulationPlans.length,
       sessions: sanitizedState.sessions.length,
       promptSchemes: promptWorkspace.schemes.length,
       promptVersions: promptWorkspace.versions.length,

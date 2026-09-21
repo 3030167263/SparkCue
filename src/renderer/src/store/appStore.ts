@@ -32,6 +32,7 @@ import type {
   PreparationTaskStatus,
   PromptWorkspace,
   ProviderProfile,
+  SimulationPlan,
   TranscriptSegment
 } from '../../../shared/types'
 
@@ -62,7 +63,7 @@ interface AppStore extends PersistedState {
   activeSessionId?: string
   interviewRuntime: InterviewRuntimeUi
   hydrate(): Promise<void>
-  persist(): Promise<void>
+  persist(throwOnError?: boolean): Promise<void>
   setPromptWorkspace(workspace: PromptWorkspace): void
   savePromptWorkspace(workspace?: PromptWorkspace): Promise<void>
   applyPromptWorkspace(workspace: PromptWorkspace, schemeId?: string): Promise<void>
@@ -81,6 +82,7 @@ interface AppStore extends PersistedState {
   completePreparationTask(taskId: string, artifact: PreparationTaskArtifact): void
   updatePreparationTaskStatus(taskId: string, status: PreparationTaskStatus): void
   savePracticeSession(session: PracticeSession, tasks?: PreparationTask[]): void
+  saveSimulationPlan(plan: SimulationPlan): Promise<void>
   addDocuments(documents: KnowledgeDocument[], feedback?: DocumentImportFeedback[]): void
   updateDocument(id: string, patch: Partial<KnowledgeDocument>): void
   removeDocument(id: string, mode?: 'library-only' | 'everywhere'): void
@@ -150,13 +152,15 @@ export const useAppStore = create<AppStore>((set, get) => ({
     }
   },
 
-  async persist() {
-    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, sessions, userProfile } = get()
+  async persist(throwOnError = false) {
+    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, simulationPlans, sessions, userProfile } = get()
     try {
-      await window.interviewApi.state.save({ schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, sessions, userProfile })
+      await window.interviewApi.state.save({ schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, simulationPlans, sessions, userProfile })
       set({ storageError: undefined })
     } catch (error) {
-      set({ storageError: error instanceof Error ? error.message : '本地数据保存失败，请立即检查数据与隐私设置。' })
+      const message = error instanceof Error ? error.message : '本地数据保存失败，请立即检查数据与隐私设置。'
+      set({ storageError: message })
+      if (throwOnError) throw new Error(message)
     }
   },
 
@@ -172,7 +176,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async applyPromptWorkspace(workspace, schemeId) {
-    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, sessions, userProfile } = get()
+    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, simulationPlans, sessions, userProfile } = get()
     const activation = preparePromptSchemeActivation(
       workspace,
       schemeId ?? workspace.currentSchemeId,
@@ -204,6 +208,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       jobCapabilities,
       preparationTasks,
       practiceSessions,
+      simulationPlans,
       sessions,
       userProfile
     }
@@ -281,7 +286,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
       capabilityCards: state.capabilityCards.filter((item) => item.projectId !== id),
       jobCapabilities: state.jobCapabilities.filter((item) => item.projectId !== id),
       preparationTasks: state.preparationTasks.filter((item) => item.projectId !== id),
-      practiceSessions: state.practiceSessions.filter((item) => item.projectId !== id)
+      practiceSessions: state.practiceSessions.filter((item) => item.projectId !== id),
+      simulationPlans: state.simulationPlans.filter((item) => item.projectId !== id)
     }))
     void get().persist()
   },
@@ -401,6 +407,27 @@ export const useAppStore = create<AppStore>((set, get) => ({
         : project)
     }))
     void get().persist()
+  },
+
+  async saveSimulationPlan(plan) {
+    const previousPlans = get().simulationPlans
+    const previousProjects = get().projects
+    set((state) => ({
+      simulationPlans: [plan, ...state.simulationPlans.filter((item) => item.id !== plan.id)],
+      projects: state.projects.map((project) => project.id === plan.projectId
+        ? {
+            ...project,
+            links: { ...project.links, simulationPlanIds: [...new Set([...project.links.simulationPlanIds, plan.id])] },
+            updatedAt: Date.now()
+          }
+        : project)
+    }))
+    try {
+      await get().persist(true)
+    } catch (error) {
+      set({ simulationPlans: previousPlans, projects: previousProjects })
+      throw error
+    }
   },
 
   addDocuments(newDocuments, feedback = []) {

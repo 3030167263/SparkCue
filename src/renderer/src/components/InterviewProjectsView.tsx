@@ -31,6 +31,7 @@ import { CapabilityCardsView } from './CapabilityCardsView'
 import { JobCapabilityMatrixView } from './JobCapabilityMatrixView'
 import { PreparationTasksView } from './PreparationTasksView'
 import { DirectedPracticeView } from './DirectedPracticeView'
+import { SimulationSetupView } from './SimulationSetupView'
 
 type ProjectSection = 'overview' | 'cards' | 'matrix' | 'tasks' | 'practice' | 'simulation' | 'sessions'
 
@@ -163,7 +164,9 @@ export function InterviewProjectsView({
             : section === 'tasks'
               ? <PreparationTasksView project={selected} focusJobCapabilityId={focusJobCapabilityId} />
               : section === 'practice'
-                ? <DirectedPracticeView key={selected.id} project={selected} />
+              ? <DirectedPracticeView key={selected.id} project={selected} />
+              : section === 'simulation'
+                ? <SimulationSetupView key={selected.id} project={selected} />
               : <ProjectModulePlaceholder section={section} project={selected} onStartInterview={onStartInterview} onOpenHistory={onOpenHistory} />}
       <footer className="project-danger-zone"><button className={`secondary-button danger-action ${deleteConfirm ? 'confirm' : ''}`} onClick={() => { if (!deleteConfirm) { setDeleteConfirm(true); setMessage('删除项目不会删除资料和历史面试；请再次点击确认。'); return } removeProject(selected.id); setSelectedId(projects.find((item) => item.id !== selected.id)?.id ?? ''); setDeleteConfirm(false); setMessage('') }}><Trash2 size={13} />{deleteConfirm ? '确认删除项目' : '删除项目'}</button></footer>
     </>}</main>
@@ -179,7 +182,7 @@ function ProjectOverview({ project, documents, sessions, onSection }: { project:
     { id: 'matrix', label: '岗位匹配', value: project.links.jobMatrixIds.length, detail: 'JD 要求与个人依据' },
     { id: 'tasks', label: '未完成任务', value: openTaskCount, detail: '待准备的缺口与练习' },
     { id: 'practice', label: '最近练习', value: project.links.practiceSessionIds.length, detail: '定向练习记录' },
-    { id: 'simulation', label: '模拟面试', value: project.links.simulationSessionIds.length, detail: '结构化模拟记录' },
+    { id: 'simulation', label: '模拟面试', value: project.links.simulationPlanIds.length + project.links.simulationSessionIds.length, detail: '已确认计划与模拟记录' },
     { id: 'sessions', label: '正式面试', value: project.links.formalSessionIds.length, detail: '已保存的面试与复盘' }
   ]
   return <div className="project-overview">

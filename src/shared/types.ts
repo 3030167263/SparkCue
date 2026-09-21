@@ -490,6 +490,7 @@ export interface InterviewProjectLinks {
   jobMatrixIds: string[]
   preparationTaskIds: string[]
   practiceSessionIds: string[]
+  simulationPlanIds: string[]
   simulationSessionIds: string[]
   formalSessionIds: string[]
 }
@@ -773,6 +774,143 @@ export interface PracticeSession {
   updatedAt: number
 }
 
+export type SimulationRound = 'hr' | 'business' | 'professional' | 'supervisor'
+export type SimulationDifficulty = 'beginner' | 'standard' | 'deep' | 'stress'
+export type SimulationDirectionImportance = 'high' | 'medium' | 'low'
+export type SimulationDirectionSourceType = 'jd-explicit' | 'jd-inferred' | 'general-framework' | 'user-added'
+export type SimulationQuestionSourceType = 'jd-requirement' | 'capability-card' | 'historical-weakness' | 'resume-risk' | 'user-direction'
+export type SimulationQuestionType = 'motivation' | 'behavioral' | 'business-case' | 'professional-depth' | 'leadership' | 'reflection'
+
+export type SimulationGeneralDimension =
+  | 'relevance'
+  | 'role-clarity'
+  | 'action-specificity'
+  | 'decision-reasoning'
+  | 'collaboration'
+  | 'result-evidence'
+  | 'reflection'
+  | 'fact-consistency'
+  | 'expression-quality'
+
+export interface SimulationDirection {
+  id: string
+  name: string
+  enabled: boolean
+  importance: SimulationDirectionImportance
+  sourceType: SimulationDirectionSourceType
+  sourceId: string
+  sourceLabel: string
+  sourceQuote?: string
+  jobCapabilityId?: string
+  historicalWeaknesses: Array<{ dimension: string; sourceSessionId: string; sourceQuestionId: string }>
+}
+
+export interface SimulationAdvancedSettings {
+  prioritizeCapabilityGaps: boolean
+  includeResumeRiskQuestions: boolean
+  repeatHistoricalWeaknesses: boolean
+  enablePressureFollowUps: boolean
+  maxQuestionMinutes: number
+  evaluateExpression: boolean
+  verifyCapabilityCardConsistency: boolean
+}
+
+export interface SimulationPlanSettings {
+  projectId: string
+  round: SimulationRound
+  durationMinutes: number
+  durationPreset: 10 | 20 | 30 | 45 | 60 | 'custom'
+  difficulty: SimulationDifficulty
+  directions: SimulationDirection[]
+  advanced: SimulationAdvancedSettings
+}
+
+export interface SimulationDirectionWeight {
+  directionId: string
+  directionName: string
+  role: 'main' | 'auxiliary'
+  weight: number
+}
+
+export interface SimulationEvaluationDimension {
+  id: string
+  label: string
+  type: 'general' | 'professional'
+  weight: number
+  required: boolean
+  sourceId?: string
+  sourceLabel?: string
+}
+
+export interface SimulationQuestionSource {
+  type: SimulationQuestionSourceType
+  sourceId: string
+  label: string
+  detail: string
+  quote?: string
+}
+
+export interface SimulationQuestionTimeBudget {
+  mainQuestionMs: number
+  answerMs: number
+  followUpMs: number
+  totalMs: number
+}
+
+export interface SimulationFollowUpRule {
+  maxRounds: number
+  triggers: string[]
+  stopConditions: string[]
+}
+
+export interface PlannedSimulationQuestion {
+  id: string
+  order: number
+  question: string
+  questionType: SimulationQuestionType
+  mainDirectionId: string
+  mainDirectionName: string
+  auxiliaryDirectionIds: string[]
+  directionWeights: SimulationDirectionWeight[]
+  evaluationDimensions: SimulationEvaluationDimension[]
+  sources: SimulationQuestionSource[]
+  capabilityCardIds: string[]
+  difficulty: SimulationDifficulty
+  timeBudget: SimulationQuestionTimeBudget
+  followUpRule: SimulationFollowUpRule
+  coveredDimensionIds: string[]
+  uncoveredDimensionIds: string[]
+  status: 'planned' | 'cancelled'
+  cancellationReason?: 'time-insufficient' | 'low-priority'
+}
+
+export interface SimulationPlanPreview {
+  durationMinutes: number
+  openingReserveMs: number
+  closingReserveMs: number
+  difficulty: SimulationDifficulty
+  round: SimulationRound
+  directions: Array<{ id: string; name: string; importance: SimulationDirectionImportance; questionCount: number }>
+  mainQuestionRange: { min: number; max: number }
+  followUpRange: { min: number; max: number }
+  sourceCounts: { jdRequirements: number; capabilityCards: number; historicalWeaknesses: number }
+  warnings: string[]
+  blockingIssues: string[]
+}
+
+/** Deterministic, project-scoped plan. Runtime state is introduced separately in Phase 8. */
+export interface SimulationPlan {
+  id: string
+  projectId: string
+  projectSnapshotId: string
+  settings: SimulationPlanSettings
+  questions: PlannedSimulationQuestion[]
+  preview: SimulationPlanPreview
+  confirmedAt?: number
+  createdAt: number
+  updatedAt: number
+}
+
 export interface InterviewSession {
   id: string
   title: string
@@ -936,6 +1074,7 @@ export interface PersistedState {
   jobCapabilities: JobCapability[]
   preparationTasks: PreparationTask[]
   practiceSessions: PracticeSession[]
+  simulationPlans: SimulationPlan[]
   sessions: InterviewSession[]
   userProfile: UserProfile
 }
@@ -982,6 +1121,7 @@ export interface BackupManifest {
     jobCapabilities: number
     preparationTasks: number
     practiceSessions: number
+    simulationPlans: number
     sessions: number
     promptSchemes: number
     promptVersions: number

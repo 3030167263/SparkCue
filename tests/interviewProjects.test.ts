@@ -67,7 +67,7 @@ describe('Interview Project aggregate root', () => {
     expect(project.snapshots[0].jobDescription.id).toBe('jd-v1')
     expect(project.snapshots[0].workMaterials.map((item) => item.id)).toEqual(['project-v1'])
     expect(project.binding.analysis?.jobCompany).toBe('星河科技')
-    expect(project.links).toEqual({ capabilityCardIds: [], jobMatrixIds: [], preparationTaskIds: [], practiceSessionIds: [], simulationSessionIds: [], formalSessionIds: [] })
+    expect(project.links).toEqual({ capabilityCardIds: [], jobMatrixIds: [], preparationTaskIds: [], practiceSessionIds: [], simulationPlanIds: [], simulationSessionIds: [], formalSessionIds: [] })
   })
 
   it('creates a new snapshot on binding change and never mutates V1', () => {
@@ -118,7 +118,7 @@ describe('legacy to V4 migration', () => {
       sessions: [{ id: 'legacy', title: '旧面试', targetRole: '产品', documentIds: ['resume-v1'], transcripts: [], answers: [], startedAt: 1 }]
     }
     const migrated = migratePersistedState(raw)
-    expect(migrated.state.schemaVersion).toBe(7)
+    expect(migrated.state.schemaVersion).toBe(8)
     expect(migrated.state.projects).toEqual([])
     expect(migrated.state.sessions[0].projectId).toBeUndefined()
     expect(migrated.state.documents).toHaveLength(fixtures().length)

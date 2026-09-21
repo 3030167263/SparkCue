@@ -86,13 +86,13 @@ const phaseDefaults = {
     real: '3/4/5 题计划、真实输入约束、取消、复盘、任务回流、重启与再次练习', evidence: 'docs/p0/phase-6-report.md；work/p0/phase-6/'
   },
   P7: {
-    source: '推进计划 §十', currentStatus: 'NOT_STARTED', baseline: 'MISSING',
-    existing: '现有 questionMachine 处理实时自然对话，不是可预览、可序列化的结构化模拟计划。',
+    source: '推进计划 §十', currentStatus: 'VERIFIED', baseline: 'MISSING',
+    existing: '已建立项目级确定性结构化模拟计划、四类轮次、四档难度、时间预算、方向权重、逐题来源、开始阻断与确认持久化。',
     target: 'SimulationConfig、SimulationPlan、PlannedQuestion、TimeBudget、DirectionWeight',
     implementation: 'src/shared/simulationPlanner.ts；SimulationSetupView.tsx',
     ui: '面试项目 → 模拟面试设置/计划预览', unit: 'tests/simulationPlanner.test.ts',
     integration: 'tests/simulationPlanner.integration.test.ts', e2e: 'scripts/e2e-p0-simulation-plan.mjs',
-    real: '固定项目四档难度、30 分钟入门/深入对比、方向取消和来源核验', evidence: 'work/p0/phase-7/'
+    real: '固定项目四档难度、30 分钟入门/深入对比、方向取消、来源核验、桌面确认与重启恢复', evidence: 'docs/p0/phase-7-report.md；work/p0/phase-7/'
   },
   P8: {
     source: '推进计划 §十一', currentStatus: 'NOT_STARTED', baseline: 'PARTIAL',

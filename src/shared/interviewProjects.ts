@@ -138,6 +138,7 @@ export function createInterviewProject(documents: KnowledgeDocument[], draft: In
       jobMatrixIds: [],
       preparationTaskIds: [],
       practiceSessionIds: [],
+      simulationPlanIds: [],
       simulationSessionIds: [],
       formalSessionIds: []
     },

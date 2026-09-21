@@ -7,7 +7,7 @@ const project: InterviewProject = {
   id: 'project-int', name: '集成练习', companyName: '星河', targetRole: '产品经理', round: '一面',
   binding: { primaryResumeId: 'cv', supplementaryResumeIds: [], jobDescriptionId: 'jd', status: 'ready' },
   workMaterialIds: [], status: 'ready', issues: [], currentSnapshotId: 'snapshot-int', snapshots: [],
-  links: { capabilityCardIds: ['card-int'], jobMatrixIds: ['job-int'], preparationTaskIds: [], practiceSessionIds: [], simulationSessionIds: [], formalSessionIds: [] },
+  links: { capabilityCardIds: ['card-int'], jobMatrixIds: ['job-int'], preparationTaskIds: [], practiceSessionIds: [], simulationPlanIds: [], simulationSessionIds: [], formalSessionIds: [] },
   createdAt: NOW, updatedAt: NOW
 }
 const card = { id: 'card-int', projectId: project.id, projectSnapshotId: project.currentSnapshotId, name: '需求推进', status: 'confirmed', confirmedRoles: [], pendingRoles: [], confirmedActions: [], confirmedResults: [], confirmedMetrics: [], toolsAndMethods: [], unknowns: [], capabilityDirections: ['跨团队推进'], questionTypes: [], sourceAnchors: [], completeness: 60, extractionSource: 'local-rules', extractionWarnings: [], createdAt: NOW, updatedAt: NOW } satisfies CapabilityCard

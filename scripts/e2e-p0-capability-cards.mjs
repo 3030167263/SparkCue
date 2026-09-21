@@ -93,7 +93,7 @@ try {
   application = undefined
 
   const saved = JSON.parse(await readFile(path.join(profile, 'interview-state.json'), 'utf8'))
-  assert(saved.schemaVersion === 7, '能力卡片没有保存到 Schema V7')
+  assert(saved.schemaVersion === 8, '能力卡片没有保存到 Schema V8')
   assert(saved.capabilityCards.some((card) => card.status === 'confirmed' || card.status === 'partial'), '用户确认状态未持久化')
   assert(saved.capabilityCards.some((card) => card.status === 'rejected'), '用户拒绝状态未持久化')
 
@@ -108,7 +108,7 @@ try {
   assert(!overflow, '能力卡片工作台产生根页面横向溢出')
 
   process.stdout.write(JSON.stringify({ passed: true, checked: [
-    '固定资料区块生成能力卡片', '用户确认与编辑入口', '拒绝状态重启保留', '来源原句精确跳转', 'Schema V7 持久化', '1366×768 无根页面横向溢出'
+    '固定资料区块生成能力卡片', '用户确认与编辑入口', '拒绝状态重启保留', '来源原句精确跳转', 'Schema V8 持久化', '1366×768 无根页面横向溢出'
   ] }, null, 2))
 } finally {
   if (application) await application.close().catch(() => undefined)

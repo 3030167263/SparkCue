@@ -10,7 +10,8 @@ import { normalizeProviderProfile } from '../../shared/providerNormalization'
 import { refreshProjectAvailability } from '../../shared/interviewProjects'
 import { validatePreparationTask } from '../../shared/preparationTasks'
 import { validatePracticePlan } from '../../shared/practice'
-import type { DataRecoveryState, InterviewProject, KnowledgeDocument, PersistedState, PracticeSession, PreparationTask, ProviderProfile, StateMigrationResult } from '../../shared/types'
+import { validateSimulationPlan } from '../../shared/simulationPlanner'
+import type { DataRecoveryState, InterviewProject, KnowledgeDocument, PersistedState, PracticeSession, PreparationTask, ProviderProfile, SimulationPlan, StateMigrationResult } from '../../shared/types'
 import { DurableJsonStore, DurableStoreError, type DurableNormalized } from './durableJsonStore'
 
 const statePath = (): string => path.join(app.getPath('userData'), 'interview-state.json')
@@ -97,6 +98,7 @@ function migrateProjects(stored: unknown[] | undefined, documents: KnowledgeDocu
         jobMatrixIds: Array.isArray(project.links.jobMatrixIds) ? project.links.jobMatrixIds : [],
         preparationTaskIds: Array.isArray(project.links.preparationTaskIds) ? project.links.preparationTaskIds : [],
         practiceSessionIds: Array.isArray(project.links.practiceSessionIds) ? project.links.practiceSessionIds : [],
+        simulationPlanIds: Array.isArray(project.links.simulationPlanIds) ? project.links.simulationPlanIds : [],
         simulationSessionIds: Array.isArray(project.links.simulationSessionIds) ? project.links.simulationSessionIds : [],
         formalSessionIds: Array.isArray(project.links.formalSessionIds) ? project.links.formalSessionIds : []
       }
@@ -137,6 +139,20 @@ function migratePracticeSessions(stored: unknown[] | undefined, projects: Interv
   })
 }
 
+function migrateSimulationPlans(stored: unknown[] | undefined, projects: InterviewProject[], capabilities: PersistedState['jobCapabilities']): SimulationPlan[] {
+  const projectIds = new Set(projects.map((project) => project.id))
+  return (stored ?? []).map((value, index) => {
+    if (!isRecord(value)) throw new Error(`第 ${index + 1} 个模拟计划结构无效。`)
+    const plan = value as unknown as SimulationPlan
+    if (!plan.id || !projectIds.has(plan.projectId) || !plan.settings || !Array.isArray(plan.questions)) {
+      throw new Error(`第 ${index + 1} 个模拟计划无效。`)
+    }
+    const errors = validateSimulationPlan(plan, capabilities.filter((capability) => capability.projectId === plan.projectId))
+    if (errors.length) throw new Error(`第 ${index + 1} 个模拟计划无效：${errors.join(' ')}`)
+    return plan
+  })
+}
+
 async function ensureUserData(): Promise<void> {
   await mkdir(app.getPath('userData'), { recursive: true })
 }
@@ -170,9 +186,10 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
     (raw.jobCapabilities !== undefined && !Array.isArray(raw.jobCapabilities)) ||
     (raw.preparationTasks !== undefined && !Array.isArray(raw.preparationTasks)) ||
     (raw.practiceSessions !== undefined && !Array.isArray(raw.practiceSessions)) ||
+    (raw.simulationPlans !== undefined && !Array.isArray(raw.simulationPlans)) ||
     (raw.sessions !== undefined && !Array.isArray(raw.sessions)) ||
     (raw.userProfile !== undefined && !isRecord(raw.userProfile))
-  if (invalidKnownField || (!isLegacy && (!isRecord(raw.settings) || !Array.isArray(raw.providers) || !Array.isArray(raw.documents) || !Array.isArray(raw.sessions))) || (sourceVersion >= 3 && !Array.isArray(raw.projects)) || (sourceVersion >= 4 && !Array.isArray(raw.capabilityCards)) || (sourceVersion >= 5 && !Array.isArray(raw.jobCapabilities)) || (sourceVersion >= 6 && !Array.isArray(raw.preparationTasks)) || (sourceVersion >= 7 && !Array.isArray(raw.practiceSessions))) {
+  if (invalidKnownField || (!isLegacy && (!isRecord(raw.settings) || !Array.isArray(raw.providers) || !Array.isArray(raw.documents) || !Array.isArray(raw.sessions))) || (sourceVersion >= 3 && !Array.isArray(raw.projects)) || (sourceVersion >= 4 && !Array.isArray(raw.capabilityCards)) || (sourceVersion >= 5 && !Array.isArray(raw.jobCapabilities)) || (sourceVersion >= 6 && !Array.isArray(raw.preparationTasks)) || (sourceVersion >= 7 && !Array.isArray(raw.practiceSessions)) || (sourceVersion >= 8 && !Array.isArray(raw.simulationPlans))) {
     throw new Error('状态缺少设置、模型、资料或面试记录等必要字段。')
   }
 
@@ -183,6 +200,8 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
   const projects = migrateProjects(storedProjects, documents)
   const preparationTasks = migratePreparationTasks(Array.isArray(stored.preparationTasks) ? stored.preparationTasks : [], projects)
   const practiceSessions = migratePracticeSessions(Array.isArray(stored.practiceSessions) ? stored.practiceSessions : [], projects)
+  const jobCapabilities = Array.isArray(stored.jobCapabilities) ? stored.jobCapabilities : []
+  const simulationPlans = migrateSimulationPlans(Array.isArray(stored.simulationPlans) ? stored.simulationPlans : [], projects, jobCapabilities)
   const sessions = Array.isArray(stored.sessions) ? stored.sessions : []
   const baseProfile = { ...createEmptyUserProfile(), ...stored.userProfile, revisions: stored.userProfile?.revisions ?? [] }
   const userProfile = stored.userProfile ? baseProfile : documents.some((document) => document.type === 'resume')
@@ -200,9 +219,10 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
     importFeedback: Array.isArray(stored.importFeedback) ? stored.importFeedback : [],
     projects,
     capabilityCards: Array.isArray(stored.capabilityCards) ? stored.capabilityCards : [],
-    jobCapabilities: Array.isArray(stored.jobCapabilities) ? stored.jobCapabilities : [],
+    jobCapabilities,
     preparationTasks,
     practiceSessions,
+    simulationPlans,
     sessions,
     userProfile
   }
@@ -236,6 +256,7 @@ function sanitizeState(state: PersistedState): PersistedState {
     jobCapabilities: state.jobCapabilities,
     preparationTasks: state.preparationTasks,
     practiceSessions: state.practiceSessions,
+    simulationPlans: state.simulationPlans,
     sessions: state.sessions,
     userProfile: state.userProfile
   }
