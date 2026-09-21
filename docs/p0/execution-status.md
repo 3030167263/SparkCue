@@ -1,12 +1,12 @@
 # SparkCue P0 执行状态
 
-- Current Phase：Phase 6｜定向练习
-- Current Requirement：P6-001｜项目级 3/4/5 题定向练习计划
-- Completed Requirements：P0-001～P0-009，P1-001～P1-021，P2-001～P2-017，P3-001～P3-026，P4-001～P4-016，P5-001～P5-018
+- Current Phase：Phase 7｜结构化模拟计划
+- Current Requirement：P7-001｜模拟普通设置与可预览计划
+- Completed Requirements：P0-001～P0-009，P1-001～P1-021，P2-001～P2-017，P3-001～P3-026，P4-001～P4-016，P5-001～P5-018，P6-001～P6-016
 - Blocked Requirements：无
 - Open Risks：后续阶段的外部真实账号、商业签名证书和 60 分钟长时稳定性尚未验收
 - Important Decisions：见 `decision-log.md`
-- Next Action：实现定向练习计划、真实回答记录、逐题复盘与任务回流
+- Next Action：实现结构化模拟配置、确定性计划、来源与时间预算预览
 
 ## 阶段 Gate
 
@@ -18,8 +18,9 @@
 | 3 | VERIFIED | 26 项能力卡片、来源锚点、用户裁决、版本过期和紧凑实时载荷全部通过 |
 | 4 | VERIFIED | 16 项三层来源、确定性关联、证据状态、即时重算与跳转全部通过 |
 | 5 | VERIFIED | 18 项任务来源、去重、排序、完成产物、发生记录、状态机与事实同步全部通过 |
-| 6 | IN_PROGRESS | Phase 5 Gate 已通过，开始 3/4/5 题定向练习闭环 |
-| 7～10 | NOT_STARTED | 不得提前标记 VERIFIED |
+| 6 | VERIFIED | 16 项项目级定向练习、结构化题目计划、真实回答、逐题复盘、任务回流和再次练习全部通过 |
+| 7 | IN_PROGRESS | Phase 6 Gate 已通过，开始结构化模拟计划 |
+| 8～10 | NOT_STARTED | 不得提前标记 VERIFIED |
 
 ## 基线身份
 

@@ -77,13 +77,13 @@ const phaseDefaults = {
     real: '高优先级缺口生成、事实补全联动、重复刷新与重启', evidence: 'docs/p0/phase-5-report.md；work/p0/phase-5/'
   },
   P6: {
-    source: '推进计划 §九', currentStatus: 'NOT_STARTED', baseline: 'MISSING',
-    existing: '实时面试可语音/手动回答并保存会话，但没有项目内 3～5 题定向练习对象。',
+    source: '推进计划 §九', currentStatus: 'VERIFIED', baseline: 'MISSING',
+    existing: '已建立项目级 3/4/5 题定向练习、结构化题目计划、卡片确认、真实语音/手动回答、逐题复盘、任务回流与再次练习。',
     target: 'PracticePlan、PracticeSession、PracticeQuestion、PracticeReview',
     implementation: 'src/shared/practice.ts；DirectedPracticeView.tsx',
     ui: '面试项目 → 定向练习', unit: 'tests/practicePlan.test.ts',
     integration: 'tests/practiceSession.integration.test.ts', e2e: 'scripts/e2e-p0-directed-practice.mjs',
-    real: '3/4/5 题语音与手动输入、取消、复盘和再次练习', evidence: 'work/p0/phase-6/'
+    real: '3/4/5 题计划、真实输入约束、取消、复盘、任务回流、重启与再次练习', evidence: 'docs/p0/phase-6-report.md；work/p0/phase-6/'
   },
   P7: {
     source: '推进计划 §十', currentStatus: 'NOT_STARTED', baseline: 'MISSING',

@@ -30,6 +30,7 @@ import { useAppStore } from '../store/appStore'
 import { CapabilityCardsView } from './CapabilityCardsView'
 import { JobCapabilityMatrixView } from './JobCapabilityMatrixView'
 import { PreparationTasksView } from './PreparationTasksView'
+import { DirectedPracticeView } from './DirectedPracticeView'
 
 type ProjectSection = 'overview' | 'cards' | 'matrix' | 'tasks' | 'practice' | 'simulation' | 'sessions'
 
@@ -161,6 +162,8 @@ export function InterviewProjectsView({
               />
             : section === 'tasks'
               ? <PreparationTasksView project={selected} focusJobCapabilityId={focusJobCapabilityId} />
+              : section === 'practice'
+                ? <DirectedPracticeView key={selected.id} project={selected} />
               : <ProjectModulePlaceholder section={section} project={selected} onStartInterview={onStartInterview} onOpenHistory={onOpenHistory} />}
       <footer className="project-danger-zone"><button className={`secondary-button danger-action ${deleteConfirm ? 'confirm' : ''}`} onClick={() => { if (!deleteConfirm) { setDeleteConfirm(true); setMessage('删除项目不会删除资料和历史面试；请再次点击确认。'); return } removeProject(selected.id); setSelectedId(projects.find((item) => item.id !== selected.id)?.id ?? ''); setDeleteConfirm(false); setMessage('') }}><Trash2 size={13} />{deleteConfirm ? '确认删除项目' : '删除项目'}</button></footer>
     </>}</main>
@@ -190,14 +193,13 @@ function ProjectDocumentRow({ label, document, live }: { label: string; document
   return <div><span>{label}</span><strong>{document.shortId} · V{document.version} · {document.name}</strong><small className={live ? 'available' : 'snapshot-only'}>{live ? '资料库可用' : '仅历史快照可用'}</small></div>
 }
 
-function ProjectModulePlaceholder({ section, project, onStartInterview, onOpenHistory }: { section: Exclude<ProjectSection, 'overview' | 'cards' | 'matrix' | 'tasks'>; project: InterviewProject; onStartInterview(projectId: string): void; onOpenHistory(projectId: string): void }): JSX.Element {
-  const config: Record<Exclude<ProjectSection, 'overview' | 'cards' | 'matrix' | 'tasks'>, { title: string; copy: string; action: string }> = {
-    practice: { title: '定向练习', copy: '使用当前项目快照和岗位缺口进行 3～5 题的短练习。', action: '准备练习' },
+function ProjectModulePlaceholder({ section, project, onStartInterview, onOpenHistory }: { section: Exclude<ProjectSection, 'overview' | 'cards' | 'matrix' | 'tasks' | 'practice'>; project: InterviewProject; onStartInterview(projectId: string): void; onOpenHistory(projectId: string): void }): JSX.Element {
+  const config: Record<Exclude<ProjectSection, 'overview' | 'cards' | 'matrix' | 'tasks' | 'practice'>, { title: string; copy: string; action: string }> = {
     simulation: { title: '结构化模拟面试', copy: '使用当前 JD、能力卡片与时间预算生成可预览的模拟计划。', action: '准备模拟' },
     sessions: { title: '正式面试记录', copy: `当前项目已关联 ${project.links.formalSessionIds.length} 场正式面试，每场都保留启动时的项目和资料快照。`, action: '打开历史复盘' }
   }
   const item = config[section]
-  return <section className="panel project-module-placeholder"><Target size={30} /><span className="eyebrow">项目内独立空间</span><h2>{item.title}</h2><p>{item.copy}</p><div>{section === 'practice' || section === 'simulation' ? <button className="secondary-button" disabled title="该能力将在后续阶段接入">{item.action}</button> : section === 'sessions' ? <><button className="secondary-button" onClick={() => onOpenHistory(project.id)}>{item.action}</button><button className="primary-button" disabled={project.status !== 'ready'} onClick={() => onStartInterview(project.id)}><Play size={14} />开始新面试</button></> : <button className="secondary-button" disabled>{item.action}</button>}</div></section>
+  return <section className="panel project-module-placeholder"><Target size={30} /><span className="eyebrow">项目内独立空间</span><h2>{item.title}</h2><p>{item.copy}</p><div>{section === 'simulation' ? <button className="secondary-button" disabled title="该能力将在后续阶段接入">{item.action}</button> : section === 'sessions' ? <><button className="secondary-button" onClick={() => onOpenHistory(project.id)}>{item.action}</button><button className="primary-button" disabled={project.status !== 'ready'} onClick={() => onStartInterview(project.id)}><Play size={14} />开始新面试</button></> : <button className="secondary-button" disabled>{item.action}</button>}</div></section>
 }
 
 function ProjectWizard({ draft, setDraft, step, setStep, documents, resumes, jds, materials, editing, onClose, onSave, message }: {

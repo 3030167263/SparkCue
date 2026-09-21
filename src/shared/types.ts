@@ -691,6 +691,88 @@ export interface PreparationTask {
   completedAt?: number
 }
 
+export type PracticeQuestionCount = 3 | 4 | 5
+export type PracticeInputMode = 'manual' | 'voice'
+export type PracticeSessionStatus = 'planned' | 'running' | 'completed' | 'cancelled'
+export type PracticeQuestionSourceType = 'jd-explicit' | 'capability-card' | 'evidence-gap' | 'historical-gap' | 'general-intent'
+
+export interface PracticeQuestionSource {
+  type: PracticeQuestionSourceType
+  label: string
+  sourceId: string
+  detail: string
+  quote?: string
+}
+
+export interface PracticeQuestion {
+  id: string
+  order: number
+  text: string
+  mainDirection: string
+  auxiliaryDirection?: string
+  sources: PracticeQuestionSource[]
+  capabilityCardIds: string[]
+  evaluationDimensions: string[]
+  followUp?: string
+}
+
+/** Immutable, locally generated question plan shown before directed practice starts. */
+export interface PracticePlan {
+  id: string
+  projectId: string
+  projectSnapshotId: string
+  primaryDirection: string
+  primaryJobCapabilityId?: string
+  recommendedCardIds: string[]
+  confirmedCardIds: string[]
+  questionCount: PracticeQuestionCount
+  answerLength: AnswerLength
+  usePreviousWeakQuestions: boolean
+  previousWeakDimensions: Array<{ dimension: string; sourceSessionId: string; sourceQuestionId: string }>
+  questions: PracticeQuestion[]
+  createdAt: number
+}
+
+export interface PracticeResponse {
+  questionId: string
+  actualAnswer: string
+  inputMode: PracticeInputMode
+  voiceRecorded: boolean
+  durationMs?: number
+  followUpAnswer?: string
+  completedAt: number
+}
+
+export interface PracticeQuestionReview {
+  id: string
+  questionId: string
+  question: string
+  actualAnswer: string
+  strengths: string[]
+  improvements: string[]
+  coveredDimensions: string[]
+  uncoveredDimensions: string[]
+  preparationTaskIds: string[]
+  sourceIds: string[]
+  createdAt: number
+}
+
+/** Project-scoped directed practice. It is intentionally separate from formal interview sessions. */
+export interface PracticeSession {
+  id: string
+  projectId: string
+  projectSnapshotId: string
+  plan: PracticePlan
+  status: PracticeSessionStatus
+  currentQuestionIndex: number
+  responses: PracticeResponse[]
+  reviews: PracticeQuestionReview[]
+  startedAt?: number
+  endedAt?: number
+  createdAt: number
+  updatedAt: number
+}
+
 export interface InterviewSession {
   id: string
   title: string
@@ -853,6 +935,7 @@ export interface PersistedState {
   capabilityCards: CapabilityCard[]
   jobCapabilities: JobCapability[]
   preparationTasks: PreparationTask[]
+  practiceSessions: PracticeSession[]
   sessions: InterviewSession[]
   userProfile: UserProfile
 }
@@ -898,6 +981,7 @@ export interface BackupManifest {
     capabilityCards: number
     jobCapabilities: number
     preparationTasks: number
+    practiceSessions: number
     sessions: number
     promptSchemes: number
     promptVersions: number

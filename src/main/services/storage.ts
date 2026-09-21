@@ -9,7 +9,8 @@ import { createEmptyUserProfile, refreshUserProfile } from '../../shared/userPro
 import { normalizeProviderProfile } from '../../shared/providerNormalization'
 import { refreshProjectAvailability } from '../../shared/interviewProjects'
 import { validatePreparationTask } from '../../shared/preparationTasks'
-import type { DataRecoveryState, InterviewProject, KnowledgeDocument, PersistedState, PreparationTask, ProviderProfile, StateMigrationResult } from '../../shared/types'
+import { validatePracticePlan } from '../../shared/practice'
+import type { DataRecoveryState, InterviewProject, KnowledgeDocument, PersistedState, PracticeSession, PreparationTask, ProviderProfile, StateMigrationResult } from '../../shared/types'
 import { DurableJsonStore, DurableStoreError, type DurableNormalized } from './durableJsonStore'
 
 const statePath = (): string => path.join(app.getPath('userData'), 'interview-state.json')
@@ -120,6 +121,22 @@ function migratePreparationTasks(stored: unknown[] | undefined, projects: Interv
   })
 }
 
+function migratePracticeSessions(stored: unknown[] | undefined, projects: InterviewProject[]): PracticeSession[] {
+  const projectIds = new Set(projects.map((project) => project.id))
+  return (stored ?? []).map((value, index) => {
+    if (!isRecord(value)) throw new Error(`第 ${index + 1} 个定向练习结构无效。`)
+    const session = value as unknown as PracticeSession
+    if (!session.id || !projectIds.has(session.projectId) || !session.plan || validatePracticePlan(session.plan).length) {
+      throw new Error(`第 ${index + 1} 个定向练习无效。`)
+    }
+    return {
+      ...session,
+      responses: Array.isArray(session.responses) ? session.responses : [],
+      reviews: Array.isArray(session.reviews) ? session.reviews : []
+    }
+  })
+}
+
 async function ensureUserData(): Promise<void> {
   await mkdir(app.getPath('userData'), { recursive: true })
 }
@@ -152,9 +169,10 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
     (raw.capabilityCards !== undefined && !Array.isArray(raw.capabilityCards)) ||
     (raw.jobCapabilities !== undefined && !Array.isArray(raw.jobCapabilities)) ||
     (raw.preparationTasks !== undefined && !Array.isArray(raw.preparationTasks)) ||
+    (raw.practiceSessions !== undefined && !Array.isArray(raw.practiceSessions)) ||
     (raw.sessions !== undefined && !Array.isArray(raw.sessions)) ||
     (raw.userProfile !== undefined && !isRecord(raw.userProfile))
-  if (invalidKnownField || (!isLegacy && (!isRecord(raw.settings) || !Array.isArray(raw.providers) || !Array.isArray(raw.documents) || !Array.isArray(raw.sessions))) || (sourceVersion >= 3 && !Array.isArray(raw.projects)) || (sourceVersion >= 4 && !Array.isArray(raw.capabilityCards)) || (sourceVersion >= 5 && !Array.isArray(raw.jobCapabilities)) || (sourceVersion >= 6 && !Array.isArray(raw.preparationTasks))) {
+  if (invalidKnownField || (!isLegacy && (!isRecord(raw.settings) || !Array.isArray(raw.providers) || !Array.isArray(raw.documents) || !Array.isArray(raw.sessions))) || (sourceVersion >= 3 && !Array.isArray(raw.projects)) || (sourceVersion >= 4 && !Array.isArray(raw.capabilityCards)) || (sourceVersion >= 5 && !Array.isArray(raw.jobCapabilities)) || (sourceVersion >= 6 && !Array.isArray(raw.preparationTasks)) || (sourceVersion >= 7 && !Array.isArray(raw.practiceSessions))) {
     throw new Error('状态缺少设置、模型、资料或面试记录等必要字段。')
   }
 
@@ -164,6 +182,7 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
   const storedProjects = Array.isArray(stored.projects) ? stored.projects : []
   const projects = migrateProjects(storedProjects, documents)
   const preparationTasks = migratePreparationTasks(Array.isArray(stored.preparationTasks) ? stored.preparationTasks : [], projects)
+  const practiceSessions = migratePracticeSessions(Array.isArray(stored.practiceSessions) ? stored.practiceSessions : [], projects)
   const sessions = Array.isArray(stored.sessions) ? stored.sessions : []
   const baseProfile = { ...createEmptyUserProfile(), ...stored.userProfile, revisions: stored.userProfile?.revisions ?? [] }
   const userProfile = stored.userProfile ? baseProfile : documents.some((document) => document.type === 'resume')
@@ -183,6 +202,7 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
     capabilityCards: Array.isArray(stored.capabilityCards) ? stored.capabilityCards : [],
     jobCapabilities: Array.isArray(stored.jobCapabilities) ? stored.jobCapabilities : [],
     preparationTasks,
+    practiceSessions,
     sessions,
     userProfile
   }
@@ -215,6 +235,7 @@ function sanitizeState(state: PersistedState): PersistedState {
     capabilityCards: state.capabilityCards,
     jobCapabilities: state.jobCapabilities,
     preparationTasks: state.preparationTasks,
+    practiceSessions: state.practiceSessions,
     sessions: state.sessions,
     userProfile: state.userProfile
   }

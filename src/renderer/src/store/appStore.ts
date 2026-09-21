@@ -26,6 +26,7 @@ import type {
   JobCapability,
   KnowledgeDocument,
   PersistedState,
+  PracticeSession,
   PreparationTask,
   PreparationTaskArtifact,
   PreparationTaskStatus,
@@ -79,6 +80,7 @@ interface AppStore extends PersistedState {
   addPreparationTask(task: PreparationTask): void
   completePreparationTask(taskId: string, artifact: PreparationTaskArtifact): void
   updatePreparationTaskStatus(taskId: string, status: PreparationTaskStatus): void
+  savePracticeSession(session: PracticeSession, tasks?: PreparationTask[]): void
   addDocuments(documents: KnowledgeDocument[], feedback?: DocumentImportFeedback[]): void
   updateDocument(id: string, patch: Partial<KnowledgeDocument>): void
   removeDocument(id: string, mode?: 'library-only' | 'everywhere'): void
@@ -149,9 +151,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async persist() {
-    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, sessions, userProfile } = get()
+    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, sessions, userProfile } = get()
     try {
-      await window.interviewApi.state.save({ schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, sessions, userProfile })
+      await window.interviewApi.state.save({ schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, sessions, userProfile })
       set({ storageError: undefined })
     } catch (error) {
       set({ storageError: error instanceof Error ? error.message : '本地数据保存失败，请立即检查数据与隐私设置。' })
@@ -170,7 +172,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async applyPromptWorkspace(workspace, schemeId) {
-    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, sessions, userProfile } = get()
+    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, sessions, userProfile } = get()
     const activation = preparePromptSchemeActivation(
       workspace,
       schemeId ?? workspace.currentSchemeId,
@@ -201,6 +203,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       capabilityCards,
       jobCapabilities,
       preparationTasks,
+      practiceSessions,
       sessions,
       userProfile
     }
@@ -277,7 +280,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
       projects: state.projects.filter((item) => item.id !== id),
       capabilityCards: state.capabilityCards.filter((item) => item.projectId !== id),
       jobCapabilities: state.jobCapabilities.filter((item) => item.projectId !== id),
-      preparationTasks: state.preparationTasks.filter((item) => item.projectId !== id)
+      preparationTasks: state.preparationTasks.filter((item) => item.projectId !== id),
+      practiceSessions: state.practiceSessions.filter((item) => item.projectId !== id)
     }))
     void get().persist()
   },
@@ -376,6 +380,25 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (status === 'completed') throw new Error('完成任务前必须保存完成产物。')
     set((state) => ({
       preparationTasks: state.preparationTasks.map((task) => task.id === taskId ? transitionPreparationTask(task, status) : task)
+    }))
+    void get().persist()
+  },
+
+  savePracticeSession(session, tasks) {
+    set((state) => ({
+      practiceSessions: [session, ...state.practiceSessions.filter((item) => item.id !== session.id)],
+      ...(tasks ? { preparationTasks: tasks } : {}),
+      projects: state.projects.map((project) => project.id === session.projectId
+        ? {
+            ...project,
+            links: {
+              ...project.links,
+              practiceSessionIds: [...new Set([...project.links.practiceSessionIds, session.id])],
+              ...(tasks ? { preparationTaskIds: [...new Set(tasks.filter((task) => task.projectId === project.id).map((task) => task.id))] } : {})
+            },
+            updatedAt: Date.now()
+          }
+        : project)
     }))
     void get().persist()
   },

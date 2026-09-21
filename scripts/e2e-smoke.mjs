@@ -209,7 +209,17 @@ try {
 
   const roleField = page.getByLabel('目标岗位')
   await roleField.focus()
-  await page.waitForTimeout(220)
+  await page.waitForFunction(() => {
+    const input = document.querySelector('[aria-label="目标岗位"]')
+    const outer = input?.closest('.role-input')
+    if (!(input instanceof HTMLElement) || !(outer instanceof HTMLElement)) return false
+    const inputRect = input.getBoundingClientRect()
+    const outerRect = outer.getBoundingClientRect()
+    const outerShadow = getComputedStyle(outer).boxShadow
+    return Math.abs(inputRect.height - outerRect.height) <= 2
+      && Math.abs(inputRect.right - outerRect.right) <= 16
+      && /0px 0px 0px 3px/.test(outerShadow)
+  }, undefined, { timeout: 2_000 })
   const roleGeometry = await roleField.evaluate((input) => {
     const outer = input.closest('.role-input')
     const inputStyle = getComputedStyle(input)
@@ -511,11 +521,17 @@ try {
   await page.keyboard.press('Control+Shift+Space')
   assert(await page.getByRole('button', { name: '暂停生成' }).isVisible(), '恢复生成快捷键未生效')
   await page.screenshot({ path: path.join(artifactDir, 'e2e-live.png'), fullPage: false, scale: 'css' })
+  await page.waitForFunction(() => {
+    const fluid = document.querySelector('[data-testid="fluid-ink-backdrop"]')
+    return fluid?.getAttribute('data-motion') === 'active'
+      && Number(fluid.getAttribute('data-fluid-frame') ?? 0) > 30
+  }, undefined, { timeout: 5_000 })
+  await page.waitForTimeout(1_000)
   const motionState = await page.evaluate(async () => {
     const fluid = document.querySelector('[data-testid="fluid-ink-backdrop"]')
     const initialFrame = Number(fluid?.getAttribute('data-fluid-frame') ?? 0)
     const startedAt = performance.now()
-    await new Promise((resolve) => window.setTimeout(resolve, 750))
+    await new Promise((resolve) => window.setTimeout(resolve, 2_000))
     return {
       fluidMode: fluid?.getAttribute('data-flow'),
       fluidRenderer: fluid?.getAttribute('data-fluid-renderer'),
@@ -553,7 +569,12 @@ try {
     return { background: style.backgroundColor, borderRight: style.borderRightWidth, blur: style.backdropFilter }
   })
   assert(crossPageSidebar.background === chromeAndSidebar[1].background && crossPageSidebar.borderRight === '0px' && crossPageSidebar.blur === chromeAndSidebar[1].blur, `面试中切换页面后侧栏材质发生变化：${JSON.stringify(crossPageSidebar)}`)
-  assert(await page.getByTestId('active-interview-dock').getByText(/正在|已捕获|AI 建议/).isVisible(), '切页后没有保留进行中的面试状态')
+  const interviewDock = page.getByTestId('active-interview-dock')
+  assert(
+    await page.locator('.app-shell.has-active-interview.has-interview-dock').count() === 1
+      && await interviewDock.getByText(/收音与转写仍在继续|会话已保留/).isVisible(),
+    '切页后没有保留进行中的面试状态'
+  )
   await page.getByTestId('active-interview-dock').screenshot({ path: path.join(artifactDir, 'e2e-interview-dock.png') })
   await page.getByTestId('active-interview-dock').click()
   await page.getByRole('button', { name: '暂停转写' }).waitFor({ timeout: 3_000 })

@@ -128,7 +128,7 @@ try {
   application = undefined
 
   const saved = JSON.parse(await readFile(path.join(profile, 'interview-state.json'), 'utf8'))
-  assert(saved.schemaVersion === 6, '岗位矩阵没有保存到 Schema V6')
+  assert(saved.schemaVersion === 7, '岗位矩阵没有保存到 Schema V7')
   assert(saved.jobCapabilities.length === 17, '岗位矩阵没有完整持久化三层共 17 项能力')
 
   application = await launch()
@@ -140,7 +140,7 @@ try {
 
   process.stdout.write(JSON.stringify({ passed: true, checked: [
     'JD 明确要求 5/5', 'JD 职责推断独立标记', '固定八类通用框架', '来源原句精确跳转', '能力卡片关联跳转',
-    '缺失字段可进入详情和任务入口', '不显示匹配百分比', 'Schema V6 重启持久化', '1366×768 无根页面横向溢出'
+    '缺失字段可进入详情和任务入口', '不显示匹配百分比', 'Schema V7 重启持久化', '1366×768 无根页面横向溢出'
   ] }, null, 2))
 } finally {
   if (application) await application.close().catch(() => undefined)

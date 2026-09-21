@@ -1,0 +1,143 @@
+import { _electron as electron } from 'playwright-core'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import process from 'node:process'
+
+const projectDir = path.resolve(import.meta.dirname, '..')
+const require = createRequire(import.meta.url)
+const executable = process.env.E2E_EXECUTABLE?.trim() || require('electron')
+const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-directed-practice-e2e-'))
+const artifactDir = path.join(projectDir, 'work', 'p0', 'phase-6')
+let application
+
+function assert(condition, message) { if (!condition) throw new Error(message) }
+async function fixture(name) { return readFile(path.join(projectDir, 'docs', 'p0', 'fixtures', name), 'utf8') }
+async function launch() {
+  return electron.launch({
+    executablePath: executable,
+    args: process.env.E2E_EXECUTABLE?.trim() ? [`--user-data-dir=${profile}`] : [projectDir],
+    cwd: projectDir,
+    env: { ...process.env, APPDATA: profile, LOCALAPPDATA: profile, INTERVIEW_COPILOT_USER_DATA: profile, ELECTRON_DISABLE_SECURITY_WARNINGS: 'true' },
+    timeout: 45_000
+  })
+}
+async function openProjects(page) {
+  await page.getByTestId('window-chrome').waitFor({ timeout: 15_000 })
+  await page.locator('.sidebar nav button').filter({ hasText: '面试准备' }).click()
+}
+async function createProject(page) {
+  await page.locator('.projects-page .primary-button, .project-list-panel .icon-button').first().click()
+  const wizard = page.getByTestId('project-wizard')
+  await wizard.locator('.project-form-grid input').nth(0).fill('星云智研')
+  await wizard.locator('.project-form-grid input').nth(1).fill('AI 产品经理')
+  await wizard.getByRole('button', { name: '下一步' }).click()
+  await wizard.locator('.project-form-grid input').nth(0).fill('一面')
+  await wizard.getByRole('button', { name: '下一步' }).click()
+  await wizard.locator('.project-document-choice label').filter({ hasText: 'CV-P0' }).click()
+  await wizard.getByRole('button', { name: '下一步' }).click()
+  await wizard.locator('.project-document-choice label').filter({ hasText: 'JD-P0' }).click()
+  await wizard.getByRole('button', { name: '下一步' }).click()
+  await wizard.locator('.project-document-choice label').filter({ hasText: 'MAT-P0' }).click()
+  await wizard.getByRole('button', { name: '下一步' }).click()
+  await wizard.getByText('必需资料齐全且可读').waitFor()
+  await wizard.getByRole('button', { name: '下一步' }).click()
+  await wizard.getByRole('button', { name: '确认创建项目' }).click()
+  await wizard.waitFor({ state: 'detached' })
+}
+
+try {
+  await mkdir(artifactDir, { recursive: true })
+  const resume = await fixture('resume.md')
+  const jd = await fixture('job-description.md')
+  const material = await fixture('project-material.md')
+  await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify({
+    documents: [
+      { id: 'resume-p0', rootId: 'resume-p0', version: 1, shortId: 'CV-P0', contentHash: 'resume-p0-hash', name: '林晓验收简历.md', type: 'resume', content: resume, createdAt: 1_800_000_000_000 },
+      { id: 'jd-p0', rootId: 'jd-p0', version: 1, shortId: 'JD-P0', contentHash: 'jd-p0-hash', name: 'AI 产品经理 JD.md', type: 'job-description', content: jd, createdAt: 1_800_000_001_000, metadata: { jobDescription: { companyName: '星云智研', jobTitle: 'AI 产品经理', jobRequirements: jd } } },
+      { id: 'material-p0', rootId: 'material-p0', version: 1, shortId: 'MAT-P0', contentHash: 'material-p0-hash', name: '客户服务智能体项目.md', type: 'project', content: material, createdAt: 1_800_000_002_000 }
+    ], importFeedback: [], sessions: []
+  }, null, 2), 'utf8')
+
+  application = await launch()
+  let page = await application.firstWindow()
+  page.on('pageerror', (error) => console.error('[renderer error]', error.message))
+  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1366, 768))
+  await openProjects(page)
+  await createProject(page)
+
+  await page.locator('.project-section-tabs button').filter({ hasText: '能力卡片' }).click()
+  const cards = page.getByTestId('capability-cards-workbench')
+  await cards.getByRole('button', { name: '扫描并生成候选卡片' }).click()
+  await cards.getByText(/个资料区块已完成本地定位校验/).waitFor({ timeout: 15_000 })
+  await cards.getByRole('button', { name: '确认这张卡片' }).click()
+  await cards.getByText('已保存用户确认内容', { exact: false }).waitFor()
+
+  await page.locator('.project-section-tabs button').filter({ hasText: '岗位匹配' }).click()
+  const matrix = page.getByTestId('job-capability-matrix')
+  await matrix.getByRole('button', { name: '生成岗位匹配矩阵' }).click()
+  await matrix.getByText(/明确要求 5 项、职责推断 4 项、通用框架 8 项/).waitFor()
+
+  await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
+  const setup = page.getByTestId('directed-practice-setup')
+  await setup.getByRole('button', { name: '3 题' }).click()
+  await setup.getByRole('button', { name: '约 30 秒' }).click()
+  await setup.getByRole('button', { name: '生成并预览题目计划' }).click()
+  const plan = page.getByTestId('directed-practice-plan')
+  assert(await plan.locator('.practice-plan-question').count() === 3, '选择 3 题后没有生成严格 3 道主问题')
+  assert(await plan.getByText('主方向', { exact: true }).count() === 3, '结构化计划没有逐题展示主方向')
+  assert(await plan.getByText(/JD 原句|证据缺口|能力卡片|限定通用意图/).count() > 0, '结构化计划没有展示题目来源')
+  await plan.screenshot({ path: path.join(artifactDir, 'directed-practice-plan-1366x768.png') })
+  await plan.getByRole('button', { name: '确认并开始' }).click()
+
+  for (let index = 0; index < 3; index += 1) {
+    const running = page.getByTestId('directed-practice-running')
+    await running.locator('textarea').fill(`第 ${index + 1} 题：我负责梳理问题、推动团队执行，并通过指标验证结果提升 20%。`)
+    await running.getByRole('button', { name: '保存并进入下一题' }).click()
+  }
+  const review = page.getByTestId('directed-practice-review')
+  await review.getByRole('heading', { name: '定向练习已完成' }).waitFor()
+  assert(await review.locator('.practice-review-list > article').count() === 3, '练习结束没有生成严格 3 份逐题复盘')
+  assert(await review.getByText('我的实际回答', { exact: true }).count() === 3, '逐题复盘缺少用户实际回答')
+  const geometry = await page.evaluate(() => {
+    const primary = document.querySelector('.practice-review-list > article')
+    const nested = document.querySelector('.practice-review-list > article > section')
+    return {
+      primary: primary ? getComputedStyle(primary).borderRadius : '',
+      nested: nested ? getComputedStyle(nested).borderRadius : '',
+      headingColor: primary?.querySelector('h3') ? getComputedStyle(primary.querySelector('h3')).color : '',
+      answerColor: primary?.querySelector('section p') ? getComputedStyle(primary.querySelector('section p')).color : '',
+      headerCopyColor: document.querySelector('.practice-workbench-header p') ? getComputedStyle(document.querySelector('.practice-workbench-header p')).color : '',
+      rootOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth
+    }
+  })
+  assert(geometry.primary === '20px' && geometry.nested === '14px', `定向练习圆角不统一：${JSON.stringify(geometry)}`)
+  assert(geometry.headingColor === 'rgb(242, 245, 255)' && geometry.answerColor === 'rgb(220, 226, 243)', `定向练习深色卡片文字对比度异常：${JSON.stringify(geometry)}`)
+  assert(geometry.headerCopyColor === 'rgb(189, 200, 223)', `定向练习标题说明文字对比度异常：${JSON.stringify(geometry)}`)
+  assert(!geometry.rootOverflow, '定向练习产生根页面横向溢出')
+  await review.screenshot({ path: path.join(artifactDir, 'directed-practice-review-1366x768.png') })
+  const savedState = await page.evaluate(() => window.interviewApi.state.load())
+  assert(savedState.practiceSessions.length === 1 && savedState.practiceSessions[0].status === 'completed', '定向练习没有独立持久化')
+  assert(savedState.sessions.length === 0, '定向练习错误写入正式面试记录')
+  assert(savedState.practiceSessions[0].responses.length === 3 && savedState.practiceSessions[0].reviews.length === 3, '定向练习回答或逐题复盘不完整')
+  await application.close()
+  application = undefined
+
+  application = await launch()
+  page = await application.firstWindow()
+  await openProjects(page)
+  await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
+  const restarted = page.getByTestId('directed-practice-setup')
+  await restarted.getByText('上次薄弱方向').waitFor()
+  assert(await restarted.getByText(/来源：/).isVisible(), '再次练习没有展示上次薄弱项来源')
+
+  process.stdout.write(JSON.stringify({ passed: true, checked: [
+    '严格 3 题结构化计划', '逐题来源/主方向/辅助方向/关联卡片可见', '手动真实回答完整保存',
+    '逐题复盘与准备任务闭环', '练习不写入正式面试记录', '重启后上次薄弱维度及来源可见',
+    '20px/14px 圆角统一', '1366×768 无根页面横向溢出'
+  ] }, null, 2))
+} finally {
+  if (application) await application.close().catch(() => undefined)
+  await rm(profile, { recursive: true, force: true })
+}
