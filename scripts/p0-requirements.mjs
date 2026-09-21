@@ -95,13 +95,13 @@ const phaseDefaults = {
     real: '固定项目四档难度、30 分钟入门/深入对比、方向取消、来源核验、桌面确认与重启恢复', evidence: 'docs/p0/phase-7-report.md；work/p0/phase-7/'
   },
   P8: {
-    source: '推进计划 §十一', currentStatus: 'NOT_STARTED', baseline: 'PARTIAL',
-    existing: '现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。',
+    source: '推进计划 §十一', currentStatus: 'VERIFIED', baseline: 'PARTIAL',
+    existing: '已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。',
     target: 'SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision',
     implementation: 'src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx',
     ui: '结构化模拟运行页', unit: 'tests/simulationStateMachine.test.ts；tests/followUpRules.test.ts',
     integration: 'tests/simulationRuntime.integration.test.ts', e2e: 'scripts/e2e-p0-simulation-runtime.mjs',
-    real: '真实语音、多类追问、暂停/恢复、强退重启和时间重排', evidence: 'work/p0/phase-8/'
+    real: '真实语音、多类追问、暂停/恢复、强退重启和时间重排', evidence: 'docs/p0/phase-8-report.md；work/p0/phase-8/'
   },
   P9: {
     source: '推进计划 §十二', currentStatus: 'NOT_STARTED', baseline: 'PARTIAL',

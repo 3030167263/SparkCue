@@ -225,22 +225,35 @@ function weightedDimensions(items: Omit<SimulationEvaluationDimension, 'weight'>
 function evaluationDimensions(
   main: SimulationDirection,
   capability: JobCapability | undefined,
-  settings: SimulationPlanSettings
+  settings: SimulationPlanSettings,
+  questionIndex = 0
 ): SimulationEvaluationDimension[] {
-  const ids = [...DIFFICULTY_CONFIG[settings.difficulty].dimensions]
-  if (settings.advanced.verifyCapabilityCardConsistency && !ids.includes('fact-consistency')) ids.push('fact-consistency')
-  if (settings.advanced.evaluateExpression && !ids.includes('expression-quality')) ids.push('expression-quality')
-  const generalLimit = capability && ['jd-explicit', 'jd-inferred'].includes(capability.sourceLevel) ? 4 : 5
-  const selectedIds = unique(ids).slice(0, generalLimit)
-  if (settings.advanced.evaluateExpression && !selectedIds.includes('expression-quality')) selectedIds[selectedIds.length - 1] = 'expression-quality'
-  if (settings.advanced.verifyCapabilityCardConsistency && !selectedIds.includes('fact-consistency') && selectedIds.length > 1) selectedIds[selectedIds.length - 2] = 'fact-consistency'
+  const core: SimulationGeneralDimension[] = settings.difficulty === 'beginner'
+    ? ['relevance', 'role-clarity', 'action-specificity']
+    : ['role-clarity', 'action-specificity', 'result-evidence']
+  const difficultyRequired: SimulationGeneralDimension[] = settings.difficulty === 'deep' || settings.difficulty === 'stress' ? ['decision-reasoning'] : []
+  const rotatingFocus: SimulationGeneralDimension[] = [
+    ...(settings.difficulty === 'deep' || settings.difficulty === 'stress' ? ['reflection' as const] : []),
+    ...(settings.advanced.verifyCapabilityCardConsistency ? ['fact-consistency' as const] : []),
+    ...(settings.advanced.evaluateExpression ? ['expression-quality' as const] : [])
+  ]
+  // Role/action/result are protected for standard and above. Deep/stress also
+  // reserve decision and reflection, so the 3–5 dimension contract never
+  // silently drops a required follow-up target.
+  const selectedIds = unique([
+    ...core,
+    ...difficultyRequired,
+    ...(rotatingFocus.length ? [rotatingFocus[questionIndex % rotatingFocus.length]] : []),
+    ...rotatingFocus,
+    ...DIFFICULTY_CONFIG[settings.difficulty].dimensions
+  ]).slice(0, 5)
   const general: Array<Omit<SimulationEvaluationDimension, 'weight'>> = unique(selectedIds).map((id) => ({
     id,
     label: SIMULATION_GENERAL_DIMENSIONS[id],
     type: 'general' as const,
     required: id !== 'expression-quality'
   }))
-  if (capability && ['jd-explicit', 'jd-inferred'].includes(capability.sourceLevel)) {
+  if (capability && ['jd-explicit', 'jd-inferred'].includes(capability.sourceLevel) && general.length < 5) {
     general.push({
       id: `professional-${capability.id}`,
       label: `岗位专业：${capability.name}`,
@@ -373,7 +386,7 @@ export function createSimulationPlan(input: {
       .slice(0, difficulty.auxiliaryCount)
     const capability = capabilityById.get(main.jobCapabilityId ?? '')
     const source = questionSources(main, capability, input.cards.filter((card) => card.projectId === input.project.id), input.settings)
-    const dimensions = evaluationDimensions(main, capability, input.settings)
+    const dimensions = evaluationDimensions(main, capability, input.settings, index)
     const questionKey = `${input.project.id}|${input.project.currentSnapshotId}|${input.settings.round}|${input.settings.difficulty}|${main.id}|${index}`
     return {
       id: `simulation-question-${stableHash(questionKey)}`,

@@ -1,0 +1,337 @@
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronRight,
+  Clock3,
+  Mic,
+  Pause,
+  Play,
+  RefreshCcw,
+  RotateCcw,
+  Send,
+  ShieldCheck,
+  SkipForward,
+  Sparkles,
+  Square,
+  StopCircle,
+  Target,
+  TimerReset
+} from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  SIMULATION_FOLLOW_UP_LABELS,
+  SIMULATION_RUNTIME_STATE_LABELS,
+  advanceSimulationQuestion,
+  applySimulationEvaluation,
+  beginSimulationAnswer,
+  cancelSimulationSession,
+  createSimulationSession,
+  enforceSimulationDeadlines,
+  failSimulationEvaluation,
+  pauseSimulationSession,
+  prepareSimulationSession,
+  resumeSimulationSession,
+  retrySimulationEvaluation,
+  simulationTimerView,
+  skipSimulationQuestion,
+  snapshotSimulationTiming,
+  startSimulationSession,
+  submitSimulationAnswer
+} from '../../../shared/simulationRuntime'
+import type { CapabilityCard, InterviewProject, SimulationInputMode, SimulationPlan, SimulationSession } from '../../../shared/types'
+import { captureMicrophone, startCloudAsr, startFunAsr, startRealtimeCloudAsr, type AsrRuntime } from '../services/audio'
+import { useAppStore } from '../store/appStore'
+import { SimulationSetupView } from './SimulationSetupView'
+
+function formatDuration(milliseconds: number): string {
+  const total = Math.max(0, Math.ceil(milliseconds / 1_000))
+  const minutes = Math.floor(total / 60)
+  return `${String(minutes).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+}
+
+function cardFactIds(card: CapabilityCard): string[] {
+  return [...new Set([
+    ...card.confirmedRoles,
+    ...card.pendingRoles,
+    ...card.confirmedActions,
+    ...card.confirmedResults,
+    ...card.confirmedMetrics,
+    ...card.toolsAndMethods,
+    ...(card.timeInfo ? [card.timeInfo] : []),
+    ...(card.teamInfo ? [card.teamInfo] : [])
+  ].filter((fact) => fact.status !== 'rejected').map((fact) => fact.id))]
+}
+
+export function SimulationWorkspaceView({ project }: { project: InterviewProject }): JSX.Element {
+  const sessions = useAppStore((state) => state.simulationSessions)
+  const cards = useAppStore((state) => state.capabilityCards)
+  const saveSession = useAppStore((state) => state.saveSimulationSession)
+  const latest = useMemo(() => sessions.filter((session) => session.projectId === project.id).sort((left, right) => right.updatedAt - left.updatedAt)[0], [project.id, sessions])
+  const [showSetup, setShowSetup] = useState(!latest)
+  const [error, setError] = useState('')
+
+  const start = async (plan: SimulationPlan): Promise<void> => {
+    setError('')
+    try {
+      const relatedCards = cards.filter((card) => card.projectId === project.id)
+      const facts = Object.fromEntries(relatedCards.map((card) => [card.id, cardFactIds(card)]))
+      let session = createSimulationSession(plan, facts)
+      await saveSession(session)
+      session = prepareSimulationSession(session)
+      await saveSession(session)
+      session = startSimulationSession(session)
+      await saveSession(session)
+      setShowSetup(false)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '模拟启动失败。')
+    }
+  }
+
+  return <div className="simulation-workspace-shell">
+    {error && <div className="simulation-runtime-global-error" role="alert"><AlertTriangle size={15} />{error}</div>}
+    {latest && !showSetup
+      ? <SimulationRunView session={latest} cards={cards} onNew={() => { setError(''); setShowSetup(true) }} />
+      : <SimulationSetupView project={project} onStart={start} />}
+  </div>
+}
+
+export function SimulationRunView({ session, cards, onNew }: { session: SimulationSession; cards: CapabilityCard[]; onNew(): void }): JSX.Element {
+  const settings = useAppStore((state) => state.settings)
+  const saveSession = useAppStore((state) => state.saveSimulationSession)
+  const [now, setNow] = useState(Date.now())
+  const [answer, setAnswer] = useState('')
+  const [voicePartial, setVoicePartial] = useState('')
+  const [inputMode, setInputMode] = useState<SimulationInputMode>('manual')
+  const [voiceRecorded, setVoiceRecorded] = useState(false)
+  const [voiceStartedAt, setVoiceStartedAt] = useState(0)
+  const [voiceRunning, setVoiceRunning] = useState(false)
+  const [message, setMessage] = useState('')
+  const [cancelConfirm, setCancelConfirm] = useState(false)
+  const runtimeRef = useRef<AsrRuntime>()
+  const evaluatingTurnRef = useRef('')
+  const persistenceRef = useRef(false)
+  const lastPersistRef = useRef(Date.now())
+  const question = session.planSnapshot.questions[session.currentQuestionIndex]
+  const run = question ? session.questionRuns.find((item) => item.questionId === question.id) : undefined
+  const latestDecision = run ? [...run.followUpDecisions].reverse().find((item) => item.decision === 'ask') : undefined
+  const currentPrompt = session.state === 'FOLLOW_UP' || (session.state === 'ANSWERING' && latestDecision && run?.answerTurns.at(-1)?.prompt !== latestDecision.prompt)
+    ? latestDecision?.prompt ?? question?.question
+    : question?.question
+  const timers = simulationTimerView(session, now)
+  const progress = session.planSnapshot.questions.length ? session.questionRuns.filter((item) => ['completed', 'cancelled'].includes(item.status)).length / session.planSnapshot.questions.length * 100 : 0
+
+  const stopVoice = async (): Promise<void> => {
+    const runtime = runtimeRef.current
+    runtimeRef.current = undefined
+    setVoiceRunning(false)
+    if (runtime) await runtime.stop().catch(() => undefined)
+  }
+
+  useEffect(() => () => { void runtimeRef.current?.stop() }, [])
+
+  useEffect(() => {
+    setAnswer('')
+    setVoicePartial('')
+    setVoiceRecorded(false)
+    setVoiceStartedAt(0)
+    setMessage('')
+  }, [question?.id, run?.answerTurns.length, session.state === 'FOLLOW_UP'])
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), 500)
+    return () => window.clearInterval(interval)
+  }, [])
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      if (persistenceRef.current) return
+      const latest = useAppStore.getState().simulationSessions.find((item) => item.id === session.id)
+      if (!latest) return
+      const timestamp = Date.now()
+      const enforced = enforceSimulationDeadlines(latest, timestamp)
+      const shouldCheckpoint = enforced === latest && ['ASKING', 'ANSWERING', 'FOLLOW_UP'].includes(latest.state) && timestamp - lastPersistRef.current >= 5_000
+      if (enforced === latest && !shouldCheckpoint) return
+      persistenceRef.current = true
+      const target = enforced === latest ? snapshotSimulationTiming(latest, timestamp) : enforced
+      void saveSession(target).catch((cause) => setMessage(cause instanceof Error ? cause.message : '计时状态保存失败。')).finally(() => {
+        lastPersistRef.current = timestamp
+        persistenceRef.current = false
+      })
+    }, 500)
+    return () => window.clearInterval(interval)
+  }, [saveSession, session.id])
+
+  useEffect(() => {
+    if (session.state !== 'EVALUATING' || !run?.answerTurns.length) return
+    const turn = run.answerTurns.at(-1)!
+    if (evaluatingTurnRef.current === turn.id) return
+    evaluatingTurnRef.current = turn.id
+    let disposed = false
+    setMessage('正在核对回答中的角色、行动、结果与资料一致性……')
+    void window.interviewApi.simulation.evaluate({ sessionId: session.id, answerTurnId: turn.id }).then(async (result) => {
+      if (disposed) return
+      const latest = useAppStore.getState().simulationSessions.find((item) => item.id === session.id)
+      if (!latest || latest.state !== 'EVALUATING') return
+      const next = applySimulationEvaluation(latest, result.candidate)
+      await saveSession(next)
+      setMessage(next.state === 'FOLLOW_UP' ? '已选择一个最高优先级缺口进行追问。' : '本题覆盖判断完成。')
+    }).catch(async (cause) => {
+      if (disposed) return
+      const latest = useAppStore.getState().simulationSessions.find((item) => item.id === session.id)
+      if (!latest || latest.state !== 'EVALUATING') return
+      const text = cause instanceof Error ? cause.message : '回答覆盖判断失败。'
+      const code = /JSON|字段|维度|引用/u.test(text) ? 'invalid-model-output' : 'model-failed'
+      await saveSession(failSimulationEvaluation(latest, text, code)).catch(() => undefined)
+      setMessage(text)
+    })
+    return () => { disposed = true }
+  }, [run?.answerTurns.length, saveSession, session.id, session.state])
+
+  const startVoice = async (): Promise<void> => {
+    try {
+      if (settings.asr.mode === 'demo') throw new Error('演示模式不会伪造语音回答，请选择本地 FunASR 或云端识别。')
+      await stopVoice()
+      const stream = await captureMicrophone()
+      setInputMode('voice')
+      setVoiceRunning(true)
+      setVoiceRecorded(false)
+      setVoiceStartedAt(Date.now())
+      setMessage('正在记录真实回答；最终转写会原样保存到本场模拟。')
+      const onMessage = (item: { text: string; final: boolean }): void => {
+        if (item.final) {
+          setAnswer((current) => `${current}${current.trim() ? ' ' : ''}${item.text.trim()}`.trim())
+          setVoicePartial('')
+          setVoiceRecorded(true)
+        } else setVoicePartial(item.text)
+      }
+      const onError = (cause: Error): void => setMessage(cause.message)
+      if (settings.asr.mode === 'local-funasr') {
+        runtimeRef.current = await startFunAsr(stream, settings.asr.localEndpoint, 'candidate', onMessage, onError, settings.asr.languageMode)
+      } else if (settings.asr.mode === 'cloud-realtime') {
+        runtimeRef.current = await startRealtimeCloudAsr(stream, 'candidate', {
+          providerId: settings.asr.cloudProviderId,
+          endpoint: settings.asr.realtimeEndpoint,
+          model: settings.asr.realtimeModel,
+          protocol: settings.asr.realtimeProtocol,
+          delay: settings.asr.realtimeDelay,
+          vadSilenceMs: settings.asr.realtimeVadSilenceMs,
+          languages: settings.asr.languageMode === 'auto' ? ['zh', 'en'] : [settings.asr.languageMode]
+        }, onMessage, onError)
+      } else {
+        runtimeRef.current = await startCloudAsr(stream, 'candidate', {
+          providerId: settings.asr.cloudProviderId,
+          endpoint: settings.asr.cloudEndpoint,
+          model: settings.asr.cloudModel,
+          languageMode: settings.asr.languageMode
+        }, onMessage, onError)
+      }
+    } catch (cause) {
+      setVoiceRunning(false)
+      setMessage(cause instanceof Error ? cause.message : '麦克风启动失败。')
+    }
+  }
+
+  const startAnswer = async (): Promise<void> => {
+    try {
+      setVoiceStartedAt(Date.now())
+      await saveSession(beginSimulationAnswer(session))
+    } catch (cause) {
+      setMessage(cause instanceof Error ? cause.message : '无法开始回答。')
+    }
+  }
+
+  const submit = async (): Promise<void> => {
+    try {
+      await stopVoice()
+      const next = submitSimulationAnswer(session, {
+        actualAnswer: answer,
+        inputMode,
+        voiceRecorded,
+        ...(voiceStartedAt ? { startedAt: voiceStartedAt, durationMs: Date.now() - voiceStartedAt } : {})
+      })
+      evaluatingTurnRef.current = ''
+      await saveSession(next)
+    } catch (cause) {
+      setMessage(cause instanceof Error ? cause.message : '回答保存失败。')
+    }
+  }
+
+  const update = async (next: SimulationSession, successMessage = ''): Promise<void> => {
+    try {
+      await stopVoice()
+      await saveSession(next)
+      if (successMessage) setMessage(successMessage)
+    } catch (cause) {
+      setMessage(cause instanceof Error ? cause.message : '模拟状态保存失败。')
+    }
+  }
+
+  const retry = async (): Promise<void> => {
+    evaluatingTurnRef.current = ''
+    await update(retrySimulationEvaluation(session), '正在重新进行覆盖判断……')
+  }
+
+  if (session.state === 'PLANNED' || session.state === 'READY') {
+    const continueStart = async (): Promise<void> => {
+      let next = session
+      if (next.state === 'PLANNED') {
+        next = prepareSimulationSession(next)
+        await saveSession(next)
+      }
+      if (next.state === 'READY') next = startSimulationSession(next)
+      await saveSession(next)
+    }
+    return <div className="simulation-workbench simulation-runtime-empty"><Sparkles size={34} /><span className="eyebrow">已恢复启动进度</span><h2>{SIMULATION_RUNTIME_STATE_LABELS[session.state]}</h2><p>计划和项目快照已经保存。继续后会从第一道未开始题进入模拟。</p><button className="primary-button" onClick={() => void continueStart()}><Play size={14} />继续开始</button></div>
+  }
+
+  if (session.state === 'COMPLETED' || session.state === 'CANCELLED') {
+    const completed = session.questionRuns.filter((item) => item.status === 'completed')
+    return <div className="simulation-workbench simulation-runtime-review" data-testid="simulation-runtime-review">
+      <header className="simulation-workbench-header"><div><span className="eyebrow">结构化模拟记录</span><h2>{session.state === 'COMPLETED' ? '本场模拟已完成' : '本场模拟已取消'}</h2><p>完成 {completed.length}/{session.planSnapshot.questions.length} 道主问题 · 实际用时 {formatDuration(session.elapsedMs)} · 新事实待确认 {session.pendingFacts.length} 条</p></div><button className="primary-button" onClick={onNew}><RotateCcw size={14} />新建模拟</button></header>
+      <div className="simulation-runtime-review-list">{session.planSnapshot.questions.map((item) => {
+        const itemRun = session.questionRuns.find((candidate) => candidate.questionId === item.id)!
+        return <article key={item.id} className={itemRun.status}><header><span>{String(item.order).padStart(2, '0')}</span><div><h3>{item.question}</h3><p>{item.mainDirectionName} · {itemRun.status === 'completed' ? '已完成' : itemRun.cancellationReason === 'time-insufficient' ? '时间不足未完成' : itemRun.cancellationReason === 'low-priority' ? '低优先级取消' : itemRun.cancellationReason === 'user-skipped' ? '用户跳过' : '本场取消'}</p></div></header>{itemRun.answerTurns.map((turn) => <section key={turn.id}><b>{turn.kind === 'main' ? '主问题回答' : '追问回答'}</b><p>{turn.actualAnswer}</p></section>)}<footer><span>追问 {itemRun.followUpCount}/{item.followUpRule.maxRounds}</span><span>规则决策 {itemRun.followUpDecisions.length} 条</span><span>模型候选 {itemRun.modelCandidates.length} 条</span></footer></article>
+      })}</div>
+    </div>
+  }
+
+  return <div className="simulation-workbench simulation-runtime" data-testid="simulation-runtime">
+    <header className="simulation-runtime-header">
+      <div><span className="eyebrow">结构化模拟进行中</span><h2>{SIMULATION_RUNTIME_STATE_LABELS[session.state]}</h2><p>{session.planSnapshot.settings.round.toUpperCase()} · {session.planSnapshot.settings.difficulty} · 计划快照已锁定</p></div>
+      <div className="simulation-runtime-clocks"><article><Clock3 size={15} /><span>全场剩余</span><strong>{formatDuration(timers.remainingMs)}</strong></article><article><TimerReset size={15} /><span>本题用时</span><strong>{formatDuration(timers.currentQuestionElapsedMs)}</strong></article><article><Sparkles size={15} /><span>追问轮数</span><strong>{run?.followUpCount ?? 0}/{question?.followUpRule.maxRounds ?? 0}</strong></article></div>
+    </header>
+    <div className="simulation-runtime-progress"><span style={{ width: `${progress}%` }} /></div>
+
+    <div className="simulation-runtime-grid">
+      <section className="simulation-runtime-question-card">
+        <header><span>QUESTION {question?.order ?? '—'} / {session.planSnapshot.questions.length}</span><em>{question?.mainDirectionName}</em></header>
+        <h3>{currentPrompt}</h3>
+        {latestDecision?.decision === 'ask' && ['FOLLOW_UP', 'ANSWERING'].includes(session.state) && <div className="simulation-follow-up-reason"><Target size={14} /><div><strong>{latestDecision.trigger ? SIMULATION_FOLLOW_UP_LABELS[latestDecision.trigger] : '继续追问'}</strong><span>只针对一个最高优先级缺口：{latestDecision.reason}</span></div></div>}
+        <div className="simulation-runtime-dimensions"><b>本题观察维度</b>{question?.evaluationDimensions.map((dimension) => {
+          const values = run?.evaluations.filter((item) => item.dimensionId === dimension.id) ?? []
+          const sufficient = values.some((item) => item.coverage === 'sufficient')
+          return <span key={dimension.id} className={sufficient ? 'sufficient' : ''}>{sufficient ? <CheckCircle2 size={11} /> : null}{dimension.label}</span>
+        })}</div>
+        <div className="simulation-runtime-source-note"><ShieldCheck size={14} /><span>关联卡片仅用于确定追问方向和事实核验，界面与问题都不会泄露卡片答案。</span></div>
+        {run?.answerTurns.length ? <div className="simulation-runtime-transcript"><b>本题已保存回答</b>{run.answerTurns.map((turn) => <article key={turn.id}><span>{turn.kind === 'main' ? '主答' : '追答'} · {turn.inputMode === 'voice' ? '语音' : '键盘'}</span><p>{turn.actualAnswer}</p></article>)}</div> : null}
+      </section>
+
+      <section className="simulation-runtime-answer-card">
+        {session.state === 'PAUSED' ? <div className="simulation-runtime-state-panel"><Pause size={30} /><h3>模拟已暂停</h3><p>题目、回答、计时和追问状态都已保存。暂停期间不会累计用时。</p><button className="primary-button" onClick={() => void update(resumeSimulationSession(session), '已从原状态继续。')}><Play size={14} />继续模拟</button></div>
+          : session.state === 'ERROR' ? <div className="simulation-runtime-state-panel error"><AlertTriangle size={30} /><h3>覆盖判断未完成</h3><p>{session.error?.message}</p><small>你的回答已保存，本题没有被误标为完成。</small><button className="primary-button" onClick={() => void retry()}><RefreshCcw size={14} />重新评估</button></div>
+            : session.state === 'EVALUATING' ? <div className="simulation-runtime-state-panel evaluating"><Sparkles size={30} /><h3>正在核对回答覆盖</h3><p>模型只返回候选判断；本地规则仍会核验证据原句、追问原因与上限。</p><span className="simulation-runtime-spinner" /></div>
+              : session.state === 'NEXT_QUESTION' ? <div className="simulation-runtime-state-panel"><CheckCircle2 size={30} /><h3>本题已结束</h3><p>已保存真实回答、覆盖判断、追问理由和模型候选。超时后的未开始题已按重要程度重新安排。</p><button className="primary-button" onClick={() => void update(advanceSimulationQuestion(session))}><ChevronRight size={14} />进入下一题</button></div>
+                : session.state === 'ASKING' || session.state === 'FOLLOW_UP' ? <div className="simulation-runtime-state-panel ready"><Mic size={30} /><h3>{session.state === 'FOLLOW_UP' ? '请回答本轮追问' : '准备好后开始回答'}</h3><p>计时已经开始；点击后可用键盘或真实麦克风转写作答。</p><button className="primary-button" onClick={() => void startAnswer()}><Play size={14} />开始回答</button></div>
+                  : <>
+                    <header><div><span className="eyebrow">你的真实回答</span><h3>{inputMode === 'voice' ? '麦克风实时转写' : '手动输入'}</h3></div><div className="practice-input-switch"><button className={inputMode === 'manual' ? 'active' : ''} onClick={() => { void stopVoice(); setInputMode('manual') }}>键盘</button><button className={inputMode === 'voice' ? 'active' : ''} onClick={() => setInputMode('voice')}>语音</button></div></header>
+                    {inputMode === 'voice' && <div className={`practice-voice-status ${voiceRunning ? 'recording' : ''}`}><Mic size={17} /><div><strong>{voiceRunning ? '正在录音与识别' : voiceRecorded ? '真实语音转写已就绪' : '尚未开始录音'}</strong><span>{settings.asr.mode === 'local-funasr' ? '本地 FunASR' : settings.asr.mode === 'cloud-realtime' ? '云端实时流' : settings.asr.mode === 'cloud' ? '云端分片识别' : '演示模式不可录音'}</span></div>{voiceRunning ? <button onClick={() => void stopVoice()}><Square size={13} />停止</button> : <button onClick={() => void startVoice()}><Mic size={13} />开始录音</button>}</div>}
+                    <textarea value={`${answer}${voicePartial ? `${answer ? ' ' : ''}${voicePartial}` : ''}`} onChange={(event) => { setAnswer(event.target.value); setVoicePartial(''); if (inputMode === 'voice' && !voiceRunning) setInputMode('manual') }} placeholder="请按真实情况回答。角色、行动、结果和决策越具体，越可能提前结束追问。" />
+                    <footer><span>{answer.trim().length} 字{timers.remainingMs <= 0 ? ' · 全场时间已到，仍可完成当前回答' : ''}</span><button className="primary-button" onClick={() => void submit()} disabled={!answer.trim() || (inputMode === 'voice' && !voiceRecorded)}><Send size={14} />提交并判断覆盖</button></footer>
+                  </>}
+        {message && <div className="simulation-runtime-message">{message}</div>}
+      </section>
+    </div>
+
+    <footer className="simulation-runtime-actions"><div><span className="simulation-runtime-live-dot" />本场只保存在本机 · 待确认新事实 {session.pendingFacts.length} 条</div><div>{['ASKING', 'ANSWERING', 'FOLLOW_UP', 'NEXT_QUESTION'].includes(session.state) && <button className="secondary-button" onClick={() => void update(pauseSimulationSession(session))}><Pause size={13} />暂停</button>}{['ASKING', 'ANSWERING', 'FOLLOW_UP'].includes(session.state) && <button className="secondary-button" onClick={() => void update(skipSimulationQuestion(session), '当前题已标记为用户跳过。')}><SkipForward size={13} />跳过本题</button>}<button className={`secondary-button danger-action ${cancelConfirm ? 'confirm' : ''}`} onClick={() => { if (!cancelConfirm) { setCancelConfirm(true); setMessage('再次点击“确认结束”才会结束本场，未完成题会保留原因。'); return } void update(cancelSimulationSession(session)) }}><StopCircle size={13} />{cancelConfirm ? '确认结束' : '结束模拟'}</button></div></footer>
+  </div>
+}

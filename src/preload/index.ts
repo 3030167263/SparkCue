@@ -63,6 +63,9 @@ const api: AppApi = {
   capabilities: {
     extract: (input) => ipcRenderer.invoke('capabilities:extract', input)
   },
+  simulation: {
+    evaluate: (input) => ipcRenderer.invoke('simulation:evaluate', input)
+  },
   sessions: {
     export: (session, format) => ipcRenderer.invoke('sessions:export', session, format)
   },

@@ -57,7 +57,7 @@ function createSettings(project: InterviewProject, directions: SimulationDirecti
   }
 }
 
-export function SimulationSetupView({ project }: { project: InterviewProject }): JSX.Element {
+export function SimulationSetupView({ project, onStart }: { project: InterviewProject; onStart(plan: SimulationPlan): Promise<void> | void }): JSX.Element {
   const allCards = useAppStore((state) => state.capabilityCards)
   const allCapabilities = useAppStore((state) => state.jobCapabilities)
   const practiceSessions = useAppStore((state) => state.practiceSessions)
@@ -144,7 +144,7 @@ export function SimulationSetupView({ project }: { project: InterviewProject }):
   }
 
   if (preview) {
-    return <SimulationPlanPreview plan={preview} cards={cards} message={message} onBack={() => setPreview(undefined)} onReset={reset} onConfirm={confirm} />
+    return <SimulationPlanPreview plan={preview} cards={cards} message={message} onBack={() => setPreview(undefined)} onReset={reset} onConfirm={confirm} onStart={onStart} />
   }
 
   const selectedCount = settings.directions.filter((item) => item.enabled).length
@@ -204,13 +204,14 @@ function AdvancedToggle({ label, detail, checked, onChange }: { label: string; d
   return <label className={checked ? 'selected' : ''}><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} /><span><strong>{label}</strong><small>{detail}</small></span></label>
 }
 
-function SimulationPlanPreview({ plan, cards, message, onBack, onReset, onConfirm }: {
+function SimulationPlanPreview({ plan, cards, message, onBack, onReset, onConfirm, onStart }: {
   plan: SimulationPlan
   cards: ReturnType<typeof useAppStore.getState>['capabilityCards']
   message: string
   onBack(): void
   onReset(): void
   onConfirm(): void
+  onStart(plan: SimulationPlan): Promise<void> | void
 }): JSX.Element {
   const confirmed = Boolean(plan.confirmedAt)
   return <div className="simulation-workbench simulation-preview" data-testid="simulation-plan-preview">
@@ -234,6 +235,6 @@ function SimulationPlanPreview({ plan, cards, message, onBack, onReset, onConfir
       </div>
     </article>)}</div>
     <section className="simulation-plan-notes"><History size={16} /><div>{plan.preview.warnings.map((warning) => <p key={warning}>{warning}</p>)}</div></section>
-    {confirmed && <footer className="simulation-confirmed-footer"><CheckCircle2 size={17} /><div><strong>计划已锁定</strong><span>Phase 8 运行状态机会从这份已确认计划开始，不会读取未确认设置。</span></div><button className="primary-button" disabled title="结构化模拟运行将在下一阶段接入">开始模拟（下一阶段）</button></footer>}
+    {confirmed && <footer className="simulation-confirmed-footer"><CheckCircle2 size={17} /><div><strong>计划已锁定</strong><span>运行只使用这份已确认计划；未确认的设置和后续草稿不会进入本场模拟。</span></div><button className="primary-button" onClick={() => void onStart(plan)}><ChevronRight size={14} />开始模拟</button></footer>}
   </div>
 }

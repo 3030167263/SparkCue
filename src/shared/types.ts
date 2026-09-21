@@ -911,6 +911,159 @@ export interface SimulationPlan {
   updatedAt: number
 }
 
+export type SimulationRuntimeState =
+  | 'PLANNED'
+  | 'READY'
+  | 'ASKING'
+  | 'ANSWERING'
+  | 'EVALUATING'
+  | 'FOLLOW_UP'
+  | 'NEXT_QUESTION'
+  | 'PAUSED'
+  | 'COMPLETED'
+  | 'CANCELLED'
+  | 'ERROR'
+
+export type SimulationCoverageLevel = 'sufficient' | 'partial' | 'missing'
+export type SimulationInputMode = 'manual' | 'voice'
+export type SimulationFollowUpTrigger =
+  | 'role-unclear'
+  | 'action-abstract'
+  | 'result-missing'
+  | 'decision-missing'
+  | 'card-inconsistency'
+  | 'difficulty-reflection-risk'
+
+export interface SimulationDimensionCandidate {
+  dimensionId: string
+  coverage: SimulationCoverageLevel
+  evidenceQuote: string
+  missingContent: string
+  followUpSuggestion: string
+  followUpIntent: string
+}
+
+export interface SimulationNewFactCandidate {
+  statement: string
+  evidenceQuote: string
+  relatedCardId?: string
+}
+
+/** Untrusted model output. Local validation decides whether it may affect runtime state. */
+export interface SimulationCoverageCandidate {
+  id: string
+  sessionId: string
+  questionId: string
+  answerTurnId: string
+  providerId: string
+  model: string
+  source: 'mock' | 'model'
+  dimensions: SimulationDimensionCandidate[]
+  newFacts: SimulationNewFactCandidate[]
+  createdAt: number
+}
+
+export interface SimulationDimensionEvaluation extends SimulationDimensionCandidate {
+  candidateId: string
+  answerTurnId: string
+  quoteValid: boolean
+  validationNote?: string
+}
+
+export interface SimulationAnswerTurn {
+  id: string
+  questionId: string
+  kind: 'main' | 'follow-up'
+  prompt: string
+  actualAnswer: string
+  inputMode: SimulationInputMode
+  voiceRecorded: boolean
+  startedAt: number
+  completedAt: number
+  durationMs: number
+}
+
+export interface SimulationFollowUpDecision {
+  id: string
+  questionId: string
+  round: number
+  decision: 'ask' | 'stop'
+  trigger?: SimulationFollowUpTrigger
+  targetDimensionId?: string
+  evidenceQuote?: string
+  reason: string
+  prompt?: string
+  candidateId: string
+  createdAt: number
+}
+
+export interface SimulationPendingFact {
+  id: string
+  questionId: string
+  answerTurnId: string
+  statement: string
+  evidenceQuote: string
+  relatedCardId?: string
+  status: 'pending-confirmation'
+  createdAt: number
+}
+
+export interface SimulationQuestionRun {
+  questionId: string
+  status: 'pending' | 'active' | 'completed' | 'cancelled'
+  cancellationReason?: 'time-insufficient' | 'low-priority' | 'user-skipped' | 'user-ended'
+  answerTurns: SimulationAnswerTurn[]
+  modelCandidates: SimulationCoverageCandidate[]
+  evaluations: SimulationDimensionEvaluation[]
+  followUpDecisions: SimulationFollowUpDecision[]
+  followUpCount: number
+  availableUnusedCardFactIds: string[]
+  pendingFactIds: string[]
+  startedAt?: number
+  completedAt?: number
+  elapsedMs: number
+}
+
+export interface SimulationRecoverableError {
+  code: 'model-failed' | 'invalid-model-output' | 'persistence-failed' | 'runtime-invalid'
+  message: string
+  retryState: 'EVALUATING' | 'ASKING' | 'FOLLOW_UP'
+  occurredAt: number
+}
+
+/** Persisted, restart-safe runtime aggregate for one structured simulation. */
+export interface SimulationSession {
+  id: string
+  projectId: string
+  projectSnapshotId: string
+  planId: string
+  planSnapshot: SimulationPlan
+  state: SimulationRuntimeState
+  resumeState?: 'ASKING' | 'ANSWERING' | 'FOLLOW_UP' | 'NEXT_QUESTION'
+  currentQuestionIndex: number
+  questionRuns: SimulationQuestionRun[]
+  pendingFacts: SimulationPendingFact[]
+  elapsedMs: number
+  currentQuestionElapsedMs: number
+  runningSince?: number
+  questionRunningSince?: number
+  startedAt?: number
+  pausedAt?: number
+  endedAt?: number
+  error?: SimulationRecoverableError
+  createdAt: number
+  updatedAt: number
+}
+
+export interface SimulationEvaluationInput {
+  sessionId: string
+  answerTurnId: string
+}
+
+export interface SimulationEvaluationResult {
+  candidate: SimulationCoverageCandidate
+}
+
 export interface InterviewSession {
   id: string
   title: string
@@ -1075,6 +1228,7 @@ export interface PersistedState {
   preparationTasks: PreparationTask[]
   practiceSessions: PracticeSession[]
   simulationPlans: SimulationPlan[]
+  simulationSessions: SimulationSession[]
   sessions: InterviewSession[]
   userProfile: UserProfile
 }
@@ -1122,6 +1276,7 @@ export interface BackupManifest {
     preparationTasks: number
     practiceSessions: number
     simulationPlans: number
+    simulationSessions: number
     sessions: number
     promptSchemes: number
     promptVersions: number
@@ -1259,6 +1414,9 @@ export interface AppApi {
   }
   capabilities: {
     extract(input: CapabilityExtractionInput): Promise<CapabilityExtractionResult>
+  }
+  simulation: {
+    evaluate(input: SimulationEvaluationInput): Promise<SimulationEvaluationResult>
   }
   sessions: {
     export(session: InterviewSession, format: 'markdown' | 'text'): Promise<SessionExportResult>

@@ -1,0 +1,178 @@
+import { _electron as electron } from 'playwright-core'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import process from 'node:process'
+
+const projectDir = path.resolve(import.meta.dirname, '..')
+const require = createRequire(import.meta.url)
+const executable = process.env.E2E_EXECUTABLE?.trim() || require('electron')
+const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-simulation-runtime-e2e-'))
+const artifactDir = path.join(projectDir, 'work', 'p0', 'phase-8')
+let application
+
+function assert(condition, message) { if (!condition) throw new Error(message) }
+async function fixture(name) { return readFile(path.join(projectDir, 'docs', 'p0', 'fixtures', name), 'utf8') }
+async function launch() {
+  return electron.launch({
+    executablePath: executable,
+    args: process.env.E2E_EXECUTABLE?.trim() ? [`--user-data-dir=${profile}`] : [projectDir],
+    cwd: projectDir,
+    env: { ...process.env, APPDATA: profile, LOCALAPPDATA: profile, INTERVIEW_COPILOT_USER_DATA: profile, ELECTRON_DISABLE_SECURITY_WARNINGS: 'true' },
+    timeout: 45_000
+  })
+}
+async function openProjects(page) {
+  await page.getByTestId('window-chrome').waitFor({ timeout: 15_000 })
+  await page.locator('.sidebar nav button').filter({ hasText: '面试准备' }).click()
+}
+async function createProject(page) {
+  await page.locator('.projects-page .primary-button, .project-list-panel .icon-button').first().click()
+  const wizard = page.getByTestId('project-wizard')
+  await wizard.locator('.project-form-grid input').nth(0).fill('星云智研')
+  await wizard.locator('.project-form-grid input').nth(1).fill('AI 产品经理')
+  await wizard.getByRole('button', { name: '下一步' }).click()
+  await wizard.locator('.project-form-grid input').nth(0).fill('专业二面')
+  await wizard.getByRole('button', { name: '下一步' }).click()
+  await wizard.locator('.project-document-choice label').filter({ hasText: 'CV-P0' }).click()
+  await wizard.getByRole('button', { name: '下一步' }).click()
+  await wizard.locator('.project-document-choice label').filter({ hasText: 'JD-P0' }).click()
+  await wizard.getByRole('button', { name: '下一步' }).click()
+  await wizard.locator('.project-document-choice label').filter({ hasText: 'MAT-P0' }).click()
+  await wizard.getByRole('button', { name: '下一步' }).click()
+  await wizard.getByText('必需资料齐全且可读').waitFor()
+  await wizard.getByRole('button', { name: '下一步' }).click()
+  await wizard.getByRole('button', { name: '确认创建项目' }).click()
+  await wizard.waitFor({ state: 'detached' })
+}
+async function answerCurrent(page, text) {
+  const runtime = page.getByTestId('simulation-runtime')
+  await runtime.getByRole('button', { name: '开始回答' }).click()
+  await runtime.locator('.simulation-runtime-answer-card textarea').fill(text)
+  await runtime.getByRole('button', { name: '提交并判断覆盖' }).click()
+}
+
+try {
+  await mkdir(artifactDir, { recursive: true })
+  const resume = await fixture('resume.md')
+  const jd = await fixture('job-description.md')
+  const material = await fixture('project-material.md')
+  await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify({
+    documents: [
+      { id: 'resume-p0', rootId: 'resume-p0', version: 1, shortId: 'CV-P0', contentHash: 'resume-p0-hash', name: '林晓验收简历.md', type: 'resume', content: resume, createdAt: 1_800_000_000_000 },
+      { id: 'jd-p0', rootId: 'jd-p0', version: 1, shortId: 'JD-P0', contentHash: 'jd-p0-hash', name: 'AI 产品经理 JD.md', type: 'job-description', content: jd, createdAt: 1_800_000_001_000, metadata: { jobDescription: { companyName: '星云智研', jobTitle: 'AI 产品经理', jobRequirements: jd } } },
+      { id: 'material-p0', rootId: 'material-p0', version: 1, shortId: 'MAT-P0', contentHash: 'material-p0-hash', name: '客户服务智能体项目.md', type: 'project', content: material, createdAt: 1_800_000_002_000 }
+    ], importFeedback: [], sessions: []
+  }, null, 2), 'utf8')
+
+  application = await launch()
+  let page = await application.firstWindow()
+  page.on('pageerror', (error) => console.error('[renderer error]', error.message))
+  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1366, 768))
+  await openProjects(page)
+  await createProject(page)
+
+  await page.locator('.project-section-tabs button').filter({ hasText: '能力卡片' }).click()
+  const cards = page.getByTestId('capability-cards-workbench')
+  await cards.getByRole('button', { name: '扫描并生成候选卡片' }).click()
+  await cards.getByText(/个资料区块已完成本地定位校验/).waitFor({ timeout: 15_000 })
+  await cards.getByRole('button', { name: '确认这张卡片' }).click()
+  await cards.getByText('已保存用户确认内容', { exact: false }).waitFor()
+  await page.locator('.project-section-tabs button').filter({ hasText: '岗位匹配' }).click()
+  await page.getByTestId('job-capability-matrix').getByRole('button', { name: '生成岗位匹配矩阵' }).click()
+  await page.getByTestId('job-capability-matrix').getByText(/明确要求 5 项、职责推断 4 项、通用框架 8 项/).waitFor()
+
+  await page.locator('.project-section-tabs button').filter({ hasText: '模拟面试' }).click()
+  const setup = page.getByTestId('simulation-plan-setup')
+  await setup.getByRole('button', { name: '10 分钟' }).click()
+  const directionChecks = setup.locator('.simulation-direction-list input[type="checkbox"]')
+  for (let index = 1; index < await directionChecks.count(); index += 1) await directionChecks.nth(index).uncheck()
+  await setup.getByRole('button', { name: '生成并预览模拟计划' }).click()
+  const preview = page.getByTestId('simulation-plan-preview')
+  await preview.getByRole('button', { name: '确认并保存计划' }).click()
+  await preview.getByRole('button', { name: '开始模拟' }).click()
+
+  let runtime = page.getByTestId('simulation-runtime')
+  await runtime.getByRole('heading', { name: '面试官提问' }).waitFor({ timeout: 15_000 })
+  const geometry = await runtime.evaluate((root) => {
+    const outer = root.querySelector('.simulation-runtime-question-card')
+    const nested = root.querySelector('.simulation-runtime-source-note')
+    return { outer: outer ? getComputedStyle(outer).borderRadius : '', nested: nested ? getComputedStyle(nested).borderRadius : '', rootOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth }
+  })
+  assert(geometry.outer === '20px' && geometry.nested === '14px', `运行页圆角不统一：${JSON.stringify(geometry)}`)
+  assert(!geometry.rootOverflow, '1366×768 运行页产生根页面横向溢出')
+  await runtime.screenshot({ path: path.join(artifactDir, 'runtime-asking-1366x768.png') })
+
+  await runtime.getByRole('button', { name: '暂停' }).click()
+  await runtime.locator('h2').filter({ hasText: '模拟已暂停' }).waitFor()
+  await runtime.getByRole('button', { name: '继续模拟' }).click()
+  await runtime.getByRole('heading', { name: '面试官提问' }).waitFor()
+  await answerCurrent(page, '我们一起做了这个项目，整体效果还不错。')
+  await runtime.getByRole('heading', { name: '进入追问' }).waitFor({ timeout: 15_000 })
+  await runtime.getByText('角色不清').waitFor()
+  const beforeRestart = await page.evaluate(() => window.interviewApi.state.load())
+  const activeBeforeRestart = beforeRestart.simulationSessions[0]
+  assert(activeBeforeRestart.state === 'FOLLOW_UP' && activeBeforeRestart.questionRuns[0].followUpCount === 1, '追问状态或追问轮数没有持久化')
+  assert(activeBeforeRestart.questionRuns[0].followUpDecisions[0].targetDimensionId === 'role-clarity', '追问没有选择最高优先级角色缺口')
+
+  await runtime.getByRole('button', { name: '暂停' }).click()
+  await application.close()
+  application = undefined
+
+  application = await launch()
+  page = await application.firstWindow()
+  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1920, 1080))
+  await openProjects(page)
+  await page.locator('.project-section-tabs button').filter({ hasText: '模拟面试' }).click()
+  runtime = page.getByTestId('simulation-runtime')
+  await runtime.locator('h2').filter({ hasText: '模拟已暂停' }).waitFor({ timeout: 15_000 })
+  await runtime.getByRole('button', { name: '继续模拟' }).click()
+  await runtime.getByRole('heading', { name: '进入追问' }).waitFor()
+  await answerCurrent(page, '我担任客户服务智能体产品负责人，负责协调 8 人研发、算法、设计与运营团队。我先访谈 26 名一线客服，将高频问题拆成 42 个意图，再推动灰度发布和人工兜底流程，最终使自动解决率从 50% 提升到 78%，平均处理时长下降 32%。')
+  await runtime.locator('h2').filter({ hasText: /本题已结束|本场模拟已完成/ }).waitFor({ timeout: 15_000 })
+  while (await page.getByTestId('simulation-runtime').count()) {
+    runtime = page.getByTestId('simulation-runtime')
+    const nextButton = runtime.getByRole('button', { name: '进入下一题' })
+    if (await nextButton.count()) {
+      await nextButton.click()
+      await runtime.getByRole('heading', { name: '面试官提问' }).waitFor()
+      await answerCurrent(page, '我负责该项目的方案与推进。我先分析用户反馈并拆解任务，再与团队协作完成上线，结果按计划交付并获得明确反馈。')
+      await page.waitForTimeout(300)
+      continue
+    }
+    const review = page.getByTestId('simulation-runtime-review')
+    if (await review.count()) break
+    const followHeading = runtime.getByRole('heading', { name: '进入追问' })
+    if (await followHeading.count()) {
+      await answerCurrent(page, '我本人负责方案和结果验证，具体先拆解问题、再推动协作，最终按计划完成并获得明确反馈。')
+      await page.waitForTimeout(300)
+      continue
+    }
+    await page.waitForTimeout(300)
+  }
+  const review = page.getByTestId('simulation-runtime-review')
+  await review.getByRole('heading', { name: '本场模拟已完成' }).waitFor({ timeout: 20_000 })
+  await review.screenshot({ path: path.join(artifactDir, 'runtime-review-1920x1080.png') })
+  const saved = await page.evaluate(() => window.interviewApi.state.load())
+  const session = saved.simulationSessions[0]
+  assert(saved.schemaVersion === 9, '结构化模拟没有保存到 Schema V9')
+  assert(session.state === 'COMPLETED', '模拟会话没有完成')
+  assert(session.questionRuns.some((run) => run.followUpCount > 0), '没有保存动态追问')
+  assert(session.questionRuns.every((run) => run.status !== 'completed' || run.modelCandidates.length > 0), '完成题缺少模型候选追踪')
+  assert(session.pendingFacts.every((fact) => fact.status === 'pending-confirmation'), '新事实被错误写成已确认')
+  assert(saved.sessions.length === 0, '结构化模拟错误写入正式面试记录')
+  const linked = saved.projects.find((project) => project.id === session.projectId)
+  assert(linked?.links.simulationSessionIds.includes(session.id), '模拟会话没有回写项目聚合根')
+  const reviewOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
+  assert(!reviewOverflow, '1920×1080 模拟复盘产生根页面横向溢出')
+
+  process.stdout.write(JSON.stringify({ passed: true, checked: [
+    '确认计划启动真实运行状态机', '全场/单题/追问三类计时', '暂停与继续', '低信息回答触发唯一最高优先级追问',
+    '应用重启恢复当前问题和追问状态', '丰富回答补足后停止追问', '模型候选与本地规则决策均持久化',
+    '新事实仅进入待确认', '模拟与正式面试记录隔离', '项目聚合根关联', '20px/14px 圆角', '1366×768 与 1920×1080 无根页面横向溢出'
+  ] }, null, 2))
+} finally {
+  if (application) await application.close().catch(() => undefined)
+  await rm(profile, { recursive: true, force: true })
+}

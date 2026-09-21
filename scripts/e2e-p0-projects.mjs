@@ -106,7 +106,7 @@ try {
   application = undefined
 
   const saved = JSON.parse(await readFile(path.join(testProfile, 'interview-state.json'), 'utf8'))
-  assert(saved.schemaVersion === 8, '项目数据未迁移到 Schema V8')
+  assert(saved.schemaVersion === 9, '项目数据未迁移到 Schema V9')
   assert(saved.projects.length === 2, '重启前未保存两个面试项目')
   assert(saved.projects[0].id !== saved.projects[1].id && saved.projects[0].currentSnapshotId !== saved.projects[1].currentSnapshotId, '两个项目没有隔离')
   const linkedSession = saved.sessions.find((session) => session.projectId)

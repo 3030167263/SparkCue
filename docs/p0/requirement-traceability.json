@@ -3064,8 +3064,8 @@
       "requirement": "模拟运行使用可序列化的 PLANNED、READY、ASKING、ANSWERING、EVALUATING、FOLLOW_UP、NEXT_QUESTION、PAUSED、COMPLETED、CANCELLED 状态。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3073,8 +3073,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-002",
@@ -3082,8 +3082,8 @@
       "requirement": "每次回答后模型返回维度 ID、充分/部分/未覆盖、引用原句、缺失内容、追问建议和意图。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3091,8 +3091,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-003",
@@ -3100,8 +3100,8 @@
       "requirement": "本地 schema 验证所有模型覆盖评价。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3109,8 +3109,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-004",
@@ -3118,8 +3118,8 @@
       "requirement": "支撑原句必须存在于用户转写，否则不得标记充分。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3127,8 +3127,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-005",
@@ -3136,8 +3136,8 @@
       "requirement": "追问触发仅限角色不清、行动抽象、结果缺失、决策缺失、卡片不一致、难度要求的反思/风险/反事实。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3145,8 +3145,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-006",
@@ -3154,8 +3154,8 @@
       "requirement": "每次追问只选择一个最高优先级原因。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3163,8 +3163,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-007",
@@ -3172,8 +3172,8 @@
       "requirement": "维度充分、达到轮次、达到单题时间、总时间不足或用户跳过时停止追问。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3181,8 +3181,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-008",
@@ -3190,8 +3190,8 @@
       "requirement": "模拟提问可用卡片决定深挖方向但不得提前泄露卡片答案。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3199,8 +3199,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-009",
@@ -3208,8 +3208,8 @@
       "requirement": "复盘显示可用但用户未提到的卡片事实。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3217,8 +3217,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-010",
@@ -3226,8 +3226,8 @@
       "requirement": "练习中新事实只成为待确认信息且自动写入已确认卡片数量为 0。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3235,8 +3235,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-011",
@@ -3244,8 +3244,8 @@
       "requirement": "运行界面显示剩余总时间、当前题用时和追问轮次。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3253,8 +3253,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-012",
@@ -3262,8 +3262,8 @@
       "requirement": "题目超时后在题末重新安排剩余问题。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3271,8 +3271,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-013",
@@ -3280,8 +3280,8 @@
       "requirement": "被取消问题记录时间不足或低优先级原因且不标记完成。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3289,8 +3289,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-014",
@@ -3298,8 +3298,8 @@
       "requirement": "总时长到达后不开始新题但允许完成当前句子并收尾。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3307,8 +3307,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-015",
@@ -3316,8 +3316,8 @@
       "requirement": "每次追问保存触发原因、目标维度和依据原句，完整率 100%。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3325,8 +3325,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-016",
@@ -3334,8 +3334,8 @@
       "requirement": "全部必考维度充分时不得继续机械追问。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3343,8 +3343,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-017",
@@ -3352,8 +3352,8 @@
       "requirement": "四档实际追问次数不得超过 1/2/3/4。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3361,8 +3361,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-018",
@@ -3370,8 +3370,8 @@
       "requirement": "标准以上在角色、行动或结果缺失时选择对应缺失项追问。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3379,8 +3379,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-019",
@@ -3388,8 +3388,8 @@
       "requirement": "回答已覆盖全部维度时提前停止追问。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3397,8 +3397,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-020",
@@ -3406,8 +3406,8 @@
       "requirement": "时间重排后高重要未覆盖方向优先于低重要方向。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3415,8 +3415,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-021",
@@ -3424,8 +3424,8 @@
       "requirement": "模拟支持暂停、恢复和用户取消。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3433,8 +3433,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-022",
@@ -3442,8 +3442,8 @@
       "requirement": "应用重启恢复已完成问题、当前问题、剩余时间和追问状态。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3451,8 +3451,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-023",
@@ -3460,8 +3460,8 @@
       "requirement": "流式中断和模型失败进入可恢复错误状态且不产生错误完成记录。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3469,8 +3469,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P8-024",
@@ -3478,8 +3478,8 @@
       "requirement": "模拟 Session、规则决定和模型候选均持久化并可追溯。",
       "source": "推进计划 §十一",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有实时链路支持暂停、取消、流式回答和问题状态机，但没有模拟状态机、维度覆盖和确定性追问上限。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立可序列化模拟状态机、维度覆盖候选校验、原句定位、确定性单原因追问、时间重排、暂停恢复、待确认事实和完整运行追踪。",
       "target_data_structure": "SimulationSession、SimulationState、CoverageEvaluation、FollowUpDecision",
       "implementation_location": "src/shared/simulationRuntime.ts；src/main/services/simulationEvaluation.ts；SimulationRunView.tsx",
       "UI_entry": "结构化模拟运行页",
@@ -3487,8 +3487,8 @@
       "integration_test": "tests/simulationRuntime.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-simulation-runtime.mjs",
       "real_world_validation": "真实语音、多类追问、暂停/恢复、强退重启和时间重排",
-      "acceptance_evidence": "work/p0/phase-8/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-8-report.md；work/p0/phase-8/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P9-001",

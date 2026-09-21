@@ -135,7 +135,7 @@ try {
   application = undefined
 
   const saved = JSON.parse(await readFile(path.join(profile, 'interview-state.json'), 'utf8'))
-  assert(saved.schemaVersion === 8, '准备任务没有保存到 Schema V8')
+  assert(saved.schemaVersion === 9, '准备任务没有保存到 Schema V9')
   assert(saved.preparationTasks.some((task) => task.status === 'completed' && task.artifact?.content), '完成产物没有持久化')
   assert(new Set(saved.preparationTasks.filter((task) => ['pending', 'in-progress'].includes(task.status)).map((task) => task.dedupeKey)).size === saved.preparationTasks.filter((task) => ['pending', 'in-progress'].includes(task.status)).length, '重启前存在重复未完成任务')
 

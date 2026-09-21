@@ -31,7 +31,7 @@ import { CapabilityCardsView } from './CapabilityCardsView'
 import { JobCapabilityMatrixView } from './JobCapabilityMatrixView'
 import { PreparationTasksView } from './PreparationTasksView'
 import { DirectedPracticeView } from './DirectedPracticeView'
-import { SimulationSetupView } from './SimulationSetupView'
+import { SimulationWorkspaceView } from './SimulationRunView'
 
 type ProjectSection = 'overview' | 'cards' | 'matrix' | 'tasks' | 'practice' | 'simulation' | 'sessions'
 
@@ -166,7 +166,7 @@ export function InterviewProjectsView({
               : section === 'practice'
               ? <DirectedPracticeView key={selected.id} project={selected} />
               : section === 'simulation'
-                ? <SimulationSetupView key={selected.id} project={selected} />
+                ? <SimulationWorkspaceView key={selected.id} project={selected} />
               : <ProjectModulePlaceholder section={section} project={selected} onStartInterview={onStartInterview} onOpenHistory={onOpenHistory} />}
       <footer className="project-danger-zone"><button className={`secondary-button danger-action ${deleteConfirm ? 'confirm' : ''}`} onClick={() => { if (!deleteConfirm) { setDeleteConfirm(true); setMessage('删除项目不会删除资料和历史面试；请再次点击确认。'); return } removeProject(selected.id); setSelectedId(projects.find((item) => item.id !== selected.id)?.id ?? ''); setDeleteConfirm(false); setMessage('') }}><Trash2 size={13} />{deleteConfirm ? '确认删除项目' : '删除项目'}</button></footer>
     </>}</main>

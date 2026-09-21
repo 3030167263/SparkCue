@@ -162,7 +162,9 @@ describe('structured simulation planning', () => {
     expect(result.plan.settings.advanced).toEqual(DEFAULT_SIMULATION_ADVANCED_SETTINGS)
     expect(result.plan.questions.every((question) => question.sources.every((source) => source.sourceId && source.detail))).toBe(true)
     expect(result.plan.questions.some((question) => question.sources.some((source) => source.type === 'resume-risk'))).toBe(true)
-    expect(result.plan.questions.every((question) => question.evaluationDimensions.some((dimension) => dimension.id === 'expression-quality'))).toBe(true)
+    expect(result.plan.questions.some((question) => question.evaluationDimensions.some((dimension) => dimension.id === 'expression-quality'))).toBe(true)
+    expect(result.plan.questions.some((question) => question.evaluationDimensions.some((dimension) => dimension.id === 'reflection'))).toBe(true)
+    expect(result.plan.questions.every((question) => ['role-clarity', 'action-specificity', 'result-evidence'].every((id) => question.evaluationDimensions.some((dimension) => dimension.id === id)))).toBe(true)
   })
 
   it('supports a user-added direction with an explicit user source', () => {

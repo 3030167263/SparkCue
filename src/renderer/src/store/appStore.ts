@@ -7,6 +7,7 @@ import { preparePromptSchemeActivation } from '../../../shared/promptSchemes'
 import { createEmptyUserProfile, refreshUserProfile, restoreUserProfileRevision, setUserProfileManualNotes } from '../../../shared/userProfile'
 import { reconcileCardsWithDocumentRevision } from '../../../shared/capabilityCards'
 import { recalculateJobCapabilityMatrix } from '../../../shared/jobCapabilityMatrix'
+import { recoverSimulationSession } from '../../../shared/simulationRuntime'
 import {
   completePreparationTask as completePreparationTaskState,
   generatePreparationTasks as generatePreparationTaskSet,
@@ -33,6 +34,7 @@ import type {
   PromptWorkspace,
   ProviderProfile,
   SimulationPlan,
+  SimulationSession,
   TranscriptSegment
 } from '../../../shared/types'
 
@@ -83,6 +85,7 @@ interface AppStore extends PersistedState {
   updatePreparationTaskStatus(taskId: string, status: PreparationTaskStatus): void
   savePracticeSession(session: PracticeSession, tasks?: PreparationTask[]): void
   saveSimulationPlan(plan: SimulationPlan): Promise<void>
+  saveSimulationSession(session: SimulationSession): Promise<void>
   addDocuments(documents: KnowledgeDocument[], feedback?: DocumentImportFeedback[]): void
   updateDocument(id: string, patch: Partial<KnowledgeDocument>): void
   removeDocument(id: string, mode?: 'library-only' | 'everywhere'): void
@@ -127,9 +130,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
     // A translucent native window makes white/purple text appear grey and
     // breaks contrast on every page. Normalize legacy saved values once while
     // keeping the setting shape and all other persisted behavior intact.
-    const normalizedState: PersistedState = state.settings.panelOpacity === 1
-      ? state
-      : { ...state, settings: { ...state.settings, panelOpacity: 1 } }
+    const recoveredSessions = state.simulationSessions.map((session) => recoverSimulationSession(session))
+    const runtimeRecovered = recoveredSessions.some((session, index) => session !== state.simulationSessions[index])
+    const normalizedState: PersistedState = {
+      ...state,
+      settings: state.settings.panelOpacity === 1 ? state.settings : { ...state.settings, panelOpacity: 1 },
+      simulationSessions: recoveredSessions
+    }
     set({
       ...normalizedState,
       hydrated: true,
@@ -140,7 +147,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     await window.interviewApi.media.setAlwaysOnTop(normalizedState.settings.alwaysOnTop)
     await window.interviewApi.media.setOpacity(1)
     await window.interviewApi.media.setCompactMode(normalizedState.settings.compactMode)
-    if (state.settings.panelOpacity !== 1) {
+    if (state.settings.panelOpacity !== 1 || runtimeRecovered) {
       await window.interviewApi.state.save(normalizedState)
     }
     if (normalizedState.settings.asr.mode === 'local-funasr' && normalizedState.settings.asr.localAutoStart) {
@@ -153,9 +160,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async persist(throwOnError = false) {
-    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, simulationPlans, sessions, userProfile } = get()
+    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, simulationPlans, simulationSessions, sessions, userProfile } = get()
     try {
-      await window.interviewApi.state.save({ schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, simulationPlans, sessions, userProfile })
+      await window.interviewApi.state.save({ schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, simulationPlans, simulationSessions, sessions, userProfile })
       set({ storageError: undefined })
     } catch (error) {
       const message = error instanceof Error ? error.message : '本地数据保存失败，请立即检查数据与隐私设置。'
@@ -176,7 +183,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async applyPromptWorkspace(workspace, schemeId) {
-    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, simulationPlans, sessions, userProfile } = get()
+    const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, simulationPlans, simulationSessions, sessions, userProfile } = get()
     const activation = preparePromptSchemeActivation(
       workspace,
       schemeId ?? workspace.currentSchemeId,
@@ -209,6 +216,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       preparationTasks,
       practiceSessions,
       simulationPlans,
+      simulationSessions,
       sessions,
       userProfile
     }
@@ -287,7 +295,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
       jobCapabilities: state.jobCapabilities.filter((item) => item.projectId !== id),
       preparationTasks: state.preparationTasks.filter((item) => item.projectId !== id),
       practiceSessions: state.practiceSessions.filter((item) => item.projectId !== id),
-      simulationPlans: state.simulationPlans.filter((item) => item.projectId !== id)
+      simulationPlans: state.simulationPlans.filter((item) => item.projectId !== id),
+      simulationSessions: state.simulationSessions.filter((item) => item.projectId !== id)
     }))
     void get().persist()
   },
@@ -426,6 +435,27 @@ export const useAppStore = create<AppStore>((set, get) => ({
       await get().persist(true)
     } catch (error) {
       set({ simulationPlans: previousPlans, projects: previousProjects })
+      throw error
+    }
+  },
+
+  async saveSimulationSession(session) {
+    const previousSessions = get().simulationSessions
+    const previousProjects = get().projects
+    set((state) => ({
+      simulationSessions: [session, ...state.simulationSessions.filter((item) => item.id !== session.id)],
+      projects: state.projects.map((project) => project.id === session.projectId
+        ? {
+            ...project,
+            links: { ...project.links, simulationSessionIds: [...new Set([...project.links.simulationSessionIds, session.id])] },
+            updatedAt: Date.now()
+          }
+        : project)
+    }))
+    try {
+      await get().persist(true)
+    } catch (error) {
+      set({ simulationSessions: previousSessions, projects: previousProjects })
       throw error
     }
   },
