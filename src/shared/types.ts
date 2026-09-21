@@ -1024,6 +1024,108 @@ export interface SimulationQuestionRun {
   elapsedMs: number
 }
 
+export interface SimulationDimensionReview {
+  dimensionId: string
+  label: string
+  type: 'general' | 'professional'
+  required: boolean
+  coverage: SimulationCoverageLevel
+  evidenceQuote: string
+  missingContent: string
+  answerTurnId?: string
+  quoteValid: boolean
+}
+
+export interface SimulationFollowUpReview {
+  decisionId: string
+  prompt: string
+  round: number
+  trigger?: SimulationFollowUpTrigger
+  targetDimensionId?: string
+  evidenceQuote?: string
+  reason: string
+  answerTurnId?: string
+  actualAnswer?: string
+}
+
+export interface SimulationCardFactReview {
+  cardId: string
+  cardName: string
+  factId: string
+  kind: CapabilityFactKind
+  text: string
+  status: CapabilityFactStatus
+  sourceLabel: string
+  sourceQuote: string
+}
+
+export interface SimulationQuestionReview {
+  id: string
+  questionId: string
+  order: number
+  status: SimulationQuestionRun['status']
+  cancellationReason?: SimulationQuestionRun['cancellationReason']
+  mainQuestion: string
+  mainDirectionName: string
+  auxiliaryDirectionNames: string[]
+  sources: SimulationQuestionSource[]
+  answerTurns: SimulationAnswerTurn[]
+  actualAnswerTranscript: string
+  followUps: SimulationFollowUpReview[]
+  dimensions: SimulationDimensionReview[]
+  cardFacts: {
+    used: SimulationCardFactReview[]
+    availableUnused: SimulationCardFactReview[]
+    needsClarification: SimulationCardFactReview[]
+  }
+  pendingFactIds: string[]
+  preparationTaskIds: string[]
+  durationMs: number
+  followUpCount: number
+  createdAt: number
+}
+
+/** Deterministic review built only from the persisted plan, transcript and validated rule decisions. */
+export interface StructuredSimulationReview {
+  id: string
+  version: 1
+  sessionId: string
+  projectId: string
+  projectSnapshotId: string
+  questionCount: number
+  completedQuestionCount: number
+  disclaimer: string
+  questions: SimulationQuestionReview[]
+  createdAt: number
+}
+
+export interface SimulationPracticeComparisonSnapshot {
+  sessionId: string
+  endedAt: number
+  answeredQuestionCount: number
+  sufficientDimensionCount: number
+  partialDimensionCount: number
+  missingDimensionCount: number
+  durationMs: number
+  followUpCount: number
+  usedCardFactIds: string[]
+  unfinishedTaskIds: string[]
+}
+
+/** Factual comparison of two real simulation records; it deliberately contains no progress verdict. */
+export interface SimulationPracticeComparison {
+  previous: SimulationPracticeComparisonSnapshot
+  current: SimulationPracticeComparisonSnapshot
+  differences: {
+    sufficientDimensions: number
+    durationMs: number
+    followUps: number
+    usedCardFacts: number
+    unfinishedTasks: number
+  }
+  note: string
+}
+
 export interface SimulationRecoverableError {
   code: 'model-failed' | 'invalid-model-output' | 'persistence-failed' | 'runtime-invalid'
   message: string
@@ -1051,6 +1153,7 @@ export interface SimulationSession {
   pausedAt?: number
   endedAt?: number
   error?: SimulationRecoverableError
+  review?: StructuredSimulationReview
   createdAt: number
   updatedAt: number
 }

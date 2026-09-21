@@ -141,7 +141,7 @@ try {
       await page.waitForTimeout(300)
       continue
     }
-    const review = page.getByTestId('simulation-runtime-review')
+    const review = page.getByTestId('structured-simulation-review')
     if (await review.count()) break
     const followHeading = runtime.getByRole('heading', { name: '进入追问' })
     if (await followHeading.count()) {
@@ -151,13 +151,15 @@ try {
     }
     await page.waitForTimeout(300)
   }
-  const review = page.getByTestId('simulation-runtime-review')
+  const review = page.getByTestId('structured-simulation-review')
   await review.getByRole('heading', { name: '本场模拟已完成' }).waitFor({ timeout: 20_000 })
+  await page.waitForFunction(async () => (await window.interviewApi.state.load()).simulationSessions[0]?.review?.questions?.length > 0)
   await review.screenshot({ path: path.join(artifactDir, 'runtime-review-1920x1080.png') })
   const saved = await page.evaluate(() => window.interviewApi.state.load())
   const session = saved.simulationSessions[0]
-  assert(saved.schemaVersion === 9, '结构化模拟没有保存到 Schema V9')
+  assert(saved.schemaVersion === 10, '结构化模拟没有保存到 Schema V10')
   assert(session.state === 'COMPLETED', '模拟会话没有完成')
+  assert(session.review?.questions.length === session.planSnapshot.questions.length, '逐题复盘没有覆盖全部计划问题')
   assert(session.questionRuns.some((run) => run.followUpCount > 0), '没有保存动态追问')
   assert(session.questionRuns.every((run) => run.status !== 'completed' || run.modelCandidates.length > 0), '完成题缺少模型候选追踪')
   assert(session.pendingFacts.every((fact) => fact.status === 'pending-confirmation'), '新事实被错误写成已确认')

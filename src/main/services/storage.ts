@@ -12,6 +12,7 @@ import { validatePreparationTask } from '../../shared/preparationTasks'
 import { validatePracticePlan } from '../../shared/practice'
 import { validateSimulationPlan } from '../../shared/simulationPlanner'
 import { validateSimulationSession } from '../../shared/simulationRuntime'
+import { validateStructuredSimulationReview } from '../../shared/simulationReview'
 import type { DataRecoveryState, InterviewProject, KnowledgeDocument, PersistedState, PracticeSession, PreparationTask, ProviderProfile, SimulationPlan, SimulationSession, StateMigrationResult } from '../../shared/types'
 import { DurableJsonStore, DurableStoreError, type DurableNormalized } from './durableJsonStore'
 
@@ -163,6 +164,10 @@ function migrateSimulationSessions(stored: unknown[] | undefined, projects: Inte
     if (!projectIds.has(session.projectId) || !planIds.has(session.planId)) throw new Error(`第 ${index + 1} 个模拟会话失去项目或计划来源。`)
     const errors = validateSimulationSession(session)
     if (errors.length) throw new Error(`第 ${index + 1} 个模拟会话无效：${errors.join(' ')}`)
+    if (session.review) {
+      const reviewErrors = validateStructuredSimulationReview(session.review, session)
+      if (reviewErrors.length) throw new Error(`第 ${index + 1} 个模拟复盘无效：${reviewErrors.join(' ')}`)
+    }
     return session
   })
 }

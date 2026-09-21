@@ -26,6 +26,7 @@
     "test:e2e:directed-practice": "npm run build && node scripts/e2e-p0-directed-practice.mjs",
     "test:e2e:simulation-plan": "npm run build && node scripts/e2e-p0-simulation-plan.mjs",
     "test:e2e:simulation-runtime": "npm run build && node scripts/e2e-p0-simulation-runtime.mjs",
+    "test:e2e:review-loop": "npm run build && node scripts/e2e-p0-review-loop.mjs",
     "test:e2e:deepseek": "node scripts/e2e-deepseek-real.mjs",
     "test:portable-startup": "node scripts/portable-startup-smoke.mjs",
     "dist:win": "npm run build && electron-builder --win portable --x64"

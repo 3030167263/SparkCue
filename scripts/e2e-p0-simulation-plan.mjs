@@ -145,7 +145,7 @@ try {
   await preview.getByText('计划已锁定').waitFor()
 
   const savedState = await page.evaluate(() => window.interviewApi.state.load())
-  assert(savedState.schemaVersion === 9, '模拟计划没有保存到 Schema V9')
+  assert(savedState.schemaVersion === 10, '模拟计划没有保存到 Schema V10')
   assert(savedState.simulationPlans.length === 1 && Number.isFinite(savedState.simulationPlans[0].confirmedAt), '确认计划没有独立持久化')
   assert(savedState.sessions.length === 0, '结构化模拟计划错误写入正式面试记录')
   const savedPlan = savedState.simulationPlans[0]

@@ -7,7 +7,6 @@ import {
   Pause,
   Play,
   RefreshCcw,
-  RotateCcw,
   Send,
   ShieldCheck,
   SkipForward,
@@ -42,6 +41,7 @@ import type { CapabilityCard, InterviewProject, SimulationInputMode, SimulationP
 import { captureMicrophone, startCloudAsr, startFunAsr, startRealtimeCloudAsr, type AsrRuntime } from '../services/audio'
 import { useAppStore } from '../store/appStore'
 import { SimulationSetupView } from './SimulationSetupView'
+import { StructuredReviewView } from './StructuredReviewView'
 
 function formatDuration(milliseconds: number): string {
   const total = Math.max(0, Math.ceil(milliseconds / 1_000))
@@ -66,9 +66,15 @@ export function SimulationWorkspaceView({ project }: { project: InterviewProject
   const sessions = useAppStore((state) => state.simulationSessions)
   const cards = useAppStore((state) => state.capabilityCards)
   const saveSession = useAppStore((state) => state.saveSimulationSession)
-  const latest = useMemo(() => sessions.filter((session) => session.projectId === project.id).sort((left, right) => right.updatedAt - left.updatedAt)[0], [project.id, sessions])
-  const [showSetup, setShowSetup] = useState(!latest)
+  const projectSessions = useMemo(() => sessions.filter((session) => session.projectId === project.id).sort((left, right) => right.updatedAt - left.updatedAt), [project.id, sessions])
+  const [selectedSessionId, setSelectedSessionId] = useState(projectSessions[0]?.id ?? '')
+  const activeSession = projectSessions.find((session) => session.id === selectedSessionId) ?? projectSessions[0]
+  const [showSetup, setShowSetup] = useState(!activeSession)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!selectedSessionId && projectSessions[0]) setSelectedSessionId(projectSessions[0].id)
+  }, [projectSessions, selectedSessionId])
 
   const start = async (plan: SimulationPlan): Promise<void> => {
     setError('')
@@ -81,6 +87,7 @@ export function SimulationWorkspaceView({ project }: { project: InterviewProject
       await saveSession(session)
       session = startSimulationSession(session)
       await saveSession(session)
+      setSelectedSessionId(session.id)
       setShowSetup(false)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '模拟启动失败。')
@@ -89,13 +96,13 @@ export function SimulationWorkspaceView({ project }: { project: InterviewProject
 
   return <div className="simulation-workspace-shell">
     {error && <div className="simulation-runtime-global-error" role="alert"><AlertTriangle size={15} />{error}</div>}
-    {latest && !showSetup
-      ? <SimulationRunView session={latest} cards={cards} onNew={() => { setError(''); setShowSetup(true) }} />
+    {activeSession && !showSetup
+      ? <SimulationRunView session={activeSession} project={project} cards={cards} sessions={projectSessions} onSelectSession={setSelectedSessionId} onNew={() => { setError(''); setShowSetup(true) }} />
       : <SimulationSetupView project={project} onStart={start} />}
   </div>
 }
 
-export function SimulationRunView({ session, cards, onNew }: { session: SimulationSession; cards: CapabilityCard[]; onNew(): void }): JSX.Element {
+export function SimulationRunView({ session, project, cards, sessions, onSelectSession, onNew }: { session: SimulationSession; project: InterviewProject; cards: CapabilityCard[]; sessions: SimulationSession[]; onSelectSession(id: string): void; onNew(): void }): JSX.Element {
   const settings = useAppStore((state) => state.settings)
   const saveSession = useAppStore((state) => state.saveSimulationSession)
   const [now, setNow] = useState(Date.now())
@@ -285,14 +292,7 @@ export function SimulationRunView({ session, cards, onNew }: { session: Simulati
   }
 
   if (session.state === 'COMPLETED' || session.state === 'CANCELLED') {
-    const completed = session.questionRuns.filter((item) => item.status === 'completed')
-    return <div className="simulation-workbench simulation-runtime-review" data-testid="simulation-runtime-review">
-      <header className="simulation-workbench-header"><div><span className="eyebrow">结构化模拟记录</span><h2>{session.state === 'COMPLETED' ? '本场模拟已完成' : '本场模拟已取消'}</h2><p>完成 {completed.length}/{session.planSnapshot.questions.length} 道主问题 · 实际用时 {formatDuration(session.elapsedMs)} · 新事实待确认 {session.pendingFacts.length} 条</p></div><button className="primary-button" onClick={onNew}><RotateCcw size={14} />新建模拟</button></header>
-      <div className="simulation-runtime-review-list">{session.planSnapshot.questions.map((item) => {
-        const itemRun = session.questionRuns.find((candidate) => candidate.questionId === item.id)!
-        return <article key={item.id} className={itemRun.status}><header><span>{String(item.order).padStart(2, '0')}</span><div><h3>{item.question}</h3><p>{item.mainDirectionName} · {itemRun.status === 'completed' ? '已完成' : itemRun.cancellationReason === 'time-insufficient' ? '时间不足未完成' : itemRun.cancellationReason === 'low-priority' ? '低优先级取消' : itemRun.cancellationReason === 'user-skipped' ? '用户跳过' : '本场取消'}</p></div></header>{itemRun.answerTurns.map((turn) => <section key={turn.id}><b>{turn.kind === 'main' ? '主问题回答' : '追问回答'}</b><p>{turn.actualAnswer}</p></section>)}<footer><span>追问 {itemRun.followUpCount}/{item.followUpRule.maxRounds}</span><span>规则决策 {itemRun.followUpDecisions.length} 条</span><span>模型候选 {itemRun.modelCandidates.length} 条</span></footer></article>
-      })}</div>
-    </div>
+    return <StructuredReviewView session={session} project={project} cards={cards} sessions={sessions} onSelectSession={onSelectSession} onNew={onNew} />
   }
 
   return <div className="simulation-workbench simulation-runtime" data-testid="simulation-runtime">

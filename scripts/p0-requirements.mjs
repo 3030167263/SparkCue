@@ -104,13 +104,13 @@ const phaseDefaults = {
     real: '真实语音、多类追问、暂停/恢复、强退重启和时间重排', evidence: 'docs/p0/phase-8-report.md；work/p0/phase-8/'
   },
   P9: {
-    source: '推进计划 §十二', currentStatus: 'NOT_STARTED', baseline: 'PARTIAL',
-    existing: '现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。',
+    source: '推进计划 §十二', currentStatus: 'VERIFIED', baseline: 'PARTIAL',
+    existing: '已建立逐题可追溯复盘、原句证据、卡片事实分组、确定性任务回流和两次真实练习的事实比较。',
     target: 'QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence',
     implementation: 'src/shared/simulationReview.ts；StructuredReviewView.tsx',
     ui: '面试项目 → 模拟复盘/再次练习比较', unit: 'tests/simulationReview.test.ts',
     integration: 'tests/reviewTaskLoop.integration.test.ts', e2e: 'scripts/e2e-p0-review-loop.mjs',
-    real: '真实转写逐题复盘、任务去重回流和两次真实记录比较', evidence: 'work/p0/phase-9/'
+    real: '真实转写逐题复盘、任务去重回流和两次真实记录比较', evidence: 'docs/p0/phase-9-report.md；work/p0/phase-9/'
   },
   P10: {
     source: '推进计划 §十三', currentStatus: 'NOT_STARTED', baseline: 'PARTIAL',

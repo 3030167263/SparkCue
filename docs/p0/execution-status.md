@@ -1,12 +1,12 @@
 # SparkCue P0 执行状态
 
-- Current Phase：Phase 9｜逐题复盘与闭环回流
-- Current Requirement：P9-001｜逐题复盘完整展示问题、追问、方向和来源
-- Completed Requirements：P0-001～P0-009，P1-001～P1-021，P2-001～P2-017，P3-001～P3-026，P4-001～P4-016，P5-001～P5-018，P6-001～P6-016，P7-001～P7-031，P8-001～P8-024
+- Current Phase：Phase 10｜真实集成、性能、隐私与 Windows 发布
+- Current Requirement：P10-001｜真实提供商、分阶段时延与发布链路验收
+- Completed Requirements：P0-001～P0-009，P1-001～P1-021，P2-001～P2-017，P3-001～P3-026，P4-001～P4-016，P5-001～P5-018，P6-001～P6-016，P7-001～P7-031，P8-001～P8-024，P9-001～P9-018
 - Blocked Requirements：无
 - Open Risks：后续阶段的外部真实账号、商业签名证书和 60 分钟长时稳定性尚未验收
 - Important Decisions：见 `decision-log.md`
-- Next Action：把真实模拟运行记录整理为逐题可追溯复盘，并将缺口确定性回流到准备任务与再次练习比较
+- Next Action：补齐运行时阶段时延、失败恢复、真实 DeepSeek 与 Windows 发布全链路验收，并对外部账号和签名证书缺口如实记录 BLOCKER
 
 ## 阶段 Gate
 
@@ -21,8 +21,8 @@
 | 6 | VERIFIED | 16 项项目级定向练习、结构化题目计划、真实回答、逐题复盘、任务回流和再次练习全部通过 |
 | 7 | VERIFIED | 31 项结构化模拟配置、确定性计划、来源、权重、预算、阻断、确认与重启恢复全部通过 |
 | 8 | VERIFIED | 24 项模拟状态机、覆盖校验、单原因追问、时间重排、暂停恢复与运行追踪全部通过 |
-| 9 | IN_PROGRESS | Phase 8 Gate 已通过，开始逐题复盘、任务回流与再次练习比较 |
-| 10 | NOT_STARTED | 不得提前标记 VERIFIED |
+| 9 | VERIFIED | 18 项逐题复盘、原句证据、卡片事实分组、任务闭环和真实练习比较全部通过 |
+| 10 | IN_PROGRESS | Phase 9 Gate 已通过，开始真实集成、性能、隐私、长时稳定性和 Windows 发布验收 |
 
 ## 基线身份
 

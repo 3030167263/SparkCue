@@ -222,7 +222,7 @@ export function createReviewPreparationTask(input: {
   questionId: string
   question: string
   reason: string
-  type?: 'answer-preparation' | 'expression-practice'
+  type?: 'fact-completion' | 'answer-preparation' | 'expression-practice'
   capabilityCardId?: string
   jobCapabilityId?: string
   targetAnswerLength?: AnswerLength
@@ -233,7 +233,7 @@ export function createReviewPreparationTask(input: {
   const normalizedGap = input.gapKey?.trim() || input.jobCapabilityId || input.capabilityCardId || `${input.question}|${input.reason}`.replace(/\s+/gu, ' ').trim().toLowerCase()
   const dedupeKey = `${input.project.id}|${input.project.currentSnapshotId}|review-gap|${type}|${stableHash(normalizedGap)}`
   const occurrence = {
-    id: `occurrence-${stableHash(`${input.originType}|${input.sourceId}|${input.questionId}|${now}`)}`,
+    id: `occurrence-${stableHash(`${input.originType}|${input.sourceId}|${input.questionId}|${input.reason}`)}`,
     originType: input.originType,
     sourceId: input.sourceId,
     sourceLabel: input.sourceLabel,
@@ -243,14 +243,16 @@ export function createReviewPreparationTask(input: {
   } as const
   return {
     id: generatedId(dedupeKey), projectId: input.project.id, projectSnapshotId: input.project.currentSnapshotId, dedupeKey,
-    title: `${type === 'answer-preparation' ? '准备回答' : '练习表达'}：${input.question.slice(0, 36)}`,
+    title: `${type === 'fact-completion' ? '核对事实' : type === 'answer-preparation' ? '准备回答' : '练习表达'}：${input.question.slice(0, 36)}`,
     type, reason: input.reason, historicalQuestionId: input.questionId, question: input.question,
     ...(input.capabilityCardId ? { capabilityCardId: input.capabilityCardId } : {}),
     ...(input.jobCapabilityId ? { jobCapabilityId: input.jobCapabilityId } : {}),
     targetAnswerLength: input.targetAnswerLength ?? 'standard',
-    completionCriteria: type === 'answer-preparation'
-      ? '保存与题目、能力依据及目标时长绑定的回答材料。'
-      : '完成一次真实语音练习，并保存本题复盘。',
+    completionCriteria: type === 'fact-completion'
+      ? '核对原始资料与本人真实记忆，保存可确认事实或明确记录“目前没有可用信息”。'
+      : type === 'answer-preparation'
+        ? '保存与题目、能力依据及目标时长绑定的回答材料。'
+        : '完成一次真实语音练习，并保存本题复盘。',
     status: 'pending',
     origin: { type: input.originType, sourceId: input.sourceId, sourceLabel: input.sourceLabel, reason: input.reason, createdAt: now },
     occurrences: [occurrence],

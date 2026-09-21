@@ -85,7 +85,7 @@ interface AppStore extends PersistedState {
   updatePreparationTaskStatus(taskId: string, status: PreparationTaskStatus): void
   savePracticeSession(session: PracticeSession, tasks?: PreparationTask[]): void
   saveSimulationPlan(plan: SimulationPlan): Promise<void>
-  saveSimulationSession(session: SimulationSession): Promise<void>
+  saveSimulationSession(session: SimulationSession, tasks?: PreparationTask[]): Promise<void>
   addDocuments(documents: KnowledgeDocument[], feedback?: DocumentImportFeedback[]): void
   updateDocument(id: string, patch: Partial<KnowledgeDocument>): void
   removeDocument(id: string, mode?: 'library-only' | 'everywhere'): void
@@ -439,15 +439,21 @@ export const useAppStore = create<AppStore>((set, get) => ({
     }
   },
 
-  async saveSimulationSession(session) {
+  async saveSimulationSession(session, tasks) {
     const previousSessions = get().simulationSessions
     const previousProjects = get().projects
+    const previousTasks = get().preparationTasks
     set((state) => ({
       simulationSessions: [session, ...state.simulationSessions.filter((item) => item.id !== session.id)],
+      ...(tasks ? { preparationTasks: tasks } : {}),
       projects: state.projects.map((project) => project.id === session.projectId
         ? {
             ...project,
-            links: { ...project.links, simulationSessionIds: [...new Set([...project.links.simulationSessionIds, session.id])] },
+            links: {
+              ...project.links,
+              simulationSessionIds: [...new Set([...project.links.simulationSessionIds, session.id])],
+              ...(tasks ? { preparationTaskIds: [...new Set(tasks.filter((task) => task.projectId === project.id).map((task) => task.id))] } : {})
+            },
             updatedAt: Date.now()
           }
         : project)
@@ -455,7 +461,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     try {
       await get().persist(true)
     } catch (error) {
-      set({ simulationSessions: previousSessions, projects: previousProjects })
+      set({ simulationSessions: previousSessions, projects: previousProjects, preparationTasks: previousTasks })
       throw error
     }
   },

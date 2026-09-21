@@ -3496,8 +3496,8 @@
       "requirement": "每题复盘显示主问题、全部追问、主/辅助方向和来源。",
       "source": "推进计划 §十二",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立逐题可追溯复盘、原句证据、卡片事实分组、确定性任务回流和两次真实练习的事实比较。",
       "target_data_structure": "QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence",
       "implementation_location": "src/shared/simulationReview.ts；StructuredReviewView.tsx",
       "UI_entry": "面试项目 → 模拟复盘/再次练习比较",
@@ -3505,8 +3505,8 @@
       "integration_test": "tests/reviewTaskLoop.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-review-loop.mjs",
       "real_world_validation": "真实转写逐题复盘、任务去重回流和两次真实记录比较",
-      "acceptance_evidence": "work/p0/phase-9/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-9-report.md；work/p0/phase-9/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P9-002",
@@ -3514,8 +3514,8 @@
       "requirement": "每题复盘显示用户实际回答转写。",
       "source": "推进计划 §十二",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立逐题可追溯复盘、原句证据、卡片事实分组、确定性任务回流和两次真实练习的事实比较。",
       "target_data_structure": "QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence",
       "implementation_location": "src/shared/simulationReview.ts；StructuredReviewView.tsx",
       "UI_entry": "面试项目 → 模拟复盘/再次练习比较",
@@ -3523,8 +3523,8 @@
       "integration_test": "tests/reviewTaskLoop.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-review-loop.mjs",
       "real_world_validation": "真实转写逐题复盘、任务去重回流和两次真实记录比较",
-      "acceptance_evidence": "work/p0/phase-9/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-9-report.md；work/p0/phase-9/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P9-003",
@@ -3532,8 +3532,8 @@
       "requirement": "每个评价维度使用充分、部分、未覆盖并引用用户原句。",
       "source": "推进计划 §十二",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立逐题可追溯复盘、原句证据、卡片事实分组、确定性任务回流和两次真实练习的事实比较。",
       "target_data_structure": "QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence",
       "implementation_location": "src/shared/simulationReview.ts；StructuredReviewView.tsx",
       "UI_entry": "面试项目 → 模拟复盘/再次练习比较",
@@ -3541,8 +3541,8 @@
       "integration_test": "tests/reviewTaskLoop.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-review-loop.mjs",
       "real_world_validation": "真实转写逐题复盘、任务去重回流和两次真实记录比较",
-      "acceptance_evidence": "work/p0/phase-9/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-9-report.md；work/p0/phase-9/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P9-004",
@@ -3550,8 +3550,8 @@
       "requirement": "复盘显示已使用、可用未表达和需澄清的卡片事实。",
       "source": "推进计划 §十二",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立逐题可追溯复盘、原句证据、卡片事实分组、确定性任务回流和两次真实练习的事实比较。",
       "target_data_structure": "QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence",
       "implementation_location": "src/shared/simulationReview.ts；StructuredReviewView.tsx",
       "UI_entry": "面试项目 → 模拟复盘/再次练习比较",
@@ -3559,8 +3559,8 @@
       "integration_test": "tests/reviewTaskLoop.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-review-loop.mjs",
       "real_world_validation": "真实转写逐题复盘、任务去重回流和两次真实记录比较",
-      "acceptance_evidence": "work/p0/phase-9/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-9-report.md；work/p0/phase-9/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P9-005",
@@ -3568,8 +3568,8 @@
       "requirement": "每题显示产生或关联的准备任务。",
       "source": "推进计划 §十二",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立逐题可追溯复盘、原句证据、卡片事实分组、确定性任务回流和两次真实练习的事实比较。",
       "target_data_structure": "QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence",
       "implementation_location": "src/shared/simulationReview.ts；StructuredReviewView.tsx",
       "UI_entry": "面试项目 → 模拟复盘/再次练习比较",
@@ -3577,8 +3577,8 @@
       "integration_test": "tests/reviewTaskLoop.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-review-loop.mjs",
       "real_world_validation": "真实转写逐题复盘、任务去重回流和两次真实记录比较",
-      "acceptance_evidence": "work/p0/phase-9/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-9-report.md；work/p0/phase-9/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P9-006",
@@ -3586,8 +3586,8 @@
       "requirement": "不生成无法解释的综合面试表现分数。",
       "source": "推进计划 §十二",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立逐题可追溯复盘、原句证据、卡片事实分组、确定性任务回流和两次真实练习的事实比较。",
       "target_data_structure": "QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence",
       "implementation_location": "src/shared/simulationReview.ts；StructuredReviewView.tsx",
       "UI_entry": "面试项目 → 模拟复盘/再次练习比较",
@@ -3595,8 +3595,8 @@
       "integration_test": "tests/reviewTaskLoop.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-review-loop.mjs",
       "real_world_validation": "真实转写逐题复盘、任务去重回流和两次真实记录比较",
-      "acceptance_evidence": "work/p0/phase-9/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-9-report.md；work/p0/phase-9/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P9-007",
@@ -3604,8 +3604,8 @@
       "requirement": "资料与记录完整度必须声明不代表真实面试表现。",
       "source": "推进计划 §十二",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立逐题可追溯复盘、原句证据、卡片事实分组、确定性任务回流和两次真实练习的事实比较。",
       "target_data_structure": "QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence",
       "implementation_location": "src/shared/simulationReview.ts；StructuredReviewView.tsx",
       "UI_entry": "面试项目 → 模拟复盘/再次练习比较",
@@ -3613,8 +3613,8 @@
       "integration_test": "tests/reviewTaskLoop.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-review-loop.mjs",
       "real_world_validation": "真实转写逐题复盘、任务去重回流和两次真实记录比较",
-      "acceptance_evidence": "work/p0/phase-9/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-9-report.md；work/p0/phase-9/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P9-008",
@@ -3622,8 +3622,8 @@
       "requirement": "没有候选人转写不得评价表达质量或实际作答。",
       "source": "推进计划 §十二",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立逐题可追溯复盘、原句证据、卡片事实分组、确定性任务回流和两次真实练习的事实比较。",
       "target_data_structure": "QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence",
       "implementation_location": "src/shared/simulationReview.ts；StructuredReviewView.tsx",
       "UI_entry": "面试项目 → 模拟复盘/再次练习比较",
@@ -3631,8 +3631,8 @@
       "integration_test": "tests/reviewTaskLoop.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-review-loop.mjs",
       "real_world_validation": "真实转写逐题复盘、任务去重回流和两次真实记录比较",
-      "acceptance_evidence": "work/p0/phase-9/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-9-report.md；work/p0/phase-9/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P9-009",
@@ -3640,8 +3640,8 @@
       "requirement": "角色不清回流事实补全任务。",
       "source": "推进计划 §十二",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立逐题可追溯复盘、原句证据、卡片事实分组、确定性任务回流和两次真实练习的事实比较。",
       "target_data_structure": "QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence",
       "implementation_location": "src/shared/simulationReview.ts；StructuredReviewView.tsx",
       "UI_entry": "面试项目 → 模拟复盘/再次练习比较",
@@ -3649,8 +3649,8 @@
       "integration_test": "tests/reviewTaskLoop.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-review-loop.mjs",
       "real_world_validation": "真实转写逐题复盘、任务去重回流和两次真实记录比较",
-      "acceptance_evidence": "work/p0/phase-9/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-9-report.md；work/p0/phase-9/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P9-010",
@@ -3658,8 +3658,8 @@
       "requirement": "行动不具体回流回答准备或表达练习任务。",
       "source": "推进计划 §十二",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立逐题可追溯复盘、原句证据、卡片事实分组、确定性任务回流和两次真实练习的事实比较。",
       "target_data_structure": "QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence",
       "implementation_location": "src/shared/simulationReview.ts；StructuredReviewView.tsx",
       "UI_entry": "面试项目 → 模拟复盘/再次练习比较",
@@ -3667,8 +3667,8 @@
       "integration_test": "tests/reviewTaskLoop.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-review-loop.mjs",
       "real_world_validation": "真实转写逐题复盘、任务去重回流和两次真实记录比较",
-      "acceptance_evidence": "work/p0/phase-9/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-9-report.md；work/p0/phase-9/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P9-011",
@@ -3676,8 +3676,8 @@
       "requirement": "结果缺失回流事实补全任务，决策缺失回流回答准备任务。",
       "source": "推进计划 §十二",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立逐题可追溯复盘、原句证据、卡片事实分组、确定性任务回流和两次真实练习的事实比较。",
       "target_data_structure": "QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence",
       "implementation_location": "src/shared/simulationReview.ts；StructuredReviewView.tsx",
       "UI_entry": "面试项目 → 模拟复盘/再次练习比较",
@@ -3685,8 +3685,8 @@
       "integration_test": "tests/reviewTaskLoop.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-review-loop.mjs",
       "real_world_validation": "真实转写逐题复盘、任务去重回流和两次真实记录比较",
-      "acceptance_evidence": "work/p0/phase-9/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-9-report.md；work/p0/phase-9/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P9-012",
@@ -3694,8 +3694,8 @@
       "requirement": "表达过长或语气词过多回流表达练习任务。",
       "source": "推进计划 §十二",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立逐题可追溯复盘、原句证据、卡片事实分组、确定性任务回流和两次真实练习的事实比较。",
       "target_data_structure": "QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence",
       "implementation_location": "src/shared/simulationReview.ts；StructuredReviewView.tsx",
       "UI_entry": "面试项目 → 模拟复盘/再次练习比较",
@@ -3703,8 +3703,8 @@
       "integration_test": "tests/reviewTaskLoop.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-review-loop.mjs",
       "real_world_validation": "真实转写逐题复盘、任务去重回流和两次真实记录比较",
-      "acceptance_evidence": "work/p0/phase-9/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-9-report.md；work/p0/phase-9/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P9-013",
@@ -3712,8 +3712,8 @@
       "requirement": "新事实待确认回流对应卡片确认任务。",
       "source": "推进计划 §十二",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立逐题可追溯复盘、原句证据、卡片事实分组、确定性任务回流和两次真实练习的事实比较。",
       "target_data_structure": "QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence",
       "implementation_location": "src/shared/simulationReview.ts；StructuredReviewView.tsx",
       "UI_entry": "面试项目 → 模拟复盘/再次练习比较",
@@ -3721,8 +3721,8 @@
       "integration_test": "tests/reviewTaskLoop.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-review-loop.mjs",
       "real_world_validation": "真实转写逐题复盘、任务去重回流和两次真实记录比较",
-      "acceptance_evidence": "work/p0/phase-9/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-9-report.md；work/p0/phase-9/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P9-014",
@@ -3730,8 +3730,8 @@
       "requirement": "同题同维度已有未完成任务时追加记录且不重复创建。",
       "source": "推进计划 §十二",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立逐题可追溯复盘、原句证据、卡片事实分组、确定性任务回流和两次真实练习的事实比较。",
       "target_data_structure": "QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence",
       "implementation_location": "src/shared/simulationReview.ts；StructuredReviewView.tsx",
       "UI_entry": "面试项目 → 模拟复盘/再次练习比较",
@@ -3739,8 +3739,8 @@
       "integration_test": "tests/reviewTaskLoop.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-review-loop.mjs",
       "real_world_validation": "真实转写逐题复盘、任务去重回流和两次真实记录比较",
-      "acceptance_evidence": "work/p0/phase-9/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-9-report.md；work/p0/phase-9/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P9-015",
@@ -3748,8 +3748,8 @@
       "requirement": "再次练习比较上次/本次覆盖、时长、追问数、卡片字段和未完成任务。",
       "source": "推进计划 §十二",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立逐题可追溯复盘、原句证据、卡片事实分组、确定性任务回流和两次真实练习的事实比较。",
       "target_data_structure": "QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence",
       "implementation_location": "src/shared/simulationReview.ts；StructuredReviewView.tsx",
       "UI_entry": "面试项目 → 模拟复盘/再次练习比较",
@@ -3757,8 +3757,8 @@
       "integration_test": "tests/reviewTaskLoop.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-review-loop.mjs",
       "real_world_validation": "真实转写逐题复盘、任务去重回流和两次真实记录比较",
-      "acceptance_evidence": "work/p0/phase-9/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-9-report.md；work/p0/phase-9/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P9-016",
@@ -3766,8 +3766,8 @@
       "requirement": "比较只使用两次真实记录而不生成凭空进步结论。",
       "source": "推进计划 §十二",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立逐题可追溯复盘、原句证据、卡片事实分组、确定性任务回流和两次真实练习的事实比较。",
       "target_data_structure": "QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence",
       "implementation_location": "src/shared/simulationReview.ts；StructuredReviewView.tsx",
       "UI_entry": "面试项目 → 模拟复盘/再次练习比较",
@@ -3775,8 +3775,8 @@
       "integration_test": "tests/reviewTaskLoop.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-review-loop.mjs",
       "real_world_validation": "真实转写逐题复盘、任务去重回流和两次真实记录比较",
-      "acceptance_evidence": "work/p0/phase-9/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-9-report.md；work/p0/phase-9/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P9-017",
@@ -3784,8 +3784,8 @@
       "requirement": "模拟问题与逐题复盘数量一致率 100%，未覆盖必考维度任务覆盖率 100%。",
       "source": "推进计划 §十二",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立逐题可追溯复盘、原句证据、卡片事实分组、确定性任务回流和两次真实练习的事实比较。",
       "target_data_structure": "QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence",
       "implementation_location": "src/shared/simulationReview.ts；StructuredReviewView.tsx",
       "UI_entry": "面试项目 → 模拟复盘/再次练习比较",
@@ -3793,8 +3793,8 @@
       "integration_test": "tests/reviewTaskLoop.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-review-loop.mjs",
       "real_world_validation": "真实转写逐题复盘、任务去重回流和两次真实记录比较",
-      "acceptance_evidence": "work/p0/phase-9/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-9-report.md；work/p0/phase-9/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P9-018",
@@ -3802,8 +3802,8 @@
       "requirement": "复盘新事实不得自动变为已确认能力卡片事实。",
       "source": "推进计划 §十二",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "现有复盘能组合问题、AI 建议和实际回答，但维度结论、引用原句、任务回流和两次练习比较缺失。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "已建立逐题可追溯复盘、原句证据、卡片事实分组、确定性任务回流和两次真实练习的事实比较。",
       "target_data_structure": "QuestionReview、DimensionReview、PracticeComparison、TaskOccurrence",
       "implementation_location": "src/shared/simulationReview.ts；StructuredReviewView.tsx",
       "UI_entry": "面试项目 → 模拟复盘/再次练习比较",
@@ -3811,8 +3811,8 @@
       "integration_test": "tests/reviewTaskLoop.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-review-loop.mjs",
       "real_world_validation": "真实转写逐题复盘、任务去重回流和两次真实记录比较",
-      "acceptance_evidence": "work/p0/phase-9/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-9-report.md；work/p0/phase-9/",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P10-001",
