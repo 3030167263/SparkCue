@@ -446,14 +446,14 @@ const phase10Progress = {
     }
   },
   'P10-008': {
-    status: 'PARTIAL',
-    evidence: 'docs/p0/phase-10-report.md；scripts/e2e-p0-simulation-runtime.mjs',
+    status: 'VERIFIED',
+    evidence: 'docs/p0/phase-10-report.md；work/p0/phase-10/real-four-followups-source.json；work/p0/phase-10/real-four-followups-win-unpacked.json',
     details: {
-      existing_implementation: '真实 DeepSeek 已在源码和 Windows 展开版完成主问与追问回答评估、角色缺口动态追问、重启恢复和逐题复盘；四类追问逐一实测以及模型建议措辞安全接入仍待验证。',
+      existing_implementation: '真实 DeepSeek 在源码和 Windows 展开版均完成主问与追问回答评估、角色缺口后的补充回答、重启恢复和逐题复盘；四类追问逐一通过 UI 验证，模型只提供候选维度和建议，本地规则选择最高优先级原因及安全的追问模板。',
       implementation_location: 'src/main/services/simulationEvaluation.ts；src/shared/simulationRuntime.ts；src/renderer/src/components/SimulationRunView.tsx',
       UI_entry: '面试准备 → 模拟面试 → 运行与逐题复盘',
-      E2E_test: 'scripts/e2e-p0-simulation-runtime.mjs --real-deepseek（源码及 win-unpacked）；同脚本 Mock 回归',
-      real_world_validation: '隔离合成资料真实 DeepSeek 主问/追问评估链路通过；不将此等同四类追问全部验收'
+      E2E_test: 'scripts/e2e-p0-simulation-runtime.mjs --real-deepseek；scripts/e2e-p0-real-followup-cases.mjs（源码及 win-unpacked）；Mock 回归',
+      real_world_validation: '隔离合成资料真实 DeepSeek 完成角色、行动、结果、决策四种缺口逐题 UI 路径；每次保存来源、目标维度、原因、可定位原句与界面追问'
     }
   },
   'P10-009': { status: 'VERIFIED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
