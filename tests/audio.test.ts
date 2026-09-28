@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { audioRmsLevel, createDemoAudioFrame, createLocalVoiceprintProfileId, LOCAL_FUNASR_PCM_FRAME_SIZE, LOCAL_FUNASR_STREAMING_CHUNK_SIZE, resampleAudio } from '../src/renderer/src/services/audio'
+import { describe, expect, it, vi } from 'vitest'
+import { audioRmsLevel, createDemoAudioFrame, createLocalVoiceprintProfileId, LOCAL_FUNASR_PCM_FRAME_SIZE, LOCAL_FUNASR_STREAMING_CHUNK_SIZE, resampleAudio, startDemoAsr } from '../src/renderer/src/services/audio'
 
 describe('audio frame preparation', () => {
   it('resamples browser audio to the 24 kHz realtime format', () => {
@@ -43,5 +43,32 @@ describe('audio frame preparation', () => {
     expect(early.level).toBeLessThanOrEqual(1)
     expect(early.spectrum.every((value) => value >= 0 && value <= 1)).toBe(true)
     expect(later.spectrum).not.toEqual(early.spectrum)
+  })
+
+  it('immediately stops an in-flight demo line when manual questions take over', async () => {
+    vi.useFakeTimers()
+    try {
+      const messages: string[] = []
+      const runtime = startDemoAsr((message) => messages.push(message.text))
+      await vi.advanceTimersByTimeAsync(1_100)
+      expect(messages.length).toBeGreaterThan(0)
+      const beforePause = messages.length
+      const partialBeforePause = messages.at(-1) ?? ''
+      await runtime.pause()
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(messages).toHaveLength(beforePause)
+      await runtime.resume()
+      await vi.advanceTimersByTimeAsync(600)
+      expect(messages.length).toBeGreaterThan(beforePause)
+      expect(messages.at(-1)?.startsWith(partialBeforePause)).toBe(true)
+      expect((messages.at(-1) ?? '').length).toBeGreaterThan(partialBeforePause.length)
+      await runtime.stop()
+      const beforeResumeAttempt = messages.length
+      await runtime.resume()
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(messages).toHaveLength(beforeResumeAttempt)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

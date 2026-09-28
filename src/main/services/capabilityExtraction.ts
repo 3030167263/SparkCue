@@ -1,6 +1,8 @@
 import { extractLocalCapabilityCards, validateCapabilityCard } from '../../shared/capabilityCards'
 import type { CapabilityCard, CapabilityExtractionInput, CapabilityExtractionResult, ProviderProfile } from '../../shared/types'
 import { getSecret, loadState } from './storage'
+import { ModelRequestTimeoutError } from './modelRequestErrors'
+import { latencyTuning, openAiTokenLimit } from './providerOptions'
 
 export type ModelCapabilityField = { text: string; quote: string }
 export type ModelCapabilityCandidate = {
@@ -39,7 +41,7 @@ function providerBody(provider: ProviderProfile, prompt: string): { endpoint: st
   return {
     endpoint: provider.endpoint,
     headers: { 'Content-Type': 'application/json' },
-    body: { model: provider.model, stream: false, temperature: 0.1, max_tokens: 1_200, messages: [{ role: 'user', content: prompt }] }
+    body: { model: provider.model, stream: false, temperature: 0.1, ...openAiTokenLimit(provider, 2_400), ...latencyTuning(provider), messages: [{ role: 'user', content: prompt }] }
   }
 }
 
@@ -70,17 +72,52 @@ export function parseModelCapabilityCandidate(text: string, block: string): Mode
   return value as ModelCapabilityCandidate
 }
 
+function recoverValidModelFields(text: string, block: string): { candidate: ModelCapabilityCandidate; discarded: number } {
+  const cleaned = text.trim().replace(/^```(?:json)?\s*/iu, '').replace(/\s*```$/u, '')
+  const value = JSON.parse(cleaned) as Partial<ModelCapabilityCandidate>
+  if (typeof value.name !== 'string' || !Array.isArray(value.unknowns) || !Array.isArray(value.capabilityDirections) || !Array.isArray(value.questionTypes)) {
+    throw new Error('模型 JSON 缺少固定字段。')
+  }
+  const candidate: ModelCapabilityCandidate = {
+    name: value.name,
+    roles: [], actions: [], results: [], metrics: [], tools: [],
+    unknowns: value.unknowns.filter((item): item is string => typeof item === 'string').slice(0, 12),
+    capabilityDirections: value.capabilityDirections.filter((item): item is string => typeof item === 'string').slice(0, 12),
+    questionTypes: value.questionTypes.filter((item): item is string => typeof item === 'string').slice(0, 12)
+  }
+  let discarded = 0
+  let valid = 0
+  for (const field of ['roles', 'actions', 'results', 'metrics', 'tools'] as const) {
+    if (!Array.isArray(value[field])) throw new Error(`模型 JSON 缺少 ${field} 数组。`)
+    for (const item of value[field] as ModelCapabilityField[]) {
+      if (item && typeof item.text === 'string' && typeof item.quote === 'string' && block.includes(item.quote) && item.quote.includes(item.text)) {
+        candidate[field].push(item)
+        valid += 1
+      } else {
+        discarded += 1
+      }
+    }
+  }
+  if (valid === 0) throw new Error('模型字段都无法定位到原文。')
+  return { candidate, discarded }
+}
+
 async function callModel(provider: ProviderProfile, apiKey: string, prompt: string): Promise<string> {
   const request = providerBody(provider, prompt)
   if (provider.kind === 'anthropic') request.headers['x-api-key'] = apiKey
   else if (provider.kind === 'gemini') request.headers['x-goog-api-key'] = apiKey
   else request.headers.Authorization = `Bearer ${apiKey}`
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 25_000)
+  // Provider responses may arrive after the live-answer first-token target.
+  // Extraction runs outside the live turn and must not be discarded at 25 s.
+  const timeout = setTimeout(() => controller.abort(), 90_000)
   try {
     const response = await fetch(request.endpoint, { method: 'POST', headers: request.headers, body: JSON.stringify(request.body), signal: controller.signal })
     if (!response.ok) throw new Error(`模型提取失败：${response.status} ${(await response.text()).slice(0, 240)}`)
     return responseText(provider, await response.json())
+  } catch (error) {
+    if (controller.signal.aborted) throw new ModelRequestTimeoutError('能力卡片模型验证超过 90 秒，请检查服务状态后重试。', { cause: error })
+    throw error
   } finally {
     clearTimeout(timeout)
   }
@@ -94,8 +131,21 @@ export async function verifyCapabilityBlockWithRetry(
   try {
     return { candidate: parseModelCapabilityCandidate(await invoke(extractionPrompt(block)), block), attempts: 1 }
   } catch (firstError) {
+    if (firstError instanceof ModelRequestTimeoutError) {
+      return { warning: `${card.name}：${firstError.message} 已保留本地规则候选，可稍后重试。`, attempts: 1 }
+    }
     try {
-      return { candidate: parseModelCapabilityCandidate(await invoke(extractionPrompt(block, true)), block), attempts: 2 }
+      const repaired = await invoke(extractionPrompt(block, true))
+      try {
+        return { candidate: parseModelCapabilityCandidate(repaired, block), attempts: 2 }
+      } catch {
+        const recovered = recoverValidModelFields(repaired, block)
+        return {
+          candidate: recovered.candidate,
+          warning: `${card.name}：模型返回 ${recovered.discarded} 个无法定位的字段，已丢弃，仅保留逐字匹配原文的字段。`,
+          attempts: 2
+        }
+      }
     } catch (secondError) {
       const message = secondError instanceof Error ? secondError.message : firstError instanceof Error ? firstError.message : '模型输出无法修复。'
       return { warning: `${card.name}：${message} 已保留本地规则候选，可稍后重试。`, attempts: 2 }

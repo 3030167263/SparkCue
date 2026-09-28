@@ -176,9 +176,11 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
     setSupplementaryIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])
   }
 
-  const buildRequest = (requestId: string): GenerateAnswerRequest => {
+  const buildRequest = (requestId: string, inputReadyAt: number): GenerateAnswerRequest => {
     if (!snapshot || !activeVersion) throw new Error('当前方案没有可测试的版本。')
     const evidence = rankEvidence(question, selectedDocuments)
+    const candidateContext = candidateContextFromDocuments(documents, primaryResume, jobDescription, supplementary)
+    const preparedAt = Date.now()
     return {
       requestId,
       providerId: snapshot.model.providerId,
@@ -191,18 +193,24 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
       groundingLevel,
       transcriptContext: transcriptContext.trim(),
       evidence,
-      candidateContext: candidateContextFromDocuments(documents, primaryResume, jobDescription, supplementary),
+      candidateContext,
       customInstructions: '',
       language,
       framework,
-      promptScheme: { schemeId: scheme.id, versionId: activeVersion.id }
+      promptScheme: { schemeId: scheme.id, versionId: activeVersion.id },
+      latencyContext: {
+        origin: 'prompt-test',
+        questionFinalizedAt: inputReadyAt,
+        contextReadyAt: preparedAt,
+        contextPreparationIssue: 'Prompt 测试使用手动输入，不包含音频与 ASR 阶段；资料检索和简历预扫描均计入上下文准备。'
+      }
     }
   }
 
   const runTest = async (): Promise<void> => {
     if (!question.trim() || !snapshot || !activeVersion || busy) return
     const requestId = testRequestId()
-    const request = buildRequest(requestId)
+    const request = buildRequest(requestId, Date.now())
     setState('assembling')
     setAnswer('')
     setError('')

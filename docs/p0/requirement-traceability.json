@@ -1,7 +1,7 @@
 {
-  "matrixVersion": 1,
+  "matrixVersion": 2,
   "sourcePlan": "SparkCue-能力卡片与结构化模拟面试推进计划.md v1.0",
-  "generatedAt": "2026-09-20T00:00:00.000Z",
+  "generatedAt": "2026-09-27T00:00:00.000Z",
   "statusVocabulary": [
     "NOT_STARTED",
     "PARTIAL",
@@ -3820,8 +3820,8 @@
       "requirement": "完成本地 FunASR 真实音频转写验收。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -3830,7 +3830,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
       "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "P10-002",
@@ -3838,8 +3838,8 @@
       "requirement": "完成至少一种已配置账号的云端 ASR 真实音频转写验收。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "BLOCKED",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -3847,8 +3847,8 @@
       "integration_test": "tests/providerReal.integration.test.ts；tests/longSession.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
-      "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-10-report.md",
+      "final_status": "BLOCKED"
     },
     {
       "requirement_id": "P10-003",
@@ -3856,8 +3856,8 @@
       "requirement": "完成 DeepSeek 真实流式回答验收。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -3865,8 +3865,8 @@
       "integration_test": "tests/providerReal.integration.test.ts；tests/longSession.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
-      "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "work/p0/phase-10/real-provider-evidence.json",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P10-004",
@@ -3874,8 +3874,8 @@
       "requirement": "完成 OpenAI 真实流式回答验收。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "BLOCKED",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -3883,8 +3883,8 @@
       "integration_test": "tests/providerReal.integration.test.ts；tests/longSession.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
-      "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "work/p0/phase-10/real-provider-evidence.json",
+      "final_status": "BLOCKED"
     },
     {
       "requirement_id": "P10-005",
@@ -3892,8 +3892,8 @@
       "requirement": "完成通义千问真实流式回答验收。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "BLOCKED",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -3901,8 +3901,8 @@
       "integration_test": "tests/providerReal.integration.test.ts；tests/longSession.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
-      "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "work/p0/phase-10/real-provider-evidence.json",
+      "final_status": "BLOCKED"
     },
     {
       "requirement_id": "P10-006",
@@ -3910,8 +3910,8 @@
       "requirement": "完成能力卡片提取真实模型调用验收。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -3919,8 +3919,8 @@
       "integration_test": "tests/providerReal.integration.test.ts；tests/longSession.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
-      "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "work/p0/phase-10/real-provider-evidence.json",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P10-007",
@@ -3928,8 +3928,8 @@
       "requirement": "完成定向练习真实模型调用验收。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -3938,7 +3938,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
       "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "P10-008",
@@ -3946,8 +3946,8 @@
       "requirement": "完成模拟主问和动态追问真实模型调用验收。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -3956,7 +3956,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
       "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "P10-009",
@@ -3964,8 +3964,8 @@
       "requirement": "完成正式实时面试原有回答链路真实调用验收。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -3973,8 +3973,8 @@
       "integration_test": "tests/providerReal.integration.test.ts；tests/longSession.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
-      "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "work/p0/phase-10/real-provider-evidence.json",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P10-010",
@@ -3982,8 +3982,8 @@
       "requirement": "每条真实链路保存音频开始到完整回答的全部阶段时间。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -3992,7 +3992,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
       "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "P10-011",
@@ -4000,8 +4000,8 @@
       "requirement": "本地与云端 ASR 首个可用文本 P95 均小于等于 1 秒。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -4010,7 +4010,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
       "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "P10-012",
@@ -4018,8 +4018,8 @@
       "requirement": "Prompt 上下文在问题确认前完成预选或记录明确未完成原因。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -4028,7 +4028,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
       "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "P10-013",
@@ -4036,8 +4036,8 @@
       "requirement": "覆盖 API Key 缺失和失效失败场景。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -4045,8 +4045,8 @@
       "integration_test": "tests/providerReal.integration.test.ts；tests/longSession.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
-      "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "work/p0/phase-10/real-provider-evidence.json",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P10-014",
@@ -4054,8 +4054,8 @@
       "requirement": "覆盖 ASR 中途断线恢复和 LLM 请求失败。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -4064,7 +4064,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
       "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "P10-015",
@@ -4072,8 +4072,8 @@
       "requirement": "生成中继续说话时取消旧生成或更新且不保存旧答案为最终答案。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -4082,7 +4082,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
       "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "P10-016",
@@ -4090,8 +4090,8 @@
       "requirement": "覆盖用户取消、模拟暂停恢复、应用重启恢复。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -4100,7 +4100,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
       "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "P10-017",
@@ -4108,8 +4108,8 @@
       "requirement": "连续运行 60 分钟模拟或正式面试不崩溃、不丢记录、不重复生成、无保存错误。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -4118,7 +4118,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
       "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "P10-018",
@@ -4126,8 +4126,8 @@
       "requirement": "最终 EXE 使用商业代码签名证书并通过 Windows 签名校验。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "BLOCKED",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -4135,8 +4135,8 @@
       "integration_test": "tests/providerReal.integration.test.ts；tests/longSession.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
-      "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "work/p0/phase-10/artifact-verification.log",
+      "final_status": "BLOCKED"
     },
     {
       "requirement_id": "P10-019",
@@ -4144,8 +4144,8 @@
       "requirement": "设置页统一说明本地数据、第三方发送范围、当前服务、导出和删除。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -4153,8 +4153,8 @@
       "integration_test": "tests/providerReal.integration.test.ts；tests/longSession.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
-      "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "work/p0/phase-10/windows-acceptance-run.json",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P10-020",
@@ -4162,8 +4162,8 @@
       "requirement": "Windows 自动化覆盖类型、单元、OCR、源码 E2E、win-unpacked E2E、便携启动、签名、图标版本和哈希。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -4171,8 +4171,8 @@
       "integration_test": "tests/providerReal.integration.test.ts；tests/longSession.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
-      "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "work/p0/phase-10/windows-acceptance-run.json；docs/p0/phase-10-report.md",
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "P10-021",
@@ -4180,8 +4180,8 @@
       "requirement": "发布清单包含 EXE、哈希、签名、验收报告、版本、迁移和隐私说明。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "BLOCKED",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -4189,8 +4189,8 @@
       "integration_test": "tests/providerReal.integration.test.ts；tests/longSession.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
-      "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-10-report.md",
+      "final_status": "BLOCKED"
     },
     {
       "requirement_id": "P10-022",
@@ -4198,8 +4198,8 @@
       "requirement": "所有失败在界面给出明确状态且不产生错误完成记录。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -4208,7 +4208,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
       "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "P10-023",
@@ -4216,8 +4216,8 @@
       "requirement": "源码、win-unpacked 和最终签名便携版通过同一核心业务路径。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -4226,7 +4226,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
       "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "P10-024",
@@ -4234,8 +4234,8 @@
       "requirement": "发布 SHA-256 与报告和清单完全一致。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -4244,7 +4244,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
       "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "P10-025",
@@ -4252,8 +4252,8 @@
       "requirement": "真实链路不得以 Mock 结果代替。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -4261,8 +4261,8 @@
       "integration_test": "tests/providerReal.integration.test.ts；tests/longSession.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
-      "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "work/p0/phase-10/real-provider-evidence.json",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P10-026",
@@ -4270,8 +4270,8 @@
       "requirement": "商业签名证书或真实账号缺失时记录 BLOCKER 但继续所有不依赖工作。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -4279,8 +4279,8 @@
       "integration_test": "tests/providerReal.integration.test.ts；tests/longSession.integration.test.ts",
       "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
       "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
-      "acceptance_evidence": "work/p0/phase-10/",
-      "final_status": "NOT_STARTED"
+      "acceptance_evidence": "docs/p0/phase-10-report.md",
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "E2E-001",
@@ -4288,8 +4288,8 @@
       "requirement": "启动 SparkCue。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4298,7 +4298,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-01",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-001.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-002",
@@ -4306,8 +4306,8 @@
       "requirement": "导入简历、JD 和项目资料。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4316,7 +4316,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-02",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-002.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-003",
@@ -4324,8 +4324,8 @@
       "requirement": "创建项目并绑定固定资料版本。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4334,7 +4334,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-03",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-003.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-004",
@@ -4342,8 +4342,8 @@
       "requirement": "生成能力卡片候选项。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4352,7 +4352,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-04",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-004.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-005",
@@ -4360,8 +4360,8 @@
       "requirement": "确认完整卡片、保留待确认项、拒绝错误候选项。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4370,7 +4370,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-05",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-005.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-006",
@@ -4378,8 +4378,8 @@
       "requirement": "生成岗位能力矩阵。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4388,7 +4388,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-06",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-006.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-007",
@@ -4396,8 +4396,8 @@
       "requirement": "验证明确、推断和通用来源标签。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4406,7 +4406,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-07",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-007.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-008",
@@ -4414,8 +4414,8 @@
       "requirement": "验证强、中、弱、缺口、待确认五种状态。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4424,7 +4424,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-08",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-008.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-009",
@@ -4432,8 +4432,8 @@
       "requirement": "自动生成准备任务。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4442,7 +4442,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-09",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-009.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-010",
@@ -4450,8 +4450,8 @@
       "requirement": "完成事实补全任务并验证卡片与矩阵同步。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4460,7 +4460,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-10",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-010.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-011",
@@ -4468,8 +4468,8 @@
       "requirement": "运行 3 题定向练习。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4478,7 +4478,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-11",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-011.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-012",
@@ -4486,8 +4486,8 @@
       "requirement": "验证每题来源、方向、维度、回答和复盘。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4496,7 +4496,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-12",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-012.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-013",
@@ -4504,8 +4504,8 @@
       "requirement": "创建 30 分钟深入模拟。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4514,7 +4514,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-13",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-013.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-014",
@@ -4522,8 +4522,8 @@
       "requirement": "多选考察方向并查看计划预览。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4532,7 +4532,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-14",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-014.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-015",
@@ -4540,8 +4540,8 @@
       "requirement": "验证每题一个主方向且最多两个辅助方向。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4550,7 +4550,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-15",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-015.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-016",
@@ -4558,8 +4558,8 @@
       "requirement": "完成一道多维度主问题。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4568,7 +4568,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-16",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-016.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-017",
@@ -4576,8 +4576,8 @@
       "requirement": "分别触发角色、行动、结果和决策四类追问。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4586,7 +4586,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-17",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-017.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-018",
@@ -4594,8 +4594,8 @@
       "requirement": "验证深入追问轮次不超过 3。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4604,7 +4604,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-18",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-018.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-019",
@@ -4612,8 +4612,8 @@
       "requirement": "验证回答充分时提前停止追问。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4622,7 +4622,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-19",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-019.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-020",
@@ -4630,8 +4630,8 @@
       "requirement": "验证超时后取消低优先题并保留高优先方向。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4640,7 +4640,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-20",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-020.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-021",
@@ -4648,8 +4648,8 @@
       "requirement": "完成模拟并查看逐题复盘。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4658,7 +4658,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-21",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-021.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-022",
@@ -4666,8 +4666,8 @@
       "requirement": "验证每个维度结论都有回答原句。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4676,7 +4676,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-22",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-022.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-023",
@@ -4684,8 +4684,8 @@
       "requirement": "验证未覆盖必考维度生成或关联任务。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4694,7 +4694,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-23",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-023.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-024",
@@ -4702,8 +4702,8 @@
       "requirement": "完成任务并再次练习同一方向。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4712,7 +4712,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-24",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-024.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-025",
@@ -4720,8 +4720,8 @@
       "requirement": "查看两次练习真实数据比较。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4730,7 +4730,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-25",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-025.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-026",
@@ -4738,8 +4738,8 @@
       "requirement": "从同一项目启动现有实时面试。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4748,7 +4748,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-26",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-026.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-027",
@@ -4756,8 +4756,8 @@
       "requirement": "验证转写、回答、Trace、引用、暂停恢复和历史复盘无回归。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4766,7 +4766,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-27",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-027.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-028",
@@ -4774,8 +4774,8 @@
       "requirement": "导出完整本地备份。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4784,7 +4784,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-28",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-028.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-029",
@@ -4792,8 +4792,8 @@
       "requirement": "删除全部业务数据。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4802,7 +4802,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-29",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-029.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-030",
@@ -4810,8 +4810,8 @@
       "requirement": "导入备份并验证所有对象恢复。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4820,7 +4820,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-30",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-030.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "E2E-031",
@@ -4828,8 +4828,8 @@
       "requirement": "在最终签名便携版重复核心路径。",
       "source": "推进计划 §十四",
       "baseline_assessment": "MISSING",
-      "current_status": "NOT_STARTED",
-      "existing_implementation": "当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。",
       "target_data_structure": "P0AcceptanceRun",
       "implementation_location": "scripts/e2e-p0-full.mjs",
       "UI_entry": "按 31 步逐一使用真实 UI",
@@ -4838,7 +4838,7 @@
       "E2E_test": "scripts/e2e-p0-full.mjs#step-31",
       "real_world_validation": "全新与升级 userData 各执行一遍；签名便携版重复核心路径",
       "acceptance_evidence": "work/p0/final/e2e-step-e2e-031.json",
-      "final_status": "NOT_STARTED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "DONE-001",

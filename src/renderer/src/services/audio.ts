@@ -12,6 +12,8 @@ export interface AsrMessage {
   languageConfidence?: number
   /** Elapsed time inside local FunASR from VAD speech onset to this result. */
   processingLatencyMs?: number
+  /** Best available wall-clock estimate of the utterance audio onset. */
+  audioStartedAt?: number
   /** Local voiceprint similarity score when phone routing is explicitly enabled. */
   speakerConfidence?: number
 }
@@ -326,6 +328,7 @@ export async function startFunAsr(
           ? `${partialText}${payload.text.trim()}`
           : payload.text.trim()
         if (!final) partialText = text
+        const processingLatencyMs = Number.isFinite(Number(payload.latency_ms)) ? Number(payload.latency_ms) : undefined
         onMessage({
           speaker: resolvedSpeaker,
           sourceSpeaker: speaker,
@@ -333,7 +336,8 @@ export async function startFunAsr(
           final,
           languageHint: payload.language?.toLowerCase().startsWith('en') ? 'en' : payload.language?.toLowerCase().startsWith('zh') ? 'zh' : undefined,
           languageConfidence: payload.language_confidence,
-          processingLatencyMs: Number.isFinite(Number(payload.latency_ms)) ? Number(payload.latency_ms) : undefined,
+          processingLatencyMs,
+          ...(processingLatencyMs !== undefined ? { audioStartedAt: Date.now() - processingLatencyMs } : {}),
           speakerConfidence: Number.isFinite(Number(payload.speaker_confidence)) ? Number(payload.speaker_confidence) : undefined
         })
         if (final) partialText = ''
@@ -576,6 +580,7 @@ export async function startCloudAsr(
   const recordChunk = (): void => {
     if (stopped || paused) return
     const currentRecorder = new MediaRecorder(stream, { mimeType })
+    const chunkStartedAt = Date.now()
     recorder = currentRecorder
     const chunks: Blob[] = []
     currentRecorder.ondataavailable = (event) => {
@@ -598,7 +603,9 @@ export async function startCloudAsr(
               text: result.text,
               final: true,
               languageHint: result.language,
-              languageConfidence: result.languageConfidence
+              languageConfidence: result.languageConfidence,
+              audioStartedAt: chunkStartedAt,
+              processingLatencyMs: Date.now() - chunkStartedAt
             })
           }
           } catch (error) {
@@ -644,6 +651,7 @@ export async function startRealtimeCloudAsr(
   let stopped = false
   let paused = false
   let sessionId = ''
+  let utteranceAudioStartedAt = 0
   const removeListener = window.interviewApi.asr.onRealtimeEvent((event) => {
     if (!sessionId || event.sessionId !== sessionId) return
     if (event.type === 'error') onError?.(new Error(event.message || '云端实时转写失败'))
@@ -653,8 +661,13 @@ export async function startRealtimeCloudAsr(
         text: event.text.trim(),
         final: event.type === 'final',
         languageHint: event.language,
-        languageConfidence: event.languageConfidence
+        languageConfidence: event.languageConfidence,
+        ...(utteranceAudioStartedAt ? {
+          audioStartedAt: utteranceAudioStartedAt,
+          processingLatencyMs: Date.now() - utteranceAudioStartedAt
+        } : {})
       })
+      if (event.type === 'final') utteranceAudioStartedAt = 0
     }
   })
 
@@ -678,6 +691,7 @@ export async function startRealtimeCloudAsr(
   processor.onaudioprocess = (event) => {
     if (stopped || paused) return
     const input = event.inputBuffer.getChannelData(0)
+    if (!utteranceAudioStartedAt && audioRmsLevel(input) >= .015) utteranceAudioStartedAt = Date.now()
     const resampled = resampleAudio(input, context.sampleRate)
     if (resampled.length) window.interviewApi.asr.sendRealtime(sessionId, floatToPcm16(resampled))
   }
@@ -717,6 +731,7 @@ const DEMO_LINES = [
 
 export function startDemoAsr(onMessage: (message: AsrMessage) => void): AsrRuntime {
   let lineIndex = 0
+  let cursor = 5
   let timer: ReturnType<typeof setInterval> | undefined
   let nextLineTimer: ReturnType<typeof setTimeout> | undefined
   let stopped = false
@@ -728,13 +743,14 @@ export function startDemoAsr(onMessage: (message: AsrMessage) => void): AsrRunti
       return
     }
     const line = DEMO_LINES[lineIndex % DEMO_LINES.length]
-    let cursor = 5
     timer = setInterval(() => {
       const final = cursor >= line.length
       onMessage({ speaker: 'interviewer', text: line.slice(0, cursor), final })
       if (final) {
         if (timer) clearInterval(timer)
+        timer = undefined
         lineIndex += 1
+        cursor = 5
         nextLineTimer = setTimeout(emitLine, 12_000)
       } else {
         cursor = Math.min(cursor + 5, line.length)
@@ -744,10 +760,17 @@ export function startDemoAsr(onMessage: (message: AsrMessage) => void): AsrRunti
   nextLineTimer = setTimeout(emitLine, 700)
   return {
     async pause() {
+      if (paused || stopped) return
       paused = true
+      if (timer) clearInterval(timer)
+      if (nextLineTimer) clearTimeout(nextLineTimer)
+      timer = undefined
+      nextLineTimer = undefined
     },
     async resume() {
+      if (!paused || stopped) return
       paused = false
+      nextLineTimer = setTimeout(emitLine, 300)
     },
     async stop() {
       stopped = true

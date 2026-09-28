@@ -1,10 +1,13 @@
-import { Code2, Eye, Layers3, X } from 'lucide-react'
+import { Clock3, Code2, Eye, Layers3, X } from 'lucide-react'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { PromptExecutionTrace } from '../../../shared/types'
+import { latencyStageRows, validateRuntimeLatencyTrace } from '../../../shared/runtimeTelemetry'
 
 export function PromptTraceViewer({ trace }: { trace: PromptExecutionTrace }): JSX.Element {
-  const [view, setView] = useState<'modules' | 'raw'>('modules')
+  const [view, setView] = useState<'modules' | 'timing' | 'raw'>('modules')
+  const timing = trace.runtimeLatency
+  const timingIssues = timing ? validateRuntimeLatencyTrace(timing, Boolean(timing.asrMode && timing.origin === 'live-answer')) : []
   return (
     <div className="prompt-trace-viewer">
       <div className="prompt-trace-summary">
@@ -16,6 +19,7 @@ export function PromptTraceViewer({ trace }: { trace: PromptExecutionTrace }): J
       </div>
       <div className="prompt-trace-tabs" role="tablist" aria-label="AI 请求查看方式">
         <button className={view === 'modules' ? 'active' : ''} onClick={() => setView('modules')}><Layers3 size={14} />结构化模块</button>
+        <button className={view === 'timing' ? 'active' : ''} onClick={() => setView('timing')}><Clock3 size={14} />阶段时延</button>
         <button className={view === 'raw' ? 'active' : ''} onClick={() => setView('raw')}><Code2 size={14} />脱敏原始请求</button>
       </div>
       {view === 'modules' ? (
@@ -30,6 +34,20 @@ export function PromptTraceViewer({ trace }: { trace: PromptExecutionTrace }): J
               {module.content ? <pre>{module.content}</pre> : <p>当前模块没有发送内容。</p>}
             </article>
           ))}
+        </div>
+      ) : view === 'timing' ? (
+        <div className="runtime-latency-view" data-testid="runtime-latency-view">
+          {!timing ? <div className="runtime-latency-empty"><Clock3 size={18} /><div><strong>本次没有运行时阶段记录</strong><span>旧记录或仅预览的请求不会伪造音频、ASR 和模型时延。</span></div></div> : <>
+            <div className={`runtime-latency-status ${timing.status}`}>
+              <div><strong>{timing.status === 'completed' ? '完整回答已返回' : timing.status === 'failed' ? '请求失败' : timing.status === 'cancelled' ? '请求已取消' : '请求进行中'}</strong><span>{timing.asrMode ? `语音方式：${timing.asrMode}` : '手动输入或 Prompt 测试'} · {timing.providerId} / {timing.model}</span></div>
+              <i>{timing.contextPreparedBeforeQuestionFinalized ? '资料已提前准备' : '资料未提前完成'}</i>
+            </div>
+            <div className="runtime-latency-grid">
+              {latencyStageRows(timing).map((stage) => <article key={stage.key} className={stage.at ? 'recorded' : 'missing'}><span>{stage.label}</span><strong>{stage.elapsedMs === undefined ? '未记录' : `+${stage.elapsedMs} ms`}</strong><small>{stage.at ? new Date(stage.at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, fractionalSecondDigits: 3 }) : '该链路没有提供这一阶段'}</small></article>)}
+            </div>
+            {timing.contextPreparationIssue && <p className="runtime-latency-note">上下文说明：{timing.contextPreparationIssue}</p>}
+            {timingIssues.length > 0 && <div className="runtime-latency-warnings"><strong>记录完整性提示</strong>{timingIssues.map((issue) => <span key={issue}>{issue}</span>)}</div>}
+          </>}
         </div>
       ) : (
         <div className="prompt-trace-raw">

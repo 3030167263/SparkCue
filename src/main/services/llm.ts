@@ -6,13 +6,16 @@ import type {
   PromptTestInput,
   ProviderProfile,
   ProviderTestResult,
+  RuntimeLatencyTrace,
   StreamChunk
 } from '../../shared/types'
 import { groundingGuidance } from '../../shared/grounding'
 import { normalizeProviderProfile } from '../../shared/providerNormalization'
+import { beginRuntimeLatencyTrace } from '../../shared/runtimeTelemetry'
 import { loadPromptWorkspace } from './promptStorage'
 import { preparePromptExecution, type PreparedPromptExecution } from './promptRuntime'
 import { getSecret, loadState } from './storage'
+import { latencyTuning, openAiTokenLimit } from './providerOptions'
 
 const activeRequests = new Map<string, AbortController>()
 
@@ -34,20 +37,6 @@ function outputTokens(provider: ProviderProfile, request: GenerateAnswerRequest)
   if (request.interactionMode === 'chat') return Math.min(request.answerLength === 'brief' ? 180 : 320, configured)
   const cap = request.answerLength === 'brief' ? 240 : request.answerLength === 'standard' ? 520 : 900
   return Math.min(cap, configured)
-}
-
-function openAiTokenLimit(provider: ProviderProfile, value: number): Record<string, number> {
-  return provider.id === 'openai'
-    ? { max_completion_tokens: value }
-    : { max_tokens: value }
-}
-
-function latencyTuning(provider: ProviderProfile): Record<string, unknown> {
-  if (provider.id === 'deepseek' || provider.id === 'minimax' || provider.id === 'kimi') {
-    return { thinking: { type: 'disabled' } }
-  }
-  if (provider.id === 'qwen') return { reasoning_effort: 'none' }
-  return {}
 }
 
 export function buildPrompt(request: GenerateAnswerRequest): string {
@@ -176,7 +165,7 @@ function applyMockAnswerLength(text: string, request: GenerateAnswerRequest): st
   return `${text}\n\n补充说明：我会在正式表达前核对每一项事实和数据，并根据面试官的追问补充最相关的细节。`
 }
 
-async function streamMock(window: BrowserWindow, request: GenerateAnswerRequest, signal: AbortSignal): Promise<void> {
+async function streamMock(window: BrowserWindow, request: GenerateAnswerRequest, signal: AbortSignal, onText: () => void): Promise<void> {
   const citation = request.evidence.length ? '[资料1]' : ''
   const candidateName = request.candidateContext?.name?.trim()
   const candidateFact = request.candidateContext?.facts?.find((fact) => fact.trim())?.replace(/^[^：:]+[：:]\s*/u, '').trim()
@@ -221,6 +210,7 @@ async function streamMock(window: BrowserWindow, request: GenerateAnswerRequest,
   )
   for (const part of text.match(/[\s\S]{1,10}/gu) ?? [text]) {
     if (signal.aborted) return
+    onText()
     emit(window, { requestId: request.requestId, text: part, done: false })
     await new Promise((resolve) => setTimeout(resolve, 28))
   }
@@ -256,7 +246,8 @@ async function streamOpenAi(
   apiKey: string,
   request: GenerateAnswerRequest,
   prepared: PreparedPromptExecution,
-  signal: AbortSignal
+  signal: AbortSignal,
+  onText: () => void
 ): Promise<void> {
   const response = await fetch(prepared.endpoint, {
     method: 'POST',
@@ -269,7 +260,10 @@ async function streamOpenAi(
     try {
       const parsed = JSON.parse(data) as { choices?: Array<{ delta?: { content?: string } }> }
       const text = parsed.choices?.[0]?.delta?.content
-      if (text) emit(window, { requestId: request.requestId, text, done: false })
+      if (text) {
+        onText()
+        emit(window, { requestId: request.requestId, text, done: false })
+      }
     } catch {
       // Ignore provider keep-alive events.
     }
@@ -282,7 +276,8 @@ async function streamAnthropic(
   apiKey: string,
   request: GenerateAnswerRequest,
   prepared: PreparedPromptExecution,
-  signal: AbortSignal
+  signal: AbortSignal,
+  onText: () => void
 ): Promise<void> {
   const response = await fetch(prepared.endpoint, {
     method: 'POST',
@@ -298,6 +293,7 @@ async function streamAnthropic(
     try {
       const parsed = JSON.parse(data) as { type?: string; delta?: { text?: string } }
       if (parsed.type === 'content_block_delta' && parsed.delta?.text) {
+        onText()
         emit(window, { requestId: request.requestId, text: parsed.delta.text, done: false })
       }
     } catch {
@@ -312,7 +308,8 @@ async function streamGemini(
   apiKey: string,
   request: GenerateAnswerRequest,
   prepared: PreparedPromptExecution,
-  signal: AbortSignal
+  signal: AbortSignal,
+  onText: () => void
 ): Promise<void> {
   const response = await fetch(prepared.endpoint, {
     method: 'POST',
@@ -326,7 +323,10 @@ async function streamGemini(
         candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
       }
       const text = parsed.candidates?.[0]?.content?.parts?.[0]?.text
-      if (text) emit(window, { requestId: request.requestId, text, done: false })
+      if (text) {
+        onText()
+        emit(window, { requestId: request.requestId, text, done: false })
+      }
     } catch {
       // Ignore provider keep-alive events.
     }
@@ -341,6 +341,7 @@ async function executeAnswer(
   const controller = new AbortController()
   activeRequests.set(request.requestId, controller)
   let promptTrace: PromptExecutionTrace | undefined
+  let runtimeLatency: RuntimeLatencyTrace | undefined
 
   try {
     const [state, workspace] = await Promise.all([loadState(), loadPromptWorkspace()])
@@ -349,13 +350,28 @@ async function executeAnswer(
     promptTrace = prepared.trace
     const apiKey = provider.kind === 'mock' ? '' : await getSecret(provider.id)
     if (provider.kind !== 'mock' && !apiKey) throw new Error(`请先为 ${provider.name} 配置 API Key`)
-    if (provider.kind === 'mock') await streamMock(window, request, controller.signal)
-    else if (provider.kind === 'anthropic') await streamAnthropic(window, provider, apiKey, request, prepared, controller.signal)
-    else if (provider.kind === 'gemini') await streamGemini(window, provider, apiKey, request, prepared, controller.signal)
-    else await streamOpenAi(window, provider, apiKey, request, prepared, controller.signal)
-    if (!controller.signal.aborted) emit(window, { requestId: request.requestId, text: '', done: true, promptTrace })
+    runtimeLatency = beginRuntimeLatencyTrace({ ...request, providerId: provider.id }, provider.model, prepared.trace.assembledAt, Date.now())
+    const onText = (): void => {
+      if (runtimeLatency && !runtimeLatency.firstTokenAt) runtimeLatency.firstTokenAt = Date.now()
+    }
+    if (provider.kind === 'mock') await streamMock(window, request, controller.signal, onText)
+    else if (provider.kind === 'anthropic') await streamAnthropic(window, provider, apiKey, request, prepared, controller.signal, onText)
+    else if (provider.kind === 'gemini') await streamGemini(window, provider, apiKey, request, prepared, controller.signal, onText)
+    else await streamOpenAi(window, provider, apiKey, request, prepared, controller.signal, onText)
+    if (!controller.signal.aborted) {
+      runtimeLatency.status = 'completed'
+      runtimeLatency.fullResponseAt = Date.now()
+      promptTrace = { ...promptTrace, runtimeLatency: { ...runtimeLatency } }
+      emit(window, { requestId: request.requestId, text: '', done: true, promptTrace })
+    }
   } catch (error) {
     if (!controller.signal.aborted) {
+      if (runtimeLatency) {
+        runtimeLatency.status = 'failed'
+        runtimeLatency.failedAt = Date.now()
+        runtimeLatency.error = error instanceof Error ? error.message : '生成失败'
+        if (promptTrace) promptTrace = { ...promptTrace, runtimeLatency: { ...runtimeLatency } }
+      }
       emit(window, {
         requestId: request.requestId,
         text: '',

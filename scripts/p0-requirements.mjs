@@ -113,8 +113,8 @@ const phaseDefaults = {
     real: '真实转写逐题复盘、任务去重回流和两次真实记录比较', evidence: 'docs/p0/phase-9-report.md；work/p0/phase-9/'
   },
   P10: {
-    source: '推进计划 §十三', currentStatus: 'NOT_STARTED', baseline: 'PARTIAL',
-    existing: 'FunASR、云 ASR、多家 LLM 适配器、打包 E2E 与便携版存在；缺少三家 LLM 全部真实验收、阶段延迟 Trace、60 分钟测试和商业签名。',
+    source: '推进计划 §十三', currentStatus: 'PARTIAL', baseline: 'PARTIAL',
+    existing: 'DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。',
     target: 'RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence',
     implementation: 'src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1',
     ui: '设置 → 数据与隐私/诊断；正式发布物', unit: 'tests/runtimeTelemetry.test.ts',
@@ -123,8 +123,8 @@ const phaseDefaults = {
     real: 'FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE', evidence: 'work/p0/phase-10/'
   },
   E2E: {
-    source: '推进计划 §十四', currentStatus: 'NOT_STARTED', baseline: 'MISSING',
-    existing: '当前 E2E 覆盖既有实时面试与资料库，不覆盖新的 31 步业务闭环。',
+    source: '推进计划 §十四', currentStatus: 'PARTIAL', baseline: 'MISSING',
+    existing: '源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。',
     target: 'P0AcceptanceRun', implementation: 'scripts/e2e-p0-full.mjs',
     ui: '按 31 步逐一使用真实 UI', unit: 'tests/p0Baseline.test.ts',
     integration: 'scripts/validate-p0-baseline.mjs', e2e: 'scripts/e2e-p0-full.mjs',
@@ -424,6 +424,23 @@ const requirements = {
   ]
 }
 
+// Phase 10 单项以独立真实证据为准；组合门槛仍由 §十五控制。
+const phase10Progress = {
+  'P10-002': { status: 'BLOCKED', evidence: 'docs/p0/phase-10-report.md' },
+  'P10-003': { status: 'VERIFIED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
+  'P10-004': { status: 'BLOCKED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
+  'P10-005': { status: 'BLOCKED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
+  'P10-006': { status: 'VERIFIED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
+  'P10-009': { status: 'VERIFIED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
+  'P10-013': { status: 'VERIFIED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
+  'P10-018': { status: 'BLOCKED', evidence: 'work/p0/phase-10/artifact-verification.log' },
+  'P10-019': { status: 'VERIFIED', evidence: 'work/p0/phase-10/windows-acceptance-run.json' },
+  'P10-020': { status: 'PARTIAL', evidence: 'work/p0/phase-10/windows-acceptance-run.json；docs/p0/phase-10-report.md' },
+  'P10-021': { status: 'BLOCKED', evidence: 'docs/p0/phase-10-report.md' },
+  'P10-025': { status: 'VERIFIED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
+  'P10-026': { status: 'VERIFIED', evidence: 'docs/p0/phase-10-report.md' }
+}
+
 function requirementId(phase, index) {
   if (phase === 'GLOBAL') return `G-${String(index + 1).padStart(3, '0')}`
   if (phase === 'E2E') return `E2E-${String(index + 1).padStart(3, '0')}`
@@ -434,13 +451,14 @@ function requirementId(phase, index) {
 const rows = Object.entries(requirements).flatMap(([phase, items]) => items.map((requirement, index) => {
   const defaults = phaseDefaults[phase]
   const id = requirementId(phase, index)
+  const progress = phase === 'P10' ? phase10Progress[id] : undefined
   return {
     requirement_id: id,
     phase,
     requirement,
     source: defaults.source,
     baseline_assessment: defaults.baseline,
-    current_status: defaults.currentStatus,
+    current_status: progress?.status ?? defaults.currentStatus,
     existing_implementation: defaults.existing,
     target_data_structure: defaults.target,
     implementation_location: defaults.implementation,
@@ -449,8 +467,8 @@ const rows = Object.entries(requirements).flatMap(([phase, items]) => items.map(
     integration_test: defaults.integration,
     E2E_test: phase === 'E2E' ? `${defaults.e2e}#step-${String(index + 1).padStart(2, '0')}` : defaults.e2e,
     real_world_validation: defaults.real,
-    acceptance_evidence: defaults.evidence.replace('{id}', id.toLowerCase()),
-    final_status: defaults.currentStatus
+    acceptance_evidence: progress?.evidence ?? defaults.evidence.replace('{id}', id.toLowerCase()),
+    final_status: progress?.status ?? defaults.currentStatus
   }
 }))
 
@@ -469,9 +487,9 @@ for (const row of rows) {
 
 const counts = Object.fromEntries(Object.keys(requirements).map((phase) => [phase, rows.filter((row) => row.phase === phase).length]))
 const payload = {
-  matrixVersion: 1,
+  matrixVersion: 2,
   sourcePlan: 'SparkCue-能力卡片与结构化模拟面试推进计划.md v1.0',
-  generatedAt: '2026-09-20T00:00:00.000Z',
+  generatedAt: '2026-09-27T00:00:00.000Z',
   statusVocabulary: [...allowedStatuses],
   baselineAssessmentVocabulary: [...allowedAssessments],
   requirementCount: rows.length,
@@ -493,7 +511,8 @@ const md = [
   '|---|---:|---|---|',
   ...Object.entries(counts).map(([phase, count]) => {
     const sample = rows.find((row) => row.phase === phase)
-    return `| ${phase} | ${count} | ${sample.current_status} | ${sample.baseline_assessment} |`
+    const statuses = [...new Set(rows.filter((row) => row.phase === phase).map((row) => row.current_status))].join(' / ')
+    return `| ${phase} | ${count} | ${statuses} | ${sample.baseline_assessment} |`
   }),
   '',
   '## Phase 0 已验证需求',

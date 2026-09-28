@@ -42,6 +42,7 @@ import type {
   InteractionMode,
   ProviderProfile,
   PromptExecutionTrace,
+  RuntimeLatencySeed,
   StreamChunk,
   TranscriptSegment
 } from '../../../shared/types'
@@ -316,6 +317,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const outlineRequestRef = useRef('')
   const finalRequestRef = useRef('')
   const requestMetaRef = useRef<Record<string, RequestMeta>>({})
+  const turnLatencyRef = useRef<RuntimeLatencySeed>({ origin: 'live-answer', asrMode: settings.asr.mode })
   const comparisonRequestsRef = useRef<Record<string, ComparisonRequestMeta>>({})
   const currentAnswerIdRef = useRef('')
   const languageTrackerRef = useRef(new LanguageTracker(settings.asr.languageMode))
@@ -775,6 +777,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             groundingPolicy: groundingGuidance(meta.groundingLevel).policy,
             sourceMix: sourceMixFor(finalText),
             ...(chunk.promptTrace ? { promptTrace: chunk.promptTrace } : {}),
+            ...(chunk.promptTrace?.runtimeLatency ? { runtimeLatency: chunk.promptTrace.runtimeLatency } : {}),
             capabilityCardIds: meta.capabilityCardIds,
             createdAt: Date.now()
           }
@@ -844,6 +847,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     setAnswerLanguage(language)
     setDetectedQuestionConfidence(confidence)
     setAnswerFramework(framework)
+    if (!turnLatencyRef.current.contextReadyAt) turnLatencyRef.current.contextReadyAt = Date.now()
     return { ranked, language, confidence, framework }
   }
 
@@ -944,7 +948,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       customInstructions: settings.customInstructions,
       language: prepared.language,
       framework: prepared.framework,
-      promptScheme
+      promptScheme,
+      latencyContext: { ...turnLatencyRef.current, origin: 'live-answer', asrMode: settings.asr.mode }
     }
     if (stage === 'final' && reviewBeforeSend) {
       try {
@@ -1102,7 +1107,14 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         customInstructions: settings.customInstructions,
         language: prepared.language,
         framework: prepared.framework,
-        promptScheme
+        promptScheme,
+        latencyContext: {
+          origin: 'comparison',
+          asrMode: settings.asr.mode,
+          questionFinalizedAt: Date.now(),
+          contextReadyAt: Date.now(),
+          contextPreparationIssue: '对比请求复用已完成的问题识别与资料检索。'
+        }
       }
       void window.interviewApi.llm.generate(request)
     }
@@ -1118,6 +1130,17 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     message = { ...message, text }
     reportLocalAsrLatency(message)
     const now = Date.now()
+    if (message.speaker === 'interviewer') {
+      if (turnLatencyRef.current.questionFinalizedAt) {
+        turnLatencyRef.current = { origin: 'live-answer', asrMode: settings.asr.mode }
+      }
+      if (!turnLatencyRef.current.audioStartedAt) {
+        turnLatencyRef.current.audioStartedAt = message.audioStartedAt
+          ?? (message.processingLatencyMs !== undefined ? now - message.processingLatencyMs : now)
+      }
+      if (!turnLatencyRef.current.asrPartialAt) turnLatencyRef.current.asrPartialAt = now
+      if (message.final) turnLatencyRef.current.asrStableAt = now
+    }
     if (message.final && settings.asr.speakerEchoSuppression) {
       const source = { speaker: message.speaker, text: message.text, timestamp: now }
       const recent = retainRecentSpeech(recentFinalSpeechRef.current, now)
@@ -1175,7 +1198,13 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     onState: setStatus,
     onPrepare: (question, dialogue) => { prepare(question, dialogue.mode, dialogue) },
     onOutline: (question, dialogue) => { void generate('outline', question, dialogue.mode, dialogue) },
-    onFinal: (question, dialogue) => { void generate('final', question, dialogue.mode, dialogue) },
+    onFinal: (question, dialogue) => {
+      turnLatencyRef.current.questionFinalizedAt = Date.now()
+      if (!turnLatencyRef.current.contextReadyAt) {
+        turnLatencyRef.current.contextPreparationIssue = '问题确认前未完成资料预选，已在发送请求前同步补齐。'
+      }
+      void generate('final', question, dialogue.mode, dialogue)
+    },
     onConfidence: (_question, confidence) => setDetectedQuestionConfidence(confidence),
     onDialogue: (dialogue) => {
       setActiveInteractionMode(dialogue.mode)
@@ -1341,6 +1370,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     setOutline('')
     setAnswer('')
     setCurrentQuestion('')
+    turnLatencyRef.current = { origin: 'live-answer', asrMode: settings.asr.mode }
     setCitations([])
     setFollowUpQuestions([])
     setAnswerFramework('direct')
@@ -1538,6 +1568,15 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       setError('请先开始一场面试，再输入测试问题。')
       return
     }
+    // In demo mode the prerecorded interviewer loops indefinitely. Once the
+    // user starts typing questions, end that feed for this session so a later
+    // transcription pause/resume cannot revive it and cancel a manual turn.
+    if (settings.asr.mode === 'demo') {
+      for (const runtime of runtimesRef.current) void runtime.stop()
+    }
+    // A manually submitted test question is a deliberate new turn. It must
+    // not be concatenated with an unfinished ASR fragment from the demo feed.
+    machineRef.current?.beginNewTurn()
     onAsrMessage({ speaker: 'interviewer', text: question, final: true })
     setManualQuestion('')
   }

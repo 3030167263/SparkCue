@@ -291,6 +291,38 @@ export interface PromptProviderRequestSnapshot {
   body: Record<string, unknown>
 }
 
+export type RuntimeLatencyStatus = 'running' | 'completed' | 'failed' | 'cancelled'
+
+/** Renderer-observed stages before the model request. All values are Unix
+ * timestamps so the main process can append provider stages without relying
+ * on a second clock origin. */
+export interface RuntimeLatencySeed {
+  origin: 'live-answer' | 'prompt-test' | 'comparison'
+  asrMode?: AsrMode
+  audioStartedAt?: number
+  asrPartialAt?: number
+  asrStableAt?: number
+  questionFinalizedAt?: number
+  contextReadyAt?: number
+  contextPreparationIssue?: string
+}
+
+/** Secret-free, persisted timing evidence for one model request. */
+export interface RuntimeLatencyTrace extends RuntimeLatencySeed {
+  requestId: string
+  providerId: string
+  model: string
+  status: RuntimeLatencyStatus
+  promptAssembledAt: number
+  llmRequestAt: number
+  firstTokenAt?: number
+  fullResponseAt?: number
+  failedAt?: number
+  cancelledAt?: number
+  error?: string
+  contextPreparedBeforeQuestionFinalized: boolean
+}
+
 export interface PromptExecutionTrace {
   schemeId: string
   schemeName: string
@@ -308,6 +340,7 @@ export interface PromptExecutionTrace {
   messages: PromptMessage[]
   providerRequest: PromptProviderRequestSnapshot
   assembledAt: number
+  runtimeLatency?: RuntimeLatencyTrace
 }
 
 export interface AsrSettings {
@@ -1227,6 +1260,8 @@ export interface AnswerRecord {
   sourceMix?: { evidencePercent: number; generalPercent: number }
   /** Exact, secret-free AI request context used to explain a generated answer. */
   promptTrace?: PromptExecutionTrace
+  /** Full audio-to-answer stage timings for this saved answer. */
+  runtimeLatency?: RuntimeLatencyTrace
   /** Capability cards selected for this answer from the active project's immutable snapshot. */
   capabilityCardIds?: string[]
   createdAt: number
@@ -1438,6 +1473,9 @@ export interface GenerateAnswerRequest {
     versionId: string
     useDraft?: boolean
   }
+  /** Optional pre-model stages. Main-process provider timing is appended and
+   * cannot be supplied by the renderer. */
+  latencyContext?: RuntimeLatencySeed
 }
 
 export interface ProviderTestResult {

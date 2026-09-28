@@ -6,6 +6,7 @@ import mammoth from 'mammoth'
 import { assessDocument } from '../../shared/documentReview'
 import { fingerprintContent, formatDocumentShortId } from '../../shared/documentIdentity'
 import { inferJobDescriptionMetadata, parseDocumentStructure } from '../../shared/documentStructure'
+import { inferDocumentType } from '../../shared/documentTypeInference'
 import type { DocumentImportFeedback, DocumentOpenResult, DocumentSourceStatus, IngestResult, KnowledgeDocument, OcrProgress } from '../../shared/types'
 import { OcrManager } from './ocrManager'
 
@@ -29,15 +30,6 @@ interface OcrCollection {
   pages: Map<number, { text: string; confidence: number }>
   cachedPages: number[]
   failedPages: number[]
-}
-
-function inferType(name: string, content: string): KnowledgeDocument['type'] {
-  const normalized = `${name}\n${content.slice(0, 1000)}`.toLowerCase()
-  if (/简历|resume|教育经历|工作经历/.test(normalized)) return 'resume'
-  if (/职位描述|岗位职责|任职要求|job description/.test(normalized)) return 'job-description'
-  if (/项目|project/.test(normalized)) return 'project'
-  if (/作品集|portfolio/.test(normalized)) return 'portfolio'
-  return 'other'
 }
 
 export function normalizeExtractedText(text: string): string {
@@ -280,7 +272,7 @@ export class DocumentService {
     const name = path.basename(filePath)
     const createdAt = Date.now()
     const id = makeId()
-    const type = inferType(name, content)
+    const type = inferDocumentType(name, content)
     const structure = parseDocumentStructure(content, type, createdAt)
     return {
       id,

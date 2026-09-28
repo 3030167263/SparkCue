@@ -1,12 +1,12 @@
 # SparkCue P0 执行状态
 
 - Current Phase：Phase 10｜真实集成、性能、隐私与 Windows 发布
-- Current Requirement：P10-001｜真实提供商、分阶段时延与发布链路验收
+- Current Requirement：P10-001 / P10-011｜本地 FunASR 真实转写与首字时延优化
 - Completed Requirements：P0-001～P0-009，P1-001～P1-021，P2-001～P2-017，P3-001～P3-026，P4-001～P4-016，P5-001～P5-018，P6-001～P6-016，P7-001～P7-031，P8-001～P8-024，P9-001～P9-018
-- Blocked Requirements：无
-- Open Risks：后续阶段的外部真实账号、商业签名证书和 60 分钟长时稳定性尚未验收
+- Blocked Requirements：P10-002（云 ASR 账号）、P10-004（OpenAI 密钥）、P10-005（通义千问密钥）、P10-018/P10-021（商业代码签名与正式发布清单）
+- Open Risks：本地 FunASR 在应用实际分帧参数下首字 P95 为 1.577 秒，用户已决定暂不安装 CUDA 版 PyTorch；源码版 60 分钟逐题复测 12/12 无漏答、无重复，但最终测试包仍需同等时长复验；全新和合成旧版升级目录各 29 项通过、1 项部分通过、1 项因签名受阻
 - Important Decisions：见 `decision-log.md`
-- Next Action：补齐运行时阶段时延、失败恢复、真实 DeepSeek 与 Windows 发布全链路验收，并对外部账号和签名证书缺口如实记录 BLOCKER
+- Next Action：补齐定向练习及结构化模拟主问/动态追问的真实模型调用验收、真实失败场景和最终包 60 分钟复验；在不安装 CUDA 组件的约束下评估 FunASR 性能且不牺牲识别质量；取得云 ASR、OpenAI、通义千问与签名证书后完成外部 Gate
 
 ## 阶段 Gate
 
@@ -22,7 +22,7 @@
 | 7 | VERIFIED | 31 项结构化模拟配置、确定性计划、来源、权重、预算、阻断、确认与重启恢复全部通过 |
 | 8 | VERIFIED | 24 项模拟状态机、覆盖校验、单原因追问、时间重排、暂停恢复与运行追踪全部通过 |
 | 9 | VERIFIED | 18 项逐题复盘、原句证据、卡片事实分组、任务闭环和真实练习比较全部通过 |
-| 10 | IN_PROGRESS | Phase 9 Gate 已通过，开始真实集成、性能、隐私、长时稳定性和 Windows 发布验收 |
+| 10 | IN_PROGRESS | DeepSeek 源码与 Windows 展开版真实链路、37/37 项未签名测试构建自动化已验；全新和升级连续流程各 29 项通过、1 项部分通过、1 项受阻；源码 60 分钟逐题测试通过。练习/模拟完整真实调用、最终包长时复验、ASR 目标、外部账号、签名和最终整体验收仍未达标 |
 
 ## 基线身份
 

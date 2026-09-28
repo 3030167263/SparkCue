@@ -33,7 +33,7 @@ for (const row of matrix.requirements) {
   assert(matrix.baselineAssessmentVocabulary.includes(row.baseline_assessment), `${row.requirement_id} baseline_assessment 非法`)
 }
 assert(matrix.requirements.filter((row) => ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9'].includes(row.phase)).every((row) => row.current_status === 'VERIFIED'), 'Phase 0～Phase 9 仍有未验证需求')
-assert(matrix.requirements.filter((row) => !['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9'].includes(row.phase)).every((row) => row.current_status !== 'VERIFIED'), 'Phase 10 以后不得在 Gate 前提前标记 VERIFIED')
+assert(matrix.requirements.filter((row) => ['E2E', 'DONE'].includes(row.phase)).every((row) => row.current_status !== 'VERIFIED'), '最终 31 步与完成门槛不得在整体验收前提前标记 VERIFIED')
 
 const manifest = JSON.parse(await readFile(path.join(fixtureDir, 'manifest.json'), 'utf8'))
 assert(manifest.privacy === 'synthetic-only', '验收资料必须明确为纯合成数据')

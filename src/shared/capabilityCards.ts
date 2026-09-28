@@ -14,7 +14,9 @@ import type {
 type Segment = { title: string; text: string; start: number; end: number; pages: number[] }
 
 const ACTION = /(?:担任|负责|参与|主导|推动|访谈|设计|建立|搭建|优化|协调|跟进|完成|独立|使用|改进|拆解|制定|验证|复盘|分析|交付)/u
-const RESULT = /(?:提升|下降|增长|降低|扩大|完成|上线|发布|覆盖|达到|缩短|节省|改进|成功率|解决率|处理时长)/u
+// Activity volume or test coverage alone is not an outcome. Keep those as
+// actions/metrics until the source states a delivered or measured effect.
+const RESULT = /(?:提升|下降|增长|降低|扩大|上线|发布|达到|缩短|节省|成功率|解决率|处理时长)/u
 const ROLE = /(?:担任|作为|任职为|角色[：:]?)\s*[“"']?([^，。；\n]{2,28})/u
 const METRIC = /(?:从\s*)?\d+(?:\.\d+)?\s*(?:%|％|人|名|个|条|周|月|年|次|小时|分钟|天)(?:\s*(?:提升|下降|增长|降低|到|至)\s*\d+(?:\.\d+)?\s*(?:%|％|人|名|个|条|周|月|年|次|小时|分钟|天)?)?/gu
 const TIME = /(?:19|20)\d{2}[.年/-]\d{1,2}(?:\s*[—–~-]\s*(?:(?:19|20)\d{2}[.年/-]\d{1,2}|至今))?/u

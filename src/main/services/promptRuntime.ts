@@ -1,5 +1,6 @@
 import { assemblePrompt } from '../../shared/promptAssembler'
 import { normalizeProviderProfile } from '../../shared/providerNormalization'
+import { latencyTuning, openAiTokenLimit } from './providerOptions'
 import type {
   GenerateAnswerRequest,
   PersistedState,
@@ -31,20 +32,6 @@ export function outputTokens(provider: ProviderProfile, request: GenerateAnswerR
   if (request.interactionMode === 'chat') return Math.min(request.answerLength === 'brief' ? 180 : 320, configured)
   const cap = request.answerLength === 'brief' ? 240 : request.answerLength === 'standard' ? 520 : 900
   return Math.min(cap, configured)
-}
-
-function openAiTokenLimit(provider: ProviderProfile, value: number): Record<string, number> {
-  return provider.id === 'openai'
-    ? { max_completion_tokens: value }
-    : { max_tokens: value }
-}
-
-function latencyTuning(provider: ProviderProfile): Record<string, unknown> {
-  if (provider.id === 'deepseek' || provider.id === 'minimax' || provider.id === 'kimi') {
-    return { thinking: { type: 'disabled' } }
-  }
-  if (provider.id === 'qwen') return { reasoning_effort: 'none' }
-  return {}
 }
 
 function splitMessages(messages: PromptMessage[]): { system: string; user: PromptMessage[] } {

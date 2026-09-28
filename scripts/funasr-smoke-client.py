@@ -32,13 +32,16 @@ def detect_voice_onset(pcm: bytes, sample_rate: int, threshold: float = 180.0) -
     return None
 
 
-async def run(endpoint: str, audio_path: str, timeout_seconds: float, realtime: bool) -> dict:
+async def run(endpoint: str, audio_path: str, timeout_seconds: float, realtime: bool,
+              chunk_size: tuple[int, int, int] = (8, 8, 4), frame_ms: int = 20) -> dict:
     pcm, sample_rate = read_pcm(audio_path)
     messages: list[dict] = []
-    final_message: dict | None = None
+    final_messages: list[dict] = []
     first_partial_elapsed: float | None = None
     final_elapsed: float | None = None
-    frame_bytes = int(sample_rate * 2 * 0.3)
+    # Match the renderer's low-latency PCM dispatch cadence. This changes only
+    # transport granularity; the same full audio reaches the offline second pass.
+    frame_bytes = int(sample_rate * 2 * frame_ms / 1000)
     audio_duration = len(pcm) / (sample_rate * 2)
     voice_onset = detect_voice_onset(pcm, sample_rate)
 
@@ -51,8 +54,8 @@ async def run(endpoint: str, audio_path: str, timeout_seconds: float, realtime: 
     ) as socket:
         await socket.send(json.dumps({
             "mode": "2pass",
-            "chunk_size": [5, 10, 5],
-            "chunk_interval": 10,
+            "chunk_size": list(chunk_size),
+            "chunk_interval": 8,
             "audio_fs": sample_rate,
             "wav_name": "p1-runtime-smoke",
             "is_speaking": True,
@@ -60,7 +63,7 @@ async def run(endpoint: str, audio_path: str, timeout_seconds: float, realtime: 
         stream_started = time.perf_counter()
 
         async def receive_until_final() -> None:
-            nonlocal final_message, first_partial_elapsed, final_elapsed
+            nonlocal first_partial_elapsed, final_elapsed
             async for raw in socket:
                 if not isinstance(raw, str):
                     continue
@@ -71,9 +74,8 @@ async def run(endpoint: str, audio_path: str, timeout_seconds: float, realtime: 
                 if message.get("mode") == "2pass-online" and first_partial_elapsed is None:
                     first_partial_elapsed = time.perf_counter() - stream_started
                 if message.get("mode") == "2pass-offline" and message.get("is_final"):
-                    final_message = message
+                    final_messages.append(message)
                     final_elapsed = time.perf_counter() - stream_started
-                    return
 
         receiver = asyncio.create_task(receive_until_final())
         try:
@@ -84,7 +86,10 @@ async def run(endpoint: str, audio_path: str, timeout_seconds: float, realtime: 
                 await socket.send(frame)
                 await asyncio.sleep(len(frame) / (sample_rate * 2) if realtime else 0.01)
             await socket.send(json.dumps({"is_speaking": False}))
-            await asyncio.wait_for(receiver, timeout=timeout_seconds)
+            # A natural pause can legitimately finalize one segment before the
+            # input file ends. Continue collecting corrected segments instead
+            # of reporting the first segment as the entire transcript.
+            await asyncio.sleep(min(2.0, timeout_seconds))
         except Exception as send_error:
             if receiver.done():
                 try:
@@ -100,14 +105,18 @@ async def run(endpoint: str, audio_path: str, timeout_seconds: float, realtime: 
                 except asyncio.CancelledError:
                     pass
 
-    if not final_message or not str(final_message.get("text", "")).strip():
+    final_text = "".join(str(item.get("text", "")) for item in final_messages)
+    if not final_text.strip():
         raise RuntimeError("FunASR did not return a non-empty final transcript.")
 
     return {
         "endpoint": endpoint,
         "audio": audio_path,
+        "chunk_size": list(chunk_size),
+        "frame_ms": frame_ms,
         "partial_count": sum(item.get("mode") == "2pass-online" for item in messages),
-        "final_text": final_message["text"],
+        "final_text": final_text,
+        "final_segment_count": len(final_messages),
         "message_count": len(messages),
         "audio_duration_seconds": round(audio_duration, 3),
         "voice_onset_seconds": round(voice_onset, 3) if voice_onset is not None else None,
@@ -124,9 +133,11 @@ def main() -> int:
     parser.add_argument("--endpoint", default="ws://127.0.0.1:10095")
     parser.add_argument("--timeout", type=float, default=180.0)
     parser.add_argument("--realtime", action="store_true")
+    parser.add_argument("--chunk-size", nargs=3, type=int, default=[8, 8, 4])
+    parser.add_argument("--frame-ms", type=int, default=20)
     args = parser.parse_args()
     try:
-        result = asyncio.run(run(args.endpoint, args.audio, args.timeout, args.realtime))
+        result = asyncio.run(run(args.endpoint, args.audio, args.timeout, args.realtime, tuple(args.chunk_size), args.frame_ms))
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except Exception as error:

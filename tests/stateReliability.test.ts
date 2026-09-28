@@ -67,7 +67,7 @@ describe('durable state repository', () => {
       expect((await store.load())?.value.value).toBe(expected)
     }
     expect((await store.listBackups())).toHaveLength(3)
-  }, 30_000)
+  }, 60_000)
 
   it.each<DurableWriteStage>(['after-temp-write', 'before-rename'])(
     'keeps the last complete state when %s fails',

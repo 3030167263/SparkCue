@@ -5,6 +5,7 @@ describe('dialogue state classifier', () => {
   it('routes explicit questions and instructions to the question workflow', () => {
     expect(classifyInterviewerTurn('你是如何处理项目冲突的？')).toMatchObject({ act: 'question', mode: 'question', shouldGenerate: true })
     expect(classifyInterviewerTurn('请做一下自我介绍')).toMatchObject({ act: 'directive', mode: 'question', shouldGenerate: true })
+    expect(classifyInterviewerTurn('请介绍一次你亲自推动项目落地并验证效果的经历。')).toMatchObject({ act: 'directive', mode: 'question', shouldGenerate: true })
   })
 
   it('treats calm declarative follow-ups and pressure checks as questions', () => {

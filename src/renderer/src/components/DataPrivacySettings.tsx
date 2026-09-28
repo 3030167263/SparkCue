@@ -1,15 +1,26 @@
-import { AlertTriangle, Archive, Check, DatabaseBackup, Download, FileWarning, LoaderCircle, RotateCcw, ShieldCheck, Trash2, Upload } from 'lucide-react'
+import { AlertTriangle, Archive, Check, Cloud, Cpu, DatabaseBackup, Download, FileWarning, KeyRound, LoaderCircle, RotateCcw, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { DataOperationResult, DataRecoveryState } from '../../../shared/types'
+import { useAppStore } from '../store/appStore'
 
 type DataAction = 'export' | 'import' | 'restore' | 'corrupt' | 'delete'
 
 export function DataPrivacySettings(): JSX.Element {
+  const settings = useAppStore((state) => state.settings)
+  const providers = useAppStore((state) => state.providers)
   const [recovery, setRecovery] = useState<DataRecoveryState | null>(null)
   const [busy, setBusy] = useState<DataAction | ''>('')
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const [section, setSection] = useState<'health' | 'backup' | 'delete'>('health')
+  const [section, setSection] = useState<'privacy' | 'health' | 'backup' | 'delete'>('privacy')
+  const activeProvider = providers.find((provider) => provider.id === settings.activeProviderId)
+  const asrLabel = settings.asr.mode === 'local-funasr'
+    ? `本地 FunASR · ${settings.asr.localDevice.toUpperCase()}`
+    : settings.asr.mode === 'cloud-realtime'
+      ? `云端实时流 · ${settings.asr.realtimeModel}`
+      : settings.asr.mode === 'cloud'
+        ? `云端分片 · ${settings.asr.cloudModel}`
+        : '演示模式 · 不发送音频'
 
   const refresh = async (): Promise<void> => {
     setRecovery(await window.interviewApi.state.recoveryStatus())
@@ -48,10 +59,26 @@ export function DataPrivacySettings(): JSX.Element {
   return (
     <div className="data-privacy-workspace" data-testid="data-privacy-settings">
       <div className="page-section-tabs data-section-tabs" role="tablist" aria-label="数据与隐私功能">
+        <button role="tab" aria-selected={section === 'privacy'} className={section === 'privacy' ? 'active' : ''} onClick={() => setSection('privacy')}>发送范围</button>
         <button role="tab" aria-selected={section === 'health'} className={section === 'health' ? 'active' : ''} onClick={() => setSection('health')}>数据健康</button>
         <button role="tab" aria-selected={section === 'backup'} className={section === 'backup' ? 'active' : ''} onClick={() => setSection('backup')}>备份与恢复</button>
         <button role="tab" aria-selected={section === 'delete'} className={section === 'delete' ? 'active' : ''} onClick={() => setSection('delete')}>清除数据</button>
       </div>
+      {section === 'privacy' && <section className="settings-section panel privacy-disclosure-card" data-testid="privacy-disclosure">
+        <div className="section-title"><ShieldCheck size={19} /><div><h2>本地数据与第三方发送范围</h2><p>这里按当前设置说明哪些内容只留在本机、何时会发送给第三方，以及如何导出或删除。</p></div></div>
+        <div className="privacy-current-services">
+          <article><Cpu size={17} /><div><span>当前语音识别</span><strong>{asrLabel}</strong><small>{settings.asr.mode === 'local-funasr' || settings.asr.mode === 'demo' ? '音频不发送给云端 ASR。' : '面试音频会发送给所选云端语音服务。'}</small></div></article>
+          <article><Cloud size={17} /><div><span>当前回答模型</span><strong>{activeProvider ? `${activeProvider.name} · ${activeProvider.model}` : '未选择'}</strong><small>{activeProvider?.kind === 'mock' ? '演示模型不发送网络请求。' : '生成回答时发送当前问题与本轮所需的最小资料上下文。'}</small></div></article>
+          <article><KeyRound size={17} /><div><span>密钥处理</span><strong>Windows safeStorage 加密</strong><small>API Key 不进入资料、备份、Prompt 版本、请求 Trace 或发布报告。</small></div></article>
+        </div>
+        <div className="privacy-scope-grid">
+          <article><strong>始终保存在本机</strong><p>完整资料文本与版本、项目、能力卡片、岗位矩阵、准备任务、转写、回答、模拟记录、复盘、Prompt 方案与阶段时延。</p></article>
+          <article><strong>调用回答模型时</strong><p>只发送当前问题、最近必要对话、所选简历事实、能力卡片压缩内容、JD/检索片段和本次回答规则；不会发送整台电脑文件。</p></article>
+          <article><strong>使用云端语音时</strong><p>发送所选音频流或约 1.6 秒音频分片给当前 ASR 服务。本地 FunASR、演示模式和本地 OCR 不上传音频或图片。</p></article>
+          <article><strong>不会进入任何 AI 请求</strong><p>API Key、认证 Header、Windows 密文、其他未绑定项目资料、原始文件路径、离线模型文件和恢复备份。</p></article>
+        </div>
+        <div className="privacy-actions"><button className="secondary-button" onClick={() => setSection('backup')}><Download size={14} />导出全部业务数据</button><button className="danger-outline-button" onClick={() => setSection('delete')}><Trash2 size={14} />查看删除范围</button></div>
+      </section>}
       {section === 'health' && <section className="settings-section panel data-health-card">
         <div className="section-title"><ShieldCheck size={19} /><div><h2>本地数据健康</h2><p>SparkCue 会先校验再迁移，损坏时停止覆盖，并保留原文件供恢复。</p></div></div>
         <div className={`data-health-status ${recovery?.status ?? 'loading'}`}>

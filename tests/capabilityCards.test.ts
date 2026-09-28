@@ -89,6 +89,9 @@ describe('project capability cards', () => {
     }
     expect(cards.some((card) => card.name.includes('招聘助手检索优化') && card.pendingRoles.length > 0)).toBe(true)
     expect(cards.some((card) => card.unknowns.some((item) => item.includes('正式角色名称')))).toBe(true)
+    const actionOnly = cards.find((card) => card.name.includes('多轮对话实验'))
+    expect(actionOnly?.confirmedActions.length).toBeGreaterThan(0)
+    expect(actionOnly?.confirmedResults).toEqual([])
     for (const card of cards) {
       expect(validateCapabilityCard(card, snapshots)).toEqual([])
       for (const fact of everyFact(card)) expect(fact.source.quote).toContain(fact.originalText)

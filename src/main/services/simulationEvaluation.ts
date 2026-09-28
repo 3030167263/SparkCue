@@ -9,6 +9,8 @@ import type {
   SimulationNewFactCandidate
 } from '../../shared/types'
 import { getSecret, loadState } from './storage'
+import { ModelRequestTimeoutError } from './modelRequestErrors'
+import { latencyTuning, openAiTokenLimit } from './providerOptions'
 
 type ModelEvaluationPayload = {
   dimensions: SimulationDimensionCandidate[]
@@ -53,7 +55,7 @@ function providerRequest(provider: ProviderProfile, prompt: string): { endpoint:
   return {
     endpoint: provider.endpoint,
     headers: { 'Content-Type': 'application/json' },
-    body: { model: provider.model, stream: false, temperature: 0, max_tokens: 1_400, messages: [{ role: 'user', content: prompt }] }
+    body: { model: provider.model, stream: false, temperature: 0, ...openAiTokenLimit(provider, 2_400), ...latencyTuning(provider), messages: [{ role: 'user', content: prompt }] }
   }
 }
 
@@ -93,11 +95,14 @@ async function callProvider(provider: ProviderProfile, apiKey: string, prompt: s
   else if (provider.kind === 'gemini') request.headers['x-goog-api-key'] = apiKey
   else request.headers.Authorization = `Bearer ${apiKey}`
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 30_000)
+  const timeout = setTimeout(() => controller.abort(), 90_000)
   try {
     const response = await fetch(request.endpoint, { method: 'POST', headers: request.headers, body: JSON.stringify(request.body), signal: controller.signal })
     if (!response.ok) throw new Error(`模拟回答评估失败：${response.status} ${(await response.text()).slice(0, 240)}`)
     return responseText(provider, await response.json())
+  } catch (error) {
+    if (controller.signal.aborted) throw new ModelRequestTimeoutError('模拟回答评估超过 90 秒，请检查服务状态后重试。', { cause: error })
+    throw error
   } finally {
     clearTimeout(timeout)
   }
@@ -135,7 +140,8 @@ export async function evaluateSimulationAnswer(input: SimulationEvaluationInput)
   let payload: ModelEvaluationPayload
   try {
     payload = parseSimulationEvaluationPayload(await callProvider(provider, apiKey, evaluationPrompt(base)), base.dimensions.map((item) => item.id))
-  } catch {
+  } catch (error) {
+    if (error instanceof ModelRequestTimeoutError) throw error
     payload = parseSimulationEvaluationPayload(await callProvider(provider, apiKey, evaluationPrompt({ ...base, repair: true })), base.dimensions.map((item) => item.id))
   }
   const now = Date.now()

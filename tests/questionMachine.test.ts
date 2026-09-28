@@ -148,6 +148,24 @@ describe('question detection', () => {
     expect(finals).toEqual(['你刚才提到这个结果，但我更想了解你个人具体解决了什么问题'])
   })
 
+  it('starts a deliberately submitted question as a separate turn from pending ASR text', () => {
+    vi.useFakeTimers()
+    const finals: string[] = []
+    const machine = new QuestionMachine('balanced', {
+      onState: () => undefined,
+      onPrepare: () => undefined,
+      onOutline: () => undefined,
+      onFinal: (question) => finals.push(question)
+    }, { mergeGapMs: 700 })
+    machine.start()
+    machine.push('请先简单介绍一下你自己', true)
+    vi.advanceTimersByTime(100)
+    machine.beginNewTurn()
+    machine.push('Tell me about a time you resolved a difficult project conflict.', true)
+    vi.advanceTimersByTime(700)
+    expect(finals).toEqual(['Tell me about a time you resolved a difficult project conflict.'])
+  })
+
   it('routes a chat turn through the final handler but skips bare feedback', () => {
     vi.useFakeTimers()
     const finals: string[] = []

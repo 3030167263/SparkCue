@@ -214,6 +214,16 @@ export class QuestionMachine {
     this.handlers.onState('listening')
   }
 
+  beginNewTurn(): void {
+    if (!this.active) return
+    if (this.outlineTimer || this.finalTimer) this.handlers.onSpeechResumed?.()
+    this.clearTimers()
+    this.current = ''
+    this.preparedQuestion = ''
+    this.lastInputAt = 0
+    this.currentClassification = undefined
+  }
+
   stop(): void {
     this.active = false
     this.clearTimers()
@@ -309,6 +319,11 @@ export class QuestionMachine {
       return
     }
     this.handlers.onState('chatting')
+    if (this.preparedQuestion !== this.current) {
+      this.preparedQuestion = this.current
+      this.handlers.onPrepare(this.current, classification)
+      this.handlers.onState('chatting')
+    }
     const finalDelay = isFinal ? this.mergeGapMs : TRIGGER_DELAYS[this.mode]
     this.finalTimer = setTimeout(() => {
       const current = this.current

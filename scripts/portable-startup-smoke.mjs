@@ -18,7 +18,7 @@ const launcher = spawn(executable, [`--user-data-dir=${profile}`], {
 })
 launcher.unref()
 
-const query = `$items = @(Get-CimInstance Win32_Process -Filter "Name = 'SparkCue.exe'" | Where-Object { $_.CommandLine -like '*${escapedProfile}*' }); $result = @($items | ForEach-Object { $p = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; [pscustomobject]@{ processId = $_.ProcessId; title = $p.MainWindowTitle; commandLine = $_.CommandLine } }); $result | ConvertTo-Json -Compress`
+const query = `$OutputEncoding = [System.Text.UTF8Encoding]::new(); [Console]::OutputEncoding = $OutputEncoding; $items = @(Get-CimInstance Win32_Process -Filter "Name = 'SparkCue.exe'" | Where-Object { $_.CommandLine -like '*${escapedProfile}*' }); $result = @($items | ForEach-Object { $p = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; [pscustomobject]@{ processId = $_.ProcessId; title = $p.MainWindowTitle; commandLine = $_.CommandLine } }); $result | ConvertTo-Json -Compress`
 const deadline = Date.now() + 120_000
 let processes = []
 

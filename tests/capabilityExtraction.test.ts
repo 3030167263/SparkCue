@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { parseModelCapabilityCandidate, verifyCapabilityBlockWithRetry } from '../src/main/services/capabilityExtraction'
+import { ModelRequestTimeoutError } from '../src/main/services/modelRequestErrors'
 import type { CapabilityCard } from '../src/shared/types'
 
 const quote = '访谈 26 名一线客服，将高频问题拆成 42 个意图。'
@@ -41,5 +42,28 @@ describe('capability model candidate validation', () => {
     expect(result.attempts).toBe(2)
     expect(result.candidate).toBeUndefined()
     expect(result.warning).toContain('已保留本地规则候选，可稍后重试')
+  })
+
+  it('does not repeat a timed-out model request', async () => {
+    const invoke = vi.fn().mockRejectedValue(new ModelRequestTimeoutError('能力卡片模型验证超过 90 秒'))
+    const result = await verifyCapabilityBlockWithRetry(card, invoke)
+    expect(result.attempts).toBe(1)
+    expect(invoke).toHaveBeenCalledTimes(1)
+    expect(result.warning).toContain('超过 90 秒')
+  })
+
+  it('drops invalid personal facts after repair while retaining exact source quotes', async () => {
+    const mixed = JSON.stringify({
+      name: '客户服务智能体',
+      roles: [{ text: '管理 100 人', quote }],
+      actions: [{ text: '访谈 26 名一线客服', quote }],
+      results: [], metrics: [], tools: [], unknowns: [], capabilityDirections: ['用户研究'], questionTypes: ['项目介绍']
+    })
+    const invoke = vi.fn().mockResolvedValue(mixed)
+    const result = await verifyCapabilityBlockWithRetry(card, invoke)
+    expect(result.attempts).toBe(2)
+    expect(result.candidate?.roles).toHaveLength(0)
+    expect(result.candidate?.actions[0].text).toBe('访谈 26 名一线客服')
+    expect(result.warning).toContain('已丢弃')
   })
 })
