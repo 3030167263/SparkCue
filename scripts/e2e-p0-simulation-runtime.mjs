@@ -1,5 +1,5 @@
 import { _electron as electron } from 'playwright-core'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -9,6 +9,8 @@ const projectDir = path.resolve(import.meta.dirname, '..')
 const require = createRequire(import.meta.url)
 const executable = process.env.E2E_EXECUTABLE?.trim() || require('electron')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-simulation-runtime-e2e-'))
+const realProvider = process.env.SPARKCUE_REAL_PROVIDER === 'deepseek' || process.argv.includes('--real-deepseek')
+const sourceProfile = path.resolve(process.env.SPARKCUE_REAL_PROFILE_DIR?.trim() || path.join(process.env.APPDATA || '', 'interview-copilot-mvp'))
 const artifactDir = path.join(projectDir, 'work', 'p0', 'phase-8')
 let application
 
@@ -48,9 +50,34 @@ async function createProject(page) {
 }
 async function answerCurrent(page, text) {
   const runtime = page.getByTestId('simulation-runtime')
+  const before = await page.evaluate(async () => {
+    const session = (await window.interviewApi.state.load()).simulationSessions[0]
+    return session.questionRuns[session.currentQuestionIndex].answerTurns.length
+  })
   await runtime.getByRole('button', { name: '开始回答' }).click()
   await runtime.locator('.simulation-runtime-answer-card textarea').fill(text)
   await runtime.getByRole('button', { name: '提交并判断覆盖' }).click()
+  await page.waitForFunction(async (count) => {
+    const session = (await window.interviewApi.state.load()).simulationSessions[0]
+    return session.questionRuns[session.currentQuestionIndex].answerTurns.length > count
+  }, before, { timeout: 15_000 })
+  return page.evaluate(async () => {
+    const session = (await window.interviewApi.state.load()).simulationSessions[0]
+    return session.questionRuns[session.currentQuestionIndex].answerTurns.at(-1).id
+  })
+}
+async function waitForEvaluation(page, turnId) {
+  const deadline = Date.now() + 90_000
+  let lastState = 'UNKNOWN'
+  while (Date.now() < deadline) {
+    const state = await page.evaluate(() => window.interviewApi.state.load())
+    const session = state.simulationSessions[0]
+    lastState = session?.state ?? 'MISSING'
+    if (session?.state === 'ERROR') throw new Error(`真实模拟评估失败：${session.error?.message ?? '未知错误'}`)
+    if (session && session.state !== 'EVALUATING' && session.questionRuns.some((run) => run.modelCandidates.some((candidate) => candidate.answerTurnId === turnId))) return session
+    await new Promise((resolve) => setTimeout(resolve, 200))
+  }
+  throw new Error(`等待真实模型评估超时：回答 ${turnId}，最后状态 ${lastState}`)
 }
 
 try {
@@ -58,16 +85,25 @@ try {
   const resume = await fixture('resume.md')
   const jd = await fixture('job-description.md')
   const material = await fixture('project-material.md')
+  let modelState = {}
+  if (realProvider) {
+    for (const file of ['provider-secrets.json', 'Local State']) await copyFile(path.join(sourceProfile, file), path.join(profile, file))
+    const source = JSON.parse(await readFile(path.join(sourceProfile, 'interview-state.json'), 'utf8'))
+    const provider = source.providers.find((item) => item.id === 'deepseek')
+    assert(provider, '缺少 DeepSeek 模型配置')
+    modelState = { providers: [provider], settings: { ...source.settings, activeProviderId: 'deepseek', asr: { ...source.settings.asr, mode: 'demo' } } }
+  }
   await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify({
     documents: [
       { id: 'resume-p0', rootId: 'resume-p0', version: 1, shortId: 'CV-P0', contentHash: 'resume-p0-hash', name: '林晓验收简历.md', type: 'resume', content: resume, createdAt: 1_800_000_000_000 },
       { id: 'jd-p0', rootId: 'jd-p0', version: 1, shortId: 'JD-P0', contentHash: 'jd-p0-hash', name: 'AI 产品经理 JD.md', type: 'job-description', content: jd, createdAt: 1_800_000_001_000, metadata: { jobDescription: { companyName: '星云智研', jobTitle: 'AI 产品经理', jobRequirements: jd } } },
       { id: 'material-p0', rootId: 'material-p0', version: 1, shortId: 'MAT-P0', contentHash: 'material-p0-hash', name: '客户服务智能体项目.md', type: 'project', content: material, createdAt: 1_800_000_002_000 }
-    ], importFeedback: [], sessions: []
+    ], importFeedback: [], sessions: [], ...modelState
   }, null, 2), 'utf8')
 
   application = await launch()
   let page = await application.firstWindow()
+  if (realProvider) assert(await page.evaluate(() => window.interviewApi.secrets.has('deepseek')), '隔离目录中的 DeepSeek 密钥无法解密')
   page.on('pageerror', (error) => console.error('[renderer error]', error.message))
   await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1366, 768))
   await openProjects(page)
@@ -115,6 +151,7 @@ try {
   const activeBeforeRestart = beforeRestart.simulationSessions[0]
   assert(activeBeforeRestart.state === 'FOLLOW_UP' && activeBeforeRestart.questionRuns[0].followUpCount === 1, '追问状态或追问轮数没有持久化')
   assert(activeBeforeRestart.questionRuns[0].followUpDecisions[0].targetDimensionId === 'role-clarity', '追问没有选择最高优先级角色缺口')
+  if (realProvider) assert(activeBeforeRestart.questionRuns[0].modelCandidates[0]?.source === 'model' && activeBeforeRestart.questionRuns[0].modelCandidates[0]?.providerId === 'deepseek', '主问回答未经过真实 DeepSeek 评估后触发追问')
 
   await runtime.getByRole('button', { name: '暂停' }).click()
   await application.close()
@@ -129,8 +166,16 @@ try {
   await runtime.locator('h2').filter({ hasText: '模拟已暂停' }).waitFor({ timeout: 15_000 })
   await runtime.getByRole('button', { name: '继续模拟' }).click()
   await runtime.getByRole('heading', { name: '进入追问' }).waitFor()
-  await answerCurrent(page, '我担任客户服务智能体产品负责人，负责协调 8 人研发、算法、设计与运营团队。我先访谈 26 名一线客服，将高频问题拆成 42 个意图，再推动灰度发布和人工兜底流程，最终使自动解决率从 50% 提升到 78%，平均处理时长下降 32%。')
-  await runtime.locator('h2').filter({ hasText: /本题已结束|本场模拟已完成/ }).waitFor({ timeout: 15_000 })
+  const secondTurnId = await answerCurrent(page, '我担任客户服务智能体产品负责人，负责协调 8 人研发、算法、设计与运营团队。我先访谈 26 名一线客服，将高频问题拆成 42 个意图，再推动灰度发布和人工兜底流程，最终使自动解决率从 50% 提升到 78%，平均处理时长下降 32%。')
+  if (realProvider) {
+    let current = await waitForEvaluation(page, secondTurnId)
+    for (let round = 0; current.state === 'FOLLOW_UP' && round < 4; round += 1) {
+      const turnId = await answerCurrent(page, '我本人负责客户服务智能体的方案、优先级和落地验证。先比较直接自动回复与人工兜底两种方案，考虑误答风险后选择灰度上线，访谈一线客服并梳理高频意图，协调研发和算法完成实现。我用上线前后的自动解决率、处理时长与客服反馈核验结果；若重新做，会更早设定灰度退出条件和异常转人工预案。')
+      current = await waitForEvaluation(page, turnId)
+    }
+    assert(['NEXT_QUESTION', 'COMPLETED'].includes(current.state), `真实模型评估后未结束本题：${current.state}；追问轮数 ${current.questionRuns[0].followUpCount}`)
+  }
+  await page.waitForFunction(async () => ['NEXT_QUESTION', 'COMPLETED'].includes((await window.interviewApi.state.load()).simulationSessions[0]?.state), undefined, { timeout: 15_000 })
   while (await page.getByTestId('simulation-runtime').count()) {
     runtime = page.getByTestId('simulation-runtime')
     const nextButton = runtime.getByRole('button', { name: '进入下一题' })
@@ -162,6 +207,7 @@ try {
   assert(session.review?.questions.length === session.planSnapshot.questions.length, '逐题复盘没有覆盖全部计划问题')
   assert(session.questionRuns.some((run) => run.followUpCount > 0), '没有保存动态追问')
   assert(session.questionRuns.every((run) => run.status !== 'completed' || run.modelCandidates.length > 0), '完成题缺少模型候选追踪')
+  if (realProvider) assert(session.questionRuns.every((run) => run.modelCandidates.every((candidate) => candidate.source === 'model' && candidate.providerId === 'deepseek')), '模拟追问中混入了 Mock 模型候选')
   assert(session.pendingFacts.every((fact) => fact.status === 'pending-confirmation'), '新事实被错误写成已确认')
   assert(saved.sessions.length === 0, '结构化模拟错误写入正式面试记录')
   const linked = saved.projects.find((project) => project.id === session.projectId)
@@ -169,7 +215,7 @@ try {
   const reviewOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
   assert(!reviewOverflow, '1920×1080 模拟复盘产生根页面横向溢出')
 
-  process.stdout.write(JSON.stringify({ passed: true, checked: [
+  process.stdout.write(JSON.stringify({ passed: true, provider: realProvider ? 'DeepSeek' : 'Mock', checked: [
     '确认计划启动真实运行状态机', '全场/单题/追问三类计时', '暂停与继续', '低信息回答触发唯一最高优先级追问',
     '应用重启恢复当前问题和追问状态', '丰富回答补足后停止追问', '模型候选与本地规则决策均持久化',
     '新事实仅进入待确认', '模拟与正式面试记录隔离', '项目聚合根关联', '20px/14px 圆角', '1366×768 与 1920×1080 无根页面横向溢出'

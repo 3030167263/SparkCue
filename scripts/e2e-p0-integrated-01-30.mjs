@@ -205,6 +205,8 @@ try {
     await plan.getByRole('button', { name: '确认并开始' }).click()
     for (let index = 0; index < 3; index += 1) {
       const running = page.getByTestId('directed-practice-running')
+      await running.locator('.practice-workbench-header p').filter({ hasText: `第 ${index + 1}/3 题` }).waitFor()
+      await page.waitForFunction(() => document.querySelector('[data-testid="directed-practice-running"] footer button.primary-button')?.textContent?.includes('保存并进入下一题'), undefined, { timeout: 15_000 })
       await running.locator('textarea').fill(`第 ${index + 1} 题：我先访谈一线用户、拆解需求，再与团队验证方案。实际转写的结果需要和原始资料逐项核对。`)
       await running.getByRole('button', { name: '保存并进入下一题' }).click()
     }
@@ -451,6 +453,8 @@ try {
     await tasks.getByRole('button', { name: '保存产物并完成' }).click()
     await page.waitForFunction(async (id) => (await window.interviewApi.state.load()).preparationTasks.find((item) => item.id === id)?.status === 'completed', task.id)
     await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
+    const priorReview = page.getByTestId('directed-practice-review')
+    if (await priorReview.count()) await priorReview.getByRole('button', { name: '再次练习' }).click()
     const setup = page.getByTestId('directed-practice-setup')
     await setup.getByPlaceholder('例如：跨团队项目推进').fill(mainDirection)
     await setup.getByRole('button', { name: '3 题' }).click()
@@ -462,6 +466,8 @@ try {
     await plan.getByRole('button', { name: '确认并开始' }).click()
     for (let index = 0; index < 3; index += 1) {
       const running = page.getByTestId('directed-practice-running')
+      await running.locator('.practice-workbench-header p').filter({ hasText: `第 ${index + 1}/3 题` }).waitFor()
+      await page.waitForFunction(() => document.querySelector('[data-testid="directed-practice-running"] footer button.primary-button')?.textContent?.includes('保存并进入下一题'), undefined, { timeout: 15_000 })
       await running.locator('textarea').fill(`再次练习第${index + 1}题：我担任产品负责人，先核对简历中的真实职责，再访谈用户、拆解问题，并验证方案的实际效果。`)
       await running.getByRole('button', { name: '保存并进入下一题' }).click()
     }
