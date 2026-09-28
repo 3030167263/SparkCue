@@ -458,6 +458,15 @@ const phase10Progress = {
   },
   'P10-009': { status: 'VERIFIED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
   'P10-013': { status: 'VERIFIED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
+  'P10-017': {
+    status: 'VERIFIED',
+    evidence: 'work/p0/phase-10/soak-progress.json；docs/p0/phase-10-report.md',
+    details: {
+      existing_implementation: 'Windows 展开版正式面试状态连续运行 3,600,020ms，60 次检查、12 道手动题各保存一次；最终 34 条转写和 34 条答案落盘，零渲染错误或异常关闭。',
+      E2E_test: 'scripts/e2e-60m-soak.mjs（E2E_EXECUTABLE 指向本次 win-unpacked）',
+      real_world_validation: '打包版演示音频与手动提问的长时稳定性通过；真实音频首字时延和多说话人质量另行验收'
+    }
+  },
   'P10-018': { status: 'BLOCKED', evidence: 'work/p0/phase-10/artifact-verification.log' },
   'P10-019': { status: 'VERIFIED', evidence: 'work/p0/phase-10/windows-acceptance-run.json' },
   'P10-020': { status: 'PARTIAL', evidence: 'work/p0/phase-10/windows-acceptance-run.json；docs/p0/phase-10-report.md' },
