@@ -33,6 +33,7 @@
     "test:e2e:deepseek": "node scripts/e2e-deepseek-real.mjs",
     "test:e2e:deepseek-capabilities": "node scripts/e2e-deepseek-capabilities-real.mjs",
     "test:e2e:deepseek-simulation": "node scripts/e2e-deepseek-simulation-real.mjs",
+    "test:e2e:deepseek-practice": "node scripts/e2e-deepseek-practice-real.mjs",
     "test:e2e:deepseek-formal": "node scripts/e2e-deepseek-formal-real.mjs",
     "test:e2e:provider-errors": "node scripts/e2e-provider-errors-real.mjs",
     "test:e2e:deepseek-stream": "node scripts/e2e-model-stream-real.mjs deepseek",

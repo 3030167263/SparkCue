@@ -93,6 +93,8 @@ try {
 
   for (let index = 0; index < 3; index += 1) {
     const running = page.getByTestId('directed-practice-running')
+    await running.locator('.practice-workbench-header p').filter({ hasText: `第 ${index + 1}/3 题` }).waitFor()
+    await running.getByRole('button', { name: '保存并进入下一题' }).waitFor({ state: 'visible' })
     await running.locator('textarea').fill(`第 ${index + 1} 题：我负责梳理问题、推动团队执行，并通过指标验证结果提升 20%。`)
     await running.getByRole('button', { name: '保存并进入下一题' }).click()
   }
@@ -128,6 +130,9 @@ try {
   page = await application.firstWindow()
   await openProjects(page)
   await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
+  const restoredReview = page.getByTestId('directed-practice-review')
+  await restoredReview.getByRole('heading', { name: '定向练习已完成' }).waitFor()
+  await restoredReview.getByRole('button', { name: '再次练习' }).click()
   const restarted = page.getByTestId('directed-practice-setup')
   await restarted.getByText('上次薄弱方向').waitFor()
   assert(await restarted.getByText(/来源：/).isVisible(), '再次练习没有展示上次薄弱项来源')

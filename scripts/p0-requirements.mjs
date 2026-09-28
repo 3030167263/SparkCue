@@ -431,6 +431,20 @@ const phase10Progress = {
   'P10-004': { status: 'BLOCKED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
   'P10-005': { status: 'BLOCKED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
   'P10-006': { status: 'VERIFIED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
+  'P10-007': {
+    status: 'VERIFIED',
+    evidence: 'docs/p0/phase-10-report.md；scripts/e2e-deepseek-practice-real.mjs',
+    details: {
+      existing_implementation: '定向练习保留规则决定的题数、来源、维度及任务；用户明确触发后真实 DeepSeek 仅对已保存回答生成有原话依据的补充建议。源码与 Windows 展开版完成 3 题练习、真实调用及重启恢复，便携版窗口启动通过。',
+      target_data_structure: 'PracticeAiCoachResult、PracticeQuestionReview.aiCoach、PracticeSession',
+      implementation_location: 'src/main/services/practiceCoach.ts；src/renderer/src/components/DirectedPracticeView.tsx；src/renderer/src/store/appStore.ts',
+      UI_entry: '面试准备 → 定向练习 → 逐题复盘 → 生成建议',
+      unit_test: 'tests/practiceCoach.test.ts；tests/practice.test.ts',
+      integration_test: '真实 DeepSeek 练习点评；存储和重启恢复',
+      E2E_test: 'scripts/e2e-deepseek-practice-real.mjs；scripts/e2e-p0-directed-practice.mjs',
+      real_world_validation: '源码和 Windows 展开版以隔离合成资料调用真实 DeepSeek；原用户资料与密钥文件未修改'
+    }
+  },
   'P10-009': { status: 'VERIFIED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
   'P10-013': { status: 'VERIFIED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
   'P10-018': { status: 'BLOCKED', evidence: 'work/p0/phase-10/artifact-verification.log' },
@@ -468,6 +482,7 @@ const rows = Object.entries(requirements).flatMap(([phase, items]) => items.map(
     E2E_test: phase === 'E2E' ? `${defaults.e2e}#step-${String(index + 1).padStart(2, '0')}` : defaults.e2e,
     real_world_validation: defaults.real,
     acceptance_evidence: progress?.evidence ?? defaults.evidence.replace('{id}', id.toLowerCase()),
+    ...progress?.details,
     final_status: progress?.status ?? defaults.currentStatus
   }
 }))

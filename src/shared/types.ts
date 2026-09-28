@@ -788,7 +788,23 @@ export interface PracticeQuestionReview {
   uncoveredDimensions: string[]
   preparationTaskIds: string[]
   sourceIds: string[]
+  aiCoach?: PracticeAiCoachResult
   createdAt: number
+}
+
+/** Optional model wording, never used to determine coverage or task state. */
+export interface PracticeAiCoachResult {
+  providerId: string
+  model: string
+  strengths: Array<{ point: string; evidenceQuote: string }>
+  improvements: Array<{ point: string; evidenceQuote?: string }>
+  sourceCardIds: string[]
+  createdAt: number
+}
+
+export interface PracticeAiCoachInput {
+  sessionId: string
+  questionId: string
 }
 
 /** Project-scoped directed practice. It is intentionally separate from formal interview sessions. */
@@ -1555,6 +1571,9 @@ export interface AppApi {
   }
   capabilities: {
     extract(input: CapabilityExtractionInput): Promise<CapabilityExtractionResult>
+  }
+  practice: {
+    coach(input: PracticeAiCoachInput): Promise<PracticeAiCoachResult>
   }
   simulation: {
     evaluate(input: SimulationEvaluationInput): Promise<SimulationEvaluationResult>

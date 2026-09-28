@@ -6,7 +6,7 @@
 - Blocked Requirements：P10-002（云 ASR 账号）、P10-004（OpenAI 密钥）、P10-005（通义千问密钥）、P10-018/P10-021（商业代码签名与正式发布清单）
 - Open Risks：本地 FunASR 在应用实际分帧参数下首字 P95 为 1.577 秒，用户已决定暂不安装 CUDA 版 PyTorch；源码版 60 分钟逐题复测 12/12 无漏答、无重复，但最终测试包仍需同等时长复验；全新和合成旧版升级目录各 29 项通过、1 项部分通过、1 项因签名受阻
 - Important Decisions：见 `decision-log.md`
-- Next Action：补齐定向练习及结构化模拟主问/动态追问的真实模型调用验收、真实失败场景和最终包 60 分钟复验；在不安装 CUDA 组件的约束下评估 FunASR 性能且不牺牲识别质量；取得云 ASR、OpenAI、通义千问与签名证书后完成外部 Gate
+- Next Action：定向练习真实 DeepSeek 调用已验证；接着补齐结构化模拟主问/动态追问的真实模型调用、真实失败场景和最终包 60 分钟复验；在不安装 CUDA 组件的约束下评估 FunASR 性能且不牺牲识别质量；取得云 ASR、OpenAI、通义千问与签名证书后完成外部 Gate
 
 ## 阶段 Gate
 

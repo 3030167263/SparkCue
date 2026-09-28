@@ -8,6 +8,7 @@ import { LocalAsrManager } from './services/localAsrManager'
 import { OcrManager } from './services/ocrManager'
 import { cancelAnswer, generateAnswer, generatePromptTest, previewPrompt, testProvider } from './services/llm'
 import { extractCapabilityCandidates } from './services/capabilityExtraction'
+import { coachPracticeQuestion } from './services/practiceCoach'
 import { evaluateSimulationAnswer } from './services/simulationEvaluation'
 import { exportSession } from './services/sessionExport'
 import {
@@ -128,6 +129,7 @@ function registerIpc(): void {
   ipcMain.handle('llm:cancel', (_event, requestId: string) => cancelAnswer(requestId))
   ipcMain.handle('llm:test', (_event, provider) => testProvider(provider))
   ipcMain.handle('capabilities:extract', (_event, input) => extractCapabilityCandidates(input))
+  ipcMain.handle('practice:coach', (_event, input) => coachPracticeQuestion(input))
   ipcMain.handle('simulation:evaluate', (_event, input) => evaluateSimulationAnswer(input))
   ipcMain.handle('media:selectSystemSource', async () => {
     const sources = await desktopCapturer.getSources({ types: ['screen'] })

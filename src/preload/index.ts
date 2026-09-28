@@ -63,6 +63,9 @@ const api: AppApi = {
   capabilities: {
     extract: (input) => ipcRenderer.invoke('capabilities:extract', input)
   },
+  practice: {
+    coach: (input) => ipcRenderer.invoke('practice:coach', input)
+  },
   simulation: {
     evaluate: (input) => ipcRenderer.invoke('simulation:evaluate', input)
   },

@@ -83,7 +83,7 @@ interface AppStore extends PersistedState {
   addPreparationTask(task: PreparationTask): void
   completePreparationTask(taskId: string, artifact: PreparationTaskArtifact): void
   updatePreparationTaskStatus(taskId: string, status: PreparationTaskStatus): void
-  savePracticeSession(session: PracticeSession, tasks?: PreparationTask[]): void
+  savePracticeSession(session: PracticeSession, tasks?: PreparationTask[]): Promise<void>
   saveSimulationPlan(plan: SimulationPlan): Promise<void>
   saveSimulationSession(session: SimulationSession, tasks?: PreparationTask[]): Promise<void>
   addDocuments(documents: KnowledgeDocument[], feedback?: DocumentImportFeedback[]): void
@@ -415,7 +415,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
           }
         : project)
     }))
-    void get().persist()
+    return get().persist(true)
   },
 
   async saveSimulationPlan(plan) {

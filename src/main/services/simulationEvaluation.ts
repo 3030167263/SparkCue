@@ -1,7 +1,6 @@
 import { compactCapabilityPayload } from '../../shared/capabilityCards'
 import { createMockSimulationCandidate } from '../../shared/simulationRuntime'
 import type {
-  ProviderProfile,
   SimulationCoverageCandidate,
   SimulationDimensionCandidate,
   SimulationEvaluationInput,
@@ -9,8 +8,7 @@ import type {
   SimulationNewFactCandidate
 } from '../../shared/types'
 import { getSecret, loadState } from './storage'
-import { ModelRequestTimeoutError } from './modelRequestErrors'
-import { latencyTuning, openAiTokenLimit } from './providerOptions'
+import { requestStructuredModel } from './structuredModel'
 
 type ModelEvaluationPayload = {
   dimensions: SimulationDimensionCandidate[]
@@ -41,35 +39,6 @@ function evaluationPrompt(input: {
   ].filter(Boolean).join('\n\n')
 }
 
-function providerRequest(provider: ProviderProfile, prompt: string): { endpoint: string; headers: Record<string, string>; body: unknown } {
-  if (provider.kind === 'anthropic') return {
-    endpoint: provider.endpoint,
-    headers: { 'Content-Type': 'application/json', 'anthropic-version': '2023-06-01' },
-    body: { model: provider.model, max_tokens: 1_400, temperature: 0, messages: [{ role: 'user', content: prompt }] }
-  }
-  if (provider.kind === 'gemini') return {
-    endpoint: `${provider.endpoint.replace(/\/$/u, '')}/models/${encodeURIComponent(provider.model)}:generateContent`,
-    headers: { 'Content-Type': 'application/json' },
-    body: { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0, maxOutputTokens: 1_400, responseMimeType: 'application/json' } }
-  }
-  return {
-    endpoint: provider.endpoint,
-    headers: { 'Content-Type': 'application/json' },
-    body: { model: provider.model, stream: false, temperature: 0, ...openAiTokenLimit(provider, 2_400), ...latencyTuning(provider), messages: [{ role: 'user', content: prompt }] }
-  }
-}
-
-function responseText(provider: ProviderProfile, payload: unknown): string {
-  const value = payload as {
-    choices?: Array<{ message?: { content?: string } }>
-    content?: Array<{ text?: string }>
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
-  }
-  if (provider.kind === 'anthropic') return value.content?.map((item) => item.text ?? '').join('') ?? ''
-  if (provider.kind === 'gemini') return value.candidates?.[0]?.content?.parts?.map((item) => item.text ?? '').join('') ?? ''
-  return value.choices?.[0]?.message?.content ?? ''
-}
-
 export function parseSimulationEvaluationPayload(text: string, allowedDimensionIds: string[]): ModelEvaluationPayload {
   const cleaned = text.trim().replace(/^```(?:json)?\s*/iu, '').replace(/\s*```$/u, '')
   const value = JSON.parse(cleaned) as Partial<ModelEvaluationPayload>
@@ -87,25 +56,6 @@ export function parseSimulationEvaluationPayload(text: string, allowedDimensionI
     if (!item || typeof item.statement !== 'string' || typeof item.evidenceQuote !== 'string' || (item.relatedCardId !== undefined && typeof item.relatedCardId !== 'string')) throw new Error('newFacts 字段结构无效。')
   }
   return value as ModelEvaluationPayload
-}
-
-async function callProvider(provider: ProviderProfile, apiKey: string, prompt: string): Promise<string> {
-  const request = providerRequest(provider, prompt)
-  if (provider.kind === 'anthropic') request.headers['x-api-key'] = apiKey
-  else if (provider.kind === 'gemini') request.headers['x-goog-api-key'] = apiKey
-  else request.headers.Authorization = `Bearer ${apiKey}`
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 90_000)
-  try {
-    const response = await fetch(request.endpoint, { method: 'POST', headers: request.headers, body: JSON.stringify(request.body), signal: controller.signal })
-    if (!response.ok) throw new Error(`模拟回答评估失败：${response.status} ${(await response.text()).slice(0, 240)}`)
-    return responseText(provider, await response.json())
-  } catch (error) {
-    if (controller.signal.aborted) throw new ModelRequestTimeoutError('模拟回答评估超过 90 秒，请检查服务状态后重试。', { cause: error })
-    throw error
-  } finally {
-    clearTimeout(timeout)
-  }
 }
 
 function cardTerms(payloads: string[]): string[] {
@@ -130,6 +80,7 @@ export async function evaluateSimulationAnswer(input: SimulationEvaluationInput)
   }
   const apiKey = await getSecret(provider.id)
   if (!apiKey) throw new Error(`${provider.name} 尚未配置 API Key，回答已保留，可配置后重新评估。`)
+  const outputLimit = provider.kind === 'anthropic' || provider.kind === 'gemini' ? 1_400 : 2_400
   const base = {
     question: turn.prompt,
     answer: turn.actualAnswer,
@@ -138,11 +89,13 @@ export async function evaluateSimulationAnswer(input: SimulationEvaluationInput)
     followUpRound: run.followUpCount
   }
   let payload: ModelEvaluationPayload
+  const firstResponse = await requestStructuredModel(provider, apiKey, evaluationPrompt(base), '模拟回答评估', outputLimit)
   try {
-    payload = parseSimulationEvaluationPayload(await callProvider(provider, apiKey, evaluationPrompt(base)), base.dimensions.map((item) => item.id))
-  } catch (error) {
-    if (error instanceof ModelRequestTimeoutError) throw error
-    payload = parseSimulationEvaluationPayload(await callProvider(provider, apiKey, evaluationPrompt({ ...base, repair: true })), base.dimensions.map((item) => item.id))
+    payload = parseSimulationEvaluationPayload(firstResponse, base.dimensions.map((item) => item.id))
+  } catch {
+    // Only malformed model output warrants a repair prompt; transport failures
+    // must not silently trigger a second billable request.
+    payload = parseSimulationEvaluationPayload(await requestStructuredModel(provider, apiKey, evaluationPrompt({ ...base, repair: true }), '模拟回答评估', outputLimit), base.dimensions.map((item) => item.id))
   }
   const now = Date.now()
   const candidate: SimulationCoverageCandidate = {
