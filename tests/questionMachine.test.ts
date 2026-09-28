@@ -215,4 +215,45 @@ describe('question detection', () => {
     vi.advanceTimersByTime(250)
     expect(finals).toEqual(['请介绍一下你最近的项目。', '那你在其中具体负责什么？'])
   })
+
+  it('cancels an in-flight answer on new interviewer speech without cancelling duplicate ASR', () => {
+    vi.useFakeTimers()
+    const finals: string[] = []
+    let interruptions = 0
+    const machine = new QuestionMachine('fast', {
+      onState: () => undefined,
+      onPrepare: () => undefined,
+      onOutline: () => undefined,
+      onFinal: (question) => finals.push(question),
+      onSpeechResumed: () => { interruptions += 1 }
+    }, { mergeGapMs: 250 })
+    machine.start()
+    machine.push('请介绍一下你最近的项目。', true)
+    vi.advanceTimersByTime(250)
+    expect(finals).toEqual(['请介绍一下你最近的项目。'])
+    machine.push('请介绍一下你最近的项目', true)
+    expect(interruptions).toBe(0)
+    machine.push('那你具体负责什么？', false)
+    expect(interruptions).toBe(1)
+    vi.advanceTimersByTime(500)
+    expect(finals).toEqual(['请介绍一下你最近的项目。', '那你具体负责什么？'])
+  })
+
+  it('does not report an interruption after the answer stream has settled', () => {
+    vi.useFakeTimers()
+    let interruptions = 0
+    const machine = new QuestionMachine('fast', {
+      onState: () => undefined,
+      onPrepare: () => undefined,
+      onOutline: () => undefined,
+      onFinal: () => undefined,
+      onSpeechResumed: () => { interruptions += 1 }
+    }, { mergeGapMs: 250 })
+    machine.start()
+    machine.push('请介绍一下你最近的项目。', true)
+    vi.advanceTimersByTime(250)
+    machine.markGenerationSettled()
+    machine.push('那你具体负责什么？', true)
+    expect(interruptions).toBe(0)
+  })
 })

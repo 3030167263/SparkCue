@@ -28,6 +28,7 @@
     "test:e2e:simulation-runtime": "npm run build && node scripts/e2e-p0-simulation-runtime.mjs",
     "test:e2e:deepseek-simulation-runtime": "node scripts/e2e-p0-simulation-runtime.mjs --real-deepseek",
     "test:e2e:deepseek-four-followups": "node scripts/e2e-p0-real-followup-cases.mjs",
+    "test:e2e:generation-interruption": "node scripts/e2e-p0-generation-interruption.mjs",
     "test:e2e:review-loop": "npm run build && node scripts/e2e-p0-review-loop.mjs",
     "test:e2e:p0-integrated-01-30": "npm run build && node scripts/e2e-p0-integrated-01-30.mjs",
     "test:e2e:p0-integrated-upgrade": "npm run build && node scripts/e2e-p0-integrated-01-30.mjs --upgrade",

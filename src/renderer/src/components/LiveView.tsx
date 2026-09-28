@@ -804,6 +804,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         }
         delete requestMetaRef.current[chunk.requestId]
         finalRequestRef.current = ''
+        machineRef.current?.markGenerationSettled()
         setStatus('listening')
       }
     }
@@ -999,12 +1000,20 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     setStatus('listening')
   }
 
-  const cancelActiveGeneration = (): void => {
+  const cancelActiveGeneration = (clearInterruptedAnswer = false): void => {
+    machineRef.current?.markGenerationSettled()
     if (outlineRequestRef.current) void window.interviewApi.llm.cancel(outlineRequestRef.current)
     if (finalRequestRef.current) void window.interviewApi.llm.cancel(finalRequestRef.current)
     if (finalRequestRef.current) delete requestMetaRef.current[finalRequestRef.current]
     outlineRequestRef.current = ''
     finalRequestRef.current = ''
+    if (clearInterruptedAnswer) {
+      answerBufferRef.current = ''
+      setAnswer('')
+      setCitations([])
+      setFollowUpQuestions([])
+      setActivePromptTrace(undefined)
+    }
     const pendingReview = pendingPromptReviewRef.current
     if (pendingReview) {
       delete requestMetaRef.current[pendingReview.request.requestId]
@@ -1210,7 +1219,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       setActiveInteractionMode(dialogue.mode)
       setActiveDialogue(dialogue)
     },
-    onSpeechResumed: cancelActiveGeneration
+    onSpeechResumed: () => cancelActiveGeneration(true)
   }, { mergeGapMs: settings.turnMergeGapMs })
 
   const applyPauseState = (pauseTranscription: boolean, pauseGeneration: boolean): void => {

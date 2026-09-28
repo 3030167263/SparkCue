@@ -194,6 +194,7 @@ export class QuestionMachine {
   private lastTriggeredAt = 0
   private lastInputAt = 0
   private currentClassification?: DialogueClassification
+  private generationInFlight = false
 
   constructor(mode: TriggerMode, handlers: QuestionMachineHandlers, options: QuestionMachineOptions = {}) {
     this.mode = mode
@@ -216,7 +217,8 @@ export class QuestionMachine {
 
   beginNewTurn(): void {
     if (!this.active) return
-    if (this.outlineTimer || this.finalTimer) this.handlers.onSpeechResumed?.()
+    if (this.outlineTimer || this.finalTimer || this.generationInFlight) this.handlers.onSpeechResumed?.()
+    this.generationInFlight = false
     this.clearTimers()
     this.current = ''
     this.preparedQuestion = ''
@@ -226,6 +228,7 @@ export class QuestionMachine {
 
   stop(): void {
     this.active = false
+    this.generationInFlight = false
     this.clearTimers()
     this.current = ''
     this.preparedQuestion = ''
@@ -246,7 +249,12 @@ export class QuestionMachine {
     const next = mergeTranscriptFragments(this.current, text)
     const changed = next !== this.current
     if (!changed && !isFinal) return
-    if (this.outlineTimer || this.finalTimer) this.handlers.onSpeechResumed?.()
+    const repeatsTriggeredTurn = this.generationInFlight
+      && Date.now() - this.lastTriggeredAt < QUESTION_DUPLICATE_WINDOW_MS
+      && areDuplicateQuestions(next, this.lastTriggeredQuestion)
+    if (repeatsTriggeredTurn) return
+    if (this.outlineTimer || this.finalTimer || this.generationInFlight) this.handlers.onSpeechResumed?.()
+    this.generationInFlight = false
     this.clearTimers()
     this.current = next
 
@@ -279,10 +287,12 @@ export class QuestionMachine {
     const finalDelay = isFinal ? this.mergeGapMs : TRIGGER_DELAYS[this.mode]
     const outlineDelay = OUTLINE_DELAYS[this.mode]
     this.outlineTimer = setTimeout(() => {
+      this.outlineTimer = undefined
       this.handlers.onState('candidate-pause')
       this.handlers.onOutline(this.current, this.currentClassification ?? classification)
     }, outlineDelay)
     this.finalTimer = setTimeout(() => {
+      this.finalTimer = undefined
       const incompletePartial = this.current.trim().length < 6 || INCOMPLETE_ENDINGS.test(this.current.trim())
       if (incompletePartial && !isFinal) {
         this.handlers.onState('listening')
@@ -291,6 +301,7 @@ export class QuestionMachine {
       this.handlers.onState('finalizing')
       this.lastTriggeredQuestion = this.current
       this.lastTriggeredAt = Date.now()
+      this.generationInFlight = true
       this.handlers.onFinal(this.current, this.currentClassification ?? classification)
       this.handlers.onState('generating')
       this.current = ''
@@ -326,9 +337,13 @@ export class QuestionMachine {
     }
     const finalDelay = isFinal ? this.mergeGapMs : TRIGGER_DELAYS[this.mode]
     this.finalTimer = setTimeout(() => {
+      this.finalTimer = undefined
       const current = this.current
       const currentClassification = this.currentClassification ?? classification
       if (!current || currentClassification.mode !== 'chat') return
+      this.lastTriggeredQuestion = current
+      this.lastTriggeredAt = Date.now()
+      this.generationInFlight = true
       this.handlers.onFinal(current, currentClassification)
       this.handlers.onState('generating')
       this.current = ''
@@ -336,6 +351,10 @@ export class QuestionMachine {
       this.lastInputAt = 0
       this.currentClassification = undefined
     }, finalDelay)
+  }
+
+  markGenerationSettled(): void {
+    this.generationInFlight = false
   }
 }
 

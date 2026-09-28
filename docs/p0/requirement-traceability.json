@@ -4073,15 +4073,15 @@
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
       "current_status": "PARTIAL",
-      "existing_implementation": "DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。",
+      "existing_implementation": "生成期间收到新面试官话语时取消旧请求并清除旧流式内容；重复 ASR 结果不误打断；暂停生成仍保留已显示的回答。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
-      "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
+      "implementation_location": "src/renderer/src/services/questionMachine.ts；src/renderer/src/components/LiveView.tsx",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
-      "unit_test": "tests/runtimeTelemetry.test.ts",
+      "unit_test": "tests/questionMachine.test.ts",
       "integration_test": "tests/providerReal.integration.test.ts；tests/longSession.integration.test.ts",
-      "E2E_test": "scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs",
-      "real_world_validation": "FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE",
-      "acceptance_evidence": "work/p0/phase-10/",
+      "E2E_test": "scripts/e2e-p0-generation-interruption.mjs（Mock 与真实 DeepSeek，源码及 win-unpacked）",
+      "real_world_validation": "真实 DeepSeek 的两次手动面试官话语在流式生成中切换后，旧答案未保存、新答案恰好保存一次；真实语音 ASR 到打断的链路尚未验证，因此保持 PARTIAL",
+      "acceptance_evidence": "work/p0/phase-10/generation-interruption-source.json；work/p0/phase-10/generation-interruption-win-unpacked.json；work/p0/phase-10/generation-interruption-deepseek-source.json；work/p0/phase-10/generation-interruption-deepseek-win-unpacked.json",
       "final_status": "PARTIAL"
     },
     {
@@ -4108,8 +4108,8 @@
       "requirement": "连续运行 60 分钟模拟或正式面试不崩溃、不丢记录、不重复生成、无保存错误。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "VERIFIED",
-      "existing_implementation": "Windows 展开版正式面试状态连续运行 3,600,020ms，60 次检查、12 道手动题各保存一次；最终 34 条转写和 34 条答案落盘，零渲染错误或异常关闭。",
+      "current_status": "PARTIAL",
+      "existing_implementation": "上一 Windows 展开版正式面试状态连续运行 3,600,020ms，60 次检查、12 道手动题各保存一次；当前逻辑更新后的展开版正在重新运行 60 分钟验收。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -4118,7 +4118,7 @@
       "E2E_test": "scripts/e2e-60m-soak.mjs（E2E_EXECUTABLE 指向本次 win-unpacked）",
       "real_world_validation": "打包版演示音频与手动提问的长时稳定性通过；真实音频首字时延和多说话人质量另行验收",
       "acceptance_evidence": "work/p0/phase-10/soak-progress.json；docs/p0/phase-10-report.md",
-      "final_status": "VERIFIED"
+      "final_status": "PARTIAL"
     },
     {
       "requirement_id": "P10-018",

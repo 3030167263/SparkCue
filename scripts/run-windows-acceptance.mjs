@@ -21,6 +21,7 @@ const sourceE2eScripts = [
   ['directed-practice', 'e2e-p0-directed-practice.mjs'],
   ['simulation-plan', 'e2e-p0-simulation-plan.mjs'],
   ['simulation-runtime', 'e2e-p0-simulation-runtime.mjs'],
+  ['generation-interruption', 'e2e-p0-generation-interruption.mjs'],
   ['review-loop', 'e2e-p0-review-loop.mjs'],
   ['integrated-01-30', 'e2e-p0-integrated-01-30.mjs'],
   ['integrated-upgrade-01-30', 'e2e-p0-integrated-01-30.mjs']

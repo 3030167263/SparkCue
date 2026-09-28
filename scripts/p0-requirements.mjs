@@ -458,11 +458,22 @@ const phase10Progress = {
   },
   'P10-009': { status: 'VERIFIED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
   'P10-013': { status: 'VERIFIED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
+  'P10-015': {
+    status: 'PARTIAL',
+    evidence: 'work/p0/phase-10/generation-interruption-source.json；work/p0/phase-10/generation-interruption-win-unpacked.json；work/p0/phase-10/generation-interruption-deepseek-source.json；work/p0/phase-10/generation-interruption-deepseek-win-unpacked.json',
+    details: {
+      existing_implementation: '生成期间收到新面试官话语时取消旧请求并清除旧流式内容；重复 ASR 结果不误打断；暂停生成仍保留已显示的回答。',
+      implementation_location: 'src/renderer/src/services/questionMachine.ts；src/renderer/src/components/LiveView.tsx',
+      unit_test: 'tests/questionMachine.test.ts',
+      E2E_test: 'scripts/e2e-p0-generation-interruption.mjs（Mock 与真实 DeepSeek，源码及 win-unpacked）',
+      real_world_validation: '真实 DeepSeek 的两次手动面试官话语在流式生成中切换后，旧答案未保存、新答案恰好保存一次；真实语音 ASR 到打断的链路尚未验证，因此保持 PARTIAL'
+    }
+  },
   'P10-017': {
-    status: 'VERIFIED',
+    status: 'PARTIAL',
     evidence: 'work/p0/phase-10/soak-progress.json；docs/p0/phase-10-report.md',
     details: {
-      existing_implementation: 'Windows 展开版正式面试状态连续运行 3,600,020ms，60 次检查、12 道手动题各保存一次；最终 34 条转写和 34 条答案落盘，零渲染错误或异常关闭。',
+      existing_implementation: '上一 Windows 展开版正式面试状态连续运行 3,600,020ms，60 次检查、12 道手动题各保存一次；当前逻辑更新后的展开版正在重新运行 60 分钟验收。',
       E2E_test: 'scripts/e2e-60m-soak.mjs（E2E_EXECUTABLE 指向本次 win-unpacked）',
       real_world_validation: '打包版演示音频与手动提问的长时稳定性通过；真实音频首字时延和多说话人质量另行验收'
     }
