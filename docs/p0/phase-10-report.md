@@ -14,6 +14,7 @@ Phase 10 仍为 `IN_PROGRESS`，不得宣布 P0 完成或把当前 EXE 称为正
 | 定向练习 AI 补充建议 | 源码与当前 Windows 展开版均完成 3 题真实回答练习；真实 DeepSeek 对逐题复盘返回 1 条有原话依据的优点、3 条改进建议；规则层准备任务未改动，重启后仍可查看；便携版主窗口启动通过 | P10-007 真实模型调用通过；最终 P0 Gate 仍未通过 |
 | 正式面试回答 | 最终 Windows 展开版用真实 DeepSeek 返回 402 字答案，并保存会话和脱敏 Prompt Trace | 通过单项验收；输入语音使用演示流，不等于真实音频全链路 |
 | 生成中打断 | `generation-interruption-{source,win-unpacked}.json` 和 `generation-interruption-deepseek-{source,win-unpacked}.json`：流式输出中提交新面试官话语，旧答案未进入正式记录，新追问恰好保存一次；单元测试同时覆盖重复转写不误打断 | 手动输入触发的 Mock 与真实 DeepSeek 链路通过；真实麦克风/FunASR 触发尚未验收，P10-015 保持 `PARTIAL` |
+| 用户取消与模拟恢复 | `generation-user-cancel-deepseek-{source,win-unpacked}.json`：用户暂停真实 DeepSeek 流后旧答案未保存；`simulation-recovery-deepseek-{source,win-unpacked}.json`：真实 DeepSeek 模拟评估中暂停、继续、重启并恢复追问与复盘 | P10-016 单项通过；不等于 ASR 断线恢复验收 |
 | API Key 缺失/失效 | 源码与最终 Windows 展开版均显示缺失配置及真实 401 认证错误，未写入完成会话 | 通过单项验收 |
 | Windows 自动化测试 | `work/p0/phase-10/windows-acceptance-run.json`：2026-09-29 最新源码与 `win-unpacked` 共 39/39 项自动化步骤通过，含 266 项单元测试、OCR、打断、双路径连续流程、便携版启动及文件校验 | **未签名测试构建通过自动化**，不是正式签名发布验收 |
 | 60 分钟连续运行 | 上一打包版于 2026-09-28 在 `soak-progress.json` 连续运行 3,600,020ms、检查 60 次、12/12 道手动题各保存一次、零渲染错误。当前因生成打断逻辑已改变，新的 Windows 展开版正在重新进行 60 分钟测试 | **旧构建通过；新构建尚在复测**，不能把旧构建结果当作当前包验收 |
@@ -30,7 +31,7 @@ Phase 10 仍为 `IN_PROGRESS`，不得宣布 P0 完成或把当前 EXE 称为正
 2. **云端 ASR 未真实验收。** 当前配置没有可用云端 ASR 凭据，无法证明真实转写与首字 P95。
 3. **OpenAI 与通义千问未真实验收。** 本机安全存储中没有这两家可解密的 API Key；预检明确失败，没有发起伪造请求。见 `real-provider-evidence.json`。
 4. **每条真实链路的完整阶段时间尚未齐全。** 运行时已记录音频、ASR、问题确认、上下文、模型请求、首片和结束等字段；DeepSeek 单独调用及能力卡片/模拟场景并非同一真实音频端到端请求，不能冒称符合“每条真实链路字段齐全”。上下文预选时序也还需真实音频回归。
-5. **真实失败场景不完整。** 缺失/失效密钥已验证；ASR 断线恢复目前主要有本地集成测试。生成中手动提交新话语的 DeepSeek 打断已在源码和展开版通过，但真实语音触发的打断、模拟暂停/恢复及重启的实际提供商联动仍须逐项实测。
+5. **真实失败场景不完整。** 缺失/失效密钥、用户取消、模拟暂停/恢复及重启的真实 DeepSeek 路径已验证；ASR 断线恢复目前主要有本地集成测试。生成中手动提交新话语的 DeepSeek 打断已在源码和展开版通过，但真实语音触发的打断仍须实测。
 6. **最终 31 步端到端未全通过。** 全新与合成旧版升级目录已分别连续运行到第 30 步；各有 29 项通过，第 27 项仅用手动问题验证 UI 而非真实音频，第 31 项需签名便携版；尚不能宣称整体验收完成。
 7. **商业代码签名缺失。** `work/p0/phase-10/artifact-verification.log` 显示当前 `SparkCue 0.5.5.exe` 的 `signatureStatus=NotSigned`。没有可用商业证书，正式发布 Gate 被阻断。
 

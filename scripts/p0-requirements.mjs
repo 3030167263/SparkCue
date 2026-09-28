@@ -469,6 +469,16 @@ const phase10Progress = {
       real_world_validation: '真实 DeepSeek 的两次手动面试官话语在流式生成中切换后，旧答案未保存、新答案恰好保存一次；真实语音 ASR 到打断的链路尚未验证，因此保持 PARTIAL'
     }
   },
+  'P10-016': {
+    status: 'VERIFIED',
+    evidence: 'work/p0/phase-10/generation-user-cancel-deepseek-source.json；work/p0/phase-10/generation-user-cancel-deepseek-win-unpacked.json；work/p0/phase-10/simulation-recovery-deepseek-source.json；work/p0/phase-10/simulation-recovery-deepseek-win-unpacked.json',
+    details: {
+      existing_implementation: '正式面试用户暂停生成会取消真实模型流且不保存未完成答案；结构化模拟可暂停、继续、关闭应用并在重启后恢复当前问题与追问状态。',
+      implementation_location: 'src/renderer/src/components/LiveView.tsx；src/renderer/src/components/SimulationRunView.tsx；src/shared/simulationRuntime.ts',
+      E2E_test: 'scripts/e2e-p0-generation-interruption.mjs --real-deepseek --user-cancel；scripts/e2e-p0-simulation-runtime.mjs --real-deepseek（均覆盖源码及 win-unpacked）',
+      real_world_validation: '两条路径分别调用真实 DeepSeek；用户取消后旧答案未保存，新题仅保存一次；模拟中真实模型评估的追问状态在应用重启后仍能继续并完成复盘'
+    }
+  },
   'P10-017': {
     status: 'PARTIAL',
     evidence: 'work/p0/phase-10/soak-progress.json；docs/p0/phase-10-report.md',

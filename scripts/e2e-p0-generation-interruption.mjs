@@ -9,8 +9,9 @@ const projectDir = path.resolve(import.meta.dirname, '..')
 const require = createRequire(import.meta.url)
 const packaged = process.env.E2E_EXECUTABLE?.trim()
 const realDeepSeek = process.argv.includes('--real-deepseek')
+const userCancel = process.argv.includes('--user-cancel')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-interrupt-'))
-const evidenceFile = path.join(projectDir, 'work', 'p0', 'phase-10', `generation-interruption-${realDeepSeek ? 'deepseek-' : ''}${packaged ? 'win-unpacked' : 'source'}.json`)
+const evidenceFile = path.join(projectDir, 'work', 'p0', 'phase-10', `generation-${userCancel ? 'user-cancel' : 'interruption'}-${realDeepSeek ? 'deepseek-' : ''}${packaged ? 'win-unpacked' : 'source'}.json`)
 const first = '请介绍一下你最近负责的实时语音产品项目。'
 const second = '那你在这个项目中具体负责什么，如何推进跨团队协作？'
 let application
@@ -63,6 +64,14 @@ try {
   await page.locator('.question-card strong').filter({ hasText: first }).waitFor({ timeout: 10_000 })
   await page.waitForFunction(() => (document.querySelector('.final-answer .answer-text')?.textContent?.trim().length ?? 0) > 10, undefined, { timeout: realDeepSeek ? 60_000 : 10_000 })
   const partial = (await page.locator('.final-answer .answer-text').textContent())?.trim() ?? ''
+  if (userCancel) {
+    await page.getByRole('button', { name: '暂停生成' }).click()
+    await page.getByRole('button', { name: '恢复生成' }).waitFor({ timeout: 5_000 })
+    await page.waitForTimeout(1_500)
+    const cancelledState = await page.evaluate(() => window.interviewApi.state.load())
+    assert(!(cancelledState.sessions.at(-1)?.answers ?? []).some((answer) => answer.question === first), '用户取消后旧答案仍保存为最终答案')
+    await page.getByRole('button', { name: '恢复生成' }).click()
+  }
   await input.fill(second)
   await input.press('Enter')
   await page.locator('.question-card strong').filter({ hasText: second }).waitFor({ timeout: 10_000 })
@@ -81,7 +90,7 @@ try {
   const answers = state.sessions.at(-1)?.answers ?? []
   assert(!answers.some((answer) => answer.question === first), '被打断的旧答案错误保存为最终答案')
   assert(answers.filter((answer) => answer.question === second).length === 1, `新追问未恰好保存一次答案：${JSON.stringify(answers.map((answer) => answer.question))}`)
-  await writeFile(evidenceFile, JSON.stringify({ passed: true, provider: realDeepSeek ? 'deepseek' : 'mock', input: 'manual-interviewer-turn', build: packaged ? 'win-unpacked' : 'source', firstQuestion: first, secondQuestion: second, interruptedPartialCharacters: partial.length, savedAnswers: answers.map((answer) => answer.question) }, null, 2), 'utf8')
+  await writeFile(evidenceFile, JSON.stringify({ passed: true, provider: realDeepSeek ? 'deepseek' : 'mock', input: 'manual-interviewer-turn', interruption: userCancel ? 'user-paused-generation' : 'new-interviewer-turn', build: packaged ? 'win-unpacked' : 'source', firstQuestion: first, secondQuestion: second, interruptedPartialCharacters: partial.length, savedAnswers: answers.map((answer) => answer.question) }, null, 2), 'utf8')
   console.log(`generation interruption passed: ${evidenceFile}`)
 } finally {
   if (application) await application.close().catch(() => undefined)

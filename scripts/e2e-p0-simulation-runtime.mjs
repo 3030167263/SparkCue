@@ -215,11 +215,17 @@ try {
   const reviewOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
   assert(!reviewOverflow, '1920×1080 模拟复盘产生根页面横向溢出')
 
-  process.stdout.write(JSON.stringify({ passed: true, provider: realProvider ? 'DeepSeek' : 'Mock', checked: [
+  const result = { passed: true, provider: realProvider ? 'DeepSeek' : 'Mock', build: process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source', checked: [
     '确认计划启动真实运行状态机', '全场/单题/追问三类计时', '暂停与继续', '低信息回答触发唯一最高优先级追问',
     '应用重启恢复当前问题和追问状态', '丰富回答补足后停止追问', '模型候选与本地规则决策均持久化',
     '新事实仅进入待确认', '模拟与正式面试记录隔离', '项目聚合根关联', '20px/14px 圆角', '1366×768 与 1920×1080 无根页面横向溢出'
-  ] }, null, 2))
+  ] }
+  if (realProvider) {
+    const evidence = path.join(projectDir, 'work', 'p0', 'phase-10', `simulation-recovery-deepseek-${result.build}.json`)
+    await mkdir(path.dirname(evidence), { recursive: true })
+    await writeFile(evidence, JSON.stringify(result, null, 2), 'utf8')
+  }
+  process.stdout.write(JSON.stringify(result, null, 2))
 } finally {
   if (application) await application.close().catch(() => undefined)
   await rm(profile, { recursive: true, force: true })
