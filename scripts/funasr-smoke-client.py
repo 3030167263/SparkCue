@@ -4,6 +4,7 @@
 import argparse
 import asyncio
 import json
+import math
 import sys
 import time
 import wave
@@ -34,7 +35,11 @@ def detect_voice_onset(pcm: bytes, sample_rate: int, threshold: float = 180.0) -
 
 async def run(endpoint: str, audio_path: str, timeout_seconds: float, realtime: bool,
               chunk_size: tuple[int, int, int] = (8, 8, 4), frame_ms: int = 20) -> dict:
+    if not 10 <= frame_ms <= 300 or timeout_seconds <= 0:
+        raise ValueError("frame-ms must be 10..300 and timeout must be positive.")
     pcm, sample_rate = read_pcm(audio_path)
+    if not pcm:
+        raise ValueError("Smoke-test audio must not be empty.")
     messages: list[dict] = []
     final_messages: list[dict] = []
     first_partial_elapsed: float | None = None
@@ -42,10 +47,14 @@ async def run(endpoint: str, audio_path: str, timeout_seconds: float, realtime: 
     # Match the renderer's low-latency PCM dispatch cadence. This changes only
     # transport granularity; the same full audio reaches the offline second pass.
     frame_bytes = int(sample_rate * 2 * frame_ms / 1000)
+    expected_frames = math.ceil(len(pcm) / frame_bytes)
     audio_duration = len(pcm) / (sample_rate * 2)
     voice_onset = detect_voice_onset(pcm, sample_rate)
 
-    async with websockets.connect(
+    # Bound the entire send/receive operation. A fixed two-second tail wait
+    # truncates a slow final correction and can falsely accept an earlier
+    # naturally finalized segment as the complete input.
+    async with asyncio.timeout(timeout_seconds), websockets.connect(
         endpoint,
         subprotocols=["binary"],
         max_size=None,
@@ -62,8 +71,12 @@ async def run(endpoint: str, audio_path: str, timeout_seconds: float, realtime: 
         }))
         stream_started = time.perf_counter()
 
+        stop_sent = False
+        completion_acknowledged = False
+
         async def receive_until_final() -> None:
             nonlocal first_partial_elapsed, final_elapsed
+            nonlocal completion_acknowledged
             async for raw in socket:
                 if not isinstance(raw, str):
                     continue
@@ -71,11 +84,24 @@ async def run(endpoint: str, audio_path: str, timeout_seconds: float, realtime: 
                 messages.append(message)
                 if message.get("error"):
                     raise RuntimeError(message["error"])
-                if message.get("mode") == "2pass-online" and first_partial_elapsed is None:
+                text = message.get("text")
+                readable = isinstance(text, str) and any(character.isalnum() for character in text)
+                if message.get("mode") == "2pass-online" and readable and first_partial_elapsed is None:
                     first_partial_elapsed = time.perf_counter() - stream_started
                 if message.get("mode") == "2pass-offline" and message.get("is_final"):
+                    if not readable:
+                        raise RuntimeError("FunASR final transcript is not readable text.")
                     final_messages.append(message)
                     final_elapsed = time.perf_counter() - stream_started
+                # The bundled service processes messages in order and emits
+                # this diagnostic AFTER finalize() for the explicit end marker.
+                # No diagnostics were requested earlier in this connection.
+                if (stop_sent and message.get("type") == "diagnostic"
+                        and message.get("frames") == expected_frames
+                        and message.get("speech_ms") == 0):
+                    completion_acknowledged = True
+                    return
+            raise RuntimeError("FunASR closed before acknowledging the complete audio stream.")
 
         receiver = asyncio.create_task(receive_until_final())
         try:
@@ -85,11 +111,12 @@ async def run(endpoint: str, audio_path: str, timeout_seconds: float, realtime: 
                 frame = pcm[offset:offset + frame_bytes]
                 await socket.send(frame)
                 await asyncio.sleep(len(frame) / (sample_rate * 2) if realtime else 0.01)
-            await socket.send(json.dumps({"is_speaking": False}))
-            # A natural pause can legitimately finalize one segment before the
-            # input file ends. Continue collecting corrected segments instead
-            # of reporting the first segment as the entire transcript.
-            await asyncio.sleep(min(2.0, timeout_seconds))
+            stop_sent = True
+            await socket.send(json.dumps({"is_speaking": False, "diagnostics": True}))
+            # Natural pauses may already have produced final segments. Wait
+            # until the server acknowledges ALL frames plus the end marker;
+            # collect the tail correction regardless of its compute duration.
+            await receiver
         except Exception as send_error:
             if receiver.done():
                 try:
@@ -118,6 +145,8 @@ async def run(endpoint: str, audio_path: str, timeout_seconds: float, realtime: 
         "final_text": final_text,
         "final_segment_count": len(final_messages),
         "message_count": len(messages),
+        "completion_acknowledged": completion_acknowledged,
+        "audio_frames": expected_frames,
         "audio_duration_seconds": round(audio_duration, 3),
         "voice_onset_seconds": round(voice_onset, 3) if voice_onset is not None else None,
         "first_partial_seconds": round(first_partial_elapsed, 3) if first_partial_elapsed is not None else None,

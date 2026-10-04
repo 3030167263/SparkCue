@@ -22,6 +22,22 @@ def percentile(values: list[float], fraction: float) -> float | None:
     return round(ordered[math.ceil(len(ordered) * fraction) - 1], 3)
 
 
+def summarize(samples: list[dict]) -> dict:
+    first = [float(item["first_partial_after_voice_seconds"]) for item in samples if item["first_partial_after_voice_seconds"] is not None]
+    lag = [float(item["final_lag_seconds"]) for item in samples if item["final_lag_seconds"] is not None]
+    complete = bool(samples) and len(first) == len(lag) == len(samples) and all(item.get("completion_acknowledged") for item in samples)
+    return {
+        "runs": len(samples),
+        "first_partial_measured_runs": len(first),
+        "missing_first_partial_runs": len(samples) - len(first),
+        "measurement_complete": complete,
+        "first_partial_after_voice_p50_seconds": percentile(first, 0.50),
+        "first_partial_after_voice_p95_seconds": percentile(first, 0.95),
+        "final_lag_p95_seconds": percentile(lag, 0.95),
+        "distinct_final_texts": len({item["final_text"] for item in samples}),
+    }
+
+
 async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("audio")
@@ -42,15 +58,10 @@ async def main() -> None:
         samples.append(result)
         print(json.dumps({"run": index + 1, **result}, ensure_ascii=True), flush=True)
 
-    first = [float(item["first_partial_after_voice_seconds"]) for item in samples if item["first_partial_after_voice_seconds"] is not None]
-    lag = [float(item["final_lag_seconds"]) for item in samples if item["final_lag_seconds"] is not None]
-    print(json.dumps({
-        "runs": len(samples),
-        "first_partial_after_voice_p50_seconds": percentile(first, 0.50),
-        "first_partial_after_voice_p95_seconds": percentile(first, 0.95),
-        "final_lag_p95_seconds": percentile(lag, 0.95),
-        "distinct_final_texts": len({item["final_text"] for item in samples}),
-    }, ensure_ascii=True), flush=True)
+    summary = summarize(samples)
+    print(json.dumps(summary, ensure_ascii=True), flush=True)
+    if not summary["measurement_complete"]:
+        raise RuntimeError("Incomplete latency measurement: missing usable partial, final time, or stream acknowledgement. Do not treat the remaining samples as a passing P95.")
 
 
 if __name__ == "__main__":
