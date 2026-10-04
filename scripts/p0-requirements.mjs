@@ -514,10 +514,33 @@ function requirementId(phase, index) {
   return `${phase}-${String(index + 1).padStart(3, '0')}`
 }
 
+// New failure-boundary coverage must not inherit the earlier build's verification.
+const focusedProgress = {
+  'G-005': {
+    status: 'PARTIAL', evidence: 'docs/p0/phase-10-report.md；tests/providerErrorPrivacy.test.ts；tests/providerPrivacy.test.ts',
+    details: {
+      existing_implementation: '请求快照、备份与第三方错误出口已统一脱敏；合成凭据复现错误回显泄露后已修正源码，306项非OCR回归通过；新构建、OCR和桌面真实链路尚待复验。',
+      implementation_location: 'src/shared/providerPrivacy.ts；src/shared/dataBackup.ts；src/main/services/llm.ts；structuredModel.ts；capabilityExtraction.ts；asr.ts；realtimeAsr.ts；promptRuntime.ts',
+      unit_test: 'tests/providerErrorPrivacy.test.ts；tests/providerPrivacy.test.ts；tests/realtimeAsr.integration.test.ts',
+      real_world_validation: '错误隐私专项仅使用合成凭据；不以它代替真实模型或云ASR验收，不修改用户真实资料或密钥'
+    }
+  },
+  'P1-014': {
+    status: 'VERIFIED', evidence: 'docs/p0/phase-1-report.md；tests/providerPrivacy.test.ts；work/p0/phase-10/data-privacy-new-unpacked.log；work/p0/phase-10/unit-privacy-new.log',
+    details: {
+      existing_implementation: '新增URL用户名、密码、标准token/key及供应商敏感参数脱敏；源码及新展开版实际设置/导出/恢复UI十项通过，备份不含合成密钥、Windows密文或端点凭据，原配置与密钥文件保持不变；308项含OCR全量回归通过。',
+      implementation_location: 'src/shared/dataBackup.ts；src/shared/providerPrivacy.ts；src/main/services/dataManagement.ts',
+      unit_test: 'tests/providerPrivacy.test.ts；tests/stateReliability.test.ts',
+      E2E_test: 'scripts/e2e-data-reliability.mjs（源码与新 win-unpacked，各10项）',
+      real_world_validation: '使用真实Windows安全存储保存合成测试密钥，经实际UI导出后扫描明文、密文、端点凭据；原文件未改动，损坏保护及滚动恢复后独立密钥仍保留，不涉及用户真实资料'
+    }
+  }
+}
+
 const rows = Object.entries(requirements).flatMap(([phase, items]) => items.map((requirement, index) => {
   const defaults = phaseDefaults[phase]
   const id = requirementId(phase, index)
-  const progress = phase === 'P10' ? phase10Progress[id] : undefined
+  const progress = focusedProgress[id] ?? (phase === 'P10' ? phase10Progress[id] : undefined)
   return {
     requirement_id: id,
     phase,
