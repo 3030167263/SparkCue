@@ -110,6 +110,8 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
   const [voicePartial, setVoicePartial] = useState('')
   const [inputMode, setInputMode] = useState<SimulationInputMode>('manual')
   const [voiceRecorded, setVoiceRecorded] = useState(false)
+  const answerDraftRef = useRef({ answer, voiceRecorded })
+  answerDraftRef.current = { answer, voiceRecorded }
   const [voiceStartedAt, setVoiceStartedAt] = useState(0)
   const [voiceRunning, setVoiceRunning] = useState(false)
   const [message, setMessage] = useState('')
@@ -137,6 +139,7 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
   useEffect(() => () => { void runtimeRef.current?.stop() }, [])
 
   useEffect(() => {
+    answerDraftRef.current = { answer: '', voiceRecorded: false }
     setAnswer('')
     setVoicePartial('')
     setVoiceRecorded(false)
@@ -206,14 +209,21 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
       setMessage('正在记录真实回答；最终转写会原样保存到本场模拟。')
       const onMessage = (item: { text: string; final: boolean }): void => {
         if (item.final) {
-          setAnswer((current) => `${current}${current.trim() ? ' ' : ''}${item.text.trim()}`.trim())
+          const current = answerDraftRef.current.answer
+          const next = `${current}${current.trim() ? ' ' : ''}${item.text.trim()}`.trim()
+          answerDraftRef.current = { answer: next, voiceRecorded: true }
+          setAnswer(next)
           setVoicePartial('')
           setVoiceRecorded(true)
         } else setVoicePartial(item.text)
       }
       const onError = (cause: Error): void => setMessage(cause.message)
       if (settings.asr.mode === 'local-funasr') {
-        runtimeRef.current = await startFunAsr(stream, settings.asr.localEndpoint, 'candidate', onMessage, onError, settings.asr.languageMode)
+        runtimeRef.current = await startFunAsr(stream, settings.asr.localEndpoint, 'candidate', onMessage, onError, settings.asr.languageMode,
+          undefined, undefined, undefined, [], (event) => {
+            if (event.state !== 'connected') setVoicePartial('')
+            setMessage(event.message)
+          })
       } else if (settings.asr.mode === 'cloud-realtime') {
         runtimeRef.current = await startRealtimeCloudAsr(stream, 'candidate', {
           providerId: settings.asr.cloudProviderId,
@@ -251,9 +261,9 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
     try {
       await stopVoice()
       const next = submitSimulationAnswer(session, {
-        actualAnswer: answer,
+        actualAnswer: answerDraftRef.current.answer,
         inputMode,
-        voiceRecorded,
+        voiceRecorded: answerDraftRef.current.voiceRecorded,
         ...(voiceStartedAt ? { startedAt: voiceStartedAt, durationMs: Date.now() - voiceStartedAt } : {})
       })
       evaluatingTurnRef.current = ''

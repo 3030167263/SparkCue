@@ -6,6 +6,7 @@ import process from 'node:process'
 const projectDir = path.resolve(import.meta.dirname, '..')
 const reportDir = path.join(projectDir, 'work', 'p0', 'phase-10')
 const testBuildOnly = process.argv.includes('--unsigned-test-build')
+const continueOnFailure = process.argv.includes('--continue-on-failure')
 const executable = path.join(projectDir, 'dist', 'win-unpacked', 'SparkCue.exe')
 const npmCli = process.env.npm_execpath || path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js')
 const vitestCli = path.join(projectDir, 'node_modules', 'vitest', 'vitest.mjs')
@@ -78,6 +79,8 @@ for (const step of steps) {
     results
   }, null, 2), 'utf8')
   console.log(`${step.id}: ${result.passed ? 'PASS' : 'FAIL'} (${result.durationMs} ms)`)
-  if (!result.passed) break
+  // Audit independent paths even when one gate fails, without changing the
+  // aggregate acceptance result or relabelling the failure as a warning.
+  if (!result.passed && !continueOnFailure) break
 }
 if (results.length !== steps.length || results.some((item) => !item.passed)) process.exitCode = 1

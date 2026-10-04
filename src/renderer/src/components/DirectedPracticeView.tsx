@@ -69,6 +69,8 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
   const [voicePartial, setVoicePartial] = useState('')
   const [inputMode, setInputMode] = useState<PracticeInputMode>('manual')
   const [voiceRecorded, setVoiceRecorded] = useState(false)
+  const answerDraftRef = useRef({ answer, voiceRecorded })
+  answerDraftRef.current = { answer, voiceRecorded }
   const [voiceStartedAt, setVoiceStartedAt] = useState(0)
   const [voiceRunning, setVoiceRunning] = useState(false)
   const [message, setMessage] = useState('')
@@ -90,6 +92,7 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
   useEffect(() => () => { void runtimeRef.current?.stop() }, [])
 
   const resetAnswer = (): void => {
+    answerDraftRef.current = { answer: '', voiceRecorded: false }
     setAnswer('')
     setVoicePartial('')
     setVoiceRecorded(false)
@@ -161,14 +164,21 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
       setMessage('正在使用麦克风记录真实回答；识别到的文字会实时写入下方输入框。')
       const onMessage = (item: { text: string; final: boolean }): void => {
         if (item.final) {
-          setAnswer((current) => `${current}${current.trim() ? ' ' : ''}${item.text.trim()}`.trim())
+          const current = answerDraftRef.current.answer
+          const next = `${current}${current.trim() ? ' ' : ''}${item.text.trim()}`.trim()
+          answerDraftRef.current = { answer: next, voiceRecorded: true }
+          setAnswer(next)
           setVoicePartial('')
           setVoiceRecorded(true)
         } else setVoicePartial(item.text)
       }
       const onError = (error: Error): void => setMessage(error.message)
       if (settings.asr.mode === 'local-funasr') {
-        runtimeRef.current = await startFunAsr(stream, settings.asr.localEndpoint, 'candidate', onMessage, onError, settings.asr.languageMode)
+        runtimeRef.current = await startFunAsr(stream, settings.asr.localEndpoint, 'candidate', onMessage, onError, settings.asr.languageMode,
+          undefined, undefined, undefined, [], (event) => {
+            if (event.state !== 'connected') setVoicePartial('')
+            setMessage(event.message)
+          })
       } else if (settings.asr.mode === 'cloud-realtime') {
         runtimeRef.current = await startRealtimeCloudAsr(stream, 'candidate', {
           providerId: settings.asr.cloudProviderId,
@@ -195,10 +205,14 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
 
   const submit = async (): Promise<void> => {
     if (!active || active.status !== 'running') return
+    let submittedDraft = answerDraftRef.current
     await withSaveLock(async () => { try {
       await stopVoice()
-      const submittedAnswer = answer
-      const submittedVoiceRecorded = voiceRecorded
+      submittedDraft = answerDraftRef.current
+      // stop() can deliver the final correction while this handler awaits it.
+      // Read the live draft, not the render captured before recording stopped.
+      const submittedAnswer = answerDraftRef.current.answer
+      const submittedVoiceRecorded = answerDraftRef.current.voiceRecorded
       const submittedVoiceStartedAt = voiceStartedAt
       let session = recordPracticeResponse(active, {
         actualAnswer: submittedAnswer,
@@ -219,8 +233,9 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
       }
       setSelectedSessionId(session.id)
     } catch (error) {
-      setAnswer(answer)
-      setVoiceRecorded(voiceRecorded)
+      answerDraftRef.current = submittedDraft
+      setAnswer(submittedDraft.answer)
+      setVoiceRecorded(submittedDraft.voiceRecorded)
       setVoiceStartedAt(voiceStartedAt)
       setMessage(error instanceof Error ? error.message : '回答保存失败。')
     } })

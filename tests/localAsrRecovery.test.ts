@@ -1,0 +1,180 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { openRecoveringLocalAsrSocket, type LocalAsrConnectionEvent } from '../src/renderer/src/services/localAsrSocket'
+import { startFunAsr } from '../src/renderer/src/services/audio'
+
+class FakeSocket extends EventTarget {
+  static OPEN = 1
+  static CLOSED = 3
+  static instances: FakeSocket[] = []
+  readyState = 0
+  binaryType = ''
+  sent: (string | ArrayBuffer)[] = []
+  constructor(readonly endpoint: string) { super(); FakeSocket.instances.push(this) }
+  send(data: string | ArrayBuffer): void { this.sent.push(data) }
+  open(): void { this.readyState = 1; this.dispatchEvent(new Event('open')) }
+  close(): void { this.readyState = 3; this.dispatchEvent(new Event('close')) }
+  message(text: string): void { this.dispatchEvent(new MessageEvent('message', { data: text })) }
+}
+
+describe('local ASR connection recovery', () => {
+  beforeEach(() => { vi.useFakeTimers(); FakeSocket.instances = []; vi.stubGlobal('WebSocket', FakeSocket) })
+  afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals() })
+
+  it('reconnects once for error + close, restores configuration and drops outage PCM', async () => {
+    const events: LocalAsrConnectionEvent[] = []
+    const messages = vi.fn()
+    const configure = vi.fn((socket: WebSocket) => socket.send('configuration'))
+    const pending = openRecoveringLocalAsrSocket('ws://localhost:10095', configure, messages, undefined, (event) => events.push(event))
+    const first = FakeSocket.instances[0]
+    first.open()
+    const runtime = await pending
+    first.dispatchEvent(new Event('error'))
+    first.close()
+    runtime.send(new ArrayBuffer(10))
+    expect(runtime.isOpen()).toBe(false)
+    expect(events.filter((event) => event.state === 'reconnecting')).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(FakeSocket.instances).toHaveLength(2)
+    const second = FakeSocket.instances[1]
+    second.open()
+    expect(runtime.isOpen()).toBe(true)
+    expect(configure).toHaveBeenCalledTimes(2)
+    expect(second.sent).toEqual(['configuration'])
+    first.message('stale')
+    second.message('new')
+    expect(messages).toHaveBeenCalledTimes(1)
+    expect(events.at(-1)?.message).toContain('断线期间的声音未被转写')
+    runtime.close()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(FakeSocket.instances).toHaveLength(2)
+  })
+
+  it('stops pending retries when recording ends', async () => {
+    const pending = openRecoveringLocalAsrSocket('ws://localhost:10095', () => undefined, () => undefined)
+    FakeSocket.instances[0].open()
+    const runtime = await pending
+    FakeSocket.instances[0].close()
+    runtime.close()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(FakeSocket.instances).toHaveLength(1)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('closes a connection that is still opening when recording ends', async () => {
+    const pending = openRecoveringLocalAsrSocket('ws://localhost:10095', () => undefined, () => undefined)
+    FakeSocket.instances[0].open()
+    const runtime = await pending
+    FakeSocket.instances[0].close()
+    await vi.advanceTimersByTimeAsync(500)
+    runtime.close()
+    FakeSocket.instances[1].open()
+    expect(FakeSocket.instances[1].readyState).toBe(FakeSocket.CLOSED)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(FakeSocket.instances).toHaveLength(2)
+  })
+
+  it('fails visibly after eight unsuccessful retries without endless work', async () => {
+    const events: LocalAsrConnectionEvent[] = []
+    const onError = vi.fn()
+    const pending = openRecoveringLocalAsrSocket('ws://localhost:10095', () => undefined, () => undefined, onError, (event) => events.push(event))
+    FakeSocket.instances[0].open()
+    const runtime = await pending
+    FakeSocket.instances[0].close()
+    await vi.advanceTimersByTimeAsync(100_000)
+    expect(FakeSocket.instances).toHaveLength(9)
+    expect(onError).toHaveBeenCalledTimes(1)
+    expect(events.at(-1)?.state).toBe('failed')
+    expect(events.at(-1)?.message).toContain('请检查本地服务')
+    expect(runtime.isOpen()).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('rejects an unavailable initial connection without retrying a session that never began', async () => {
+    const pending = openRecoveringLocalAsrSocket('ws://localhost:10095', () => undefined, () => undefined)
+    const rejected = expect(pending).rejects.toThrow('请在设置中检查服务后重试')
+    await vi.advanceTimersByTimeAsync(5_000)
+    await rejected
+    expect(FakeSocket.instances).toHaveLength(1)
+    expect(FakeSocket.instances[0].readyState).toBe(FakeSocket.CLOSED)
+  })
+
+  it('bounds retries when a restarted service opens and immediately drops the transport', async () => {
+    const onError = vi.fn()
+    const pending = openRecoveringLocalAsrSocket('ws://localhost:10095', () => undefined, () => undefined, onError)
+    FakeSocket.instances[0].open()
+    const runtime = await pending
+    FakeSocket.instances[0].close()
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      await vi.advanceTimersByTimeAsync(Math.min(500 * 2 ** attempt, 4_000))
+      const socket = FakeSocket.instances.at(-1)!
+      socket.open()
+      socket.close()
+    }
+    expect(onError).toHaveBeenCalledTimes(1)
+    expect(FakeSocket.instances).toHaveLength(9)
+    expect(runtime.isOpen()).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('keeps pause state, voiceprint/hotwords and clears only partial decoder cache after reconnection', async () => {
+    const node = { connect: vi.fn(), disconnect: vi.fn() }
+    vi.stubGlobal('AudioContext', class {
+      sampleRate = 16000
+      destination = {}
+      createMediaStreamSource() { return node }
+      createScriptProcessor() { return { ...node, onaudioprocess: undefined } }
+      createGain() { return { ...node, gain: { value: 0 } } }
+      close() { return Promise.resolve() }
+    })
+    const stopTrack = vi.fn()
+    const stream = { getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream
+    const messages: string[] = []
+    const pending = startFunAsr(stream, 'ws://localhost:10095', 'mixed', (message) => messages.push(message.text),
+      undefined, 'zh', undefined, undefined, { profileId: 'vp-test' }, ['SparkCue'])
+    const first = FakeSocket.instances[0]
+    first.open()
+    const runtime = await pending
+    first.message(JSON.stringify({ text: '之前', mode: '2pass-online' }))
+    await runtime.pause()
+    first.close()
+    await vi.advanceTimersByTimeAsync(500)
+    const second = FakeSocket.instances[1]
+    second.open()
+    const config = JSON.parse(String(second.sent[0]))
+    expect(config.is_speaking).toBe(false)
+    expect(config.hotwords).toContain('SparkCue')
+    expect(config.voiceprint.profile_id).toBe('vp-test')
+    await runtime.resume()
+    second.message(JSON.stringify({ text: '新的', mode: '2pass-online' }))
+    expect(messages).toEqual(['之前', '新的'])
+    const stopping = runtime.stop()
+    second.message(JSON.stringify({ text: '新的完整句子', mode: '2pass-offline', is_final: true }))
+    await stopping
+    expect(messages.at(-1)).toBe('新的完整句子')
+    expect(stopTrack).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(FakeSocket.instances).toHaveLength(2)
+  })
+
+  it('releases microphone tracks if the initial service connection fails', async () => {
+    const stopTrack = vi.fn()
+    const stream = { getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream
+    const pending = startFunAsr(stream, 'ws://localhost:10095', 'candidate', () => undefined)
+    const rejection = expect(pending).rejects.toThrow('无法连接本地 FunASR')
+    await vi.advanceTimersByTimeAsync(5_000)
+    await rejection
+    expect(stopTrack).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes the transport and capture tracks if Chromium cannot create the audio graph', async () => {
+    vi.stubGlobal('AudioContext', class { constructor() { throw new Error('audio unavailable') } })
+    const stopTrack = vi.fn()
+    const stream = { getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream
+    const pending = startFunAsr(stream, 'ws://localhost:10095', 'candidate', () => undefined)
+    FakeSocket.instances[0].open()
+    await expect(pending).rejects.toThrow('audio unavailable')
+    expect(stopTrack).toHaveBeenCalledTimes(1)
+    expect(FakeSocket.instances[0].readyState).toBe(FakeSocket.CLOSED)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})

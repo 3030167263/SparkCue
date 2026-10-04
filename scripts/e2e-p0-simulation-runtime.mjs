@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
+import { WebSocketServer } from 'ws'
 
 const projectDir = path.resolve(import.meta.dirname, '..')
 const require = createRequire(import.meta.url)
@@ -13,6 +14,20 @@ const realProvider = process.env.SPARKCUE_REAL_PROVIDER === 'deepseek' || proces
 const sourceProfile = path.resolve(process.env.SPARKCUE_REAL_PROFILE_DIR?.trim() || path.join(process.env.APPDATA || '', 'interview-copilot-mvp'))
 const artifactDir = path.join(projectDir, 'work', 'p0', 'phase-8')
 let application
+const voiceFlushTest = process.argv.includes('--voice-flush')
+const voiceServer = voiceFlushTest ? new WebSocketServer({ host: '127.0.0.1', port: 0 }) : undefined
+if (voiceServer) await new Promise((resolve) => voiceServer.once('listening', resolve))
+let voiceAnswer = ''
+voiceServer?.on('connection', (socket) => socket.on('message', (data, binary) => {
+  if (binary) return
+  const payload = JSON.parse(data.toString())
+  if (payload.mode) {
+    socket.send(JSON.stringify({ text: voiceAnswer, mode: '2pass-offline', is_final: true }))
+    socket.send(JSON.stringify({ text: '尚未完成的临时文字', mode: '2pass-online' }))
+  } else if (payload.is_speaking === false) setTimeout(() => {
+    if (socket.readyState === 1) socket.send(JSON.stringify({ text: '这是停止录音后返回的最后一句。', mode: '2pass-offline', is_final: true }))
+  }, 300)
+}))
 
 function assert(condition, message) { if (!condition) throw new Error(message) }
 async function fixture(name) { return readFile(path.join(projectDir, 'docs', 'p0', 'fixtures', name), 'utf8') }
@@ -52,19 +67,37 @@ async function answerCurrent(page, text) {
   const runtime = page.getByTestId('simulation-runtime')
   const before = await page.evaluate(async () => {
     const session = (await window.interviewApi.state.load()).simulationSessions[0]
-    return session.questionRuns[session.currentQuestionIndex].answerTurns.length
+    const run = session.questionRuns[session.currentQuestionIndex]
+    return { count: run.answerTurns.length, questionId: run.questionId }
   })
   await runtime.getByRole('button', { name: '开始回答' }).click()
-  await runtime.locator('.simulation-runtime-answer-card textarea').fill(text)
+  if (voiceFlushTest) {
+    voiceAnswer = text
+    await page.evaluate(() => {
+      // Deterministic stop/submit regression, not an ASR quality substitute.
+      navigator.mediaDevices.getUserMedia = async () => new AudioContext().createMediaStreamDestination().stream
+    })
+    await runtime.getByRole('button', { name: '语音', exact: true }).click()
+    await runtime.getByRole('button', { name: '开始录音', exact: true }).click()
+    await page.waitForFunction(() => document.querySelector('.simulation-runtime-answer-card textarea')?.value.includes('尚未完成的临时文字'))
+  } else await runtime.locator('.simulation-runtime-answer-card textarea').fill(text)
   await runtime.getByRole('button', { name: '提交并判断覆盖' }).click()
-  await page.waitForFunction(async (count) => {
-    const session = (await window.interviewApi.state.load()).simulationSessions[0]
-    return session.questionRuns[session.currentQuestionIndex].answerTurns.length > count
-  }, before, { timeout: 15_000 })
-  return page.evaluate(async () => {
-    const session = (await window.interviewApi.state.load()).simulationSessions[0]
-    return session.questionRuns[session.currentQuestionIndex].answerTurns.at(-1).id
-  })
+  const saveDeadline = Date.now() + 15_000
+  let savedTurn
+  while (Date.now() < saveDeadline) {
+    savedTurn = await page.evaluate(async (before) => {
+      const session = (await window.interviewApi.state.load()).simulationSessions[0]
+      const run = session.questionRuns.find((run) => run.questionId === before.questionId)
+      return run && run.answerTurns.length > before.count ? run.answerTurns.at(-1) : undefined
+    }, before)
+    if (savedTurn) break
+    await page.waitForTimeout(100)
+  }
+  assert(savedTurn, '回答未在15秒内保存')
+  if (voiceFlushTest) {
+    assert(savedTurn.actualAnswer.endsWith('这是停止录音后返回的最后一句。'), `模拟提交漏掉停止录音期间返回的最终文字：${savedTurn.actualAnswer}`)
+  }
+  return savedTurn.id
 }
 async function waitForEvaluation(page, turnId) {
   const deadline = Date.now() + 90_000
@@ -98,7 +131,8 @@ try {
       { id: 'resume-p0', rootId: 'resume-p0', version: 1, shortId: 'CV-P0', contentHash: 'resume-p0-hash', name: '林晓验收简历.md', type: 'resume', content: resume, createdAt: 1_800_000_000_000 },
       { id: 'jd-p0', rootId: 'jd-p0', version: 1, shortId: 'JD-P0', contentHash: 'jd-p0-hash', name: 'AI 产品经理 JD.md', type: 'job-description', content: jd, createdAt: 1_800_000_001_000, metadata: { jobDescription: { companyName: '星云智研', jobTitle: 'AI 产品经理', jobRequirements: jd } } },
       { id: 'material-p0', rootId: 'material-p0', version: 1, shortId: 'MAT-P0', contentHash: 'material-p0-hash', name: '客户服务智能体项目.md', type: 'project', content: material, createdAt: 1_800_000_002_000 }
-    ], importFeedback: [], sessions: [], ...modelState
+    ], importFeedback: [], sessions: [], ...modelState,
+    ...(voiceServer ? { settings: { asr: { mode: 'local-funasr', localEndpoint: `ws://127.0.0.1:${voiceServer.address().port}`, localAutoStart: false } } } : {})
   }, null, 2), 'utf8')
 
   application = await launch()
@@ -215,7 +249,7 @@ try {
   const reviewOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
   assert(!reviewOverflow, '1920×1080 模拟复盘产生根页面横向溢出')
 
-  const result = { passed: true, provider: realProvider ? 'DeepSeek' : 'Mock', build: process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source', checked: [
+  const result = { passed: true, deterministicAsrFixture: voiceFlushTest, provider: realProvider ? 'DeepSeek' : 'Mock', build: process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source', checked: [
     '确认计划启动真实运行状态机', '全场/单题/追问三类计时', '暂停与继续', '低信息回答触发唯一最高优先级追问',
     '应用重启恢复当前问题和追问状态', '丰富回答补足后停止追问', '模型候选与本地规则决策均持久化',
     '新事实仅进入待确认', '模拟与正式面试记录隔离', '项目聚合根关联', '20px/14px 圆角', '1366×768 与 1920×1080 无根页面横向溢出'
@@ -225,8 +259,14 @@ try {
     await mkdir(path.dirname(evidence), { recursive: true })
     await writeFile(evidence, JSON.stringify(result, null, 2), 'utf8')
   }
+  if (voiceFlushTest) {
+    const evidence = path.join(projectDir, 'work', 'p0', 'phase-10', `simulation-voice-flush-${result.build}.json`)
+    await mkdir(path.dirname(evidence), { recursive: true })
+    await writeFile(evidence, JSON.stringify(result, null, 2), 'utf8')
+  }
   process.stdout.write(JSON.stringify(result, null, 2))
 } finally {
   if (application) await application.close().catch(() => undefined)
+  if (voiceServer) await new Promise((resolve) => voiceServer.close(resolve))
   await rm(profile, { recursive: true, force: true })
 }

@@ -153,7 +153,7 @@ interface PendingPromptReview {
 
 const makeId = (prefix: string): string => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 type SignalMode = 'ready' | 'listening' | 'capturing' | 'generating' | 'paused'
-type AsrServiceState = 'idle' | 'connecting' | 'connected' | 'error'
+type AsrServiceState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'error'
 type AudioInputState = 'disabled' | 'waiting' | 'receiving' | 'no-signal' | 'unavailable'
 type AudioChannel = 'interviewer' | 'candidate' | 'phone'
 const EMPTY_AUDIO_FRAME: AudioVisualFrame = { level: 0, spectrum: Array.from({ length: 28 }, () => 0) }
@@ -296,6 +296,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const [comparisonResults, setComparisonResults] = useState<ComparisonView[]>([])
   const [currentAnswerProviderId, setCurrentAnswerProviderId] = useState(settings.activeProviderId)
   const [asrServiceState, setAsrServiceState] = useState<AsrServiceState>('idle')
+  const [asrConnectionNotice, setAsrConnectionNotice] = useState('')
   const [audioInputs, setAudioInputs] = useState<Record<AudioChannel, AudioInputState>>(EMPTY_AUDIO_INPUTS)
   const [localAsrDiagnostics, setLocalAsrDiagnostics] = useState<LocalAsrDiagnostics>({})
   const [localAsrLatency, setLocalAsrLatency] = useState<LocalAsrLatency>({})
@@ -311,6 +312,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const [sendingReviewedPrompt, setSendingReviewedPrompt] = useState(false)
   const pendingPromptReviewRef = useRef<PendingPromptReview>()
   const runtimesRef = useRef<AsrRuntime[]>([])
+  const localConnectionStatesRef = useRef<Record<string, 'connected' | 'reconnecting' | 'failed'>>({})
   const transcriptionPausedRef = useRef(false)
   const autoGeneratePausedRef = useRef(false)
   const machineRef = useRef<QuestionMachine | null>(null)
@@ -1372,6 +1374,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     }
     setError('')
     setAsrServiceState('connecting')
+    localConnectionStatesRef.current = {}
+    setAsrConnectionNotice('')
     clearAudioInputWatch()
     setAudioInputs(EMPTY_AUDIO_INPUTS)
     setLocalAsrDiagnostics({})
@@ -1459,7 +1463,22 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             speaker === 'mixed' && phoneVoiceprintRequired && phoneVoiceprintProfile
               ? { profileId: phoneVoiceprintProfile.profileId, onEvent: updatePhoneVoiceprint }
               : undefined,
-            localAsrHotwords
+            localAsrHotwords,
+            (event) => {
+              if (stoppingRef.current) return
+              localConnectionStatesRef.current[speaker] = event.state
+              const states = Object.values(localConnectionStatesRef.current)
+              setAsrServiceState(states.includes('failed') ? 'error' : states.includes('reconnecting') ? 'reconnecting' : 'connected')
+              if (event.state !== 'connected' || /重新连接/u.test(event.message)) setAsrConnectionNotice(event.message)
+              if (event.state === 'reconnecting') {
+                // Incomplete speech before an outage cannot be completed by
+                // the next decoder connection. Retain saved turns only.
+                if (speaker === 'interviewer' || speaker === 'mixed') machineRef.current?.beginNewTurn()
+                setError(`${speaker === 'candidate' ? '麦克风' : speaker === 'mixed' ? '手机通话音频' : '系统音频'}：${event.message}`)
+              } else if (event.state === 'connected') {
+                setError((current) => /本地 FunASR 连接中断/u.test(current) ? (states.includes('reconnecting') ? current : '') : current)
+              }
+            }
           )
         : settings.asr.mode === 'cloud-realtime'
           ? (stream: MediaStream, speaker: AsrMessage['speaker']) => startRealtimeCloudAsr(stream, speaker, {
@@ -1514,7 +1533,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         beginAudioInputWatch({ interviewer: true, candidate: candidateStarted })
         if (captureCandidate && !candidateStarted) setAudioInputState('candidate', 'unavailable')
       }
-      setAsrServiceState('connected')
+      const localStates = Object.values(localConnectionStatesRef.current)
+      setAsrServiceState(localStates.includes('failed') ? 'error' : localStates.includes('reconnecting') ? 'reconnecting' : 'connected')
     } catch (startError) {
       setAsrServiceState('error')
       setError(startError instanceof Error ? startError.message : '无法启动实时转写')
@@ -1541,6 +1561,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       setPhoneVoiceprint(INITIAL_PHONE_VOICEPRINT)
     }
     setAsrServiceState('idle')
+    localConnectionStatesRef.current = {}
+    setAsrConnectionNotice('')
     // Browser audio shutdown can occasionally stall while a conferencing app
     // releases its capture stream. Start all cleanup immediately, cap each
     // wait, and never make the review handoff depend on it.
@@ -1677,7 +1699,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           <div className="panel-header"><div><span className={`live-dot ${running ? 'on' : ''}`} />实时转写</div><span>{settings.asr.mode === 'demo' ? '演示' : settings.asr.mode === 'local-funasr' ? '本地 FunASR' : settings.asr.mode === 'cloud-realtime' ? '云端实时流' : '云端分片兼容'}{running && settings.asr.mode !== 'demo' ? ` · ${phoneAudioMode ? phoneVoiceprintRequired ? '手机单麦克风 · 本人声纹验证' : '手机单麦克风 · 手动分人' : candidateInputEnabled ? '系统音频 + 麦克风' : '仅系统音频'}` : ''}</span></div>
           <div className="transcript-list">
             {running && settings.asr.mode !== 'demo' && <div className="asr-health-strip" role="status" aria-live="polite">
-              <span className={`asr-health-chip ${asrServiceState}`}>{asrEngineLabel}：{asrServiceState === 'connected' ? '已连接' : asrServiceState === 'connecting' ? '连接中' : asrServiceState === 'error' ? '连接异常' : '未启动'}</span>
+              <span className={`asr-health-chip ${asrServiceState}`}>{asrEngineLabel}：{asrServiceState === 'connected' ? '已连接' : asrServiceState === 'connecting' ? '连接中' : asrServiceState === 'reconnecting' ? '正在重连' : asrServiceState === 'error' ? '连接异常' : '未启动'}</span>
+              {asrConnectionNotice && <p>{asrConnectionNotice}</p>}
               {phoneAudioMode
                 ? <span className={`asr-health-chip ${audioInputs.phone}`}>{audioInputLabel('phone', audioInputs.phone)}</span>
                 : <><span className={`asr-health-chip ${audioInputs.interviewer}`}>{audioInputLabel('interviewer', audioInputs.interviewer)}</span><span className={`asr-health-chip ${audioInputs.candidate}`}>{audioInputLabel('candidate', audioInputs.candidate)}</span></>}

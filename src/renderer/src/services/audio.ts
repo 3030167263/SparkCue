@@ -1,5 +1,6 @@
 import type { AnswerLanguage, LanguageMode, RealtimeAsrOpenInput, Speaker } from '../../../shared/types'
 import { serializeAsrHotwords } from '../../../shared/asrHotwords'
+import { openRecoveringLocalAsrSocket, type LocalAsrConnectionEvent } from './localAsrSocket'
 
 export interface AsrMessage {
   speaker: Speaker
@@ -216,34 +217,15 @@ export async function startFunAsr(
   onDiagnostic?: (diagnostic: LocalAsrDiagnostic) => void,
   voiceprint?: { profileId: string; onEvent?: (event: LocalVoiceprintEvent) => void },
   /** Bound resume/JD terminology, prepared locally before this session starts. */
-  hotwords: string[] = []
+  hotwords: string[] = [],
+  onConnection?: (event: LocalAsrConnectionEvent) => void
 ): Promise<AsrRuntime> {
-  const socket = new WebSocket(endpoint, 'binary')
-  socket.binaryType = 'arraybuffer'
-  let intentionalClose = false
   let paused = false
   let partialText = ''
-  await new Promise<void>((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      socket.close()
-      reject(new Error('本地 FunASR 服务连接超时'))
-    }, 5000)
-    socket.addEventListener('open', () => {
-      clearTimeout(timeout)
-      resolve()
-    }, { once: true })
-    socket.addEventListener('error', () => {
-      clearTimeout(timeout)
-      reject(new Error(`无法连接本地 FunASR：${endpoint}`))
-    }, { once: true })
-  })
-
-  socket.addEventListener('error', () => onError?.(new Error(`本地 FunASR 连接异常：${endpoint}`)))
-  socket.addEventListener('close', () => {
-    if (!intentionalClose) onError?.(new Error('本地 FunASR 连接已中断'))
-  })
-
-  socket.send(JSON.stringify({
+  let pendingSpeech = false
+  let finishFlush: (() => void) | undefined
+  let stopPromise: Promise<void> | undefined
+  const configuration = {
     mode: '2pass',
     chunk_size: LOCAL_FUNASR_STREAMING_CHUNK_SIZE,
     chunk_interval: 8,
@@ -253,7 +235,6 @@ export async function startFunAsr(
     // the interviewer stream online prevents microphone work from queuing the
     // answer-triggering system-audio path behind it.
     streaming: speaker === 'interviewer' || Boolean(voiceprint?.profileId),
-    is_speaking: true,
     // Paraformer receives these for both online partials and final correction.
     // An empty string is intentionally neutral; no generic vocabulary is added.
     hotwords: serializeAsrHotwords(hotwords),
@@ -261,9 +242,9 @@ export async function startFunAsr(
     language: languageMode,
     diagnostics: true,
     ...(voiceprint?.profileId ? { voiceprint: { operation: 'verify', profile_id: voiceprint.profileId } } : {})
-  }))
+  }
 
-  socket.addEventListener('message', (event) => {
+  const handleMessage = (event: MessageEvent): void => {
     try {
       const payload = JSON.parse(String(event.data)) as {
         text?: string
@@ -306,6 +287,7 @@ export async function startFunAsr(
         return
       }
       if (payload.type === 'diagnostic') {
+        if (payload.vad_state === 'speech') pendingSpeech = true
         onDiagnostic?.({
           runtimeRevision: payload.runtime_revision,
           runtimeDevice: payload.runtime_device === 'gpu' || payload.runtime_device === 'cpu' ? payload.runtime_device : undefined,
@@ -327,7 +309,7 @@ export async function startFunAsr(
         const text = !final && payload.mode?.includes('online')
           ? `${partialText}${payload.text.trim()}`
           : payload.text.trim()
-        if (!final) partialText = text
+        if (!final) { partialText = text; pendingSpeech = true }
         const processingLatencyMs = Number.isFinite(Number(payload.latency_ms)) ? Number(payload.latency_ms) : undefined
         onMessage({
           speaker: resolvedSpeaker,
@@ -340,24 +322,50 @@ export async function startFunAsr(
           ...(processingLatencyMs !== undefined ? { audioStartedAt: Date.now() - processingLatencyMs } : {}),
           speakerConfidence: Number.isFinite(Number(payload.speaker_confidence)) ? Number(payload.speaker_confidence) : undefined
         })
-        if (final) partialText = ''
+        if (final) {
+          partialText = ''
+          pendingSpeech = false
+          finishFlush?.()
+        }
       }
     } catch {
       // Ignore malformed status messages from the local runtime.
     }
+  }
+  const socket = await openRecoveringLocalAsrSocket(endpoint, (connection) => {
+    // A restarted decoder has no earlier cache. Do not join a pre-outage
+    // partial with the next utterance, or resend lost PCM as fresh audio.
+    partialText = ''
+    pendingSpeech = false
+    connection.send(JSON.stringify({ ...configuration, is_speaking: !paused }))
+  }, handleMessage, onError, onConnection).catch((error: unknown) => {
+    stream.getTracks().forEach((track) => track.stop())
+    throw error
   })
 
-  const context = new AudioContext({ sampleRate: 16000 })
-  const source = context.createMediaStreamSource(stream)
-  const processor = context.createScriptProcessor(LOCAL_FUNASR_PCM_FRAME_SIZE, 1, 1)
-  const silentGain = context.createGain()
+  const createCapture = (): { context: AudioContext; source: MediaStreamAudioSourceNode; processor: ScriptProcessorNode; silentGain: GainNode } => {
+    const context = new AudioContext({ sampleRate: 16000 })
+    try {
+      return { context, source: context.createMediaStreamSource(stream), processor: context.createScriptProcessor(LOCAL_FUNASR_PCM_FRAME_SIZE, 1, 1), silentGain: context.createGain() }
+    } catch (error) {
+      void context.close()
+      throw error
+    }
+  }
+  let capture: ReturnType<typeof createCapture>
+  try { capture = createCapture() } catch (error) {
+    socket.close()
+    stream.getTracks().forEach((track) => track.stop())
+    throw error
+  }
+  const { context, source, processor, silentGain } = capture
   let lastInputReportAt = 0
   silentGain.gain.value = 0
   source.connect(processor)
   processor.connect(silentGain)
   silentGain.connect(context.destination)
   processor.onaudioprocess = (event) => {
-    if (paused || socket.readyState !== WebSocket.OPEN) return
+    if (paused || !socket.isOpen()) return
     const input = event.inputBuffer.getChannelData(0)
     const now = performance.now()
     if (now - lastInputReportAt >= 80) {
@@ -374,23 +382,32 @@ export async function startFunAsr(
   return {
     async pause() {
       paused = true
-      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ is_speaking: false }))
+      socket.send(JSON.stringify({ is_speaking: false }))
     },
     async resume() {
       paused = false
-      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ is_speaking: true }))
+      socket.send(JSON.stringify({ is_speaking: true }))
     },
-    async stop() {
-      intentionalClose = true
-      processor.disconnect()
-      source.disconnect()
-      silentGain.disconnect()
-      await context.close()
-      stream.getTracks().forEach((track) => track.stop())
-      if (socket.readyState === WebSocket.OPEN) {
+    stop() {
+      if (stopPromise) return stopPromise
+      stopPromise = (async () => {
+        paused = true
+        // Give an in-flight final correction a bounded chance to complete.
+        // Otherwise stopping recording would drop the last spoken sentence.
+        const flush = pendingSpeech && socket.isOpen() ? new Promise<void>((resolve) => {
+          const timer = setTimeout(() => { finishFlush = undefined; resolve() }, 2_000)
+          finishFlush = () => { clearTimeout(timer); finishFlush = undefined; resolve() }
+        }) : Promise.resolve()
         socket.send(JSON.stringify({ is_speaking: false }))
-        socket.close()
-      }
+        try { await flush } finally {
+          socket.close()
+          processor.disconnect()
+          source.disconnect()
+          silentGain.disconnect()
+          try { await context.close() } finally { stream.getTracks().forEach((track) => track.stop()) }
+        }
+      })()
+      return stopPromise
     }
   }
 }

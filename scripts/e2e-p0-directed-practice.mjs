@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
+import { WebSocketServer } from 'ws'
 
 const projectDir = path.resolve(import.meta.dirname, '..')
 const require = createRequire(import.meta.url)
@@ -11,6 +12,21 @@ const executable = process.env.E2E_EXECUTABLE?.trim() || require('electron')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-directed-practice-e2e-'))
 const artifactDir = path.join(projectDir, 'work', 'p0', 'phase-6')
 let application
+const voiceFlushTest = process.argv.includes('--voice-flush')
+const voiceServer = voiceFlushTest ? new WebSocketServer({ host: '127.0.0.1', port: 0 }) : undefined
+if (voiceServer) await new Promise((resolve) => voiceServer.once('listening', resolve))
+let voiceAnswer = ''
+voiceServer?.on('connection', (socket) => socket.on('message', (data, binary) => {
+  if (binary) return
+  const payload = JSON.parse(data.toString())
+  if (payload.mode) {
+    socket.send(JSON.stringify({ text: '已完成前半句。', mode: '2pass-offline', is_final: true }))
+    socket.send(JSON.stringify({ text: '尚未完成的临时文字', mode: '2pass-online' }))
+  }
+  else if (payload.is_speaking === false) setTimeout(() => {
+    if (socket.readyState === 1) socket.send(JSON.stringify({ text: voiceAnswer, mode: '2pass-offline', is_final: true }))
+  }, 300)
+}))
 
 function assert(condition, message) { if (!condition) throw new Error(message) }
 async function fixture(name) { return readFile(path.join(projectDir, 'docs', 'p0', 'fixtures', name), 'utf8') }
@@ -57,11 +73,16 @@ try {
       { id: 'resume-p0', rootId: 'resume-p0', version: 1, shortId: 'CV-P0', contentHash: 'resume-p0-hash', name: '林晓验收简历.md', type: 'resume', content: resume, createdAt: 1_800_000_000_000 },
       { id: 'jd-p0', rootId: 'jd-p0', version: 1, shortId: 'JD-P0', contentHash: 'jd-p0-hash', name: 'AI 产品经理 JD.md', type: 'job-description', content: jd, createdAt: 1_800_000_001_000, metadata: { jobDescription: { companyName: '星云智研', jobTitle: 'AI 产品经理', jobRequirements: jd } } },
       { id: 'material-p0', rootId: 'material-p0', version: 1, shortId: 'MAT-P0', contentHash: 'material-p0-hash', name: '客户服务智能体项目.md', type: 'project', content: material, createdAt: 1_800_000_002_000 }
-    ], importFeedback: [], sessions: []
+    ], importFeedback: [], sessions: [],
+    ...(voiceServer ? { settings: { asr: { mode: 'local-funasr', localEndpoint: `ws://127.0.0.1:${voiceServer.address().port}`, localAutoStart: false } } } : {})
   }, null, 2), 'utf8')
 
   application = await launch()
   let page = await application.firstWindow()
+  if (voiceFlushTest) await page.evaluate(() => {
+    // Deterministic renderer regression only; not a real ASR acceptance claim.
+    navigator.mediaDevices.getUserMedia = async () => new AudioContext().createMediaStreamDestination().stream
+  })
   page.on('pageerror', (error) => console.error('[renderer error]', error.message))
   await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1366, 768))
   await openProjects(page)
@@ -95,7 +116,12 @@ try {
     const running = page.getByTestId('directed-practice-running')
     await running.locator('.practice-workbench-header p').filter({ hasText: `第 ${index + 1}/3 题` }).waitFor()
     await running.getByRole('button', { name: '保存并进入下一题' }).waitFor({ state: 'visible' })
-    await running.locator('textarea').fill(`第 ${index + 1} 题：我负责梳理问题、推动团队执行，并通过指标验证结果提升 20%。`)
+    voiceAnswer = `第 ${index + 1} 题：我负责梳理问题、推动团队执行，并通过指标验证结果提升 20%。`
+    if (voiceFlushTest) {
+      await running.getByRole('button', { name: '语音', exact: true }).click()
+      await running.getByRole('button', { name: '开始录音', exact: true }).click()
+      await page.waitForFunction(() => document.querySelector('[data-testid="directed-practice-running"] textarea')?.value.includes('尚未完成的临时文字'))
+    } else await running.locator('textarea').fill(voiceAnswer)
     await running.getByRole('button', { name: '保存并进入下一题' }).click()
   }
   const review = page.getByTestId('directed-practice-review')
@@ -123,6 +149,7 @@ try {
   assert(savedState.practiceSessions.length === 1 && savedState.practiceSessions[0].status === 'completed', '定向练习没有独立持久化')
   assert(savedState.sessions.length === 0, '定向练习错误写入正式面试记录')
   assert(savedState.practiceSessions[0].responses.length === 3 && savedState.practiceSessions[0].reviews.length === 3, '定向练习回答或逐题复盘不完整')
+  if (voiceFlushTest) assert(savedState.practiceSessions[0].responses.every((response, index) => response.actualAnswer.startsWith(`已完成前半句。 第 ${index + 1} 题：`) && !response.actualAnswer.includes('临时文字')), '停止录音期间返回的最终文字未正确保存')
   await application.close()
   application = undefined
 
@@ -137,12 +164,19 @@ try {
   await restarted.getByText('上次薄弱方向').waitFor()
   assert(await restarted.getByText(/来源：/).isVisible(), '再次练习没有展示上次薄弱项来源')
 
-  process.stdout.write(JSON.stringify({ passed: true, checked: [
-    '严格 3 题结构化计划', '逐题来源/主方向/辅助方向/关联卡片可见', '手动真实回答完整保存',
+  const result = { passed: true, build: process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source', deterministicAsrFixture: voiceFlushTest, checked: [
+    '严格 3 题结构化计划', '逐题来源/主方向/辅助方向/关联卡片可见', voiceFlushTest ? '停止录音期间返回的最终校正完整保存（确定性测试，不代表真实ASR验收）' : '手动真实回答完整保存',
     '逐题复盘与准备任务闭环', '练习不写入正式面试记录', '重启后上次薄弱维度及来源可见',
     '20px/14px 圆角统一', '1366×768 无根页面横向溢出'
-  ] }, null, 2))
+  ] }
+  if (voiceFlushTest) {
+    const evidenceFile = path.join(projectDir, 'work', 'p0', 'phase-10', `practice-voice-flush-${result.build}.json`)
+    await mkdir(path.dirname(evidenceFile), { recursive: true })
+    await writeFile(evidenceFile, JSON.stringify(result, null, 2), 'utf8')
+  }
+  process.stdout.write(JSON.stringify(result, null, 2))
 } finally {
   if (application) await application.close().catch(() => undefined)
+  if (voiceServer) await new Promise((resolve) => voiceServer.close(resolve))
   await rm(profile, { recursive: true, force: true })
 }

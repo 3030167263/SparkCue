@@ -458,6 +458,17 @@ const phase10Progress = {
   },
   'P10-009': { status: 'VERIFIED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
   'P10-013': { status: 'VERIFIED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
+  'P10-014': {
+    status: 'VERIFIED',
+    evidence: 'work/p0/phase-10/asr-recovery-real-source.json；work/p0/phase-10/asr-recovery-real-win-unpacked.json；work/p0/phase-10/real-provider-evidence.json',
+    details: {
+      existing_implementation: '本地 FunASR 断线后有限重连，保留暂停状态、既有最终文字和采集流，恢复后识别新声音，结束后不再重试；模型缺失配置与真实401失败保留可操作错误。',
+      implementation_location: 'src/renderer/src/services/localAsrSocket.ts；src/renderer/src/services/audio.ts；src/renderer/src/components/LiveView.tsx',
+      unit_test: 'tests/localAsrRecovery.test.ts',
+      E2E_test: 'scripts/e2e-funasr-recovery-real.mjs（源码及 win-unpacked）',
+      real_world_validation: '通过代理中断真实本地 FunASR 连接，以合成WAV经过实际Web Audio/PCM验证恢复；未伪造ASR回复。物理麦克风、多真人质量及1秒时延另由P10-001/P10-011验收。'
+    }
+  },
   'P10-015': {
     status: 'PARTIAL',
     evidence: 'work/p0/phase-10/generation-interruption-source.json；work/p0/phase-10/generation-interruption-win-unpacked.json；work/p0/phase-10/generation-interruption-deepseek-source.json；work/p0/phase-10/generation-interruption-deepseek-win-unpacked.json',
@@ -483,7 +494,7 @@ const phase10Progress = {
     status: 'PARTIAL',
     evidence: 'work/p0/phase-10/soak-progress.json；docs/p0/phase-10-report.md',
     details: {
-      existing_implementation: '上一 Windows 展开版正式面试状态连续运行 3,600,020ms，60 次检查、12 道手动题各保存一次；当前逻辑更新后的展开版正在重新运行 60 分钟验收。',
+      existing_implementation: '恢复修改前的 Windows 展开版正式面试连续运行 3,600,022ms，60 次检查、12 道手动题各保存一次；恢复修改后的本次构建仍需独立跑满60分钟。',
       E2E_test: 'scripts/e2e-60m-soak.mjs（E2E_EXECUTABLE 指向本次 win-unpacked）',
       real_world_validation: '打包版演示音频与手动提问的长时稳定性通过；真实音频首字时延和多说话人质量另行验收'
     }

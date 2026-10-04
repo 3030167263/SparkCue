@@ -144,6 +144,10 @@ try {
     await fluidBackdrop.evaluate((element, requestedQuality) => element.dispatchEvent(new CustomEvent('fluid-quality-request', { detail: requestedQuality })), quality)
     await page.waitForFunction((expected) => document.querySelector('[data-testid="fluid-ink-backdrop"]')?.getAttribute('data-fluid-quality') === expected, quality, { timeout: 1_000 })
   }
+  // This gate measures foreground presentation, not Chromium's intentional
+  // background throttling when another test/application has taken focus.
+  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.focus())
+  await page.bringToFront()
   await page.waitForTimeout(1_000)
   const performanceStart = await fluidBackdrop.evaluate((element) => ({ frame: Number(element.dataset.fluidFrame ?? 0), at: performance.now() }))
   await page.waitForTimeout(5_000)
@@ -153,7 +157,8 @@ try {
     fps: Number(element.dataset.fluidFps ?? 0),
     quality: element.dataset.fluidQuality,
     frameTime: Number(element.dataset.fluidFrameTime ?? 0),
-    p95: Number(element.dataset.fluidFrameP95 ?? 0)
+    p95: Number(element.dataset.fluidFrameP95 ?? 0),
+    visibility: document.visibilityState, focused: document.hasFocus()
   }))
   const measuredFluidFps = (performanceEnd.frame - performanceStart.frame) * 1_000 / (performanceEnd.at - performanceStart.at)
   assert(measuredFluidFps >= 58 && performanceEnd.fps >= 58 && performanceEnd.p95 <= 20.5 && ['high', 'balanced', 'performance'].includes(performanceEnd.quality), `流体未稳定达到 60Hz 自适应目标：${JSON.stringify({ measuredFluidFps, ...performanceEnd })}`)
@@ -515,7 +520,11 @@ try {
     () => window.innerWidth <= 560 * window.devicePixelRatio && window.innerHeight <= 640 * window.devicePixelRatio,
     undefined,
     { timeout: 3_000 }
-  )
+  ).catch(async (error) => {
+    console.error('Compact viewport failure', await page.evaluate(() => ({ width: innerWidth, height: innerHeight, scale: devicePixelRatio })), await application.evaluate(({ BrowserWindow }) => ({ bounds: BrowserWindow.getAllWindows()[0].getBounds(), maximized: BrowserWindow.getAllWindows()[0].isMaximized(), fullScreen: BrowserWindow.getAllWindows()[0].isFullScreen() })))
+    await page.screenshot({ path: path.join(artifactDir, 'e2e-compact-failure.png') })
+    throw error
+  })
   const compactViewport = await page.evaluate(() => ({
     width: window.innerWidth,
     height: window.innerHeight,

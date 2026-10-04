@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
+import { createHash } from 'node:crypto'
 
 const projectDir = path.resolve(import.meta.dirname, '..')
 const require = createRequire(import.meta.url)
@@ -24,6 +25,12 @@ const questions = [
 let application
 let completed = false
 let progress = { startedAt: '', elapsedMs: 0, checks: 0, promptsSent: 0, errors: [], runtimeEvents: [] }
+progress.build = {
+  kind: process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source',
+  executable,
+  executableSha256: createHash('sha256').update(await readFile(executable)).digest('hex'),
+  ...(process.env.E2E_EXECUTABLE?.trim() ? { appAsarSha256: createHash('sha256').update(await readFile(path.join(path.dirname(executable), 'resources', 'app.asar'))).digest('hex') } : {})
+}
 
 function assert(condition, message) { if (!condition) throw new Error(message) }
 async function waitForSavedAnswer(page, question, timeoutMs = 30_000) {
