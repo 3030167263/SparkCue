@@ -494,9 +494,9 @@ const phase10Progress = {
     status: 'PARTIAL',
     evidence: 'work/p0/phase-10/soak-progress-before-finalization-review.json；work/p0/phase-10/soak-progress.json；docs/p0/phase-10-report.md',
     details: {
-      existing_implementation: '断线恢复构建60分钟成功已归档；收尾保护、模型结构、窗口及性能统计修正后的最终测试构建于2026-10-05 02:08:44独立启动60分钟，EXE/app.asar哈希与当前构建一致。运行中保持PARTIAL，不沿用历史构建结果。',
+      existing_implementation: '收尾保护构建60分钟终态成功已归档，3600013ms、60检查、12手动问题各保存一次、34答案、零渲染错误；新增隐私与ASR片段校正改变了代码，最新构建须独立验证，仍保持PARTIAL。',
       E2E_test: 'scripts/e2e-60m-soak.mjs（E2E_EXECUTABLE 指向本次 win-unpacked）',
-      real_world_validation: '历史展开版演示音频与手动提问长时稳定性通过；当前构建独立运行中，未提前认可成功；真实音频首字时延和多说话人质量另行验收'
+      real_world_validation: '历史展开版演示音频与Mock回答长时稳定性通过；新校正构建尚未完成长时验收，不继承历史结果；真实音频首字时延和多说话人质量另行验收'
     }
   },
   'P10-018': { status: 'BLOCKED', evidence: 'work/p0/phase-10/artifact-verification.log' },
@@ -519,7 +519,7 @@ const focusedProgress = {
   'G-005': {
     status: 'PARTIAL', evidence: 'docs/p0/phase-10-report.md；tests/providerErrorPrivacy.test.ts；tests/providerPrivacy.test.ts',
     details: {
-      existing_implementation: '请求快照、备份与第三方错误出口已统一脱敏；合成凭据复现错误回显泄露后已修正源码，306项非OCR回归通过；新构建、OCR和桌面真实链路尚待复验。',
+      existing_implementation: '请求快照、备份与第三方错误出口已统一脱敏；308项含OCR回归及源码/新展开版真实UI备份/恢复通过，原凭据未改动；新ASR校正构建的全量Windows审计与真实模型回归仍待终态。',
       implementation_location: 'src/shared/providerPrivacy.ts；src/shared/dataBackup.ts；src/main/services/llm.ts；structuredModel.ts；capabilityExtraction.ts；asr.ts；realtimeAsr.ts；promptRuntime.ts',
       unit_test: 'tests/providerErrorPrivacy.test.ts；tests/providerPrivacy.test.ts；tests/realtimeAsr.integration.test.ts',
       real_world_validation: '错误隐私专项仅使用合成凭据；不以它代替真实模型或云ASR验收，不修改用户真实资料或密钥'

@@ -1186,7 +1186,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     if (message.final) store.appendTranscript(segment)
     else store.upsertPartialTranscript(segment)
     if (message.speaker === 'interviewer' && !autoGeneratePausedRef.current) {
-      machineRef.current?.push(message.text, message.final, dialogueContext())
+      machineRef.current?.push(message.text, message.final, dialogueContext(), message.utteranceId)
     }
   }
 

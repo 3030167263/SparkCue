@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openRecoveringLocalAsrSocket, type LocalAsrConnectionEvent } from '../src/renderer/src/services/localAsrSocket'
-import { startFunAsr } from '../src/renderer/src/services/audio'
+import { startFunAsr, type AsrMessage } from '../src/renderer/src/services/audio'
 
 class FakeSocket extends EventTarget {
   static OPEN = 1
@@ -128,8 +128,8 @@ describe('local ASR connection recovery', () => {
     })
     const stopTrack = vi.fn()
     const stream = { getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream
-    const messages: string[] = []
-    const pending = startFunAsr(stream, 'ws://localhost:10095', 'mixed', (message) => messages.push(message.text),
+    const messages: AsrMessage[] = []
+    const pending = startFunAsr(stream, 'ws://localhost:10095', 'mixed', (message) => messages.push(message),
       undefined, 'zh', undefined, undefined, { profileId: 'vp-test' }, ['SparkCue'])
     const first = FakeSocket.instances[0]
     first.open()
@@ -146,11 +146,14 @@ describe('local ASR connection recovery', () => {
     expect(config.voiceprint.profile_id).toBe('vp-test')
     await runtime.resume()
     second.message(JSON.stringify({ text: '新的', mode: '2pass-online' }))
-    expect(messages).toEqual(['之前', '新的'])
+    expect(messages.map((item) => item.text)).toEqual(['之前', '新的'])
+    expect(messages[0].utteranceId).toBeTruthy()
+    expect(messages[1].utteranceId).not.toBe(messages[0].utteranceId)
     const stopping = runtime.stop()
     second.message(JSON.stringify({ text: '新的完整句子', mode: '2pass-offline', is_final: true }))
     await stopping
-    expect(messages.at(-1)).toBe('新的完整句子')
+    expect(messages.at(-1)?.text).toBe('新的完整句子')
+    expect(messages.at(-1)?.utteranceId).toBe(messages[1].utteranceId)
     expect(stopTrack).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(60_000)
     expect(FakeSocket.instances).toHaveLength(2)

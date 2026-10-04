@@ -162,6 +162,10 @@ try {
   evidence.contextPreparedBeforeQuestionFinalized = trace.contextPreparedBeforeQuestionFinalized
   evidence.question = answerRecord.question
   assert(/项目|负责|解决/u.test(answerRecord.question), '自动生成回答未对应播放的项目介绍音频')
+  const normalizeQuestion = (text) => text.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase()
+  const finalQuestion = evidence.transcripts.filter((item) => item.kind === 'final' && item.speaker === 'interviewer').map((item) => item.text).join('')
+  evidence.finalQuestionMatches = normalizeQuestion(answerRecord.question) === normalizeQuestion(finalQuestion)
+  assert(evidence.finalQuestionMatches, '正式问题与ASR最终校正文不一致，可能拼入了过期临时文字；时序齐全不代表内容验收通过')
   evidence.answerLength = answerRecord.answer.length
   evidence.audioToFirstPartialMs = trace.asrPartialAt - trace.audioStartedAt
   evidence.audioOnsetTimestampSource = 'renderer-estimate-from-server-vad-latency'

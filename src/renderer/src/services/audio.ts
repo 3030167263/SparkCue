@@ -9,6 +9,8 @@ export interface AsrMessage {
   sourceSpeaker?: Speaker
   text: string
   final: boolean
+  /** Same local decoder utterance across partials and final correction; never a speaker identity. */
+  utteranceId?: string
   languageHint?: AnswerLanguage
   languageConfidence?: number
   /** Elapsed time inside local FunASR from VAD speech onset to this result. */
@@ -224,6 +226,7 @@ export async function startFunAsr(
 ): Promise<AsrRuntime> {
   let paused = false
   let partialText = ''
+  let utteranceId = `asr-${crypto.randomUUID()}`
   let pendingSpeech = false
   let finishFlush: (() => void) | undefined
   let stopPromise: Promise<void> | undefined
@@ -319,6 +322,7 @@ export async function startFunAsr(
           sourceSpeaker: speaker,
           text,
           final,
+          utteranceId,
           languageHint: payload.language?.toLowerCase().startsWith('en') ? 'en' : payload.language?.toLowerCase().startsWith('zh') ? 'zh' : undefined,
           languageConfidence: payload.language_confidence,
           processingLatencyMs,
@@ -327,6 +331,7 @@ export async function startFunAsr(
         })
         if (final) {
           partialText = ''
+          utteranceId = `asr-${crypto.randomUUID()}`
           pendingSpeech = false
           finishFlush?.()
         }
@@ -339,6 +344,7 @@ export async function startFunAsr(
     // A restarted decoder has no earlier cache. Do not join a pre-outage
     // partial with the next utterance, or resend lost PCM as fresh audio.
     partialText = ''
+    utteranceId = `asr-${crypto.randomUUID()}`
     pendingSpeech = false
     connection.send(JSON.stringify({ ...configuration, is_speaking: !paused }))
   }, handleMessage, onError, onConnection).catch((error: unknown) => {

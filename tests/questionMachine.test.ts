@@ -148,6 +148,87 @@ describe('question detection', () => {
     expect(finals).toEqual(['你刚才提到这个结果，但我更想了解你个人具体解决了什么问题'])
   })
 
+  it('replaces an identified ASR partial with its corrected final even when the first word changes', () => {
+    vi.useFakeTimers()
+    const finals: string[] = []
+    const machine = new QuestionMachine('balanced', {
+      onState: () => undefined, onPrepare: () => undefined, onOutline: () => undefined,
+      onFinal: (question) => finals.push(question)
+    })
+    machine.start()
+    machine.push('并介绍一下你最近负责的项目以及你解决了什么问题', false, undefined, 'utterance-a')
+    vi.advanceTimersByTime(200)
+    machine.push('请介绍一下你最近负责的项目以及你解决了什么问题。', true, undefined, 'utterance-a')
+    vi.advanceTimersByTime(600)
+    expect(finals).toEqual(['请介绍一下你最近负责的项目以及你解决了什么问题。'])
+  })
+
+  it('preserves preceding final fragments while revising only the current identified utterance', () => {
+    vi.useFakeTimers()
+    const finals: string[] = []
+    const machine = new QuestionMachine('balanced', {
+      onState: () => undefined, onPrepare: () => undefined, onOutline: () => undefined,
+      onFinal: (question) => finals.push(question)
+    }, { mergeGapMs: 700 })
+    machine.start()
+    machine.push('你刚才提到这个结果，', true, undefined, 'utterance-a')
+    vi.advanceTimersByTime(200)
+    machine.push('但我更想了解你团体解决的问题', false, undefined, 'utterance-b')
+    vi.advanceTimersByTime(200)
+    machine.push('但我更想了解你个人具体解决了什么问题', true, undefined, 'utterance-b')
+    vi.advanceTimersByTime(700)
+    expect(finals).toEqual(['你刚才提到这个结果，但我更想了解你个人具体解决了什么问题'])
+  })
+
+  it('never treats different identified utterances as revisions just because their wording is similar', () => {
+    vi.useFakeTimers()
+    const finals: string[] = []
+    const machine = new QuestionMachine('balanced', {
+      onState: () => undefined, onPrepare: () => undefined, onOutline: () => undefined,
+      onFinal: (question) => finals.push(question)
+    })
+    machine.start()
+    machine.push('请介绍一下第一个项目。', true, undefined, 'utterance-a')
+    vi.advanceTimersByTime(600)
+    machine.markGenerationSettled()
+    machine.push('请介绍一下第二个项目。', true, undefined, 'utterance-b')
+    vi.advanceTimersByTime(600)
+    expect(finals).toEqual(['请介绍一下第一个项目。', '请介绍一下第二个项目。'])
+  })
+
+  it('retains similar adjacent utterances instead of overwriting a genuine second instruction', () => {
+    vi.useFakeTimers()
+    const finals: string[] = []
+    const machine = new QuestionMachine('balanced', {
+      onState: () => undefined, onPrepare: () => undefined, onOutline: () => undefined,
+      onFinal: (question) => finals.push(question)
+    })
+    machine.start()
+    machine.push('请介绍一下第一个项目。', true, undefined, 'utterance-a')
+    vi.advanceTimersByTime(200)
+    machine.push('请介绍一下第二个项目。', true, undefined, 'utterance-b')
+    vi.advanceTimersByTime(600)
+    expect(finals).toEqual(['请介绍一下第一个项目。请介绍一下第二个项目。'])
+  })
+
+  it('corrects a late final after early generation without duplicating its prior wording', () => {
+    vi.useFakeTimers()
+    const finals: string[] = []
+    const interrupted = vi.fn()
+    const machine = new QuestionMachine('fast', {
+      onState: () => undefined, onPrepare: () => undefined, onOutline: () => undefined,
+      onFinal: (question) => finals.push(question), onSpeechResumed: interrupted
+    })
+    machine.start()
+    machine.push('你在项目里负责团体工作', false, undefined, 'utterance-a')
+    vi.advanceTimersByTime(500)
+    interrupted.mockClear()
+    machine.push('你在项目里负责具体什么工作？', true, undefined, 'utterance-a')
+    vi.advanceTimersByTime(600)
+    expect(interrupted).toHaveBeenCalledTimes(1)
+    expect(finals).toEqual(['你在项目里负责团体工作', '你在项目里负责具体什么工作？'])
+  })
+
   it('starts a deliberately submitted question as a separate turn from pending ASR text', () => {
     vi.useFakeTimers()
     const finals: string[] = []

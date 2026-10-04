@@ -186,6 +186,8 @@ export class QuestionMachine {
   private handlers: QuestionMachineHandlers
   private mergeGapMs: number
   private current = ''
+  private fragments = new Map<string, string>()
+  private fragmentTurnFinalized = false
   private outlineTimer?: ReturnType<typeof setTimeout>
   private finalTimer?: ReturnType<typeof setTimeout>
   private preparedQuestion = ''
@@ -221,6 +223,7 @@ export class QuestionMachine {
     this.generationInFlight = false
     this.clearTimers()
     this.current = ''
+    this.resetFragments()
     this.preparedQuestion = ''
     this.lastInputAt = 0
     this.currentClassification = undefined
@@ -231,22 +234,24 @@ export class QuestionMachine {
     this.generationInFlight = false
     this.clearTimers()
     this.current = ''
+    this.resetFragments()
     this.preparedQuestion = ''
     this.lastInputAt = 0
     this.currentClassification = undefined
     this.handlers.onState('idle')
   }
 
-  push(text: string, isFinal: boolean, context?: DialogueContext): void {
+  push(text: string, isFinal: boolean, context?: DialogueContext, utteranceId?: string): void {
     if (!this.active || !text.trim()) return
     const now = Date.now()
     // A later, unrelated utterance must never be appended to a held partial.
     if (this.lastInputAt && now - this.lastInputAt > Math.max(2_000, this.mergeGapMs * 3)) {
       this.current = ''
+      this.resetFragments()
       this.preparedQuestion = ''
     }
     this.lastInputAt = now
-    const next = mergeTranscriptFragments(this.current, text)
+    const next = this.mergeInput(text, utteranceId, now)
     const changed = next !== this.current
     if (!changed && !isFinal) return
     const repeatsTriggeredTurn = this.generationInFlight
@@ -302,6 +307,7 @@ export class QuestionMachine {
       this.lastTriggeredQuestion = this.current
       this.lastTriggeredAt = Date.now()
       this.generationInFlight = true
+      this.fragmentTurnFinalized = true
       this.handlers.onFinal(this.current, this.currentClassification ?? classification)
       this.handlers.onState('generating')
       this.current = ''
@@ -318,11 +324,42 @@ export class QuestionMachine {
     this.finalTimer = undefined
   }
 
+  private resetFragments(): void {
+    this.fragments.clear()
+    this.fragmentTurnFinalized = false
+  }
+
+  private mergeInput(text: string, utteranceId: string | undefined, now: number): string {
+    if (!utteranceId) {
+      // Engines without fragment identity retain their existing overlap handling.
+      this.resetFragments()
+      return mergeTranscriptFragments(this.current, text)
+    }
+    if (this.fragmentTurnFinalized && (!this.fragments.has(utteranceId)
+      || now - this.lastTriggeredAt >= QUESTION_DUPLICATE_WINDOW_MS)) {
+      this.resetFragments()
+    }
+    if (!this.fragments.size && this.current && !this.fragmentTurnFinalized) {
+      // Preserve an earlier fragment from another decoder without inventing its ID.
+      this.fragments.set('unidentified-prefix', this.current)
+    }
+    // Decoder finals replace their own partial, including corrections at the
+    // start of a sentence. Separate adjacent utterances remain ordered fragments.
+    this.fragments.set(utteranceId, text.trim())
+    return [...this.fragments.values()].reduce((joined, fragment) => {
+      // Different decoder utterances are actual separate speech, not guesses
+      // based on string similarity. Preserve repeated words and changed numbers.
+      const separator = /[a-z0-9]$/iu.test(joined) && /^[a-z0-9]/iu.test(fragment) ? ' ' : ''
+      return `${joined}${separator}${fragment}`
+    }, '')
+  }
+
   private handleChatTurn(isFinal: boolean, classification: DialogueClassification): void {
     if (!classification.shouldGenerate) {
       this.handlers.onState('listening')
       if (isFinal) {
         this.current = ''
+        this.resetFragments()
         this.preparedQuestion = ''
         this.lastInputAt = 0
         this.currentClassification = undefined
@@ -344,6 +381,7 @@ export class QuestionMachine {
       this.lastTriggeredQuestion = current
       this.lastTriggeredAt = Date.now()
       this.generationInFlight = true
+      this.fragmentTurnFinalized = true
       this.handlers.onFinal(current, currentClassification)
       this.handlers.onState('generating')
       this.current = ''
