@@ -491,10 +491,10 @@ const phase10Progress = {
     }
   },
   'P10-017': {
-    status: 'PARTIAL',
+    status: 'VERIFIED',
     evidence: 'work/p0/phase-10/soak-progress.json；docs/p0/phase-10-report.md',
     details: {
-      existing_implementation: '恢复修改前的 Windows 展开版正式面试连续运行 3,600,022ms，60 次检查、12 道手动题各保存一次；恢复修改后的本次构建仍需独立跑满60分钟。',
+      existing_implementation: '恢复修改后的 Windows 展开版正式面试连续运行 3,600,021ms，60 次检查、12 道手动题各保存一次、零渲染错误；已核对进度证据中的 EXE 与 app.asar 哈希与当前构建一致。',
       E2E_test: 'scripts/e2e-60m-soak.mjs（E2E_EXECUTABLE 指向本次 win-unpacked）',
       real_world_validation: '打包版演示音频与手动提问的长时稳定性通过；真实音频首字时延和多说话人质量另行验收'
     }

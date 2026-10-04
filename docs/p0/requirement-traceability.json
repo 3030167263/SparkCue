@@ -4108,8 +4108,8 @@
       "requirement": "连续运行 60 分钟模拟或正式面试不崩溃、不丢记录、不重复生成、无保存错误。",
       "source": "推进计划 §十三",
       "baseline_assessment": "PARTIAL",
-      "current_status": "PARTIAL",
-      "existing_implementation": "恢复修改前的 Windows 展开版正式面试连续运行 3,600,022ms，60 次检查、12 道手动题各保存一次；恢复修改后的本次构建仍需独立跑满60分钟。",
+      "current_status": "VERIFIED",
+      "existing_implementation": "恢复修改后的 Windows 展开版正式面试连续运行 3,600,021ms，60 次检查、12 道手动题各保存一次、零渲染错误；已核对进度证据中的 EXE 与 app.asar 哈希与当前构建一致。",
       "target_data_structure": "RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence",
       "implementation_location": "src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1",
       "UI_entry": "设置 → 数据与隐私/诊断；正式发布物",
@@ -4118,7 +4118,7 @@
       "E2E_test": "scripts/e2e-60m-soak.mjs（E2E_EXECUTABLE 指向本次 win-unpacked）",
       "real_world_validation": "打包版演示音频与手动提问的长时稳定性通过；真实音频首字时延和多说话人质量另行验收",
       "acceptance_evidence": "work/p0/phase-10/soak-progress.json；docs/p0/phase-10-report.md",
-      "final_status": "PARTIAL"
+      "final_status": "VERIFIED"
     },
     {
       "requirement_id": "P10-018",
