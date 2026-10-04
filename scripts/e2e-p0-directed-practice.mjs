@@ -12,7 +12,8 @@ const executable = process.env.E2E_EXECUTABLE?.trim() || require('electron')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-directed-practice-e2e-'))
 const artifactDir = path.join(projectDir, 'work', 'p0', 'phase-6')
 let application
-const voiceFlushTest = process.argv.includes('--voice-flush')
+const voiceTimeoutTest = process.argv.includes('--voice-timeout')
+const voiceFlushTest = process.argv.includes('--voice-flush') || voiceTimeoutTest
 const voiceServer = voiceFlushTest ? new WebSocketServer({ host: '127.0.0.1', port: 0 }) : undefined
 if (voiceServer) await new Promise((resolve) => voiceServer.once('listening', resolve))
 let voiceAnswer = ''
@@ -23,7 +24,7 @@ voiceServer?.on('connection', (socket) => socket.on('message', (data, binary) =>
     socket.send(JSON.stringify({ text: '已完成前半句。', mode: '2pass-offline', is_final: true }))
     socket.send(JSON.stringify({ text: '尚未完成的临时文字', mode: '2pass-online' }))
   }
-  else if (payload.is_speaking === false) setTimeout(() => {
+  else if (payload.is_speaking === false && !voiceTimeoutTest) setTimeout(() => {
     if (socket.readyState === 1) socket.send(JSON.stringify({ text: voiceAnswer, mode: '2pass-offline', is_final: true }))
   }, 300)
 }))
@@ -123,6 +124,18 @@ try {
       await page.waitForFunction(() => document.querySelector('[data-testid="directed-practice-running"] textarea')?.value.includes('尚未完成的临时文字'))
     } else await running.locator('textarea').fill(voiceAnswer)
     await running.getByRole('button', { name: '保存并进入下一题' }).click()
+    if (voiceTimeoutTest) {
+      await running.getByRole('alert').filter({ hasText: '回答文字需要你核对' }).waitFor()
+      if (index === 0) await running.screenshot({ path: path.join(artifactDir, `practice-voice-timeout-${process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source'}-1366x768.png`) })
+      assert(await running.getByRole('button', { name: '保存并进入下一题' }).isDisabled(), '收尾超时后仍允许未经核对提交')
+      const beforeReview = await page.evaluate(() => window.interviewApi.state.load())
+      assert(beforeReview.practiceSessions[0].responses.length === index, '收尾超时被静默保存为完成回答')
+      assert((await running.locator('textarea').inputValue()).includes('尚未完成的临时文字'), '收尾超时没有保留临时文字供核对')
+      await running.locator('textarea').fill(voiceAnswer)
+      assert(await running.getByRole('button', { name: '保存并进入下一题' }).isDisabled(), '修改文字误代替了明确确认')
+      await running.getByRole('button', { name: '已核对文字，允许提交' }).click()
+      await running.getByRole('button', { name: '保存并进入下一题' }).click()
+    }
   }
   const review = page.getByTestId('directed-practice-review')
   await review.getByRole('heading', { name: '定向练习已完成' }).waitFor()
@@ -149,7 +162,8 @@ try {
   assert(savedState.practiceSessions.length === 1 && savedState.practiceSessions[0].status === 'completed', '定向练习没有独立持久化')
   assert(savedState.sessions.length === 0, '定向练习错误写入正式面试记录')
   assert(savedState.practiceSessions[0].responses.length === 3 && savedState.practiceSessions[0].reviews.length === 3, '定向练习回答或逐题复盘不完整')
-  if (voiceFlushTest) assert(savedState.practiceSessions[0].responses.every((response, index) => response.actualAnswer.startsWith(`已完成前半句。 第 ${index + 1} 题：`) && !response.actualAnswer.includes('临时文字')), '停止录音期间返回的最终文字未正确保存')
+  if (voiceTimeoutTest) assert(savedState.practiceSessions[0].responses.every((response, index) => response.actualAnswer.startsWith(`第 ${index + 1} 题：`) && response.inputMode === 'manual' && !response.actualAnswer.includes('临时文字')), '人工核对后的文字或来源保存错误')
+  else if (voiceFlushTest) assert(savedState.practiceSessions[0].responses.every((response, index) => response.actualAnswer.startsWith(`已完成前半句。 第 ${index + 1} 题：`) && !response.actualAnswer.includes('临时文字')), '停止录音期间返回的最终文字未正确保存')
   await application.close()
   application = undefined
 
@@ -164,13 +178,13 @@ try {
   await restarted.getByText('上次薄弱方向').waitFor()
   assert(await restarted.getByText(/来源：/).isVisible(), '再次练习没有展示上次薄弱项来源')
 
-  const result = { passed: true, build: process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source', deterministicAsrFixture: voiceFlushTest, checked: [
-    '严格 3 题结构化计划', '逐题来源/主方向/辅助方向/关联卡片可见', voiceFlushTest ? '停止录音期间返回的最终校正完整保存（确定性测试，不代表真实ASR验收）' : '手动真实回答完整保存',
+  const result = { passed: true, finalizationTimeout: voiceTimeoutTest, build: process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source', deterministicAsrFixture: voiceFlushTest, checked: [
+    '严格 3 题结构化计划', '逐题来源/主方向/辅助方向/关联卡片可见', voiceTimeoutTest ? '最终转写超时阻止提交、保留临时草稿、明确核对后按手动来源保存' : voiceFlushTest ? '停止录音期间返回的最终校正完整保存（确定性测试，不代表真实ASR验收）' : '手动真实回答完整保存',
     '逐题复盘与准备任务闭环', '练习不写入正式面试记录', '重启后上次薄弱维度及来源可见',
     '20px/14px 圆角统一', '1366×768 无根页面横向溢出'
   ] }
   if (voiceFlushTest) {
-    const evidenceFile = path.join(projectDir, 'work', 'p0', 'phase-10', `practice-voice-flush-${result.build}.json`)
+    const evidenceFile = path.join(projectDir, 'work', 'p0', 'phase-10', `practice-voice-${voiceTimeoutTest ? 'timeout' : 'flush'}-${result.build}.json`)
     await mkdir(path.dirname(evidenceFile), { recursive: true })
     await writeFile(evidenceFile, JSON.stringify(result, null, 2), 'utf8')
   }

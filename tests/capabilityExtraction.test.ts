@@ -21,6 +21,32 @@ function validPayload(): string {
 }
 
 describe('capability model candidate validation', () => {
+  it.each(['unknowns', 'capabilityDirections', 'questionTypes'])('rejects object-valued %s labels before they reach the UI', (field) => {
+    const payload = JSON.parse(validPayload())
+    payload[field] = [{ text: '用户研究', quote }]
+    expect(() => parseModelCapabilityCandidate(JSON.stringify(payload), quote)).toThrow('字符串数组')
+  })
+
+  it('rejects null roots and empty fact/quote values instead of accepting vacuous source matches', () => {
+    expect(() => parseModelCapabilityCandidate('null', quote)).toThrow('固定字段')
+    const payload = JSON.parse(validPayload())
+    payload.actions = [{ text: '', quote: '' }]
+    expect(() => parseModelCapabilityCandidate(JSON.stringify(payload), quote)).toThrow('无法定位')
+  })
+
+  it('repairs or discards malformed label objects without passing them to a rendered card', async () => {
+    const payload = JSON.parse(validPayload())
+    payload.unknowns = [{ text: '缺少结果', quote }]
+    payload.capabilityDirections = [{ text: '用户研究', quote }, '数据分析', ' ']
+    payload.questionTypes = [null, '项目介绍']
+    const result = await verifyCapabilityBlockWithRetry(card, vi.fn().mockResolvedValue(JSON.stringify(payload)))
+    expect(result.attempts).toBe(2)
+    expect(result.candidate?.unknowns).toEqual([])
+    expect(result.candidate?.capabilityDirections).toEqual(['数据分析'])
+    expect(result.candidate?.questionTypes).toEqual(['项目介绍'])
+    expect(result.candidate?.actions[0].quote).toBe(quote)
+    expect(result.warning).toContain('已丢弃')
+  })
   it('accepts only fixed-shape fields whose value and quote both exist in the source block', () => {
     expect(parseModelCapabilityCandidate(validPayload(), quote).actions[0].text).toBe('访谈 26 名一线客服')
     expect(() => parseModelCapabilityCandidate(JSON.stringify({

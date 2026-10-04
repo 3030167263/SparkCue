@@ -23,6 +23,8 @@ export interface AsrRuntime {
   pause(): Promise<void>
   resume(): Promise<void>
   stop(): Promise<void>
+  /** Only available for engines that can distinguish final correction from a partial. */
+  finalization?(): { complete: boolean; unconfirmedText: string; message: string }
 }
 
 export interface AudioVisualFrame {
@@ -225,6 +227,7 @@ export async function startFunAsr(
   let pendingSpeech = false
   let finishFlush: (() => void) | undefined
   let stopPromise: Promise<void> | undefined
+  let finalization = { complete: true, unconfirmedText: '', message: '' }
   const configuration = {
     mode: '2pass',
     chunk_size: LOCAL_FUNASR_STREAMING_CHUNK_SIZE,
@@ -394,8 +397,14 @@ export async function startFunAsr(
         paused = true
         // Give an in-flight final correction a bounded chance to complete.
         // Otherwise stopping recording would drop the last spoken sentence.
+        const incomplete = (): void => {
+          finalization = { complete: false, unconfirmedText: partialText,
+            message: '最后一段语音尚未返回最终转写。已确认的文字仍在，临时文字仅供核对；请补齐或修正后确认文字，再提交回答。' }
+          onError?.(new Error(finalization.message))
+        }
+        if (pendingSpeech && !socket.isOpen()) incomplete()
         const flush = pendingSpeech && socket.isOpen() ? new Promise<void>((resolve) => {
-          const timer = setTimeout(() => { finishFlush = undefined; resolve() }, 2_000)
+          const timer = setTimeout(() => { finishFlush = undefined; incomplete(); resolve() }, 2_000)
           finishFlush = () => { clearTimeout(timer); finishFlush = undefined; resolve() }
         }) : Promise.resolve()
         socket.send(JSON.stringify({ is_speaking: false }))
@@ -408,7 +417,8 @@ export async function startFunAsr(
         }
       })()
       return stopPromise
-    }
+    },
+    finalization: () => ({ ...finalization })
   }
 }
 

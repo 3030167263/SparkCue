@@ -1255,8 +1255,11 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
 
   const toggleCompactMode = (): void => {
     const next = !settings.compactMode
-    store.setSettings({ compactMode: next })
-    void window.interviewApi.media.setCompactMode(next)
+    void window.interviewApi.media.setCompactMode(next).then(() => {
+      store.setSettings({ compactMode: next })
+    }).catch((switchError: unknown) => {
+      setError(switchError instanceof Error ? switchError.message : '窗口模式未能切换，请稍后重试。')
+    })
   }
 
   const stopAudioVisual = (): void => {

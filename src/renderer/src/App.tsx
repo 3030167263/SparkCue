@@ -56,6 +56,7 @@ export default function App(): JSX.Element {
   const [documentPreviewRequest, setDocumentPreviewRequest] = useState<DocumentPreviewRequest | undefined>()
   const [largeSurface, setLargeSurface] = useState(false)
   const [windowMaximized, setWindowMaximized] = useState(false)
+  const [windowModeError, setWindowModeError] = useState('')
   const hydrated = useAppStore((state) => state.hydrated)
   const hydrate = useAppStore((state) => state.hydrate)
   const compactMode = useAppStore((state) => state.settings.compactMode)
@@ -65,7 +66,13 @@ export default function App(): JSX.Element {
   const changeView = useCallback((nextView: View): void => {
     if (nextView === view) return
     if (compactMode) {
-      void window.interviewApi.media.setCompactMode(nextView === 'live')
+      void window.interviewApi.media.setCompactMode(nextView === 'live').then(() => {
+        setWindowModeError('')
+        setView(nextView)
+      }).catch((error: unknown) => {
+        setWindowModeError(error instanceof Error ? error.message : '窗口模式未能切换，请重试页面入口。')
+      })
+      return
     }
     setView(nextView)
   }, [compactMode, view])
@@ -241,6 +248,11 @@ export default function App(): JSX.Element {
           changeView('settings')
           window.setTimeout(() => window.dispatchEvent(new Event('open-data-settings')), 0)
         }}>打开数据与隐私</button>
+      </aside>}
+      {windowModeError && <aside className="global-storage-alert" role="alert" data-testid="window-mode-alert">
+        <AlertTriangle size={17} />
+        <div><strong>窗口模式尚未切换</strong><span>{windowModeError} 当前面试和资料没有被删除，可重试页面入口。</span></div>
+        <button className="secondary-button" onClick={() => setWindowModeError('')}>关闭提示</button>
       </aside>}
     </div>
   )

@@ -22,6 +22,7 @@ function extractionPrompt(block: string, repair = false): string {
     '你是资料事实提取器，只处理下面一个资料区块。不得补充、推测或改写成区块中没有的个人事实。',
     '只返回一个 JSON 对象，不要 Markdown。字段固定为 name、roles、actions、results、metrics、tools、unknowns、capabilityDirections、questionTypes。',
     'roles/actions/results/metrics/tools 中每项必须是 {"text":"字段值","quote":"区块中的完整原句"}。无法逐字引用就不要返回。所有数组必须存在。',
+    'name 必须是非空字符串。unknowns/capabilityDirections/questionTypes 必须是非空字符串组成的数组（无内容用空数组），不得放入 {text,quote} 对象。',
     repair ? '上一次响应格式无效。本次必须严格输出可由 JSON.parse 解析的对象。' : '',
     `资料区块：\n${block.slice(0, 5_000)}`
   ].filter(Boolean).join('\n\n')
@@ -60,11 +61,15 @@ export function parseModelCapabilityCandidate(text: string, block: string): Mode
   const cleaned = text.trim().replace(/^```(?:json)?\s*/iu, '').replace(/\s*```$/u, '')
   const value = JSON.parse(cleaned) as Partial<ModelCapabilityCandidate>
   const fieldNames = ['roles', 'actions', 'results', 'metrics', 'tools'] as const
-  if (typeof value.name !== 'string' || !Array.isArray(value.unknowns) || !Array.isArray(value.capabilityDirections) || !Array.isArray(value.questionTypes)) throw new Error('模型 JSON 缺少固定字段。')
+  if (!value || typeof value.name !== 'string' || !value.name.trim() || !Array.isArray(value.unknowns) || !Array.isArray(value.capabilityDirections) || !Array.isArray(value.questionTypes)) throw new Error('模型 JSON 缺少固定字段。')
+  for (const field of ['unknowns', 'capabilityDirections', 'questionTypes'] as const) {
+    const labels = value[field]
+    if (!Array.isArray(labels) || !labels.every((item) => typeof item === 'string' && Boolean(item.trim()))) throw new Error(`${field} 必须是非空字符串数组。`)
+  }
   for (const field of fieldNames) {
     if (!Array.isArray(value[field])) throw new Error(`模型 JSON 缺少 ${field} 数组。`)
     for (const item of value[field] as ModelCapabilityField[]) {
-      if (!item || typeof item.text !== 'string' || typeof item.quote !== 'string' || !block.includes(item.quote) || !item.quote.includes(item.text)) {
+      if (!item || typeof item.text !== 'string' || !item.text.trim() || typeof item.quote !== 'string' || !item.quote.trim() || !block.includes(item.quote) || !item.quote.includes(item.text)) {
         throw new Error(`${field} 存在无法定位的字段或引用。`)
       }
     }
@@ -75,22 +80,22 @@ export function parseModelCapabilityCandidate(text: string, block: string): Mode
 function recoverValidModelFields(text: string, block: string): { candidate: ModelCapabilityCandidate; discarded: number } {
   const cleaned = text.trim().replace(/^```(?:json)?\s*/iu, '').replace(/\s*```$/u, '')
   const value = JSON.parse(cleaned) as Partial<ModelCapabilityCandidate>
-  if (typeof value.name !== 'string' || !Array.isArray(value.unknowns) || !Array.isArray(value.capabilityDirections) || !Array.isArray(value.questionTypes)) {
+  if (!value || typeof value.name !== 'string' || !value.name.trim() || !Array.isArray(value.unknowns) || !Array.isArray(value.capabilityDirections) || !Array.isArray(value.questionTypes)) {
     throw new Error('模型 JSON 缺少固定字段。')
   }
   const candidate: ModelCapabilityCandidate = {
     name: value.name,
     roles: [], actions: [], results: [], metrics: [], tools: [],
-    unknowns: value.unknowns.filter((item): item is string => typeof item === 'string').slice(0, 12),
-    capabilityDirections: value.capabilityDirections.filter((item): item is string => typeof item === 'string').slice(0, 12),
-    questionTypes: value.questionTypes.filter((item): item is string => typeof item === 'string').slice(0, 12)
+    unknowns: value.unknowns.filter((item): item is string => typeof item === 'string' && Boolean(item.trim())).slice(0, 12),
+    capabilityDirections: value.capabilityDirections.filter((item): item is string => typeof item === 'string' && Boolean(item.trim())).slice(0, 12),
+    questionTypes: value.questionTypes.filter((item): item is string => typeof item === 'string' && Boolean(item.trim())).slice(0, 12)
   }
-  let discarded = 0
+  let discarded = (['unknowns', 'capabilityDirections', 'questionTypes'] as const).reduce((count, field) => count + value[field]!.length - candidate[field].length, 0)
   let valid = 0
   for (const field of ['roles', 'actions', 'results', 'metrics', 'tools'] as const) {
     if (!Array.isArray(value[field])) throw new Error(`模型 JSON 缺少 ${field} 数组。`)
     for (const item of value[field] as ModelCapabilityField[]) {
-      if (item && typeof item.text === 'string' && typeof item.quote === 'string' && block.includes(item.quote) && item.quote.includes(item.text)) {
+      if (item && typeof item.text === 'string' && item.text.trim() && typeof item.quote === 'string' && item.quote.trim() && block.includes(item.quote) && item.quote.includes(item.text)) {
         candidate[field].push(item)
         valid += 1
       } else {

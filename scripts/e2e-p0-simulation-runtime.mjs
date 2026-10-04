@@ -14,7 +14,8 @@ const realProvider = process.env.SPARKCUE_REAL_PROVIDER === 'deepseek' || proces
 const sourceProfile = path.resolve(process.env.SPARKCUE_REAL_PROFILE_DIR?.trim() || path.join(process.env.APPDATA || '', 'interview-copilot-mvp'))
 const artifactDir = path.join(projectDir, 'work', 'p0', 'phase-8')
 let application
-const voiceFlushTest = process.argv.includes('--voice-flush')
+const voiceTimeoutTest = process.argv.includes('--voice-timeout')
+const voiceFlushTest = process.argv.includes('--voice-flush') || voiceTimeoutTest
 const voiceServer = voiceFlushTest ? new WebSocketServer({ host: '127.0.0.1', port: 0 }) : undefined
 if (voiceServer) await new Promise((resolve) => voiceServer.once('listening', resolve))
 let voiceAnswer = ''
@@ -24,7 +25,7 @@ voiceServer?.on('connection', (socket) => socket.on('message', (data, binary) =>
   if (payload.mode) {
     socket.send(JSON.stringify({ text: voiceAnswer, mode: '2pass-offline', is_final: true }))
     socket.send(JSON.stringify({ text: '尚未完成的临时文字', mode: '2pass-online' }))
-  } else if (payload.is_speaking === false) setTimeout(() => {
+  } else if (payload.is_speaking === false && !voiceTimeoutTest) setTimeout(() => {
     if (socket.readyState === 1) socket.send(JSON.stringify({ text: '这是停止录音后返回的最后一句。', mode: '2pass-offline', is_final: true }))
   }, 300)
 }))
@@ -82,6 +83,20 @@ async function answerCurrent(page, text) {
     await page.waitForFunction(() => document.querySelector('.simulation-runtime-answer-card textarea')?.value.includes('尚未完成的临时文字'))
   } else await runtime.locator('.simulation-runtime-answer-card textarea').fill(text)
   await runtime.getByRole('button', { name: '提交并判断覆盖' }).click()
+  if (voiceTimeoutTest) {
+    await runtime.getByRole('alert').filter({ hasText: '回答文字需要你核对' }).waitFor()
+    assert(await runtime.getByRole('button', { name: '提交并判断覆盖' }).isDisabled(), '收尾超时后仍允许未经核对提交')
+    const beforeReview = await page.evaluate(async (before) => {
+      const session = (await window.interviewApi.state.load()).simulationSessions[0]
+      return session.questionRuns.find((run) => run.questionId === before.questionId).answerTurns.length
+    }, before)
+    assert(beforeReview === before.count, '收尾超时被静默保存为模拟回答')
+    assert((await runtime.locator('.simulation-runtime-answer-card textarea').inputValue()).includes('尚未完成的临时文字'), '临时文字未保留供人工核对')
+    await runtime.locator('.simulation-runtime-answer-card textarea').fill(text)
+    assert(await runtime.getByRole('button', { name: '提交并判断覆盖' }).isDisabled(), '修改文字误代替了明确确认')
+    await runtime.getByRole('button', { name: '已核对文字，允许提交' }).click()
+    await runtime.getByRole('button', { name: '提交并判断覆盖' }).click()
+  }
   const saveDeadline = Date.now() + 15_000
   let savedTurn
   while (Date.now() < saveDeadline) {
@@ -94,7 +109,9 @@ async function answerCurrent(page, text) {
     await page.waitForTimeout(100)
   }
   assert(savedTurn, '回答未在15秒内保存')
-  if (voiceFlushTest) {
+  if (voiceTimeoutTest) {
+    assert(savedTurn.actualAnswer === text && savedTurn.inputMode === 'manual', '模拟没有按手动来源保存核对后的文字')
+  } else if (voiceFlushTest) {
     assert(savedTurn.actualAnswer.endsWith('这是停止录音后返回的最后一句。'), `模拟提交漏掉停止录音期间返回的最终文字：${savedTurn.actualAnswer}`)
   }
   return savedTurn.id
@@ -132,7 +149,7 @@ try {
       { id: 'jd-p0', rootId: 'jd-p0', version: 1, shortId: 'JD-P0', contentHash: 'jd-p0-hash', name: 'AI 产品经理 JD.md', type: 'job-description', content: jd, createdAt: 1_800_000_001_000, metadata: { jobDescription: { companyName: '星云智研', jobTitle: 'AI 产品经理', jobRequirements: jd } } },
       { id: 'material-p0', rootId: 'material-p0', version: 1, shortId: 'MAT-P0', contentHash: 'material-p0-hash', name: '客户服务智能体项目.md', type: 'project', content: material, createdAt: 1_800_000_002_000 }
     ], importFeedback: [], sessions: [], ...modelState,
-    ...(voiceServer ? { settings: { asr: { mode: 'local-funasr', localEndpoint: `ws://127.0.0.1:${voiceServer.address().port}`, localAutoStart: false } } } : {})
+    ...(voiceServer ? { settings: { ...modelState.settings, asr: { ...modelState.settings?.asr, mode: 'local-funasr', localEndpoint: `ws://127.0.0.1:${voiceServer.address().port}`, localAutoStart: false } } } : {})
   }, null, 2), 'utf8')
 
   application = await launch()
@@ -249,18 +266,18 @@ try {
   const reviewOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
   assert(!reviewOverflow, '1920×1080 模拟复盘产生根页面横向溢出')
 
-  const result = { passed: true, deterministicAsrFixture: voiceFlushTest, provider: realProvider ? 'DeepSeek' : 'Mock', build: process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source', checked: [
+  const result = { passed: true, finalizationTimeout: voiceTimeoutTest, deterministicAsrFixture: voiceFlushTest, provider: realProvider ? 'DeepSeek' : 'Mock', build: process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source', checked: [
     '确认计划启动真实运行状态机', '全场/单题/追问三类计时', '暂停与继续', '低信息回答触发唯一最高优先级追问',
     '应用重启恢复当前问题和追问状态', '丰富回答补足后停止追问', '模型候选与本地规则决策均持久化',
     '新事实仅进入待确认', '模拟与正式面试记录隔离', '项目聚合根关联', '20px/14px 圆角', '1366×768 与 1920×1080 无根页面横向溢出'
   ] }
   if (realProvider) {
-    const evidence = path.join(projectDir, 'work', 'p0', 'phase-10', `simulation-recovery-deepseek-${result.build}.json`)
+    const evidence = path.join(projectDir, 'work', 'p0', 'phase-10', `simulation-recovery-deepseek-${voiceTimeoutTest ? 'voice-timeout-' : voiceFlushTest ? 'voice-flush-' : ''}${result.build}.json`)
     await mkdir(path.dirname(evidence), { recursive: true })
     await writeFile(evidence, JSON.stringify(result, null, 2), 'utf8')
   }
   if (voiceFlushTest) {
-    const evidence = path.join(projectDir, 'work', 'p0', 'phase-10', `simulation-voice-flush-${result.build}.json`)
+    const evidence = path.join(projectDir, 'work', 'p0', 'phase-10', `simulation-voice-${voiceTimeoutTest ? 'timeout' : 'flush'}-${result.build}.json`)
     await mkdir(path.dirname(evidence), { recursive: true })
     await writeFile(evidence, JSON.stringify(result, null, 2), 'utf8')
   }

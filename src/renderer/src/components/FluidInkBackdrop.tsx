@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import inkReferenceUrl from '../assets/purple-white-fluid-reference.png'
+import { FramePresentationMetrics } from '../services/framePresentationMetrics'
 
 type FluidInkBackdropProps = {
   /** The active interview keeps the same field and eases into a calmer flow. */
@@ -603,13 +604,11 @@ export function FluidInkBackdrop({ quiet = false }: FluidInkBackdropProps): JSX.
     let frameCount = 0
     let flowStrength = quietRef.current ? .52 : 1
     let quality: FluidQualityTier = 'high'
-    let metricStartedAt = startedAt
-    let metricFrames = 0
+    const presentationMetrics = new FramePresentationMetrics(startedAt)
     let renderCostEma = 0
     let lowPerformanceWindows = 0
     let stableWindows = 0
     let lastQualityChangeAt = startedAt
-    const recentFrameIntervals: number[] = []
     let running = false
     let destroyed = false
 
@@ -648,11 +647,9 @@ export function FluidInkBackdrop({ quiet = false }: FluidInkBackdropProps): JSX.
       stableWindows = 0
     }
     const publishPerformance = (now: number): void => {
-      const metricDuration = now - metricStartedAt
-      if (metricDuration < 1_000) return
-      const fps = metricFrames * 1_000 / Math.max(metricDuration, 1)
-      const sortedIntervals = [...recentFrameIntervals].sort((left, right) => left - right)
-      const p95 = sortedIntervals[Math.min(sortedIntervals.length - 1, Math.floor(sortedIntervals.length * .95))] ?? 0
+      const metrics = presentationMetrics.snapshot(now)
+      if (!metrics) return
+      const { fps, p95 } = metrics
       canvas.dataset.fluidFps = fps.toFixed(1)
       canvas.dataset.fluidFrameTime = renderCostEma.toFixed(2)
       canvas.dataset.fluidFrameP95 = p95.toFixed(2)
@@ -670,9 +667,6 @@ export function FluidInkBackdrop({ quiet = false }: FluidInkBackdropProps): JSX.
           setQuality(QUALITY_ORDER[qualityIndex + 1], now)
         }
       }
-      metricFrames = 0
-      metricStartedAt = now
-      recentFrameIntervals.length = 0
     }
     const paint = (now: number, delta: number): void => {
       if (now >= sceneEndsAt) transitionScene(now)
@@ -683,11 +677,8 @@ export function FluidInkBackdrop({ quiet = false }: FluidInkBackdropProps): JSX.
       renderer.render(sources, delta, flowStrength)
       const renderCost = performance.now() - renderStartedAt
       renderCostEma = renderCostEma ? renderCostEma * .88 + renderCost * .12 : renderCost
-      metricFrames += 1
       canvas.dataset.flow = quietRef.current ? 'quiet' : 'ambient'
       canvas.dataset.flowStrength = flowStrength.toFixed(3)
-      canvas.dataset.fluidFrame = String(++frameCount)
-      publishPerformance(now)
     }
     const resize = (): void => { renderer.resize(); paint(performance.now(), .016) }
     const media = window.matchMedia?.('(prefers-reduced-motion: reduce)')
@@ -695,18 +686,19 @@ export function FluidInkBackdrop({ quiet = false }: FluidInkBackdropProps): JSX.
     const tick = (now: number): void => {
       if (!running || destroyed) return
       if (!lastFrameAt) lastFrameAt = now
-      const presentationInterval = Math.min(50, Math.max(0, now - lastFrameAt))
+      // Bound simulation catch-up, never the performance measurement itself.
+      const presentationInterval = Math.max(0, now - lastFrameAt)
       lastFrameAt = now
-      frameAccumulator += presentationInterval
-      if (presentationInterval > 0) {
-        recentFrameIntervals.push(presentationInterval)
-        if (recentFrameIntervals.length > 180) recentFrameIntervals.shift()
-      }
-      let fixedSteps = 0
-      while (frameAccumulator >= TARGET_FRAME_MS && fixedSteps < 3) {
-        paint(now - frameAccumulator + TARGET_FRAME_MS, TARGET_FRAME_MS / 1_000)
-        frameAccumulator -= TARGET_FRAME_MS
-        fixedSteps += 1
+      frameAccumulator += Math.min(50, presentationInterval)
+      const fixedSteps = Math.min(3, Math.floor(frameAccumulator / TARGET_FRAME_MS))
+      if (fixedSteps > 0) {
+        // One GPU solve/presentation per rAF; multiple same-rAF renders cannot
+        // appear as separate frames and only increase load during a slowdown.
+        paint(now, fixedSteps * TARGET_FRAME_MS / 1_000)
+        frameAccumulator -= fixedSteps * TARGET_FRAME_MS
+        presentationMetrics.record(now)
+        canvas.dataset.fluidFrame = String(++frameCount)
+        publishPerformance(now)
       }
       animationFrame = window.requestAnimationFrame(tick)
     }
@@ -715,9 +707,7 @@ export function FluidInkBackdrop({ quiet = false }: FluidInkBackdropProps): JSX.
       running = true
       lastFrameAt = 0
       frameAccumulator = 0
-      metricStartedAt = performance.now()
-      metricFrames = 0
-      recentFrameIntervals.length = 0
+      presentationMetrics.reset(performance.now())
       animationFrame = window.requestAnimationFrame(tick)
     }
     const syncMotion = (): void => {

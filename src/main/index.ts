@@ -10,6 +10,7 @@ import { cancelAnswer, generateAnswer, generatePromptTest, previewPrompt, testPr
 import { extractCapabilityCandidates } from './services/capabilityExtraction'
 import { coachPracticeQuestion } from './services/practiceCoach'
 import { evaluateSimulationAnswer } from './services/simulationEvaluation'
+import { CompactWindowController } from './services/compactWindow'
 import { exportSession } from './services/sessionExport'
 import {
   deleteAllBusinessData,
@@ -45,7 +46,7 @@ function applicationIconPath(): string {
 }
 let mainWindow: BrowserWindow | null = null
 let selectedSourceId = ''
-let expandedBounds: Electron.Rectangle | null = null
+let compactWindow: CompactWindowController | null = null
 const realtimeAsr = new RealtimeAsrManager((event) => mainWindow?.webContents.send('asr:realtimeEvent', event))
 const localAsr = new LocalAsrManager((status) => mainWindow?.webContents.send('localAsr:statusEvent', status))
 const ocr = new OcrManager((status) => mainWindow?.webContents.send('documents:ocrStatusEvent', status))
@@ -148,16 +149,7 @@ function registerIpc(): void {
     mainWindow?.setOpacity(1)
   })
   ipcMain.handle('media:setCompactMode', (_event, value: boolean) => {
-    if (!mainWindow) return
-    if (value) {
-      expandedBounds = mainWindow.getBounds()
-      mainWindow.setMinimumSize(460, 360)
-      mainWindow.setSize(560, 640, true)
-    } else {
-      mainWindow.setMinimumSize(900, 620)
-      if (expandedBounds) mainWindow.setBounds(expandedBounds, true)
-      expandedBounds = null
-    }
+    return compactWindow?.setCompact(Boolean(value))
   })
   ipcMain.handle('display:isLargeSurface', () => isLargeSurface())
   ipcMain.handle('window:minimize', () => {
@@ -212,6 +204,7 @@ function createWindow(): void {
     }
   })
 
+  compactWindow = new CompactWindowController(mainWindow)
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show()
     publishWindowState()

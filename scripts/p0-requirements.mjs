@@ -114,12 +114,12 @@ const phaseDefaults = {
   },
   P10: {
     source: '推进计划 §十三', currentStatus: 'PARTIAL', baseline: 'PARTIAL',
-    existing: 'DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；60 分钟逐题严格复测进行中，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。',
+    existing: 'DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；断线恢复构建60分钟通过，新增语音收尾保护后的构建正在回归，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。',
     target: 'RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence',
-    implementation: 'src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/release-p0.ps1',
+    implementation: 'src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/run-windows-acceptance.mjs；scripts/verify-windows-artifact.ps1',
     ui: '设置 → 数据与隐私/诊断；正式发布物', unit: 'tests/runtimeTelemetry.test.ts',
-    integration: 'tests/providerReal.integration.test.ts；tests/longSession.integration.test.ts',
-    e2e: 'scripts/e2e-p0-full.mjs；scripts/e2e-p0-upgrade.mjs',
+    integration: 'scripts/run-p0-real-evidence.mjs；scripts/e2e-60m-soak.mjs',
+    e2e: 'scripts/run-windows-acceptance.mjs；scripts/e2e-p0-integrated-01-30.mjs（含 --upgrade）',
     real: 'FunASR、云 ASR、DeepSeek、OpenAI、通义千问和签名 Windows EXE', evidence: 'work/p0/phase-10/'
   },
   E2E: {
@@ -491,12 +491,12 @@ const phase10Progress = {
     }
   },
   'P10-017': {
-    status: 'VERIFIED',
-    evidence: 'work/p0/phase-10/soak-progress.json；docs/p0/phase-10-report.md',
+    status: 'PARTIAL',
+    evidence: 'work/p0/phase-10/soak-progress-before-finalization-review.json；work/p0/phase-10/soak-progress.json；docs/p0/phase-10-report.md',
     details: {
-      existing_implementation: '恢复修改后的 Windows 展开版正式面试连续运行 3,600,021ms，60 次检查、12 道手动题各保存一次、零渲染错误；已核对进度证据中的 EXE 与 app.asar 哈希与当前构建一致。',
+      existing_implementation: '断线恢复构建60分钟成功已归档；收尾保护、模型结构、窗口及性能统计修正后的最终测试构建于2026-10-05 02:08:44独立启动60分钟，EXE/app.asar哈希与当前构建一致。运行中保持PARTIAL，不沿用历史构建结果。',
       E2E_test: 'scripts/e2e-60m-soak.mjs（E2E_EXECUTABLE 指向本次 win-unpacked）',
-      real_world_validation: '打包版演示音频与手动提问的长时稳定性通过；真实音频首字时延和多说话人质量另行验收'
+      real_world_validation: '历史展开版演示音频与手动提问长时稳定性通过；当前构建独立运行中，未提前认可成功；真实音频首字时延和多说话人质量另行验收'
     }
   },
   'P10-018': { status: 'BLOCKED', evidence: 'work/p0/phase-10/artifact-verification.log' },

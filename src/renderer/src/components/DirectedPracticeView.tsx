@@ -76,6 +76,9 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const runtimeRef = useRef<AsrRuntime>()
+  const stoppingVoiceRef = useRef<Promise<boolean>>()
+  const voiceReviewRef = useRef('')
+  const [voiceReview, setVoiceReview] = useState('')
   const savingRef = useRef(false)
   const previous = previousPracticeSummary(project.id, projectSessions)
   const recommended = useMemo(() => recommendPracticeCards(primaryDirection, primaryJobCapabilityId || undefined, cards, capabilities), [cards, capabilities, primaryDirection, primaryJobCapabilityId])
@@ -92,6 +95,8 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
   useEffect(() => () => { void runtimeRef.current?.stop() }, [])
 
   const resetAnswer = (): void => {
+    voiceReviewRef.current = ''
+    setVoiceReview('')
     answerDraftRef.current = { answer: '', voiceRecorded: false }
     setAnswer('')
     setVoicePartial('')
@@ -145,17 +150,47 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
     } })
   }
 
-  const stopVoice = async (): Promise<void> => {
+  const stopVoice = (): Promise<boolean> => {
+    if (stoppingVoiceRef.current) return stoppingVoiceRef.current
     const runtime = runtimeRef.current
     runtimeRef.current = undefined
     setVoiceRunning(false)
-    if (runtime) await runtime.stop().catch(() => undefined)
+    const stopping = (async () => {
+      if (runtime) {
+        let warning = ''
+        let unconfirmedText = ''
+        try {
+          await runtime.stop()
+          const result = runtime.finalization?.()
+          if (result && !result.complete) { warning = result.message; unconfirmedText = result.unconfirmedText }
+        } catch {
+          warning = '录音收尾失败，回答可能不完整。请核对并补齐文字后确认，再提交。'
+        }
+        if (warning) {
+          voiceReviewRef.current = warning
+          setVoiceReview(warning)
+          setMessage(warning)
+          // A partial is only an editable manual draft, never confirmed ASR output.
+          if (unconfirmedText) {
+            const draft = `${answerDraftRef.current.answer} ${unconfirmedText}`.trim()
+            answerDraftRef.current = { ...answerDraftRef.current, answer: draft }
+            setAnswer(draft)
+            setVoicePartial('')
+          }
+          setInputMode('manual')
+        }
+      }
+      return !voiceReviewRef.current
+    })()
+    stoppingVoiceRef.current = stopping
+    void stopping.finally(() => { stoppingVoiceRef.current = undefined })
+    return stopping
   }
 
   const startVoice = async (): Promise<void> => {
     try {
       if (settings.asr.mode === 'demo') throw new Error('演示模式不会伪造语音记录。请在设置中选择本地 FunASR 或云端识别后再录音。')
-      await stopVoice()
+      if (!await stopVoice()) return
       const stream = await captureMicrophone()
       setInputMode('voice')
       setVoiceRunning(true)
@@ -207,7 +242,7 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
     if (!active || active.status !== 'running') return
     let submittedDraft = answerDraftRef.current
     await withSaveLock(async () => { try {
-      await stopVoice()
+      if (!await stopVoice()) return
       submittedDraft = answerDraftRef.current
       // stop() can deliver the final correction while this handler awaits it.
       // Read the live draft, not the render captured before recording stopped.
@@ -282,9 +317,10 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
         <section className="practice-answer-card">
           <header><div><span className="eyebrow">你的实际回答</span><h3>{inputMode === 'voice' ? '麦克风转写' : '手动输入'}</h3></div><div className="practice-input-switch"><button className={inputMode === 'manual' ? 'active' : ''} onClick={() => { void stopVoice(); setInputMode('manual') }}>键盘</button><button className={inputMode === 'voice' ? 'active' : ''} onClick={() => setInputMode('voice')}>语音</button></div></header>
           {inputMode === 'voice' && <div className={`practice-voice-status ${voiceRunning ? 'recording' : ''}`}><Mic size={17} /><div><strong>{voiceRunning ? '正在录音与识别' : voiceRecorded ? '已保存真实语音转写' : '尚未开始录音'}</strong><span>{settings.asr.mode === 'local-funasr' ? '本地 FunASR' : settings.asr.mode === 'cloud-realtime' ? '云端实时流' : settings.asr.mode === 'cloud' ? '云端分片识别' : '演示模式不可录音'}</span></div>{voiceRunning ? <button onClick={() => void stopVoice()}><Square size={13} />停止</button> : <button onClick={() => void startVoice()}><Mic size={13} />开始录音</button>}</div>}
-          <textarea value={`${answer}${voicePartial ? `${answer ? ' ' : ''}${voicePartial}` : ''}`} onChange={(event) => { setAnswer(event.target.value); setVoicePartial(''); if (inputMode === 'voice' && !voiceRunning) setInputMode('manual') }} placeholder="请完整回答当前问题；手动输入会原样保存，语音模式只保存本次真实麦克风转写。" />
+          {voiceReview && <div className="practice-voice-status" role="alert"><AlertTriangle size={17} /><div><strong>回答文字需要你核对</strong><span>{voiceReview}</span></div><button onClick={() => { voiceReviewRef.current = ''; setVoiceReview(''); setMessage('已确认手动核对后的文字，可提交回答。') }}>已核对文字，允许提交</button></div>}
+          <textarea value={`${answer}${voicePartial ? `${answer ? ' ' : ''}${voicePartial}` : ''}`} onChange={(event) => { answerDraftRef.current = { ...answerDraftRef.current, answer: event.target.value }; setAnswer(event.target.value); setVoicePartial(''); if (inputMode === 'voice' && !voiceRunning) setInputMode('manual') }} placeholder="请完整回答当前问题；手动输入会原样保存，语音模式只保存本次真实麦克风转写。" />
           {message && <div className="practice-inline-message">{message}</div>}
-          <footer><span>{answer.trim().length} 字{voiceRecorded ? ' · 已记录真实语音' : ''}</span><button className="primary-button" onClick={() => void submit()} disabled={saving || !answer.trim() || (inputMode === 'voice' && !voiceRecorded)}><Send size={14} />{saving ? '正在保存…' : '保存并进入下一题'}</button></footer>
+          <footer><span>{answer.trim().length} 字{voiceRecorded ? ' · 已记录真实语音' : ''}</span><button className="primary-button" onClick={() => void submit()} disabled={saving || Boolean(voiceReview) || !answer.trim() || (inputMode === 'voice' && !voiceRecorded)}><Send size={14} />{saving ? '正在保存…' : '保存并进入下一题'}</button></footer>
         </section>
       </div>}
     </div>

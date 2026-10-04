@@ -11,6 +11,7 @@ const executable = path.join(projectDir, 'dist', 'win-unpacked', 'SparkCue.exe')
 const npmCli = process.env.npm_execpath || path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js')
 const vitestCli = path.join(projectDir, 'node_modules', 'vitest', 'vitest.mjs')
 const sourceE2eScripts = [
+  ['native-compact', 'e2e-native-compact.mjs'],
   ['data', 'e2e-data-reliability.mjs'],
   ['upgrade', 'e2e-upgrade-0.5.5.mjs'],
   ['prompt-schemes', 'e2e-prompt-schemes.mjs'],
@@ -20,8 +21,12 @@ const sourceE2eScripts = [
   ['job-matrix', 'e2e-p0-job-matrix.mjs'],
   ['preparation-tasks', 'e2e-p0-preparation-tasks.mjs'],
   ['directed-practice', 'e2e-p0-directed-practice.mjs'],
+  ['practice-voice-flush', 'e2e-p0-directed-practice.mjs', ['--voice-flush']],
+  ['practice-voice-timeout', 'e2e-p0-directed-practice.mjs', ['--voice-timeout']],
   ['simulation-plan', 'e2e-p0-simulation-plan.mjs'],
   ['simulation-runtime', 'e2e-p0-simulation-runtime.mjs'],
+  ['simulation-voice-flush', 'e2e-p0-simulation-runtime.mjs', ['--voice-flush']],
+  ['simulation-voice-timeout', 'e2e-p0-simulation-runtime.mjs', ['--voice-timeout']],
   ['generation-interruption', 'e2e-p0-generation-interruption.mjs'],
   ['review-loop', 'e2e-p0-review-loop.mjs'],
   ['integrated-01-30', 'e2e-p0-integrated-01-30.mjs'],
@@ -33,9 +38,9 @@ const steps = [
   { id: 'ocr', command: process.execPath, args: [vitestCli, 'run', 'tests/ocr.integration.test.ts'], env: { RUN_LOCAL_OCR_INTEGRATION: '1' } },
   { id: 'package', command: process.execPath, args: [npmCli, 'run', 'dist:win'] },
   { id: 'source-e2e', command: process.execPath, args: ['scripts/e2e-smoke.mjs'] },
-  ...sourceE2eScripts.map(([id, script]) => ({ id: `source-${id}`, command: process.execPath, args: [path.join('scripts', script)], ...(id === 'integrated-upgrade-01-30' ? { env: { SPARKCUE_INTEGRATED_PROFILE_KIND: 'upgrade' } } : {}) })),
+  ...sourceE2eScripts.map(([id, script, flags = []]) => ({ id: `source-${id}`, command: process.execPath, args: [path.join('scripts', script), ...flags], ...(id === 'integrated-upgrade-01-30' ? { env: { SPARKCUE_INTEGRATED_PROFILE_KIND: 'upgrade' } } : {}) })),
   { id: 'unpacked-e2e', command: process.execPath, args: ['scripts/e2e-smoke.mjs'], env: { E2E_EXECUTABLE: executable } },
-  ...sourceE2eScripts.map(([id, script]) => ({ id: `unpacked-${id}`, command: process.execPath, args: [path.join('scripts', script)], env: { E2E_EXECUTABLE: executable, ...(id === 'integrated-upgrade-01-30' ? { SPARKCUE_INTEGRATED_PROFILE_KIND: 'upgrade' } : {}) } })),
+  ...sourceE2eScripts.map(([id, script, flags = []]) => ({ id: `unpacked-${id}`, command: process.execPath, args: [path.join('scripts', script), ...flags], env: { E2E_EXECUTABLE: executable, ...(id === 'integrated-upgrade-01-30' ? { SPARKCUE_INTEGRATED_PROFILE_KIND: 'upgrade' } : {}) } })),
   { id: 'portable-startup', command: process.execPath, args: ['scripts/portable-startup-smoke.mjs'] },
   { id: 'artifact-verification', command: 'powershell.exe', args: ['-NoProfile', '-File', 'scripts/verify-windows-artifact.ps1', ...(testBuildOnly ? ['-AllowUnsignedTestBuild'] : [])] },
   { id: 'diff-check', command: 'git.exe', args: ['diff', '--check'] }

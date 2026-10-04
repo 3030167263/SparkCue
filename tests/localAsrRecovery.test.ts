@@ -166,6 +166,43 @@ describe('local ASR connection recovery', () => {
     expect(stopTrack).toHaveBeenCalledTimes(1)
   })
 
+  it('reports unfinished final correction and retains the partial for manual review after a bounded stop', async () => {
+    const node = { connect: vi.fn(), disconnect: vi.fn() }
+    const closeContext = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('AudioContext', class {
+      sampleRate = 16000
+      destination = {}
+      createMediaStreamSource() { return node }
+      createScriptProcessor() { return { ...node, onaudioprocess: undefined } }
+      createGain() { return { ...node, gain: { value: 0 } } }
+      close() { return closeContext() }
+    })
+    const stopTrack = vi.fn()
+    const messages = vi.fn()
+    const onError = vi.fn()
+    const stream = { getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream
+    const pending = startFunAsr(stream, 'ws://localhost:10095', 'candidate', messages, onError)
+    const socket = FakeSocket.instances[0]
+    socket.open()
+    const runtime = await pending
+    socket.message(JSON.stringify({ text: '已经确认的第一句', is_final: true }))
+    socket.message(JSON.stringify({ text: '还没确认的最后一句', mode: '2pass-online' }))
+    const stopping = runtime.stop()
+    expect(runtime.stop()).toBe(stopping)
+    await vi.advanceTimersByTimeAsync(1_999)
+    expect(stopTrack).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    await stopping
+    expect(runtime.finalization?.()).toEqual({ complete: false, unconfirmedText: '还没确认的最后一句', message: expect.stringContaining('请补齐或修正') })
+    expect(onError).toHaveBeenCalledTimes(1)
+    expect(messages.mock.calls.map(([message]) => message.final)).toEqual([true, false])
+    socket.message(JSON.stringify({ text: '太迟的最终转写', is_final: true }))
+    expect(messages).toHaveBeenCalledTimes(2)
+    expect(stopTrack).toHaveBeenCalledTimes(1)
+    expect(closeContext).toHaveBeenCalledTimes(1)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('closes the transport and capture tracks if Chromium cannot create the audio graph', async () => {
     vi.stubGlobal('AudioContext', class { constructor() { throw new Error('audio unavailable') } })
     const stopTrack = vi.fn()
