@@ -516,7 +516,7 @@ function requirementId(phase, index) {
 
 // New failure-boundary coverage must not inherit the earlier build's verification.
 const focusedProgress = {
-  'G-005': {
+  'G-006': {
     status: 'PARTIAL', evidence: 'docs/p0/phase-10-report.md；tests/providerErrorPrivacy.test.ts；tests/providerPrivacy.test.ts',
     details: {
       existing_implementation: '请求快照、备份与第三方错误出口已统一脱敏；308项含OCR回归及源码/新展开版真实UI备份/恢复通过，原凭据未改动；新ASR校正构建的全量Windows审计与真实模型回归仍待终态。',
