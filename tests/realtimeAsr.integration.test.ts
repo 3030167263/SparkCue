@@ -21,6 +21,23 @@ describe('realtime ASR websocket lifecycle', () => {
     if (server) await new Promise<void>((resolve) => server?.close(() => resolve()))
   })
 
+  it('redacts provider error echoes before sending them to the renderer', async () => {
+    const fakeKey = 'synthetic-websocket-credential-only'
+    server = new WebSocketServer({ port: 0 })
+    await new Promise<void>((resolve) => server?.once('listening', () => resolve()))
+    const port = (server.address() as AddressInfo).port
+    server.on('connection', (socket) => {
+      socket.on('message', () => socket.send(JSON.stringify({ type: 'error', error: { message: `401 invalid ${fakeKey}` } })))
+    })
+    const events: RealtimeAsrEvent[] = []
+    manager = new RealtimeAsrManager((event) => events.push(event), async () => fakeKey)
+    await manager.open({ providerId: 'fixture', endpoint: `ws://127.0.0.1:${port}`, model: 'fixture', protocol: 'openai-realtime', delay: 'low', vadSilenceMs: 800, languages: ['zh-cn'], speaker: 'interviewer' })
+    await waitUntil(() => events.some((event) => event.type === 'error'))
+    const error = events.find((event) => event.type === 'error')
+    expect(error?.message).toBe('401 invalid [REDACTED]')
+    expect(JSON.stringify(events)).not.toContain(fakeKey)
+  })
+
   it('streams frames, deduplicates finals, buffers during reconnect, and recovers', async () => {
     server = new WebSocketServer({ port: 0 })
     await new Promise<void>((resolve) => server?.once('listening', () => resolve()))

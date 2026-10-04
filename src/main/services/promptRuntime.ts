@@ -1,6 +1,7 @@
 import { assemblePrompt } from '../../shared/promptAssembler'
 import { normalizeProviderProfile } from '../../shared/providerNormalization'
 import { latencyTuning, openAiTokenLimit } from './providerOptions'
+import { isCredentialField, redactProviderEndpoint } from '../../shared/providerPrivacy'
 import type {
   GenerateAnswerRequest,
   PersistedState,
@@ -89,20 +90,11 @@ export function buildProviderRequest(
 }
 
 function isSecretKey(key: string): boolean {
-  return /^(?:authorization|proxy-authorization|api[-_]?key|x-api-key|x-goog-api-key|password|passwd|secret|access[-_]?token|refresh[-_]?token|credential|cookie)$/iu.test(key.trim())
+  return isCredentialField(key)
 }
 
 export function sanitizeEndpoint(endpoint: string): string {
-  if (!endpoint) return endpoint
-  try {
-    const parsed = new URL(endpoint)
-    for (const key of [...parsed.searchParams.keys()]) {
-      if (isSecretKey(key)) parsed.searchParams.set(key, '[REDACTED]')
-    }
-    return parsed.toString()
-  } catch {
-    return endpoint.replace(/([?&](?:api[-_]?key|token|secret|password|authorization)=)[^&#]*/giu, '$1[REDACTED]')
-  }
+  return endpoint ? redactProviderEndpoint(endpoint) : endpoint
 }
 
 export function sanitizeRequestBody(value: unknown, key = ''): unknown {

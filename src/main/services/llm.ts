@@ -16,6 +16,7 @@ import { loadPromptWorkspace } from './promptStorage'
 import { preparePromptExecution, type PreparedPromptExecution } from './promptRuntime'
 import { getSecret, loadState } from './storage'
 import { latencyTuning, openAiTokenLimit } from './providerOptions'
+import { providerErrorMessage } from '../../shared/providerPrivacy'
 
 const activeRequests = new Map<string, AbortController>()
 
@@ -342,13 +343,16 @@ async function executeAnswer(
   activeRequests.set(request.requestId, controller)
   let promptTrace: PromptExecutionTrace | undefined
   let runtimeLatency: RuntimeLatencyTrace | undefined
+  let apiKey = ''
+  let endpoint = ''
 
   try {
     const [state, workspace] = await Promise.all([loadState(), loadPromptWorkspace()])
     const prepared = preparePromptExecution(workspace, state, request, source)
     const provider = prepared.provider
+    endpoint = prepared.endpoint
     promptTrace = prepared.trace
-    const apiKey = provider.kind === 'mock' ? '' : await getSecret(provider.id)
+    apiKey = provider.kind === 'mock' ? '' : await getSecret(provider.id)
     if (provider.kind !== 'mock' && !apiKey) throw new Error(`请先为 ${provider.name} 配置 API Key`)
     runtimeLatency = beginRuntimeLatencyTrace({ ...request, providerId: provider.id }, provider.model, prepared.trace.assembledAt, Date.now())
     const onText = (): void => {
@@ -366,17 +370,18 @@ async function executeAnswer(
     }
   } catch (error) {
     if (!controller.signal.aborted) {
+      const message = providerErrorMessage(error, { apiKey, endpoint }, '生成失败')
       if (runtimeLatency) {
         runtimeLatency.status = 'failed'
         runtimeLatency.failedAt = Date.now()
-        runtimeLatency.error = error instanceof Error ? error.message : '生成失败'
+        runtimeLatency.error = message
         if (promptTrace) promptTrace = { ...promptTrace, runtimeLatency: { ...runtimeLatency } }
       }
       emit(window, {
         requestId: request.requestId,
         text: '',
         done: true,
-        error: error instanceof Error ? error.message : '生成失败',
+        error: message,
         ...(promptTrace ? { promptTrace } : {})
       })
     }
@@ -403,9 +408,9 @@ export function cancelAnswer(requestId: string): void {
   activeRequests.delete(requestId)
 }
 
-async function checkedJsonResponse(response: Response, provider?: ProviderProfile): Promise<unknown> {
+async function checkedJsonResponse(response: Response, provider: ProviderProfile, apiKey: string): Promise<unknown> {
   if (!response.ok) {
-    const detail = (await response.text()).slice(0, 500)
+    const detail = providerErrorMessage(await response.text(), { apiKey, endpoint: provider.endpoint }, '', 500)
     const deepSeekHint = provider?.id === 'deepseek' && response.status === 404
       ? '。DeepSeek 官方地址应为 https://api.deepseek.com/chat/completions'
       : ''
@@ -428,7 +433,7 @@ async function testOpenAi(provider: ProviderProfile, apiKey: string, signal: Abo
     }),
     signal
   })
-  await checkedJsonResponse(response, provider)
+  await checkedJsonResponse(response, provider, apiKey)
 }
 
 async function testAnthropic(provider: ProviderProfile, apiKey: string, signal: AbortSignal): Promise<void> {
@@ -447,7 +452,7 @@ async function testAnthropic(provider: ProviderProfile, apiKey: string, signal: 
     }),
     signal
   })
-  await checkedJsonResponse(response)
+  await checkedJsonResponse(response, provider, apiKey)
 }
 
 async function testGemini(provider: ProviderProfile, apiKey: string, signal: AbortSignal): Promise<void> {
@@ -461,7 +466,7 @@ async function testGemini(provider: ProviderProfile, apiKey: string, signal: Abo
     }),
     signal
   })
-  await checkedJsonResponse(response)
+  await checkedJsonResponse(response, provider, apiKey)
 }
 
 export async function testProvider(provider: ProviderProfile): Promise<ProviderTestResult> {
@@ -487,7 +492,7 @@ export async function testProvider(provider: ProviderProfile): Promise<ProviderT
   } catch (error) {
     const message = controller.signal.aborted
       ? '连接超时（15 秒），请检查网络、接口地址和服务区域'
-      : error instanceof Error ? error.message : '模型连接失败'
+      : providerErrorMessage(error, { apiKey, endpoint: requestProvider.endpoint }, '模型连接失败')
     return { ok: false, latencyMs: Date.now() - startedAt, message }
   } finally {
     clearTimeout(timeout)

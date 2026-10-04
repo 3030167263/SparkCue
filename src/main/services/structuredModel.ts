@@ -1,6 +1,7 @@
 import type { ProviderProfile } from '../../shared/types'
 import { ModelRequestTimeoutError } from './modelRequestErrors'
 import { latencyTuning, openAiTokenLimit } from './providerOptions'
+import { providerErrorMessage } from '../../shared/providerPrivacy'
 
 /** Small JSON-only model call shared by evaluators; credentials never enter the returned value. */
 export async function requestStructuredModel(
@@ -29,7 +30,7 @@ export async function requestStructuredModel(
   const timeout = setTimeout(() => controller.abort(), 90_000)
   try {
     const response = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify(body), signal: controller.signal })
-    if (!response.ok) throw new Error(`${purpose}失败：${response.status} ${(await response.text()).slice(0, 240)}`)
+    if (!response.ok) throw new Error(`${purpose}失败：${response.status} ${providerErrorMessage(await response.text(), { apiKey, endpoint }, '', 240)}`)
     const payload = await response.json() as {
       choices?: Array<{ message?: { content?: string } }>
       content?: Array<{ text?: string }>
@@ -39,8 +40,9 @@ export async function requestStructuredModel(
     if (provider.kind === 'gemini') return payload.candidates?.[0]?.content?.parts?.map((item) => item.text ?? '').join('') ?? ''
     return payload.choices?.[0]?.message?.content ?? ''
   } catch (error) {
-    if (controller.signal.aborted) throw new ModelRequestTimeoutError(`${purpose}超过 90 秒，请检查服务状态后重试。`, { cause: error })
-    throw error
+    const safeError = new Error(providerErrorMessage(error, { apiKey, endpoint }))
+    if (controller.signal.aborted) throw new ModelRequestTimeoutError(`${purpose}超过 90 秒，请检查服务状态后重试。`, { cause: safeError })
+    throw safeError
   } finally {
     clearTimeout(timeout)
   }

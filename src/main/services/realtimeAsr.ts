@@ -10,6 +10,7 @@ import {
   validateStreamingEndpoint
 } from '../../shared/realtimeAsrProtocol'
 import type { RealtimeAsrEvent, RealtimeAsrOpenInput } from '../../shared/types'
+import { providerErrorMessage } from '../../shared/providerPrivacy'
 
 const MAX_RECONNECT_ATTEMPTS = 5
 const MAX_BUFFER_BYTES = 24_000 * 2 * 2
@@ -131,9 +132,15 @@ export class RealtimeAsrManager {
     const apiKey = await this.loadSecret(session.input.providerId)
     const headers: Record<string, string> = {}
     if (apiKey) headers.Authorization = `Bearer ${apiKey}`
-    const socket = new WebSocket(session.input.endpoint, { headers, handshakeTimeout: 8_000 })
+    const redact = (error: unknown): string => providerErrorMessage(error, { apiKey, endpoint: session.input.endpoint }, '流式转写连接失败')
+    let socket: WebSocket
+    try {
+      socket = new WebSocket(session.input.endpoint, { headers, handshakeTimeout: 8_000 })
+    } catch (error) {
+      throw new Error(redact(error))
+    }
     session.socket = socket
-    socket.on('message', (data) => this.handleMessage(session, data))
+    socket.on('message', (data) => this.handleMessage(session, data, redact))
 
     await new Promise<void>((resolve, reject) => {
       let opened = false
@@ -163,14 +170,14 @@ export class RealtimeAsrManager {
       socket.once('error', (error) => {
         if (!opened) {
           clearTimeout(timer)
-          reject(new Error(`云端流式转写连接失败：${error.message}`))
+          reject(new Error(`云端流式转写连接失败：${redact(error)}`))
         }
       })
     })
 
     socket.on('error', (error) => {
       if (socket.readyState === WebSocket.OPEN) {
-        this.emit({ sessionId: session.id, type: 'error', speaker: session.input.speaker, message: `流式转写连接异常：${error.message}` })
+        this.emit({ sessionId: session.id, type: 'error', speaker: session.input.speaker, message: `流式转写连接异常：${redact(error)}` })
       }
     })
     socket.on('close', () => {
@@ -179,7 +186,7 @@ export class RealtimeAsrManager {
     })
   }
 
-  private handleMessage(session: ManagedRealtimeSession, data: RawData): void {
+  private handleMessage(session: ManagedRealtimeSession, data: RawData, redact: (error: unknown) => string): void {
     let payload: unknown
     try {
       payload = JSON.parse(data.toString())
@@ -195,7 +202,7 @@ export class RealtimeAsrManager {
     const normalized = normalizeRealtimePayload(payload)
     if (normalized.kind === 'ignored') return
     if (normalized.kind === 'error') {
-      this.emit({ sessionId: session.id, type: 'error', speaker: session.input.speaker, message: normalized.text })
+      this.emit({ sessionId: session.id, type: 'error', speaker: session.input.speaker, message: redact(normalized.text) })
       return
     }
     if (normalized.kind === 'partial-delta') {

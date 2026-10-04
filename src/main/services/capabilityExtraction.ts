@@ -3,6 +3,7 @@ import type { CapabilityCard, CapabilityExtractionInput, CapabilityExtractionRes
 import { getSecret, loadState } from './storage'
 import { ModelRequestTimeoutError } from './modelRequestErrors'
 import { latencyTuning, openAiTokenLimit } from './providerOptions'
+import { providerErrorMessage } from '../../shared/providerPrivacy'
 
 export type ModelCapabilityField = { text: string; quote: string }
 export type ModelCapabilityCandidate = {
@@ -118,11 +119,12 @@ async function callModel(provider: ProviderProfile, apiKey: string, prompt: stri
   const timeout = setTimeout(() => controller.abort(), 90_000)
   try {
     const response = await fetch(request.endpoint, { method: 'POST', headers: request.headers, body: JSON.stringify(request.body), signal: controller.signal })
-    if (!response.ok) throw new Error(`模型提取失败：${response.status} ${(await response.text()).slice(0, 240)}`)
+    if (!response.ok) throw new Error(`模型提取失败：${response.status} ${providerErrorMessage(await response.text(), { apiKey, endpoint: request.endpoint }, '', 240)}`)
     return responseText(provider, await response.json())
   } catch (error) {
-    if (controller.signal.aborted) throw new ModelRequestTimeoutError('能力卡片模型验证超过 90 秒，请检查服务状态后重试。', { cause: error })
-    throw error
+    const safeError = new Error(providerErrorMessage(error, { apiKey, endpoint: request.endpoint }))
+    if (controller.signal.aborted) throw new ModelRequestTimeoutError('能力卡片模型验证超过 90 秒，请检查服务状态后重试。', { cause: safeError })
+    throw safeError
   } finally {
     clearTimeout(timeout)
   }

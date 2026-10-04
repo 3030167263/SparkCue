@@ -1,10 +1,13 @@
 import type { BackupManifest, PersistedState, PromptWorkspace, SparkCueDataBackup } from './types'
+import { redactProviderEndpoint } from './providerPrivacy'
 
 export const DATA_BACKUP_FORMAT_VERSION = 1 as const
 
 function redactSensitiveEndpoint(endpoint: string): string {
+  // Preserve legacy vendor-specific query matching as well as standard URL credentials.
+  const redacted = redactProviderEndpoint(endpoint)
   try {
-    const url = new URL(endpoint)
+    const url = new URL(redacted)
     for (const key of [...url.searchParams.keys()]) {
       if (/(?:api[-_]?key|access[-_]?token|authorization|password|secret)/iu.test(key)) {
         url.searchParams.set(key, '[REDACTED]')
@@ -12,7 +15,7 @@ function redactSensitiveEndpoint(endpoint: string): string {
     }
     return url.toString()
   } catch {
-    return endpoint.replace(/([?&](?:api[-_]?key|access[-_]?token|authorization|password|secret)=)[^&\s]+/giu, '$1[REDACTED]')
+    return redacted.replace(/([?&](?:api[-_]?key|access[-_]?token|authorization|password|secret)=)[^&\s]+/giu, '$1[REDACTED]')
   }
 }
 
