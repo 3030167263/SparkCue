@@ -131,12 +131,12 @@ const phaseDefaults = {
     real: '全新与升级 userData 各执行一遍；签名便携版重复核心路径', evidence: 'work/p0/final/e2e-step-{id}.json'
   },
   DONE: {
-    source: '推进计划 §十五', currentStatus: 'NOT_STARTED', baseline: 'MISSING',
-    existing: '这是最终完成门槛，0.5.5 基线不满足。', target: 'P0CompletionAudit',
+    source: '推进计划 §十五', currentStatus: 'PARTIAL', baseline: 'MISSING',
+    existing: '已建立14项逐项收尾审计及最终证据一致性校验器，41项受控校验测试通过；真实31步、跨提供商、时延和签名证据尚未齐全，不能授予最终完成资格。', target: 'P0CompletionAudit',
     implementation: 'docs/p0/final-completion-audit.md；scripts/verify-p0-release.mjs',
-    ui: '所有正式入口与发布物', unit: 'tests/p0Completion.test.ts',
+    ui: '所有正式入口与发布物', unit: 'scripts/test-p0-release-gate.mjs；tests/p0Baseline.test.ts',
     integration: 'scripts/verify-p0-release.mjs', e2e: 'scripts/e2e-p0-full.mjs',
-    real: 'Whole-System Audit 与最终签名 Windows 交付', evidence: 'work/p0/final/completion-audit.json'
+    real: 'Whole-System Audit 与最终签名 Windows 交付', evidence: 'docs/p0/final-completion-audit.md；work/p0/final/release-gate-audit.json'
   }
 }
 
