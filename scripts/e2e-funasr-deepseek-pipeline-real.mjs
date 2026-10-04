@@ -17,6 +17,13 @@ const sourceProfile = path.resolve(process.env.SPARKCUE_REAL_PROFILE_DIR?.trim()
 const endpoint = process.env.SPARKCUE_ASR_RECOVERY_ENDPOINT || 'ws://127.0.0.1:10196'
 const fixtureAudioPath = path.join(projectDir, 'work', 'phase10-tts-question.wav')
 const audioPath = path.resolve(process.env.SPARKCUE_ASR_RECOVERY_AUDIO || fixtureAudioPath)
+const soak60m = process.argv.includes('--soak-60m')
+const soakSmoke = process.argv.includes('--soak-smoke')
+if (soak60m && soakSmoke) throw new Error('长时验收与短程自检不能同时指定')
+const soak = soak60m || soakSmoke
+const roundCount = soak60m ? 12 : soakSmoke ? 2 : 1
+const roundIntervalMs = soak60m ? 5 * 60_000 : 20_000
+const requiredDurationMs = soak60m ? 60 * 60_000 : soakSmoke ? 30_000 : 0
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-funasr-deepseek-pipeline-'))
 const reportDir = path.join(projectDir, 'work', 'p0', 'phase-10')
 const evidence = {
@@ -27,6 +34,14 @@ const evidence = {
   latencyThresholdAccepted: false, manualQuestionSubmitted: false,
   audioSource: path.basename(audioPath), errors: [],
   stageTimings: {}, missingStages: [], orderingIssues: [], rendererErrors: []
+}
+if (soak) Object.assign(evidence, {
+  executionKind: soak60m ? 'real-audio-model-60m-soak' : 'short-soak-script-check',
+  requiredDurationMs, iterations: [], checks: 0, elapsedMs: 0, sixtyMinuteSoakCompleted: false
+})
+const evidenceFile = path.join(reportDir, `${soak ? 'funasr-deepseek-soak' : 'funasr-deepseek-pipeline'}-${soakSmoke ? 'smoke-' : ''}${packaged ? 'win-unpacked' : 'source'}.json`)
+async function saveProgress() {
+  await writeFile(evidenceFile, JSON.stringify({ ...evidence, updatedAt: new Date().toISOString() }, null, 2), 'utf8')
 }
 let application
 let sourceHashes
@@ -105,6 +120,7 @@ try {
       INTERVIEW_COPILOT_USER_DATA: profile, ELECTRON_DISABLE_SECURITY_WARNINGS: 'true' }, timeout: 90_000 })
   const page = await application.firstWindow()
   page.on('pageerror', (error) => evidence.rendererErrors.push(error.message))
+  page.on('crash', () => evidence.rendererErrors.push('renderer-crash'))
   await page.getByTestId('window-chrome').waitFor({ timeout: 20_000 })
   assert(await page.evaluate(() => window.interviewApi.secrets.has('deepseek')), '隔离目录中的 DeepSeek 密钥无法解密')
   const selectedProvider = await page.evaluate(async () => {
@@ -138,17 +154,39 @@ try {
   await page.getByText('资料已准备就绪', { exact: true }).waitFor({ timeout: 10_000 })
   await page.getByRole('button', { name: '开始面试', exact: true }).click()
   await page.getByText('FunASR：已连接', { exact: true }).waitFor({ timeout: 30_000 })
+  const runningStarted = Date.now()
+  if (soak) evidence.runningStartedAt = new Date(runningStarted).toISOString()
+  async function waitUntil(target) {
+    while (Date.now() < target) {
+      await page.waitForTimeout(Math.max(1, Math.min(60_000, target - Date.now())))
+      assert(!page.isClosed() && await page.getByRole('button', { name: '结束面试', exact: true }).isVisible(), '真实长时会话丢失运行状态')
+      assert(!evidence.rendererErrors.length, '真实长时会话发生渲染错误')
+      await page.getByText('FunASR：已连接', { exact: true }).waitFor({ timeout: 30_000 })
+      if (soak) {
+        evidence.elapsedMs = Date.now() - runningStarted
+        evidence.checks += 1
+        await saveProgress()
+      }
+    }
+  }
+  if (soak) await saveProgress()
+  for (let roundIndex = 0; roundIndex < roundCount; roundIndex += 1) {
+  await waitUntil(runningStarted + roundIndex * roundIntervalMs)
+  const priorSession = (await page.evaluate(() => window.interviewApi.state.load())).sessions.at(-1)
+  const priorAnswerCount = priorSession?.answers.length ?? 0
+  const priorTranscriptCount = priorSession?.transcripts.length ?? 0
   evidence.audioPlayback = await page.evaluate(() => window.__sparkcuePipelineAudio.play())
   const deadline = Date.now() + 120_000
   let answerRecord
   while (Date.now() < deadline) {
     const state = await page.evaluate(() => window.interviewApi.state.load())
-    answerRecord = state.sessions.at(-1)?.answers.find((item) => item.answer?.trim())
+    answerRecord = state.sessions.at(-1)?.answers.slice(priorAnswerCount).find((item) => item.answer?.trim())
     if (answerRecord) break
     await page.waitForTimeout(200)
   }
   const beforeEnd = await page.evaluate(() => window.interviewApi.state.load())
-  evidence.transcripts = beforeEnd.sessions.at(-1)?.transcripts.map(({ speaker, kind, text }) => ({ speaker, kind, text })) ?? []
+  evidence.transcripts = beforeEnd.sessions.at(-1)?.transcripts.slice(priorTranscriptCount).map(({ speaker, kind, text }) => ({ speaker, kind, text })) ?? []
+  assert((beforeEnd.sessions.at(-1)?.answers.length ?? 0) === priorAnswerCount + 1, '同一段真实音频发生重复回答或意外保存')
   assert(answerRecord, '真实音频问题未自动生成并持久化回答（120 秒），没有提交手动测试问题')
   assert(evidence.transcripts.some((item) => item.kind === 'final' && item.speaker === 'interviewer'), '真实 FunASR 未保存面试官最终转写')
   assert(answerRecord.promptTrace?.providerRequest?.providerId === 'deepseek', '未保存真实 DeepSeek 请求 Trace')
@@ -174,6 +212,23 @@ try {
   evidence.requestId = trace.requestId
   assert(!evidence.missingStages.length && !evidence.orderingIssues.length, `时序字段未齐全或顺序异常：${JSON.stringify({ missing: evidence.missingStages, ordering: evidence.orderingIssues })}`)
   assert(trace.contextPreparedBeforeQuestionFinalized || trace.contextPreparationIssue?.trim(), '未预选资料且没有明确记录补齐原因')
+  if (soak) {
+    evidence.iterations.push({
+      round: roundIndex + 1, audioPlayback: evidence.audioPlayback, question: evidence.question,
+      finalQuestionMatches: evidence.finalQuestionMatches, transcripts: evidence.transcripts,
+      requestId: trace.requestId, answerLength: evidence.answerLength, stageTimings: evidence.stageTimings,
+      missingStages: evidence.missingStages, orderingIssues: evidence.orderingIssues,
+      contextPreparedBeforeQuestionFinalized: evidence.contextPreparedBeforeQuestionFinalized,
+      contextPreparationIssue: evidence.contextPreparationIssue,
+      audioToFirstPartialMs: evidence.audioToFirstPartialMs, requestToFirstTokenMs: evidence.requestToFirstTokenMs,
+      audioToFirstTokenMs: evidence.audioToFirstTokenMs, completedAt: new Date().toISOString()
+    })
+    evidence.elapsedMs = Date.now() - runningStarted
+    await saveProgress()
+    console.log(`Real audio/model round ${roundIndex + 1}/${roundCount} passed (${evidence.elapsedMs}ms)`)
+  }
+  }
+  await waitUntil(runningStarted + requiredDurationMs)
   await page.getByRole('button', { name: '结束面试', exact: true }).click()
   const savedDeadline = Date.now() + 15_000
   let savedSession
@@ -182,7 +237,17 @@ try {
     if (savedSession?.endedAt) break
     await page.waitForTimeout(200)
   }
-  assert(savedSession?.endedAt && savedSession.answers.some((item) => item.promptTrace?.runtimeLatency?.requestId === trace.requestId), '结束面试后完整请求时序未保留')
+  assert(savedSession?.endedAt && savedSession.answers.some((item) => item.promptTrace?.runtimeLatency?.requestId === evidence.requestId), '结束面试后完整请求时序未保留')
+  if (soak) {
+    const savedIds = savedSession.answers.map((item) => item.promptTrace?.runtimeLatency?.requestId)
+    assert(savedSession.answers.length === roundCount && new Set(savedIds).size === roundCount
+      && evidence.iterations.every((item) => savedIds.includes(item.requestId)), '长时会话漏存、重复保存或请求时序丢失')
+    evidence.elapsedMs = Date.now() - runningStarted
+    assert(evidence.elapsedMs >= requiredDurationMs, '长时运行未达到规定时长')
+    evidence.sixtyMinuteSoakCompleted = soak60m && evidence.elapsedMs >= 60 * 60_000
+    evidence.savedAnswerCount = savedSession.answers.length
+    evidence.savedTranscriptCount = savedSession.transcripts.length
+  }
   assert(!evidence.rendererErrors.length, '页面发生渲染错误')
   evidence.savedSessionId = savedSession.id
   evidence.passed = true
@@ -204,6 +269,6 @@ try {
   }
   await mkdir(reportDir, { recursive: true })
   evidence.finishedAt = new Date().toISOString()
-  await writeFile(path.join(reportDir, `funasr-deepseek-pipeline-${packaged ? 'win-unpacked' : 'source'}.json`), JSON.stringify(evidence, null, 2), 'utf8')
+  await writeFile(evidenceFile, JSON.stringify(evidence, null, 2), 'utf8')
   console.log(JSON.stringify(evidence, null, 2))
 }

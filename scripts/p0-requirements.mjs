@@ -492,11 +492,11 @@ const phase10Progress = {
   },
   'P10-017': {
     status: 'PARTIAL',
-    evidence: 'work/p0/phase-10/soak-progress-before-finalization-review.json；work/p0/phase-10/soak-progress.json；docs/p0/phase-10-report.md',
+    evidence: 'work/p0/phase-10/soak-progress-before-provider-error-privacy.json；work/p0/phase-10/funasr-deepseek-soak-smoke-win-unpacked.json；work/p0/phase-10/funasr-deepseek-soak-win-unpacked.json；docs/p0/phase-10-report.md',
     details: {
-      existing_implementation: '收尾保护构建60分钟终态成功已归档，3600013ms、60检查、12手动问题各保存一次、34答案、零渲染错误；新增隐私与ASR片段校正改变了代码，最新构建须独立验证，仍保持PARTIAL。',
-      E2E_test: 'scripts/e2e-60m-soak.mjs（E2E_EXECUTABLE 指向本次 win-unpacked）',
-      real_world_validation: '历史展开版演示音频与Mock回答长时稳定性通过；新校正构建尚未完成长时验收，不继承历史结果；真实音频首字时延和多说话人质量另行验收'
+      existing_implementation: '历史演示模式60分钟成功已归档；新隐私/校正构建49/49回归及两轮真实CPU→DeepSeek短程自检通过。独立真实CPU→DeepSeek一小时已于03:53:28开始，首轮通过、无错误但未完成，保持PARTIAL。',
+      E2E_test: 'scripts/e2e-funasr-deepseek-pipeline-real.mjs --soak-60m（本次win-unpacked）；--soak-smoke只验脚本不替代一小时',
+      real_world_validation: '一小时每5分钟播放同一合成WAV经实际PCM/CPU解码/真实DeepSeek，共12轮；最终持久化及原目录哈希须在结束时验证。未完成不继承历史结果，也不是连续真人语音/声纹质量验收'
     }
   },
   'P10-018': { status: 'BLOCKED', evidence: 'work/p0/phase-10/artifact-verification.log' },
@@ -519,7 +519,7 @@ const focusedProgress = {
   'G-006': {
     status: 'PARTIAL', evidence: 'docs/p0/phase-10-report.md；tests/providerErrorPrivacy.test.ts；tests/providerPrivacy.test.ts',
     details: {
-      existing_implementation: '请求快照、备份与第三方错误出口已统一脱敏；308项含OCR回归及源码/新展开版真实UI备份/恢复通过，原凭据未改动；新ASR校正构建的全量Windows审计与真实模型回归仍待终态。',
+      existing_implementation: '请求快照、备份与第三方错误出口已统一脱敏；新ASR校正构建313项含OCR及49/49 Windows回归通过，源码/展开版真实UI备份/恢复及DeepSeek五路径通过，原凭据未改动；云ASR及其他提供商真实边界仍缺凭据验证。',
       implementation_location: 'src/shared/providerPrivacy.ts；src/shared/dataBackup.ts；src/main/services/llm.ts；structuredModel.ts；capabilityExtraction.ts；asr.ts；realtimeAsr.ts；promptRuntime.ts',
       unit_test: 'tests/providerErrorPrivacy.test.ts；tests/providerPrivacy.test.ts；tests/realtimeAsr.integration.test.ts',
       real_world_validation: '错误隐私专项仅使用合成凭据；不以它代替真实模型或云ASR验收，不修改用户真实资料或密钥'

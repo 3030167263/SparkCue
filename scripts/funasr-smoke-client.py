@@ -33,6 +33,19 @@ def detect_voice_onset(pcm: bytes, sample_rate: int, threshold: float = 180.0) -
     return None
 
 
+async def wait_for_frame_deadline(deadline: float, *, clock=time.perf_counter,
+                                  sleep=asyncio.sleep) -> float:
+    """Pace against the audio clock, not a relative sleep after every send.
+
+    Windows timer rounding and send overhead must not accumulate across frames.
+    Wait before sending a complete frame, like a real-time capture callback.
+    Report lateness rather than subtracting it from measured ASR latency.
+    """
+    while (remaining := deadline - clock()) > 0:
+        await sleep(remaining)
+    return max(0.0, clock() - deadline)
+
+
 async def run(endpoint: str, audio_path: str, timeout_seconds: float, realtime: bool,
               chunk_size: tuple[int, int, int] = (8, 8, 4), frame_ms: int = 20) -> dict:
     if not 10 <= frame_ms <= 300 or timeout_seconds <= 0:
@@ -50,6 +63,8 @@ async def run(endpoint: str, audio_path: str, timeout_seconds: float, realtime: 
     expected_frames = math.ceil(len(pcm) / frame_bytes)
     audio_duration = len(pcm) / (sample_rate * 2)
     voice_onset = detect_voice_onset(pcm, sample_rate)
+    send_lateness: list[float] = []
+    sender_elapsed: float | None = None
 
     # Bound the entire send/receive operation. A fixed two-second tail wait
     # truncates a slow final correction and can falsely accept an earlier
@@ -109,8 +124,13 @@ async def run(endpoint: str, audio_path: str, timeout_seconds: float, realtime: 
                 if receiver.done():
                     await receiver
                 frame = pcm[offset:offset + frame_bytes]
+                if realtime:
+                    deadline = stream_started + (offset + len(frame)) / (sample_rate * 2)
+                    send_lateness.append(await wait_for_frame_deadline(deadline))
                 await socket.send(frame)
-                await asyncio.sleep(len(frame) / (sample_rate * 2) if realtime else 0.01)
+                if not realtime:
+                    await asyncio.sleep(0.01)
+            sender_elapsed = time.perf_counter() - stream_started
             stop_sent = True
             await socket.send(json.dumps({"is_speaking": False, "diagnostics": True}))
             # Natural pauses may already have produced final segments. Wait
@@ -148,6 +168,11 @@ async def run(endpoint: str, audio_path: str, timeout_seconds: float, realtime: 
         "completion_acknowledged": completion_acknowledged,
         "audio_frames": expected_frames,
         "audio_duration_seconds": round(audio_duration, 3),
+        "pacing": "absolute-frame-end-deadline" if realtime else "accelerated-non-realtime",
+        "sender_duration_seconds": round(sender_elapsed, 3),
+        "sender_duration_drift_seconds": round(sender_elapsed - audio_duration, 3) if realtime else None,
+        "send_lateness_p95_ms": round(sorted(send_lateness)[math.ceil(len(send_lateness) * .95) - 1] * 1000, 3) if send_lateness else None,
+        "send_lateness_max_ms": round(max(send_lateness) * 1000, 3) if send_lateness else None,
         "voice_onset_seconds": round(voice_onset, 3) if voice_onset is not None else None,
         "first_partial_seconds": round(first_partial_elapsed, 3) if first_partial_elapsed is not None else None,
         "first_partial_after_voice_seconds": round(first_partial_elapsed - voice_onset, 3) if first_partial_elapsed is not None and voice_onset is not None else None,

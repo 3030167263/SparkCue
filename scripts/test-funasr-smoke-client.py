@@ -37,6 +37,58 @@ class SummaryTests(unittest.TestCase):
         self.assertTrue(result["measurement_complete"])
         self.assertEqual(result["first_partial_after_voice_p95_seconds"], 1.2)
 
+    def test_summary_keeps_sender_delay_separate_from_raw_asr_latency(self):
+        result = benchmark.summarize([{
+            "first_partial_after_voice_seconds": 1.060, "final_lag_seconds": .339,
+            "completion_acknowledged": True, "final_text": "测试",
+            "pacing": "absolute-frame-end-deadline", "sender_duration_drift_seconds": .012,
+            "send_lateness_max_ms": 27.929
+        }])
+        self.assertEqual(result["first_partial_after_voice_p95_seconds"], 1.060)
+        self.assertEqual(result["sender_duration_drift_p95_seconds"], .012)
+        self.assertEqual(result["send_lateness_max_ms"], 27.929)
+        self.assertEqual(result["pacing_modes"], ["absolute-frame-end-deadline"])
+
+
+class PacingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_timer_rounding_does_not_accumulate_per_frame(self):
+        now = 0.0
+        async def sleep(seconds):
+            nonlocal now
+            now += max(.032, seconds)
+        lateness = []
+        for index in range(1, 101):
+            lateness.append(await client.wait_for_frame_deadline(index * .02, clock=lambda: now, sleep=sleep))
+        self.assertLessEqual(now, 2.032)
+        self.assertLessEqual(max(lateness), .032)
+        self.assertGreater(now, 2.0)  # Actual timer overhead remains visible.
+
+    async def test_send_overhead_is_not_added_to_every_deadline(self):
+        now = 0.0
+        async def sleep(seconds):
+            nonlocal now
+            now += seconds
+        for index in range(1, 101):
+            await client.wait_for_frame_deadline(index * .02, clock=lambda: now, sleep=sleep)
+            now += .005  # Simulated socket send cost.
+        self.assertAlmostEqual(now, 2.005)
+
+    async def test_early_timer_wakeup_is_rechecked(self):
+        now = 0.0
+        calls = 0
+        async def sleep(seconds):
+            nonlocal now, calls
+            calls += 1
+            now += seconds / 2 if calls == 1 else seconds
+        self.assertEqual(await client.wait_for_frame_deadline(.02, clock=lambda: now, sleep=sleep), 0)
+        self.assertEqual(calls, 2)
+
+    async def test_late_frame_reports_delay_without_extra_sleep(self):
+        async def sleep(seconds):
+            self.fail("An overdue frame must not wait again.")
+        lateness = await client.wait_for_frame_deadline(.02, clock=lambda: .05, sleep=sleep)
+        self.assertAlmostEqual(lateness, .03)
+
 
 class CompletionTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -49,17 +101,19 @@ class CompletionTests(unittest.IsolatedAsyncioTestCase):
             output.writeframes(b"\x10\x01" * 640)
         self.frames = 0
         self.finished = False
+        self.received_audio = b""
 
     async def asyncTearDown(self):
         self.temp.cleanup()
 
-    async def run_case(self, *, delay=0, acknowledge=True, wrong_count=False, fail=False, close=False, empty=False, invalid_partials=False, timeout=5):
+    async def run_case(self, *, delay=0, acknowledge=True, wrong_count=False, fail=False, close=False, empty=False, invalid_partials=False, timeout=5, realtime=False):
         async def handler(socket):
             frames = 0
             try:
                 async for payload in socket:
                     if isinstance(payload, bytes):
                         frames += 1
+                        self.received_audio += payload
                         if frames == 1:
                             await socket.send(json.dumps({"mode": "2pass-online", "text": ""}))
                             if invalid_partials:
@@ -90,7 +144,16 @@ class CompletionTests(unittest.IsolatedAsyncioTestCase):
                 pass
         async with websockets.serve(handler, "127.0.0.1", 0) as server:
             port = server.sockets[0].getsockname()[1]
-            return await client.run(f"ws://127.0.0.1:{port}", str(self.audio), timeout, False)
+            return await client.run(f"ws://127.0.0.1:{port}", str(self.audio), timeout, realtime)
+
+    async def test_realtime_pacing_preserves_every_audio_byte_and_reports_actual_send_time(self):
+        result = await self.run_case(realtime=True)
+        pcm, _ = client.read_pcm(str(self.audio))
+        self.assertEqual(self.received_audio, pcm)
+        self.assertEqual(result["pacing"], "absolute-frame-end-deadline")
+        self.assertGreaterEqual(result["sender_duration_seconds"], result["audio_duration_seconds"])
+        self.assertGreaterEqual(result["sender_duration_drift_seconds"], 0)
+        self.assertGreaterEqual(result["send_lateness_max_ms"], result["send_lateness_p95_ms"])
 
     async def test_delayed_tail_beyond_two_seconds_is_not_lost(self):
         result = await self.run_case(delay=2.2)
