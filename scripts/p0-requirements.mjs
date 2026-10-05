@@ -124,18 +124,18 @@ const phaseDefaults = {
   },
   E2E: {
     source: '推进计划 §十四', currentStatus: 'PARTIAL', baseline: 'MISSING',
-    existing: '源码和 win-unpacked 已分别通过分阶段项目/能力卡片/矩阵/任务/练习/模拟/复盘 E2E；同一目录下连续执行的 31 步全新与升级双路径尚未完成。',
-    target: 'P0AcceptanceRun', implementation: 'scripts/e2e-p0-full.mjs',
+    existing: '当前win-unpacked真实DeepSeek/CPU FunASR全新和冻结旧版实际升级两条正常路径前30步通过；第31步商业签名受阻，晚到final专项另外复现重复保存，修正后仍需复验。',
+    target: 'P0AcceptanceRun', implementation: 'scripts/e2e-p0-integrated-01-30.mjs；scripts/lib/legacy-055-profile.mjs',
     ui: '按 31 步逐一使用真实 UI', unit: 'tests/p0Baseline.test.ts',
-    integration: 'scripts/validate-p0-baseline.mjs', e2e: 'scripts/e2e-p0-full.mjs',
-    real: '全新与升级 userData 各执行一遍；签名便携版重复核心路径', evidence: 'work/p0/final/e2e-step-{id}.json'
+    integration: 'scripts/validate-p0-baseline.mjs', e2e: 'scripts/e2e-p0-integrated-01-30.mjs --real（含 --upgrade）',
+    real: '全新与升级 userData 各执行一遍；签名便携版重复核心路径', evidence: 'work/p0/final/integrated-real-01-30.json；work/p0/final/integrated-real-upgrade-01-30.json；docs/p0/phase-10-report.md'
   },
   DONE: {
     source: '推进计划 §十五', currentStatus: 'PARTIAL', baseline: 'MISSING',
-    existing: '已建立14项逐项收尾审计及最终证据一致性校验器，41项受控校验测试通过；真实31步、跨提供商、时延和签名证据尚未齐全，不能授予最终完成资格。', target: 'P0CompletionAudit',
+    existing: '已建立14项收尾审计和最终证据校验器，54项受控检查通过；双路径正常前30步通过，晚到final故障边界失败，跨提供商、时延和签名仍未齐全，不能授予最终完成资格。', target: 'P0CompletionAudit',
     implementation: 'docs/p0/final-completion-audit.md；scripts/verify-p0-release.mjs',
     ui: '所有正式入口与发布物', unit: 'scripts/test-p0-release-gate.mjs；tests/p0Baseline.test.ts',
-    integration: 'scripts/verify-p0-release.mjs', e2e: 'scripts/e2e-p0-full.mjs',
+    integration: 'scripts/verify-p0-release.mjs', e2e: 'scripts/e2e-p0-integrated-01-30.mjs --real（含 --upgrade）',
     real: 'Whole-System Audit 与最终签名 Windows 交付', evidence: 'docs/p0/final-completion-audit.md；work/p0/final/release-gate-audit.json'
   }
 }
@@ -516,6 +516,26 @@ function requirementId(phase, index) {
 
 // New failure-boundary coverage must not inherit the earlier build's verification.
 const focusedProgress = {
+  'P10-010': {
+    status: 'PARTIAL',
+    evidence: 'work/p0/final/integrated-real-01-30.json；work/p0/final/integrated-real-upgrade-01-30.json；work/p0/phase-10/funasr-deepseek-late-final-before-turn-fix.json',
+    details: {
+      existing_implementation: '双路径正常真实CPU→DeepSeek保存九阶段；受控8秒final晚到专项复现第一条稳定时间缺失、第二条音频起点重新归属，尚未修复。',
+      E2E_test: 'scripts/e2e-funasr-deepseek-pipeline-real.mjs --late-final；scripts/e2e-p0-integrated-01-30.mjs --real（含 --upgrade）',
+      real_world_validation: '真实CPU模型与真实DeepSeek；只受控延迟原始final字节，输入为合成WAV；不证明物理人声、正常P95或缺失提供商链路'
+    }
+  },
+  'P10-020': {
+    status: 'PARTIAL',
+    evidence: 'work/p0/final/integrated-real-01-30.json；work/p0/final/integrated-real-upgrade-01-30.json；docs/p0/phase-10-report.md',
+    details: {
+      existing_implementation: '全新与冻结旧版实际UI升级两条路径前30步正常退出且通过；两条实际超时分别1,680,020/1,680,011ms，零渲染错误、原目录未改，备份恢复数量及ID一致。第31步签名BLOCKED，晚到final缺陷修正后需按新构建复验。'
+    }
+  },
+  'E2E-031': {
+    status: 'BLOCKED',
+    evidence: 'work/p0/final/integrated-real-01-30.json；work/p0/final/integrated-real-upgrade-01-30.json；work/p0/phase-10/artifact-verification.log'
+  },
   'G-006': {
     status: 'PARTIAL', evidence: 'docs/p0/phase-10-report.md；tests/providerErrorPrivacy.test.ts；tests/providerPrivacy.test.ts',
     details: {
