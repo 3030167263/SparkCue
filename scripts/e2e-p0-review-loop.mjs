@@ -1,5 +1,6 @@
 import { _electron as electron } from 'playwright-core'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -12,6 +13,9 @@ const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-review-loop-e2e-'))
 const artifactDir = path.join(projectDir, 'work', 'p0', 'phase-9')
 const NOW = 1_900_000_000_000
 let application
+const rendererErrors = []
+const report = { passed: false, testKind: 'controlled-persisted-records-desktop', actualModelCalled: false, physicalVoiceValidated: false, fullPhase9Accepted: false, rendererErrors }
+const evidencePath = path.join(artifactDir, `comparison-core-${process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source'}.json`)
 
 function assert(condition, message) { if (!condition) throw new Error(message) }
 function documentSnapshot(document) {
@@ -112,9 +116,14 @@ async function waitForReview(page, id) {
 
 try {
   await mkdir(artifactDir, { recursive: true })
+  report.build = process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source'
+  report.executable = executable
+  const buildFile = report.build === 'win-unpacked' ? path.join(path.dirname(executable), 'resources', 'app.asar') : path.join(projectDir, 'out', 'renderer', 'index.html')
+  report.buildFile = buildFile
+  report.buildSha256 = createHash('sha256').update(await readFile(buildFile)).digest('hex').toUpperCase()
   application = await launch()
   const page = await application.firstWindow()
-  page.on('pageerror', (error) => console.error('[renderer error]', error.message))
+  page.on('pageerror', (error) => rendererErrors.push(error.message))
   await page.getByTestId('window-chrome').waitFor({ timeout: 15_000 })
   await page.evaluate(async (fixtures) => {
     const state = await window.interviewApi.state.load()
@@ -164,12 +173,66 @@ try {
   const comparison = page.getByTestId('simulation-practice-comparison')
   await comparison.getByText('再次练习真实记录比较').waitFor({ timeout: 15_000 })
   await comparison.getByText('只展示事实差异，不推断进步').waitFor()
+  assert(await comparison.getByTestId('comparison-direction').count() === 1, '比较混入未实际作答的其他方向')
+  assert(await comparison.getByTestId('comparison-dimension').count() === 3, '比较遗漏上次薄弱维度')
+  await comparison.getByRole('heading', { name: '角色清晰度：部分 → 部分', exact: true }).waitFor()
+  await comparison.getByRole('heading', { name: '结果与证据：未覆盖 → 未覆盖', exact: true }).waitFor()
+  const timeMetric = comparison.locator('.comparison-metrics article').first()
+  assert((await timeMetric.innerText()).match(/77\.0 秒/gu)?.length === 2, '实际作答55秒+22秒被整场78秒替代')
+  assert((await comparison.locator('.comparison-metrics article').nth(1).innerText()).match(/1 次/gu)?.length === 2, '实际追问次数错误')
+  const roleDimension = comparison.getByTestId('comparison-dimension').filter({ hasText: '角色清晰度' })
+  await roleDimension.locator('summary').click()
+  assert(await roleDimension.locator('.comparison-answer-reference').count() === 2, '无法查看两次实际回答')
+  assert((await roleDimension.innerText()).includes('依据原句：我担任项目负责人'), '比较未展示可定位原句')
+  await comparison.getByText('上次：session-review-old', { exact: false }).waitFor()
+  await comparison.getByText('本次：session-review-new', { exact: false }).waitFor()
+  await comparison.getByText('能力卡片字段变化尚未接入完整历史快照', { exact: false }).waitFor()
+  const comparisonGeometry = await comparison.evaluate((root) => ({
+    outerRadius: getComputedStyle(root).borderRadius,
+    nestedRadius: getComputedStyle(root.querySelector('.comparison-dimension')).borderRadius,
+    smallFont: parseFloat(getComputedStyle(root.querySelector('.comparison-record-ids')).fontSize),
+    visibleTextMinimumFont: Math.min(...[...root.querySelectorAll('*')].filter((element) => element.getClientRects().length
+      && [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim()))
+      .map((element) => parseFloat(getComputedStyle(element).fontSize))),
+    undersizedTexts: [...root.querySelectorAll('*')].filter((element) => element.getClientRects().length
+      && [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim())
+      && parseFloat(getComputedStyle(element).fontSize) < 13)
+      .map((element) => ({ tag: element.tagName, className: element.className, fontSize: getComputedStyle(element).fontSize, text: element.textContent.slice(0, 120) })),
+    rootHorizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 2,
+    rootVerticalOverflow: document.documentElement.scrollHeight > document.documentElement.clientHeight + 2,
+    internallyScrollable: root.closest('.structured-review-list').scrollHeight > root.closest('.structured-review-list').clientHeight
+  }))
+  assert(comparisonGeometry.outerRadius === '20px' && comparisonGeometry.nestedRadius === '14px', '比较卡片圆角层级不统一')
+  assert(comparisonGeometry.smallFont >= 13, '比较说明文字低于13px')
+  report.comparisonGeometry1366 = comparisonGeometry
+  assert(comparisonGeometry.visibleTextMinimumFont >= 13, `比较内部仍有过小文字：${JSON.stringify(comparisonGeometry)}`)
+  assert(!comparisonGeometry.rootHorizontalOverflow && !comparisonGeometry.rootVerticalOverflow && comparisonGeometry.internallyScrollable, `比较展开破坏内部滚动：${JSON.stringify(comparisonGeometry)}`)
+  await page.screenshot({ path: path.join(artifactDir, 'comparison-core-1366.png') })
+  report.comparisonGeometry1366 = comparisonGeometry
 
   const questionHeaders = review.locator('.structured-review-question-head')
+  report.questionGeometryBeforeClick = await questionHeaders.nth(1).evaluate((button) => ({
+    buttonHeight: button.getBoundingClientRect().height,
+    cardHeight: button.parentElement.getBoundingClientRect().height,
+    scrollContainerHeight: button.closest('.structured-review-list').clientHeight,
+    scrollContainerContentHeight: button.closest('.structured-review-list').scrollHeight
+  }))
   await questionHeaders.nth(1).click()
   await review.getByText('本题没有候选人真实转写，因此不评价表达质量或实际作答，也不会生成虚构回答。').waitFor()
   await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1920, 1080))
   await review.screenshot({ path: path.join(artifactDir, 'structured-review-comparison-1920x1080.png') })
+  await review.locator('.structured-review-list').evaluate((element) => { element.scrollTop = 0 })
+  const largeGeometry = await comparison.evaluate((root) => ({
+    radius: getComputedStyle(root).borderRadius,
+    minimumFont: Math.min(...[...root.querySelectorAll('*')].filter((element) => element.getClientRects().length
+      && [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim()))
+      .map((element) => parseFloat(getComputedStyle(element).fontSize))),
+    rootHorizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 2,
+    rootVerticalOverflow: document.documentElement.scrollHeight > document.documentElement.clientHeight + 2
+  }))
+  assert(largeGeometry.radius === '20px' && largeGeometry.minimumFont >= 13 && !largeGeometry.rootHorizontalOverflow && !largeGeometry.rootVerticalOverflow, `1920比较几何异常：${JSON.stringify(largeGeometry)}`)
+  report.comparisonGeometry1920 = largeGeometry
+  await page.screenshot({ path: path.join(artifactDir, 'comparison-core-1920.png') })
 
   const saved = await page.evaluate(() => window.interviewApi.state.load())
   const sessions = saved.simulationSessions.filter((item) => item.projectId === 'project-review-loop')
@@ -182,6 +245,31 @@ try {
   assert(sessions.every((item) => item.pendingFacts.every((fact) => fact.status === 'pending-confirmation')), '复盘把待确认事实写成了已确认事实')
   assert(saved.capabilityCards.find((item) => item.id === 'card-review-two')?.pendingRoles[0]?.status === 'pending', '复盘篡改了能力卡片事实')
   assert(!await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), '1920×1080 逐题复盘产生根页面横向溢出')
+  const openTaskText = await comparison.getByTestId('comparison-open-tasks').innerText()
+  const linkedOpenTasks = saved.preparationTasks.filter((task) => task.projectId === project.id && !['completed', 'dismissed'].includes(task.status)
+    && sessions.some((item) => item.review.questions[0].preparationTaskIds.includes(task.id)))
+  assert(linkedOpenTasks.length > 0 && linkedOpenTasks.every((task) => openTaskText.includes(task.id) && openTaskText.includes(task.reason)), '比较遗漏待处理任务的编号或具体原因')
+  report.comparedSessionIds = ['session-review-old', 'session-review-new']
+  report.openTaskIds = linkedOpenTasks.map((task) => task.id)
+  report.actualAnswerDurationMs = { previous: 77_000, current: 77_000 }
+  report.followUps = { previous: 1, current: 1 }
+  await application.close()
+  application = await launch()
+  const restartedPage = await application.firstWindow()
+  restartedPage.on('pageerror', (error) => rendererErrors.push(error.message))
+  await restartedPage.getByTestId('window-chrome').waitFor({ timeout: 15_000 })
+  await restartedPage.locator('.sidebar nav button').filter({ hasText: '面试准备' }).click()
+  await restartedPage.locator('.project-section-tabs button').filter({ hasText: '模拟面试' }).click()
+  const restoredComparison = restartedPage.getByTestId('simulation-practice-comparison')
+  await restoredComparison.getByText('再次练习真实记录比较').waitFor({ timeout: 15_000 })
+  assert((await restoredComparison.innerText()).includes('上次：session-review-old') && (await restoredComparison.innerText()).includes('本次：session-review-new'), '重启后比较记录对发生改变')
+  const restored = await restartedPage.evaluate(() => window.interviewApi.state.load())
+  assert(JSON.stringify(restored.simulationSessions) === JSON.stringify(saved.simulationSessions), '重新打开比较修改了历史模拟记录')
+  assert(JSON.stringify(restored.preparationTasks) === JSON.stringify(saved.preparationTasks), '重新打开比较修改了准备任务')
+  assert(rendererErrors.length === 0, `渲染异常：${rendererErrors.join('；')}`)
+  report.restartPreserved = true
+  report.passed = true
+  await writeFile(evidencePath, JSON.stringify(report, null, 2), 'utf8')
 
   process.stdout.write(JSON.stringify({ passed: true, checked: [
     '逐题展示主问题、追问、方向与来源', '真实候选人回答原文', '充分/部分/未覆盖与原句证据',
@@ -189,6 +277,11 @@ try {
     '无转写题目不生成表达或实际作答评价', '同题同维度重复缺口合并并追加次数',
     '两次真实记录仅做事实差异比较', '待确认新事实不写回能力卡片', '1366×768 与 1920×1080 统一圆角且无根页面横向溢出'
   ] }, null, 2))
+} catch (error) {
+  report.error = error instanceof Error ? error.message : String(error)
+  await mkdir(artifactDir, { recursive: true })
+  await writeFile(evidencePath, JSON.stringify(report, null, 2), 'utf8')
+  throw error
 } finally {
   if (application) await application.close().catch(() => undefined)
   await rm(profile, { recursive: true, force: true })

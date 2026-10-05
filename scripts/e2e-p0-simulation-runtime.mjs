@@ -1,6 +1,7 @@
 import { _electron as electron } from 'playwright-core'
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
@@ -31,6 +32,14 @@ voiceServer?.on('connection', (socket) => socket.on('message', (data, binary) =>
 }))
 
 function assert(condition, message) { if (!condition) throw new Error(message) }
+async function protectedProfileHashes() {
+  const entries = await Promise.all(['interview-state.json', 'prompt-workspace.json', 'provider-secrets.json', 'Local State'].map(async (name) => {
+    try { return [name, createHash('sha256').update(await readFile(path.join(sourceProfile, name))).digest('hex').toUpperCase()] }
+    catch (error) { if (error.code === 'ENOENT') return [name, null]; throw error }
+  }))
+  return Object.fromEntries(entries)
+}
+let originalProfileHashes
 async function fixture(name) { return readFile(path.join(projectDir, 'docs', 'p0', 'fixtures', name), 'utf8') }
 async function launch() {
   return electron.launch({
@@ -131,6 +140,7 @@ async function waitForEvaluation(page, turnId) {
 }
 
 try {
+  originalProfileHashes = realProvider ? await protectedProfileHashes() : undefined
   await mkdir(artifactDir, { recursive: true })
   const resume = await fixture('resume.md')
   const jd = await fixture('job-description.md')
@@ -272,6 +282,14 @@ try {
     '新事实仅进入待确认', '模拟与正式面试记录隔离', '项目聚合根关联', '20px/14px 圆角', '1366×768 与 1920×1080 无根页面横向溢出'
   ] }
   if (realProvider) {
+    const afterProfileHashes = await protectedProfileHashes()
+    assert(JSON.stringify(originalProfileHashes) === JSON.stringify(afterProfileHashes), '真实模拟检查期间原用户配置或密钥文件发生变化')
+    result.originalProfileHashes = originalProfileHashes
+    result.originalProfileUnchanged = true
+    result.actualModelComparisonValidated = false
+    result.physicalVoiceValidated = false
+    result.buildFile = result.build === 'win-unpacked' ? path.join(path.dirname(executable), 'resources', 'app.asar') : path.join(projectDir, 'out', 'renderer', 'index.html')
+    result.buildSha256 = createHash('sha256').update(await readFile(result.buildFile)).digest('hex').toUpperCase()
     const evidence = path.join(projectDir, 'work', 'p0', 'phase-10', `simulation-recovery-deepseek-${voiceTimeoutTest ? 'voice-timeout-' : voiceFlushTest ? 'voice-flush-' : ''}${result.build}.json`)
     await mkdir(path.dirname(evidence), { recursive: true })
     await writeFile(evidence, JSON.stringify(result, null, 2), 'utf8')

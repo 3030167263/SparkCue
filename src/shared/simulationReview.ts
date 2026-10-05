@@ -5,9 +5,12 @@ import type {
   InterviewProject,
   PreparationTask,
   PreparationTaskType,
+  SimulationAnswerTurn,
   SimulationCardFactReview,
   SimulationDimensionEvaluation,
   SimulationDimensionReview,
+  SimulationDimensionComparison,
+  SimulationDirectionComparison,
   SimulationPracticeComparison,
   SimulationPracticeComparisonSnapshot,
   SimulationQuestionReview,
@@ -273,8 +276,40 @@ export function buildStructuredSimulationReview(input: {
   return { session: { ...input.session, review, updatedAt: now }, review, tasks }
 }
 
+function sameRecordedTurns(reviewTurns: SimulationAnswerTurn[], recordedTurns: SimulationAnswerTurn[]): boolean {
+  // JSON property order is not evidence. Compare persisted fields while retaining
+  // turn order, so equivalent imports pass but edited or reordered answers do not.
+  const fields = ['id', 'questionId', 'kind', 'prompt', 'actualAnswer', 'inputMode', 'voiceRecorded', 'startedAt', 'completedAt', 'durationMs'] as const satisfies readonly (keyof SimulationAnswerTurn)[]
+  return reviewTurns.length === recordedTurns.length && reviewTurns.every((turn, index) =>
+    fields.every((field) => turn[field] === recordedTurns[index][field]))
+}
+
 function comparisonSnapshot(session: SimulationSession, unfinishedTasks: PreparationTask[]): SimulationPracticeComparisonSnapshot {
-  if (!session.review || !session.endedAt) throw new Error('比较只能使用两次已完成且有逐题复盘的真实记录。')
+  if (!session.review || !Number.isFinite(session.endedAt) || !session.endedAt || !['COMPLETED', 'CANCELLED'].includes(session.state)) throw new Error('比较只能使用两次已结束且有逐题复盘的真实记录。')
+  const errors = validateStructuredSimulationReview(session.review, session)
+  const reviewIds = session.review.questions.map((question) => question.questionId)
+  const planIds = session.planSnapshot.questions.map((question) => question.id)
+  const runIds = session.questionRuns.map((run) => run.questionId)
+  if (errors.length || session.planSnapshot.projectId !== session.projectId || session.planSnapshot.id !== session.planId
+    || session.review.projectSnapshotId !== session.projectSnapshotId || session.planSnapshot.projectSnapshotId !== session.projectSnapshotId
+    || new Set(reviewIds).size !== reviewIds.length || new Set(planIds).size !== planIds.length
+    || runIds.length !== planIds.length || new Set(runIds).size !== runIds.length) {
+    throw new Error('比较记录的原题或复盘来源不一致。')
+  }
+  for (const question of session.review.questions) {
+    const planned = session.planSnapshot.questions.find((item) => item.id === question.questionId)
+    const run = session.questionRuns.find((item) => item.questionId === question.questionId)
+    if (!planned || !run || question.mainQuestion !== planned.question || directionKey(question.mainDirectionName) !== directionKey(planned.mainDirectionName)
+      || !sameRecordedTurns(question.answerTurns, run.answerTurns)
+      || question.actualAnswerTranscript !== run.answerTurns.map((turn) => turn.actualAnswer).filter(Boolean).join('\n')) {
+      throw new Error('比较记录的原题或实际回答与原始记录不一致。')
+    }
+    if (new Set(question.answerTurns.map((turn) => turn.id)).size !== question.answerTurns.length
+      || new Set(run.followUpDecisions.map((decision) => decision.id)).size !== run.followUpDecisions.length
+      || new Set(question.dimensions.map((dimension) => dimension.dimensionId)).size !== question.dimensions.length) throw new Error('比较记录存在重复回答、追问或维度 ID。')
+    if (question.answerTurns.some((turn) => turn.questionId !== question.questionId || !Number.isFinite(turn.completedAt) || turn.completedAt > session.endedAt!)) throw new Error('比较记录的回答来源或结束时间无效。')
+  }
+  if (!session.review.questions.some(hasRecordedAnswer)) throw new Error('比较记录没有实际录入的回答。')
   const dimensions = session.review.questions.flatMap((question) => question.dimensions)
   return {
     sessionId: session.id,
@@ -286,7 +321,81 @@ function comparisonSnapshot(session: SimulationSession, unfinishedTasks: Prepara
     durationMs: session.elapsedMs,
     followUpCount: session.review.questions.reduce((sum, question) => sum + question.followUpCount, 0),
     usedCardFactIds: [...new Set(session.review.questions.flatMap((question) => question.cardFacts.used.map((fact) => fact.factId)))],
-    unfinishedTaskIds: [...new Set(session.review.questions.flatMap((question) => question.preparationTaskIds).filter((id) => unfinishedTasks.some((task) => task.id === id && !['completed', 'dismissed'].includes(task.status))))]
+    unfinishedTaskIds: [...new Set(session.review.questions.flatMap((question) => question.preparationTaskIds).filter((id) => unfinishedTasks.some((task) => task.id === id && task.projectId === session.projectId && !['completed', 'dismissed'].includes(task.status))))]
+  }
+}
+
+function directionKey(value: string): string {
+  return value.trim().toLowerCase()
+}
+
+function hasRecordedAnswer(question: SimulationQuestionReview): boolean {
+  return question.answerTurns.some((turn) => turn.actualAnswer.trim() && (turn.inputMode === 'manual' || (turn.inputMode === 'voice' && turn.voiceRecorded === true)))
+}
+
+function answerDuration(questions: SimulationQuestionReview[]): number | undefined {
+  const turns = questions.flatMap((question) => question.answerTurns).filter((turn) => turn.actualAnswer.trim()
+    && (turn.inputMode === 'manual' || (turn.inputMode === 'voice' && turn.voiceRecorded === true)))
+  return turns.length && turns.every((turn) => Number.isFinite(turn.durationMs) && turn.durationMs >= 0)
+    ? turns.reduce((sum, turn) => sum + turn.durationMs, 0) : undefined
+}
+
+function actualFollowUps(session: SimulationSession, questions: SimulationQuestionReview[]): number {
+  // A suggested follow-up is not an asked follow-up. Count persisted ask decisions,
+  // including an asked question whose answer was interrupted or never submitted.
+  const ids = new Set(questions.map((question) => question.questionId))
+  return session.questionRuns.filter((run) => ids.has(run.questionId)).reduce((sum, run) => sum
+    + new Set(run.followUpDecisions.filter((decision) => decision.decision === 'ask' && decision.prompt?.trim()).map((decision) => decision.id)).size, 0)
+}
+
+function dimensionAnswer(session: SimulationSession, question: SimulationQuestionReview, dimensionId: string): SimulationDimensionComparison['currentAnswers'][number] {
+  const dimension = question.dimensions.find((item) => item.dimensionId === dimensionId)
+  const planned = session.planSnapshot.questions.find((item) => item.id === question.questionId)
+  const run = session.questionRuns.find((item) => item.questionId === question.questionId)
+  const turn = dimension?.answerTurnId ? question.answerTurns.find((item) => item.id === dimension.answerTurnId)
+    : question.answerTurns.find((item) => dimension?.evidenceQuote && item.actualAnswer.includes(dimension.evidenceQuote))
+  const recorded = turn && (turn.inputMode === 'manual' || (turn.inputMode === 'voice' && turn.voiceRecorded === true))
+  const evaluation = run?.evaluations.find((item) => item.dimensionId === dimensionId && item.coverage === dimension?.coverage
+    && item.evidenceQuote === dimension?.evidenceQuote && (!dimension?.answerTurnId || item.answerTurnId === dimension.answerTurnId))
+  const exists = planned?.evaluationDimensions.some((item) => item.id === dimensionId)
+  const coverage = !dimension || !exists || !hasRecordedAnswer(question) ? 'unassessed'
+    : !['missing', 'partial', 'sufficient'].includes(dimension.coverage) ? 'unverifiable'
+      : dimension.coverage === 'missing' ? 'missing'
+        : !recorded || !dimension.quoteValid || !dimension.evidenceQuote.trim() || !turn.actualAnswer.includes(dimension.evidenceQuote)
+          || !evaluation?.quoteValid ? 'unverifiable' : dimension.coverage
+  return {
+    questionId: question.questionId,
+    question: question.mainQuestion,
+    actualAnswer: question.actualAnswerTranscript,
+    coverage,
+    evidenceQuote: coverage === 'partial' || coverage === 'sufficient' ? dimension?.evidenceQuote ?? '' : '',
+    ...(recorded ? { answerTurnId: turn.id } : {})
+  }
+}
+
+function compareDirection(previous: SimulationSession, current: SimulationSession, key: string): SimulationDirectionComparison {
+  const before = previous.review!.questions.filter((question) => directionKey(question.mainDirectionName) === key && hasRecordedAnswer(question))
+  const after = current.review!.questions.filter((question) => directionKey(question.mainDirectionName) === key && hasRecordedAnswer(question))
+  const dimensions: SimulationDimensionComparison[] = before.flatMap((question) => question.dimensions
+    .filter((dimension) => ['partial', 'missing'].includes(dimension.coverage)
+      && ['partial', 'missing'].includes(dimensionAnswer(previous, question, dimension.dimensionId).coverage))
+    .map((dimension) => {
+      const relevant = after.filter((candidate) => current.planSnapshot.questions.find((item) => item.id === candidate.questionId)?.evaluationDimensions.some((item) => item.id === dimension.dimensionId))
+      const currentAnswers = relevant.map((candidate) => dimensionAnswer(current, candidate, dimension.dimensionId))
+      const levels = new Set(currentAnswers.map((item) => item.coverage))
+      const currentCoverage = levels.size === 0 ? 'unassessed' : levels.size > 1 ? 'mixed' : currentAnswers[0].coverage
+      return {
+        dimensionId: dimension.dimensionId, label: dimension.label, previousCoverage: dimension.coverage,
+        previousQuestionId: question.questionId, previousQuestion: question.mainQuestion,
+        previousAnswer: question.actualAnswerTranscript, previousEvidenceQuote: dimension.evidenceQuote,
+        currentCoverage, currentQuestionIds: currentAnswers.map((item) => item.questionId), currentAnswers
+      }
+    }))
+  return {
+    directionName: after[0].mainDirectionName.trim(), previousQuestionIds: before.map((question) => question.questionId),
+    currentQuestionIds: after.map((question) => question.questionId), dimensions,
+    previousAnswerDurationMs: answerDuration(before), currentAnswerDurationMs: answerDuration(after),
+    previousFollowUpCount: actualFollowUps(previous, before), currentFollowUpCount: actualFollowUps(current, after)
   }
 }
 
@@ -294,6 +403,14 @@ export function compareSimulationPractices(previous: SimulationSession, current:
   if (previous.id === current.id || previous.projectId !== current.projectId) throw new Error('请选择同一项目的两次不同真实模拟记录。')
   const before = comparisonSnapshot(previous, tasks)
   const after = comparisonSnapshot(current, tasks)
+  if (before.endedAt >= after.endedAt) throw new Error('上次记录的结束时间必须早于本次记录，不能颠倒时间先后。')
+  const previousDirections = new Set(previous.review!.questions.filter(hasRecordedAnswer).map((question) => directionKey(question.mainDirectionName)).filter(Boolean))
+  const commonDirections = [...new Set(current.review!.questions.filter(hasRecordedAnswer).map((question) => directionKey(question.mainDirectionName)))].filter((key) => previousDirections.has(key))
+  if (!commonDirections.length) throw new Error('两次实际回答没有共同主方向，不能作为同方向再次练习比较。')
+  const directionComparisons = commonDirections.map((key) => compareDirection(previous, current, key))
+  const questions = [...previous.review!.questions, ...current.review!.questions].filter((question) => commonDirections.includes(directionKey(question.mainDirectionName)) && hasRecordedAnswer(question))
+  const taskIds = [...new Set(questions.flatMap((question) => question.preparationTaskIds))]
+  const linkedTasks = tasks.filter((task) => task.projectId === current.projectId && taskIds.includes(task.id))
   return {
     previous: before,
     current: after,
@@ -304,6 +421,22 @@ export function compareSimulationPractices(previous: SimulationSession, current:
       usedCardFacts: after.usedCardFactIds.length - before.usedCardFactIds.length,
       unfinishedTasks: after.unfinishedTaskIds.length - before.unfinishedTaskIds.length
     },
-    note: '仅比较两次真实记录中的覆盖、时长、追问、卡片引用和未完成任务数量；不据此推断面试能力变好或变差。'
+    directionComparisons,
+    openTasks: linkedTasks.filter((task) => !['completed', 'dismissed'].includes(task.status)).map((task) => ({
+      id: task.id, title: task.title, reason: task.reason, status: task.status, question: task.question,
+      questionIds: [...new Set(questions.filter((question) => question.preparationTaskIds.includes(task.id)).map((question) => question.questionId))]
+    })),
+    unavailableTaskIds: taskIds.filter((id) => !linkedTasks.some((task) => task.id === id)),
+    note: '只对共同主方向逐题比较已录入回答；用时来自当时的回答记录，不拿整场用时替代，也不自动扣除未单独记录的暂停时间。任务显示当前状态，不重建历史状态；卡片引用数量不代表新增或完成字段。不据此推断面试能力变好或变差。'
   }
+}
+
+/** Invalid, unrelated, unreviewed or unanswered records must not crash the review UI. */
+export function selectPreviousSimulationComparison(current: SimulationSession, sessions: SimulationSession[], tasks: PreparationTask[]): SimulationPracticeComparison | undefined {
+  const candidates = sessions.filter((item) => item.id !== current.id && item.projectId === current.projectId && item.endedAt && current.endedAt && item.endedAt < current.endedAt)
+    .sort((left, right) => right.endedAt! - left.endedAt! || left.id.localeCompare(right.id))
+  for (const previous of candidates) {
+    try { return compareSimulationPractices(previous, current, tasks) } catch { /* Skip records without verifiable same-direction evidence. */ }
+  }
+  return undefined
 }

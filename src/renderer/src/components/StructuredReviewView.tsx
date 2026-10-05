@@ -1,11 +1,9 @@
 import {
   AlertTriangle,
-  ArrowRight,
   CheckCircle2,
   ClipboardList,
   Clock3,
   FileSearch,
-  History,
   Quote,
   RefreshCw,
   RotateCcw,
@@ -16,7 +14,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   buildStructuredSimulationReview,
-  compareSimulationPractices
+  selectPreviousSimulationComparison
 } from '../../../shared/simulationReview'
 import type {
   CapabilityCard,
@@ -26,6 +24,7 @@ import type {
   SimulationSession
 } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
+import { SimulationComparisonView } from './SimulationComparisonView'
 
 const COVERAGE_LABELS: Record<SimulationCoverageLevel, string> = {
   sufficient: '充分',
@@ -76,8 +75,7 @@ export function StructuredReviewView({
   const projectSessions = useMemo(() => sessions
     .filter((item) => item.projectId === project.id && ['COMPLETED', 'CANCELLED'].includes(item.state))
     .sort((left, right) => (right.endedAt ?? right.updatedAt) - (left.endedAt ?? left.updatedAt)), [project.id, sessions])
-  const previous = projectSessions.find((item) => item.id !== session.id && item.review && (item.endedAt ?? 0) < (session.endedAt ?? Number.MAX_SAFE_INTEGER))
-  const comparison = previous && session.review ? compareSimulationPractices(previous, session, tasks) : undefined
+  const comparison = useMemo(() => session.review ? selectPreviousSimulationComparison(session, projectSessions, tasks) : undefined, [projectSessions, session, tasks])
 
   useEffect(() => {
     if (session.review || savingRef.current === session.id) return
@@ -98,19 +96,10 @@ export function StructuredReviewView({
     <div className="structured-review-disclaimer" role="note"><ShieldCheck size={17} /><div><strong>不提供不可解释的综合分数</strong><span>{review.disclaimer}</span></div></div>
     {message && <div className="simulation-runtime-message"><CheckCircle2 size={14} />{message}</div>}
 
-    {comparison && <section className="structured-review-comparison" data-testid="simulation-practice-comparison">
-      <header><div><History size={18} /><span><strong>再次练习真实记录比较</strong><small>{new Date(comparison.previous.endedAt).toLocaleString()} 与 {new Date(comparison.current.endedAt).toLocaleString()}</small></span></div><em>只展示事实差异，不推断进步</em></header>
-      <div>{[
-        ['充分维度', comparison.previous.sufficientDimensionCount, comparison.current.sufficientDimensionCount, comparison.differences.sufficientDimensions],
-        ['真实用时（秒）', Math.round(comparison.previous.durationMs / 1_000), Math.round(comparison.current.durationMs / 1_000), Math.round(comparison.differences.durationMs / 1_000)],
-        ['追问次数', comparison.previous.followUpCount, comparison.current.followUpCount, comparison.differences.followUps],
-        ['已表达卡片事实', comparison.previous.usedCardFactIds.length, comparison.current.usedCardFactIds.length, comparison.differences.usedCardFacts],
-        ['未完成任务', comparison.previous.unfinishedTaskIds.length, comparison.current.unfinishedTaskIds.length, comparison.differences.unfinishedTasks]
-      ].map(([label, before, after, delta]) => <article key={String(label)}><span>{label}</span><p><b>{before}</b><ArrowRight size={13} /><strong>{after}</strong></p><small>差值 {Number(delta) > 0 ? '+' : ''}{delta}</small></article>)}</div>
-      <p>{comparison.note}</p>
-    </section>}
-
-    <div className="structured-review-list">{review.questions.map((question) => <QuestionReviewCard key={question.id} question={question} tasks={tasks} />)}</div>
+    <div className="structured-review-list">
+      {comparison && <SimulationComparisonView comparison={comparison} />}
+      {review.questions.map((question) => <QuestionReviewCard key={question.id} question={question} tasks={tasks} />)}
+    </div>
   </div>
 }
 

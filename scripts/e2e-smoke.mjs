@@ -1,6 +1,7 @@
 import { _electron as electron } from 'playwright-core'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
@@ -1152,6 +1153,24 @@ try {
     answerCharacters: answerText.length,
     checked: ['应用启动', '0.5.5 Prompt 工作区迁移与原子保存', '普通与高级模式持久化', '发送前审阅默认关闭', '发送前审阅确认与取消', '面试准备和进行中方案版本可见', '十档正式 Prompt 模板与新安装激活状态', '正式回答只读取已发布版本', '设置页正式/草稿请求预览隔离', 'Prompt 测试真实资料选择', 'Prompt 测试草稿与正式版本隔离', 'Prompt 测试流式生成与取消', 'Prompt 测试请求追踪与敏感字段脱敏', 'Prompt 测试不写入面试或复盘记录', 'Prompt 测试 1366×768 与 1920×1080 工作台布局', '统一 Prompt 组装与供应商真实请求体', '实时回答 Prompt Trace', '历史复盘 Prompt Trace 追溯', '请求体敏感字段脱敏', 'AI 方案新建、复制、重命名与删除', '方案模型、Token、回答长度和资料约束联动', '不可用模型发布后阻断且不静默切换', 'API Key 与 Prompt 方案隔离', '系统 Prompt 只读与用户草稿隔离', '十档 Prompt 和模块编辑持久化', 'Prompt 格式检查建议', '全窗口 WebGL2 稳定流体与无拼块 Canvas 降级', '高/平衡/性能三档自适应质量', '前台 60Hz 与 P95 帧间隔', '第四张参考图加载与七组随机烟墨流', '0/10/20/30 秒画面不重复', '45–75 秒宏观状态与最近四态避让', '减少动态效果冻结画布', '顶框与侧栏同令牌半透融入', '面试准备/运行/跨页侧栏材质一致', '全局玻璃无方向性斜纹', '目标岗位单一焦点环与 40px 控件统一', '模型和回答紫白雾玻璃下拉及键盘操作', '设置下半段完整圆角卡与可读文案', '跨根页面背景实例和帧计数连续', '面试进行中 60Hz 静谧流速', '演示转写', '液态声音信号绘制', '跨 Tab 面试悬浮窗与会话恢复', '问题识别', '中英文混说与三档锁定', '0.5 对话状态与透明聊天辅助', '问题置信度', '十档资料约束差异与热更新', '实时回答种类热切换', '补充简历轻量资料架', '资料库、复盘、设置和弹层的全局中等透明卡片', '无问题飞入动画', '暂停转写与生成', 'STAR 与直接回答结构', '追问预测', '多模型并行与独立失败', '流式答案', '依据提示与评分', '来源标签', '回答详情折叠', '极简面板与快捷键', '历史搜索与重点标记', '面试后评分与边界说明', 'Markdown/TXT 导出入口', '窗口透明度', '模型参数与连接测试', '更多 ASR 预设与 Paraformer', '手机通话单麦克风模式与本人声纹开关', '设置页', 'OCR 状态与资料库']
   }, null, 2))
+} catch (error) {
+  // Keep strict failures as failures, with enough state to diagnose frame
+  // recovery instead of rerunning away an intermittent timeout.
+  const buildFile = packagedExecutable ? path.join(path.dirname(packagedExecutable), 'resources', 'app.asar') : path.join(projectDir, 'out', 'renderer', 'index.html')
+  const buildSha256 = await readFile(buildFile).then((bytes) => createHash('sha256').update(bytes).digest('hex').toUpperCase()).catch(() => null)
+  const page = application ? await application.firstWindow().catch(() => undefined) : undefined
+  const fluidState = page ? await page.evaluate(() => {
+    const canvas = document.querySelector('[data-testid="fluid-ink-backdrop"]')
+    return { visible: !document.hidden, reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      renderer: canvas?.getAttribute('data-fluid-renderer'), fps: canvas?.getAttribute('data-fluid-fps'),
+      frameP95: canvas?.getAttribute('data-fluid-frame-p95'), frame: canvas?.getAttribute('data-fluid-frame'),
+      quality: canvas?.getAttribute('data-fluid-quality'), motion: canvas?.getAttribute('data-motion') }
+  }).catch(() => null) : null
+  await writeFile(path.join(artifactDir, `e2e-smoke-failure-${packagedExecutable ? 'win-unpacked' : 'source'}.json`), JSON.stringify({
+    passed: false, observedAt: new Date().toISOString(), buildFile, buildSha256,
+    error: String(error).replace(/\bsk-[A-Za-z0-9_-]+\b/gu, '[redacted]'), fluidState
+  }, null, 2), 'utf8').catch(() => undefined)
+  throw error
 } finally {
   finishing = true
   if (application) await application.close().catch(() => undefined)

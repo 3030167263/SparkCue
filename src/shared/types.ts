@@ -1162,6 +1162,38 @@ export interface SimulationPracticeComparisonSnapshot {
 }
 
 /** Factual comparison of two real simulation records; it deliberately contains no progress verdict. */
+export interface SimulationDimensionComparison {
+  dimensionId: string
+  label: string
+  previousCoverage: SimulationCoverageLevel
+  previousQuestionId: string
+  previousQuestion: string
+  previousAnswer: string
+  previousEvidenceQuote: string
+  currentCoverage: SimulationCoverageLevel | 'mixed' | 'unassessed' | 'unverifiable'
+  currentQuestionIds: string[]
+  currentAnswers: {
+    questionId: string
+    question: string
+    actualAnswer: string
+    coverage: SimulationCoverageLevel | 'unassessed' | 'unverifiable'
+    evidenceQuote: string
+    answerTurnId?: string
+  }[]
+}
+
+export interface SimulationDirectionComparison {
+  directionName: string
+  previousQuestionIds: string[]
+  currentQuestionIds: string[]
+  dimensions: SimulationDimensionComparison[]
+  /** Undefined means timing was not recorded; never substitute whole-session elapsed time. */
+  previousAnswerDurationMs?: number
+  currentAnswerDurationMs?: number
+  previousFollowUpCount: number
+  currentFollowUpCount: number
+}
+
 export interface SimulationPracticeComparison {
   previous: SimulationPracticeComparisonSnapshot
   current: SimulationPracticeComparisonSnapshot
@@ -1172,6 +1204,10 @@ export interface SimulationPracticeComparison {
     usedCardFacts: number
     unfinishedTasks: number
   }
+  directionComparisons: SimulationDirectionComparison[]
+  /** These are current task statuses, not reconstructed historical statuses. */
+  openTasks: { id: string; title: string; reason: string; status: PreparationTaskStatus; questionIds: string[]; question?: string }[]
+  unavailableTaskIds: string[]
   note: string
 }
 

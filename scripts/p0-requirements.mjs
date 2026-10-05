@@ -114,7 +114,7 @@ const phaseDefaults = {
   },
   P10: {
     source: '推进计划 §十三', currentStatus: 'PARTIAL', baseline: 'PARTIAL',
-    existing: 'DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；当前隐私与校正构建真实CPU→DeepSeek60分钟通过，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。',
+    existing: 'DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建有独立证据；2026-10-05用户取消本地ASR一秒硬门槛，云ASR/OpenAI/通义千问凭据测试暂缓，不再因这些凭据阻塞本轮。最新业务修正仍需完成，旧构建长时结果不冒充新构建通过。',
     target: 'RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence',
     implementation: 'src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/run-windows-acceptance.mjs；scripts/verify-windows-artifact.ps1',
     ui: '设置 → 数据与隐私/诊断；正式发布物', unit: 'tests/runtimeTelemetry.test.ts',
@@ -375,16 +375,16 @@ const requirements = {
   ],
   P10: [
     '完成本地 FunASR 真实音频转写验收。',
-    '完成至少一种已配置账号的云端 ASR 真实音频转写验收。',
+    '云端ASR真实音频验收暂缓：2026-10-05用户明确本轮暂不测试云端密钥，不计为通过。',
     '完成 DeepSeek 真实流式回答验收。',
-    '完成 OpenAI 真实流式回答验收。',
-    '完成通义千问真实流式回答验收。',
+    'OpenAI真实流式回答验收暂缓：2026-10-05用户明确本轮暂不测试云端密钥，不计为通过。',
+    '通义千问真实流式回答验收暂缓：2026-10-05用户明确本轮暂不测试云端密钥，不计为通过。',
     '完成能力卡片提取真实模型调用验收。',
     '完成定向练习真实模型调用验收。',
     '完成模拟主问和动态追问真实模型调用验收。',
     '完成正式实时面试原有回答链路真实调用验收。',
     '每条真实链路保存音频开始到完整回答的全部阶段时间。',
-    '本地与云端 ASR 首个可用文本 P95 均小于等于 1 秒。',
+    '本地ASR尽可能缩短首字识别时间并记录真实分段延迟、保持识别质量；按2026-10-05用户决定不强制小于一秒，云端性能验收暂缓。',
     'Prompt 上下文在问题确认前完成预选或记录明确未完成原因。',
     '覆盖 API Key 缺失和失效失败场景。',
     '覆盖 ASR 中途断线恢复和 LLM 请求失败。',
@@ -416,7 +416,7 @@ const requirements = {
   DONE: [
     '需求追踪表完成率 100%。', '所有功能有真实 UI 入口且呈现率 100%。', '来源、关联、状态和回流可追溯率 100%。',
     '自动化测试通过率 100% 且无计划相关跳过项。', '全新安装和 0.5.5 升级两条路径通过率 100%。',
-    '最终 31 步 E2E 通过率 100%。', 'FunASR、云 ASR、DeepSeek、OpenAI、通义千问真实链路通过率 100%。',
+    '最终 31 步 E2E 通过率 100%。', 'FunASR及已有DeepSeek链路保留真实验收；云ASR/OpenAI/通义千问按2026-10-05用户指令暂缓，不把暂缓当作已通过。',
     '能力卡片已确认字段来源定位成功率 100%。', '模拟题目和追问来源、维度、原因记录完整率 100%。',
     '未覆盖必考维度到准备任务回流覆盖率 100%。', '迁移、备份、恢复和删除通过率 100%。',
     '源码、win-unpacked、签名便携版核心功能一致率 100%。', '现有实时面试、资料库、Prompt、设置、ASR 和复盘回归通过率 100%。',
@@ -426,10 +426,10 @@ const requirements = {
 
 // Phase 10 单项以独立真实证据为准；组合门槛仍由 §十五控制。
 const phase10Progress = {
-  'P10-002': { status: 'BLOCKED', evidence: 'docs/p0/phase-10-report.md' },
+  'P10-002': { status: 'PARTIAL', evidence: 'docs/p0/execution-status.md；docs/p0/decision-log.md D-034', details: { real_world_validation: '用户明确本轮暂不测试云端密钥；未验证，不追问凭据，不作为本轮交付阻塞。' } },
   'P10-003': { status: 'VERIFIED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
-  'P10-004': { status: 'BLOCKED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
-  'P10-005': { status: 'BLOCKED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
+  'P10-004': { status: 'PARTIAL', evidence: 'docs/p0/execution-status.md；docs/p0/decision-log.md D-034', details: { real_world_validation: '用户明确本轮暂不测试云端密钥；未验证，不追问凭据，不作为本轮交付阻塞。' } },
+  'P10-005': { status: 'PARTIAL', evidence: 'docs/p0/execution-status.md；docs/p0/decision-log.md D-034', details: { real_world_validation: '用户明确本轮暂不测试云端密钥；未验证，不追问凭据，不作为本轮交付阻塞。' } },
   'P10-006': { status: 'VERIFIED', evidence: 'work/p0/phase-10/real-provider-evidence.json' },
   'P10-007': {
     status: 'VERIFIED',
@@ -519,17 +519,17 @@ const focusedProgress = {
   'P6-005': {
     status: 'IMPLEMENTED',
     evidence: 'docs/p0/phase-6-report.md；src/shared/practice.ts',
-    details: { existing_implementation: '复现并修正自定义方向误带无关JD/缺口及旧岗位能力选择；只匹配当前方向，手动修改清除旧选择。68项相关规则及源码/展开版跨方向UI、真实DeepSeek再次练习通过。全量含OCR360项仍4项P9比较失败，完整53项Windows未执行，不授予整体Gate。', unit_test: 'tests/practicePlan.test.ts', real_world_validation: '失败：work/p0/phase-10/practice-direction-sources-before-fix.json；修后：practice-history-dependency-regression.json；源码/展开版UI：work/p0/phase-6/practice-history-direction-*.json；真实点评/再次练习：practice-deepseek-history-*.json（手动输入，非ASR验收）。' }
+    details: { existing_implementation: '复现并修正自定义方向误带无关JD/缺口及旧岗位能力选择；只匹配当前方向，手动修改清除旧选择。68项相关规则及源码/展开版跨方向UI、真实DeepSeek再次练习通过。随后全量含现有OCR372项全部通过，但完整53项Windows及Phase 9完整比较仍未验证，不授予整体Gate。', unit_test: 'tests/practicePlan.test.ts', real_world_validation: '失败：work/p0/phase-10/practice-direction-sources-before-fix.json；修后：practice-history-dependency-regression.json；源码/展开版UI：work/p0/phase-6/practice-history-direction-*.json；真实点评/再次练习：practice-deepseek-history-*.json（手动输入，非ASR验收）。' }
   },
   'P6-016': {
     status: 'PARTIAL',
     evidence: 'docs/p0/phase-6-report.md；src/shared/practice.ts',
-    details: { existing_implementation: '统一同项目同方向真实历史选择器与摘要/计划原题来源；68项相关规则及源码/展开版UI与真实DeepSeek通过。原9项历史失败、4项坏数据和文字可读性失败保留。最新全覆盖不回退、无实际回答/非计划题/真假语音/重复ID等均校验；完整回归仍4项P9比较失败，不提前授予Gate。', unit_test: 'tests/practicePlan.test.ts；tests/practiceDirectionHistory.test.ts', real_world_validation: '失败：work/p0/phase-10/practice-direction-history-before-fix.json；practice-history-invalid-data-before-fix.json；修后：practice-history-dependency-regression.json；源码/展开版UI与真实点评：work/p0/phase-6/practice-history-direction-*.json；practice-deepseek-history-*.json。' }
+    details: { existing_implementation: '统一同项目同方向真实历史选择器与摘要/计划原题来源；68项相关规则及源码/展开版UI与真实DeepSeek通过。原9项历史失败、4项坏数据和文字可读性失败保留。最新全覆盖不回退、无实际回答/非计划题/真假语音/重复ID等均校验；随后全量含现有OCR372项全部通过，但完整53项Windows及Phase 9完整比较仍未验证，不提前授予Gate。', unit_test: 'tests/practicePlan.test.ts；tests/practiceDirectionHistory.test.ts', real_world_validation: '失败：work/p0/phase-10/practice-direction-history-before-fix.json；practice-history-invalid-data-before-fix.json；修后：practice-history-dependency-regression.json；源码/展开版UI与真实点评：work/p0/phase-6/practice-history-direction-*.json；practice-deepseek-history-*.json。' }
   },
   'P9-015': {
     status: 'PARTIAL',
     evidence: 'docs/p0/phase-9-report.md；src/shared/simulationReview.ts；src/renderer/src/components/StructuredReviewView.tsx；src/renderer/src/components/DirectedPracticeView.tsx',
-    details: { existing_implementation: '2026-10-05新增5项比较规则测试，1通过4失败：跨方向、反向时间、逐项弱维度/问题引用、实际作答时长/方向追问均复现缺口；定向练习复盘仍没有对应比较，卡片字段变化也未实现。产品未修复，已有汇总数字不等同完整逐项比较。', unit_test: 'tests/simulationReview.test.ts；tests/practiceComparisonContract.test.ts', real_world_validation: '规则失败JSON：work/p0/phase-10/practice-comparison-contract-before-fix.json；完整同方向比较、卡片字段与真实UI/模型仍待修复/验收。' }
+    details: { existing_implementation: '原4项及JSON字段顺序误拒已修正，当前17项比较规则与372项全量含现有OCR通过；模拟逐题比较同实际主方向、先后终态、原题/真实回答/引用、已记录回答用时、实际追问及当前未完成任务详情。源码/展开版受控存档UI通过正常点击、13px最小字、20/14px圆角、内部滚动和重启不改记录。完整卡片字段快照、定向练习比较和暂停/收尾计时边界仍待完成，Gate保持PARTIAL。', unit_test: 'tests/simulationReview.test.ts；tests/practiceComparisonContract.test.ts', real_world_validation: '原规则失败：work/p0/phase-10/practice-comparison-contract-before-fix.json；字段顺序失败：work/p0/phase-9/comparison-key-order-before-fix.json；本次372项：work/p0/phase-9/comparison-core-full-regression-including-ocr.json；源码/展开版受控UI：comparison-core-source.json、comparison-core-win-unpacked.json；滚动/字体失败归档仍保留。受控UI不代表真实模型两次比较或完整Phase 9通过。' }
   },
   'E2E-025': {
     status: 'PARTIAL',
