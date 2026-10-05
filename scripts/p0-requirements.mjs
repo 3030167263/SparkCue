@@ -519,12 +519,12 @@ const focusedProgress = {
   'P6-016': {
     status: 'PARTIAL',
     evidence: 'docs/p0/phase-6-report.md；src/shared/practice.ts',
-    details: { existing_implementation: '2026-10-05源码复核发现latestPreviousWeak仅按projectId筛选最新练习，未限定当前主方向；可能把另一方向的薄弱项当成本方向历史。原同方向样例不覆盖此边界，需补充跨方向失败用例并修复后重新验收。', real_world_validation: '尚未完成跨方向真实UI失败复现；不以旧受控同方向测试授予完整通过。' }
+    details: { existing_implementation: '2026-10-05源码复核后新增12项规则测试，3通过9失败；实际复现跨方向混入、未练习方向误带历史、点评修改时间覆盖实际练习排序、空白方向、planned残留复盘、无实际回答、题目不在计划、复盘原文不匹配及旧记录结束时间边界。产品未修复；原同方向样例不覆盖此边界。', unit_test: 'tests/practicePlan.test.ts；tests/practiceDirectionHistory.test.ts', real_world_validation: '规则测试失败JSON：work/p0/phase-10/practice-direction-history-before-fix.json；跨方向真实UI尚未复现，不授予完整通过。' }
   },
   'P9-015': {
     status: 'PARTIAL',
     evidence: 'docs/p0/phase-9-report.md；src/shared/simulationReview.ts；src/renderer/src/components/StructuredReviewView.tsx；src/renderer/src/components/DirectedPracticeView.tsx',
-    details: { existing_implementation: '2026-10-05源码复核确认现有比较只汇总同项目两场模拟，不限定同方向，不展示上次具体薄弱维度本次是否覆盖，也未展示新增/完成卡片字段；定向练习复盘没有对应两次练习比较。现有用时/追问/事实引用数不等同计划要求的完整逐项比较。', real_world_validation: '待补充同方向重复练习、跨方向排除、缺少时长及卡片变化等真实UI/规则验收。' }
+    details: { existing_implementation: '2026-10-05新增5项比较规则测试，1通过4失败：跨方向、反向时间、逐项弱维度/问题引用、实际作答时长/方向追问均复现缺口；定向练习复盘仍没有对应比较，卡片字段变化也未实现。产品未修复，已有汇总数字不等同完整逐项比较。', unit_test: 'tests/simulationReview.test.ts；tests/practiceComparisonContract.test.ts', real_world_validation: '规则失败JSON：work/p0/phase-10/practice-comparison-contract-before-fix.json；完整同方向比较、卡片字段与真实UI/模型仍待修复/验收。' }
   },
   'E2E-025': {
     status: 'PARTIAL',
