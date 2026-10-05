@@ -37,6 +37,58 @@ async function savedAnswer(page, question, matches = () => true) {
 function captureControls(record) {
   return { id: record.id, question: record.question, groundingLevel: record.groundingLevel, answerLength: record.answerLength, traceGrounding: record.promptTrace?.groundingLevel, traceLength: record.promptTrace?.answerLength, provider: record.promptTrace?.model?.providerId, schemeId: record.promptTrace?.schemeId, versionId: record.promptTrace?.versionId }
 }
+async function checkFeedbackReadability(page, state) {
+  const measurement = await page.locator('.grounding-live-feedback, .answer-length-live-feedback').evaluateAll((cards) => {
+    function contrastOnWhite(color) {
+      const values = color.match(/[\d.]+/g)?.map(Number) ?? []
+      const linear = values.slice(0, 3).map((value) => {
+        const normalized = value / 255
+        return normalized <= .04045 ? normalized / 12.92 : ((normalized + .055) / 1.055) ** 2.4
+      })
+      return 1.05 / (.2126 * linear[0] + .7152 * linear[1] + .0722 * linear[2] + .05)
+    }
+    return {
+      width: innerWidth, height: innerHeight,
+      horizontalOverflow: document.documentElement.scrollWidth > innerWidth,
+      cards: cards.map((card) => ({
+        className: card.className,
+        overflow: card.scrollWidth > card.clientWidth,
+        text: [...card.querySelectorAll('strong, span')].map((element) => {
+          const style = getComputedStyle(element)
+          return { tag: element.tagName, color: style.color, fontSize: Number.parseFloat(style.fontSize), opacity: style.opacity, contrastOnWhite: contrastOnWhite(style.color), nonempty: Boolean(element.textContent?.trim()) }
+        })
+      }))
+    }
+  })
+  hotEvidence.readability ??= []
+  hotEvidence.readability.push({ state, ...measurement })
+  await page.screenshot({ path: evidenceFile.replace(/\.json$/, `-${state}.png`) })
+  assert(measurement.cards.length === 2 && !measurement.horizontalOverflow, '反馈卡片缺失或页面横向溢出')
+  for (const card of measurement.cards) {
+    assert(!card.overflow && card.text.length === 2, '反馈卡片内容横向溢出或说明缺失')
+    for (const text of card.text) assert(text.nonempty && text.opacity === '1' && text.fontSize >= (text.tag === 'STRONG' ? 14 : 13) && text.contrastOnWhite >= 4.5, `反馈文字可读性未达标：${JSON.stringify(text)}`)
+  }
+}
+async function checkFeedbackLayouts(page) {
+  for (const [width, height] of [[1366, 768], [1920, 1080]]) {
+    await application.evaluate(({ BrowserWindow }, size) => {
+      const window = BrowserWindow.getAllWindows()[0]
+      window.unmaximize()
+      window.setContentSize(size.width, size.height)
+    }, { width, height })
+    await page.waitForFunction((size) => innerWidth === size.width && innerHeight === size.height, { width, height }, { timeout: 5_000 })
+    await checkFeedbackReadability(page, `ready-${width}`)
+  }
+  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setFullScreen(true))
+  await page.locator('.app-shell.display-expanded').waitFor({ timeout: 5_000 })
+  await checkFeedbackReadability(page, 'ready-fullscreen')
+  await application.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0]
+    window.setFullScreen(false)
+    window.setContentSize(1586, 992)
+  })
+  await page.waitForFunction(() => innerWidth === 1586 && innerHeight === 992, undefined, { timeout: 5_000 })
+}
 async function profileHashes() {
   return Promise.all(protectedFiles.map(async (file) => createHash('sha256').update(await readFile(path.join(protectedSourceProfile, file))).digest('hex')))
 }
@@ -95,10 +147,13 @@ try {
   if (hotControls) {
     const original = await savedAnswer(page, first)
     hotEvidence.requests.push(captureControls(original))
+    await checkFeedbackLayouts(page)
     const lengthControl = page.getByRole('button', { name: '实时回答种类' })
     await lengthControl.click()
     await page.getByRole('listbox', { name: '实时回答种类' }).getByRole('option', { name: '简短提示', exact: true }).click()
     await page.getByLabel('资料约束强度').fill('7')
+    await page.locator('.grounding-live-feedback.refreshing').waitFor({ timeout: 5_000 })
+    await checkFeedbackReadability(page, 'refreshing')
     const refreshed = await savedAnswer(page, first, (record) => record.groundingLevel === 7 && record.answerLength === 'brief')
     hotEvidence.requests.push(captureControls(refreshed))
     await input.fill(second)
@@ -118,7 +173,7 @@ try {
     assert(reverted.groundingLevel === 1 && reverted.answerLength === 'detailed' && reverted.promptTrace?.groundingLevel === 1 && reverted.promptTrace?.answerLength === 'detailed', '反向热切换后的新问题未使用新参数')
     const retained = await savedAnswer(page, first, (record) => record.id === original.id)
     assert(JSON.stringify(captureControls(retained)) === JSON.stringify(captureControls(original)), '热切换修改了已保存历史请求')
-    // Change the control and submit a new turn before its 320 ms refresh fires.
+    // Submit a new turn without explicitly waiting for the control refresh.
     // The old-turn refresh must never replace or cancel that new question.
     const fourth = '你如何排定下一版本的需求优先级？'
     await lengthControl.click()

@@ -2164,6 +2164,19 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .app-shell :is(.page, .panel, .document-collection, .document-card, .settings-section, .history-detail, .history-list-panel, .live-page) :is(p, li, small, label, pre) { color: var(--sc-copy) !important; }
 .app-shell :is(.page, .panel, .document-collection, .document-card, .settings-section, .history-detail, .history-list-panel, .live-page) :is(strong, h1, h2, h3) { color: var(--sc-ink) !important; }
 
+/* Live controls use the same readable text tokens as the light glass theme.
+   Keep backgrounds and motion unchanged, including the refreshing state. */
+.app-shell :is(.grounding-live-feedback, .answer-length-live-feedback) strong {
+  color: var(--sc-ink) !important;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.app-shell :is(.grounding-live-feedback, .answer-length-live-feedback) span {
+  color: var(--sc-copy) !important;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 .interview-in-progress .app-shell:not(.compact) .brand-mark { background: transparent !important; }
 .interview-in-progress .live-running :is(.question-card, .answer-badges, .outline-card, .final-answer, .live-action-dock) { animation: none !important; }
 

@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { WINDOWS_SOURCE_E2E_SCRIPTS as sourceE2eScripts, WINDOWS_ACCEPTANCE_STEP_IDS } from './lib/windows-acceptance-manifest.mjs'
+import { cleanupFailedWindowsE2e } from './lib/windows-e2e-cleanup.mjs'
 
 const projectDir = path.resolve(import.meta.dirname, '..')
 const reportDir = path.join(projectDir, 'work', 'p0', 'phase-10')
@@ -32,6 +33,9 @@ async function runStep(step) {
   const startedAt = new Date().toISOString()
   const started = Date.now()
   const logs = []
+  const ownedProfiles = []
+  let stdoutPending = ''
+  let childPid
   const exitCode = await new Promise((resolve) => {
     const child = spawn(step.command, step.args, {
       cwd: projectDir,
@@ -39,7 +43,14 @@ async function runStep(step) {
       windowsHide: true,
       shell: false
     })
-    child.stdout.on('data', (chunk) => logs.push(chunk.toString()))
+    childPid = child.pid
+    child.stdout.on('data', (chunk) => {
+      logs.push(chunk.toString())
+      stdoutPending += chunk.toString()
+      const lines = stdoutPending.split(/\r?\n/)
+      stdoutPending = lines.pop() ?? ''
+      for (const line of lines) if (line.startsWith('SPARKCUE_E2E_OWNED_PROFILE ')) ownedProfiles.push(line.slice('SPARKCUE_E2E_OWNED_PROFILE '.length))
+    })
     child.stderr.on('data', (chunk) => logs.push(chunk.toString()))
     child.on('error', (error) => {
       logs.push(error.message)
@@ -47,9 +58,10 @@ async function runStep(step) {
     })
     child.on('exit', (code) => resolve(code ?? 1))
   })
+  const cleanup = exitCode !== 0 && childPid ? await cleanupFailedWindowsE2e({ parentPid: childPid, startedAt, projectDir, ownedProfiles }) : undefined
   const logPath = path.join(reportDir, `${step.id}.log`)
   await writeFile(logPath, logs.join(''), 'utf8')
-  return { id: step.id, passed: exitCode === 0, exitCode, startedAt, durationMs: Date.now() - started, logPath }
+  return { id: step.id, passed: exitCode === 0, exitCode, startedAt, durationMs: Date.now() - started, logPath, ...(cleanup ? { cleanup } : {}) }
 }
 
 await mkdir(reportDir, { recursive: true })
@@ -68,6 +80,7 @@ for (const step of steps) {
   console.log(`${step.id}: ${result.passed ? 'PASS' : 'FAIL'} (${result.durationMs} ms)`)
   // Audit independent paths even when one gate fails, without changing the
   // aggregate acceptance result or relabelling the failure as a warning.
-  if (!result.passed && !continueOnFailure) break
+  // Never inspect an unpacked build whose packaging may have stopped halfway.
+  if (!result.passed && (!continueOnFailure || step.id === 'package')) break
 }
 if (results.length !== steps.length || results.some((item) => !item.passed)) process.exitCode = 1

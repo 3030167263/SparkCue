@@ -1,5 +1,23 @@
 # SparkCue P0 Phase 10 阶段验收记录（未通过最终 Gate）
 
+## 本次修正最终核查（2026-10-05 16:57，北京时间）
+
+- 第三轮Windows完整51/51于16:51:52正常退出0，63文件331项含本地OCR、独立OCR、生产构建、源码/展开版综合UI与业务、热切换/中断、两条受控完整流程、便携启动、图标/版本/哈希及diff检查均通过。第一轮50/51与第二轮构建失败/主动停止不合并进第三轮、不删原记录；原3221226505原因仍未知。
+- 两项真实DeepSeek热切换及四项现有CPU→DeepSeek正常/受控8秒晚到final全部于16:53:46前正常退出0，原四个配置文件未变、零渲染错误。两项晚到诊断均`provisionalVisibleBeforeFinal=true`、`provisionalSavedBeforeFinal=false`、`savedAnswerCount=1`；九阶段齐全、问题与最终文字一致。合成WAV与手动热切换材料不代表物理麦克风、真人/声纹质量或一秒P95达标。
+- 20项所有权拒绝/选择检查及真实隔离窗口/测试宿主终止边界通过；57项发布保护、11项异步等待、281项基线及3项基线单元检查通过。额外两项严格调试参数拒绝检查只改变测试清理设施，不改变已测产品构建；实际隔离窗口清理再次通过，用户原目录哈希仍未变。
+- 当前便携未签名测试包：`dist/SparkCue 0.5.5.exe`，SHA-256 `C7E32724C3DA0E732D7BE6C6F92921EF2332FF944C17082CC601C61F22F8B071`；展开版EXE `6C3957B17EB544085FA548BE4D3D202BC86036E41848CBEA990F6061BB01461E`；`app.asar` `25EC92803AABD67C99D9B116B3E9A610D3500D886454CE10E5CCE4FFAE26642F`。保留原appId、模型、用户数据及冻结的旧版最终EXE，不复制覆盖正式交付文件。
+- 16:57:45严格发布校验正常判定退出1，10组门槛仍未闭合、`releaseEligible=false`。下一安全工作是当前构建完整真实双路径和一小时；P10-017/DONE-013保持PARTIAL。缺失云ASR/OpenAI/通义千问凭据、商业签名、真人质量，以及原始十次本地首字P95 1.060秒不能被这些回归覆盖；P0仍未完成。
+
+## 2026-10-05 实时反馈说明可读性修正（源码专项通过，构建回归中）
+
+- 先复现：未修构建实际1366×768窗口中，两张卡片标题12px、说明11px；说明仍为旧深色主题的浅蓝色，对白参考对比1.51～1.52。失败JSON保留为`work/p0/phase-10/generation-hot-controls-readability-before-fix.json`，原界面截图保留为`live-control-readability-before-fix.png`。
+- 修改：只调整`src/renderer/src/styles.css`两类反馈卡片的文字，沿用统一浅色主题颜色token；标题14px、说明13px。背景、玻璃材质、圆角、布局、控制顺序、刷新动效、业务状态及Prompt均不改变；没有安装CUDA/模型或修改默认分块。
+- 回归：`scripts/e2e-p0-generation-interruption.mjs --hot-controls`增加计算样式、可见非空文字、宽度溢出及截图检查，覆盖1366×768、1920×1080、实际全屏和refreshing状态。源码专项通过，保留正向/反向热切换、下一题采用新参数、立即提交新题与历史Trace不变的原断言。四张截图均已查看，说明对白参考对比8.81；该测量不是动态玻璃背景的逐像素WCAG认证。
+- 当前边界：生产构建通过，新51项Windows回归仍在执行，旧构建真实DeepSeek、CPU语音、一小时及完整双路径结果不能继承。尚不授予本构建完整验收资格，P0未完成。
+- 首轮结果（16:10:58）：51项完整跑完、50通过、1失败，整体退出1；展开版完整受控流程在1,039ms以3221226505原生异常码退出、无日志及新JSON。失败归档`windows-acceptance-readability-native-host-failure.json`，原因尚不明确，不冒称产品缺陷已消除。该入口相同构建独立复测退出0；16:13开始重跑完整51项，独立通过不能把原失败整轮改为通过。
+- 第二轮与设施修正：package因旧隔离测试遗留窗口锁住EXE而EPERM失败，主动停止其依赖回归，保留`windows-acceptance-readability-locked-test-executable.json`/package日志。只清理本任务精确识别的临时测试窗口；现有CPU服务、用户原目录不变。`scripts/lib/windows-e2e-cleanup.mjs`只选择已验证exe、启动时间、调试标志、临时profile及父进程或事先登记的精确profile；清理失败仍记录错误、不把测试失败变成通过。`run-windows-acceptance.mjs`在package失败时立即停止；完整流程脚本登记其mkdtemp profile，在source启动参数中也明确传入同一目录，便于重启后的主进程身份核对。
+- 清理设施验证：18项纯选择/拒绝检查、真实受控隔离Electron窗口和宿主退出边界通过，原四文件哈希未变、没有模型调用；`windows-e2e-cleanup-controlled.json`明确`finalAcceptance=false`。开始前两个受控失败分别是未保证窗口就绪和Electron启动PID与重启主进程PID不同，修正后通过，不冒称这些是产品缺陷或物理ASR测试。16:34开始第三次完整51项与之后六项真实专项，结果未完成前不计通过。原始3221226505的原因仍未知。
+
 ## 2026-10-05 后续轮次实时控制修复（51项Windows与真实专项通过，P0未完成）
 
 - Completed：新增失败桌面测试复现松紧度/回答长度只更新当前答案、下一题沿用旧设置；5行生产修正使prepare/generate在调用时从唯一appStore读取当次设置并同步语言追踪模式，不重建状态机或覆盖历史请求。

@@ -494,7 +494,7 @@ const phase10Progress = {
     status: 'PARTIAL',
     evidence: 'work/p0/phase-10/funasr-deepseek-soak-before-late-turn-fix.json；docs/p0/phase-10-report.md',
     details: {
-      existing_implementation: '旧展开版真实一小时3,600,148ms、12轮通过，已归档为funasr-deepseek-soak-before-late-turn-fix.json。本次实时控制修正版331项含OCR、51项Windows、源码/展开版真实热切换及正常/晚到final诊断通过；反馈可读性待修，最终构建一小时尚未执行，不能继承旧构建VERIFIED。',
+      existing_implementation: '旧展开版真实一小时3,600,148ms、12轮通过，已归档为funasr-deepseek-soak-before-late-turn-fix.json。本次字体修正版331项含OCR、51项Windows、源码/展开版真实热切换及正常/晚到final诊断通过；13px统一主题说明及14px标题可读性已检查，最终构建一小时尚未执行，不能继承旧构建VERIFIED。',
       E2E_test: 'scripts/e2e-funasr-deepseek-pipeline-real.mjs --soak-60m（本次win-unpacked）；--soak-smoke只验脚本不替代一小时',
       real_world_validation: '一小时每5分钟播放同一合成WAV经实际PCM/CPU解码/真实DeepSeek，共12轮；终态退出码0、持久化与原目录哈希通过，各轮问题与最终转写一致、九阶段齐全且时序正确、提前检索完成。仅验证长时稳定性，不代表连续真人语音、声纹质量或一秒P95达标'
     }
@@ -519,13 +519,13 @@ const focusedProgress = {
   'P10-009': {
     status: 'VERIFIED',
     evidence: 'work/p0/phase-10/generation-hot-controls-deepseek-source.json；work/p0/phase-10/generation-hot-controls-deepseek-win-unpacked.json；work/p0/phase-10/funasr-deepseek-pipeline-source.json；work/p0/phase-10/funasr-deepseek-pipeline-win-unpacked.json；docs/p0/phase-10-report.md',
-    details: { existing_implementation: '本次源码/展开版真实DeepSeek各5次实时控制请求通过，正反切换与新题使用新参数，实际记录/Trace一致、旧记录不变；现有CPU音频驱动正式回答及晚到final四条专项通过，原目录不变、零渲染错误。不代表一秒P95、真人质量、最终完整双路径或其他模型通过，反馈说明可读性仍在整体验收中待修。', UI_entry: '实时面试 → 资料约束/回答种类 → 新问题 → 请求详情与历史复盘', E2E_test: 'scripts/e2e-p0-generation-interruption.mjs --hot-controls --real-deepseek（源码/展开版）；scripts/e2e-funasr-deepseek-pipeline-real.mjs（正常/--late-final）' }
+    details: { existing_implementation: '本次字体修正版源码/展开版真实DeepSeek各5次实时控制请求通过，正反切换与新题使用新参数，实际记录/Trace一致、旧记录不变；现有CPU音频驱动正式回答及晚到final四条专项通过，原目录不变、零渲染错误。两张反馈卡片正常/刷新状态与1366/1920/全屏可读性通过；不代表一秒P95、真人质量、最终完整双路径或其他模型通过。', UI_entry: '实时面试 → 资料约束/回答种类 → 新问题 → 请求详情与历史复盘', E2E_test: 'scripts/e2e-p0-generation-interruption.mjs --hot-controls --real-deepseek（源码/展开版）；scripts/e2e-funasr-deepseek-pipeline-real.mjs（正常/--late-final）' }
   },
   'P10-010': {
     status: 'PARTIAL',
     evidence: 'work/p0/phase-10/funasr-deepseek-late-final-source.json；work/p0/phase-10/funasr-deepseek-late-final-win-unpacked.json；work/p0/phase-10/windows-acceptance-run.json；work/p0/phase-10/funasr-deepseek-late-final-before-turn-fix.json；docs/p0/phase-10-report.md',
     details: {
-      existing_implementation: '先复现晚到final同句两条答案和错误时间归属，再修复同轮revision及临时建议确认。本次实时控制修正版331项含OCR、51项Windows及源码/展开版真实CPU→DeepSeek正常和8秒延迟诊断通过：提前可见但不提前保存，最终仅一条答案、九阶段完整、原起点保留。UI可读性待修，最终代码真实双路径/长时仍待执行。',
+      existing_implementation: '先复现晚到final同句两条答案和错误时间归属，再修复同轮revision及临时建议确认。本次字体修正版331项含OCR、51项Windows及源码/展开版真实CPU→DeepSeek正常和8秒延迟诊断通过：提前可见但不提前保存，最终仅一条答案、九阶段完整、原起点保留。目标反馈卡片可读性已通过，最终代码真实双路径/长时仍待执行。',
       E2E_test: 'scripts/e2e-funasr-deepseek-pipeline-real.mjs --late-final；scripts/e2e-p0-integrated-01-30.mjs --real（含 --upgrade）',
       real_world_validation: '真实CPU模型与真实DeepSeek；只受控延迟原始final字节，输入为合成WAV；不证明物理人声、正常P95或缺失提供商链路'
     }

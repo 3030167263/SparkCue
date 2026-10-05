@@ -16,6 +16,7 @@ const fixtures = path.join(projectDir, 'docs', 'p0', 'fixtures')
 const evidenceDir = path.join(projectDir, 'work', 'p0', 'final')
 const executable = process.env.E2E_EXECUTABLE?.trim() || createRequire(import.meta.url)('electron')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-integrated-01-30-'))
+console.log(`SPARKCUE_E2E_OWNED_PROFILE ${profile}`)
 const upgradeMode = process.argv.includes('--upgrade') || process.env.SPARKCUE_INTEGRATED_PROFILE_KIND === 'upgrade'
 const realMode = process.argv.includes('--real')
 const recordFile = path.join(evidenceDir, `integrated-${realMode ? 'real-' : ''}${upgradeMode ? 'upgrade-' : ''}01-30.json`)
@@ -179,7 +180,7 @@ try {
   await step(1, '启动 SparkCue', async () => {
     application = await electron.launch({
       executablePath: executable,
-      args: process.env.E2E_EXECUTABLE?.trim() ? [`--user-data-dir=${profile}`] : [projectDir],
+      args: process.env.E2E_EXECUTABLE?.trim() ? [`--user-data-dir=${profile}`] : [projectDir, `--user-data-dir=${profile}`],
       cwd: projectDir,
       env: { ...process.env, APPDATA: profile, LOCALAPPDATA: profile, INTERVIEW_COPILOT_USER_DATA: profile, ELECTRON_DISABLE_SECURITY_WARNINGS: 'true' },
       timeout: 45_000
