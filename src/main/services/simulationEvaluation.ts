@@ -1,4 +1,5 @@
 import { compactCapabilityPayload } from '../../shared/capabilityCards'
+import { compactPracticeCardSnapshot } from '../../shared/practiceCardSnapshot'
 import { createMockSimulationCandidate } from '../../shared/simulationRuntime'
 import type {
   SimulationCoverageCandidate,
@@ -72,7 +73,8 @@ export async function evaluateSimulationAnswer(input: SimulationEvaluationInput)
   const turn = run?.answerTurns.find((item) => item.id === input.answerTurnId)
   if (!question || !run || !turn || run.answerTurns.at(-1)?.id !== turn.id) throw new Error('待评估回答与当前题目不一致。')
   const cards = question.capabilityCardIds.map((id) => state.capabilityCards.find((card) => card.id === id)).filter((card): card is NonNullable<typeof card> => Boolean(card))
-  const cardPayloads = cards.map(compactCapabilityPayload)
+  const cardPayloads = session.planSnapshot.cardSnapshot
+    ? compactPracticeCardSnapshot(session.planSnapshot.cardSnapshot, question.capabilityCardIds) : cards.map(compactCapabilityPayload)
   const provider = state.providers.find((item) => item.id === state.settings.activeProviderId) ?? state.providers[0]
   if (!provider) throw new Error('没有可用的评估模型。')
   if (provider.kind === 'mock') {

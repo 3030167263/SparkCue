@@ -5809,7 +5809,7 @@ body,
 .practice-setup-footer > div { display: flex; gap: 7px; align-items: center; color: #aeb9d2; font-size: 12px; }
 
 .practice-plan-list,
-.practice-review-list { min-height: 0; overflow: auto; display: grid; gap: 10px; padding-right: 4px; }
+.practice-review-list { min-height: 0; overflow: auto; display: grid; grid-auto-rows: max-content; gap: 10px; padding-right: 4px; }
 .practice-plan-question {
   display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 13px; padding: 15px 16px;
   border: 1px solid rgba(145, 160, 214, .17); border-radius: 14px; background: rgba(7, 14, 32, .72);
@@ -6259,6 +6259,9 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='simulat
 .comparison-granular > header { flex-wrap: wrap; }
 .comparison-granular > header :is(strong,small,em) { font-size: 13px; line-height: 1.5; }
 .structured-review-comparison.comparison-granular :is(p,small,span,b,strong,summary,h3,h4) { font-size: 13px; line-height: 1.6; }
+body .app-shell .projects-workbench .project-detail-panel .comparison-granular :is(p,small,span,b,strong,summary,h3,h4,blockquote) { font-size: 13px !important; line-height: 1.6; }
+body .app-shell .projects-workbench .project-detail-panel .comparison-granular blockquote { color: #e7ecfb !important; -webkit-text-fill-color: #e7ecfb !important; }
+body .app-shell .projects-workbench .project-detail-panel [data-testid='directed-practice-review'] .practice-review-actions > label { color: #bdc8df !important; -webkit-text-fill-color: #bdc8df !important; }
 .comparison-granular :is(h3,h4) { margin: 10px 0 8px; }
 .comparison-granular :is(p,small,span,b,summary) { color: #bdc8df; -webkit-text-fill-color: #bdc8df; }
 .comparison-granular > p { font-size: 13px; line-height: 1.6; }

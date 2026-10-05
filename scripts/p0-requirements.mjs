@@ -529,12 +529,12 @@ const focusedProgress = {
   'P9-015': {
     status: 'PARTIAL',
     evidence: 'docs/p0/phase-9-report.md；src/shared/simulationReview.ts；src/renderer/src/components/StructuredReviewView.tsx；src/renderer/src/components/DirectedPracticeView.tsx',
-    details: { existing_implementation: '原4项及JSON字段顺序误拒已修正，当前17项比较规则与372项全量含现有OCR通过；模拟逐题比较同实际主方向、先后终态、原题/真实回答/引用、已记录回答用时、实际追问及当前未完成任务详情。源码/展开版受控存档UI通过正常点击、13px最小字、20/14px圆角、内部滚动和重启不改记录。完整卡片字段快照、定向练习比较和暂停/收尾计时边界仍待完成，Gate保持PARTIAL。', unit_test: 'tests/simulationReview.test.ts；tests/practiceComparisonContract.test.ts', real_world_validation: '原规则失败：work/p0/phase-10/practice-comparison-contract-before-fix.json；字段顺序失败：work/p0/phase-9/comparison-key-order-before-fix.json；本次372项：work/p0/phase-9/comparison-core-full-regression-including-ocr.json；源码/展开版受控UI：comparison-core-source.json、comparison-core-win-unpacked.json；滚动/字体失败归档仍保留。受控UI不代表真实模型两次比较或完整Phase 9通过。' }
+    details: { existing_implementation: '定向与模拟共享同方向原题/本人回答/薄弱维度/已记录用时/实际追问/任务比较，新增不可变卡片字段及来源快照，旧记录不倒填。最新112项受影响测试和源码两次正常手动作答、卡片确认前后比较、1366/1920字体13px与20/14圆角、重启保护通过。模拟计时37项证据保留；定向手动用时、语音收尾计时及未提交草稿恢复尚未完成，完整最终路径未重跑，Gate保持PARTIAL。', implementation_location: 'src/shared/practiceComparison.ts；practiceCardSnapshot.ts；simulationReview.ts；SimulationComparisonView.tsx；DirectedPracticeView.tsx', UI_entry: '面试准备 → 定向练习/模拟复盘 → 再次练习比较', unit_test: 'tests/practiceEvidenceComparison.test.ts；tests/simulationReview.test.ts；tests/practiceComparisonContract.test.ts', real_world_validation: 'work/p0/phase-9/evidence-comparison-targeted.json（112项）；directed-comparison-source.json；answer-timing-source.json。脚本操作和12px字体失败归档保留；只代表当前源码与针对性检查，不代表新便携版、云端、物理ASR或完整阶段通过。' }
   },
   'E2E-025': {
-    status: 'PARTIAL',
+    status: 'IMPLEMENTED',
     evidence: 'docs/p0/phase-9-report.md；scripts/e2e-p0-integrated-01-30.mjs',
-    details: { existing_implementation: '现有第24步完成定向练习后，第25步切回模拟页面，只检查两场模拟的五张汇总卡片数量；并未比较第24步生成的练习与其同方向前次记录。旧第25步VERIFIED不证明原计划业务要求，须修复界面/规则和脚本后重跑两条真实路径。' }
+    details: { existing_implementation: '第24～25步已改为比较第11～12步与第24步的同一对同方向定向练习，并核对原始ID、逐项维度、卡片字段和任务入口；脚本语法及隔离源码正常作答比较路径通过。本轮全新/升级完整路径未重跑，不继承旧第25步VERIFIED。' }
   },
   'P10-009': {
     status: 'VERIFIED',

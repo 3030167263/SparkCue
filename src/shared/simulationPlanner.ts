@@ -1,3 +1,4 @@
+import { capturePracticeCards, validatePracticeCardSnapshot } from './practiceCardSnapshot'
 import type {
   CapabilityCard,
   InterviewProject,
@@ -430,6 +431,8 @@ export function createSimulationPlan(input: {
     projectSnapshotId: input.project.currentSnapshotId,
     settings: input.settings,
     questions,
+    cardSnapshot: capturePracticeCards(input.project.id, input.project.currentSnapshotId,
+      unique(questions.flatMap((question) => question.capabilityCardIds)), input.cards, now),
     preview: {
       durationMinutes: input.settings.durationMinutes,
       openingReserveMs: reserve.openingReserveMs,
@@ -457,6 +460,8 @@ export function createSimulationPlan(input: {
 
 export function validateSimulationPlan(plan: SimulationPlan, capabilities: JobCapability[] = []): string[] {
   const errors: string[] = []
+  errors.push(...validatePracticeCardSnapshot(plan.cardSnapshot, plan.projectId, plan.projectSnapshotId,
+    unique(plan.questions.flatMap((question) => question.capabilityCardIds))))
   const enabledIds = new Set(plan.settings.directions.filter((item) => item.enabled).map((item) => item.id))
   const capabilityById = new Map(capabilities.map((item) => [item.id, item]))
   const expectedMaxFollowUps = followUpRule(plan.settings).maxRounds

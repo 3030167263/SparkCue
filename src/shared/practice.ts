@@ -1,4 +1,5 @@
 import { createReviewPreparationTask, upsertReviewPreparationTask } from './preparationTasks'
+import { capturePracticeCards, validatePracticeCardSnapshot } from './practiceCardSnapshot'
 import type {
   AnswerLength,
   CapabilityCard,
@@ -280,6 +281,8 @@ export function createPracticePlan(input: {
     usePreviousWeakQuestions: input.usePreviousWeakQuestions,
     previousWeakDimensions,
     questions,
+    cardSnapshot: capturePracticeCards(input.project.id, input.project.currentSnapshotId,
+      unique([...confirmedCardIds, ...questions.flatMap((question) => question.capabilityCardIds)]), projectCards, now),
     createdAt: now
   }
   const errors = validatePracticePlan(plan)
@@ -289,6 +292,8 @@ export function createPracticePlan(input: {
 
 export function validatePracticePlan(plan: PracticePlan): string[] {
   const errors: string[] = []
+  errors.push(...validatePracticeCardSnapshot(plan.cardSnapshot, plan.projectId, plan.projectSnapshotId,
+    unique([...plan.confirmedCardIds, ...plan.questions.flatMap((question) => question.capabilityCardIds)])))
   if (!ALLOWED_COUNTS.has(plan.questionCount)) errors.push('题目数量必须为 3、4 或 5。')
   if (plan.questions.length !== plan.questionCount) errors.push('结构化题目计划与选择的题目数量不一致。')
   if (!plan.primaryDirection.trim()) errors.push('缺少主练习方向。')
@@ -306,7 +311,7 @@ export function createPracticeSession(plan: PracticePlan, now = Date.now()): Pra
     id: `practice-session-${stableHash(`${plan.id}|${now}`)}`,
     projectId: plan.projectId,
     projectSnapshotId: plan.projectSnapshotId,
-    plan,
+    plan: JSON.parse(JSON.stringify(plan)) as PracticePlan,
     status: 'planned',
     currentQuestionIndex: 0,
     responses: [],
@@ -338,6 +343,7 @@ export function recordPracticeResponse(session: PracticeSession, input: {
     actualAnswer: input.actualAnswer.trim(),
     inputMode: input.inputMode,
     voiceRecorded: input.inputMode === 'voice',
+    followUpAsked: Boolean(input.followUpAnswer?.trim()),
     ...(input.durationMs !== undefined ? { durationMs: Math.max(0, input.durationMs) } : {}),
     ...(input.followUpAnswer?.trim() ? { followUpAnswer: input.followUpAnswer.trim() } : {}),
     completedAt: now
@@ -350,7 +356,7 @@ export function recordPracticeResponse(session: PracticeSession, input: {
   }
 }
 
-function reviewQuestion(question: PracticeQuestion, response: PracticeResponse, now: number): PracticeQuestionReview {
+export function reviewPracticeResponse(question: PracticeQuestion, response: PracticeResponse, now: number): PracticeQuestionReview {
   const answer = `${response.actualAnswer} ${response.followUpAnswer ?? ''}`.trim()
   const hasAction = /我(?:负责|推动|设计|分析|协调|完成|建立|解决|选择|验证)|本人/u.test(answer)
   const hasResult = /(?:\d+(?:\.\d+)?%?|结果|提升|降低|完成|上线|交付|验证)/u.test(answer)
@@ -387,7 +393,7 @@ export function cancelPracticeSession(session: PracticeSession, now = Date.now()
   const reviewsByQuestion = new Map(session.reviews.map((review) => [review.questionId, review]))
   const reviews = session.plan.questions
     .filter((question) => completedIds.has(question.id))
-    .map((question) => reviewsByQuestion.get(question.id) ?? reviewQuestion(question, session.responses.find((item) => item.questionId === question.id)!, now))
+    .map((question) => reviewsByQuestion.get(question.id) ?? reviewPracticeResponse(question, session.responses.find((item) => item.questionId === question.id)!, now))
   return { ...session, status: 'cancelled', reviews, endedAt: now, updatedAt: now }
 }
 
@@ -402,7 +408,7 @@ export function completePracticeSession(input: {
   const reviews = input.session.plan.questions.map((question) => {
     const response = input.session.responses.find((item) => item.questionId === question.id)
     if (!response) throw new Error(`题目 ${question.order} 缺少实际回答。`)
-    const review = reviewQuestion(question, response, now)
+    const review = reviewPracticeResponse(question, response, now)
     const preparationTaskIds: string[] = []
     for (const dimension of review.uncoveredDimensions) {
       const candidate = createReviewPreparationTask({

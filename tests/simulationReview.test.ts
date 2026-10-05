@@ -12,6 +12,7 @@ import type {
   SimulationSession
 } from '../src/shared/types'
 import { runtimePlan, RUNTIME_NOW } from './fixtures/simulationRuntime'
+import { capturePracticeCards } from '../src/shared/practiceCardSnapshot'
 
 const REVIEW_NOW = RUNTIME_NOW + 20_000
 
@@ -111,6 +112,25 @@ function reviewedSession(id = 'simulation-review-source-one', endedAt = REVIEW_N
 }
 
 describe('structured simulation review', () => {
+  it('uses immutable plan card fields even when the current card text is edited', () => {
+    const session = reviewedSession()
+    const selected = [...new Set(session.planSnapshot.questions.flatMap((question) => question.capabilityCardIds))]
+    const liveCards = cards()
+    session.planSnapshot.cardSnapshot = capturePracticeCards(session.projectId, session.projectSnapshotId, selected, liveCards, session.createdAt)
+    liveCards[0].confirmedRoles[0].confirmedText = '后来修改的本人角色'
+    const reviewed = buildStructuredSimulationReview({ session, project, cards: liveCards, existingTasks: [], now: REVIEW_NOW })
+    expect(reviewed.review.questions[0].cardFacts.used.find((item) => item.factId === 'fact-role')?.text).toBe('我担任项目负责人')
+    expect(JSON.stringify(reviewed.review.questions[0].cardFacts)).not.toContain('后来修改')
+  })
+  it('refuses malformed card snapshots when comparing simulation records', () => {
+    const source = reviewedSession('before')
+    const selected = [...new Set(source.planSnapshot.questions.flatMap((question) => question.capabilityCardIds))]
+    source.planSnapshot.cardSnapshot = capturePracticeCards(source.projectId, source.projectSnapshotId, selected, cards(), source.createdAt)
+    source.planSnapshot.cardSnapshot.cards[0].facts[0].source.contentHash = ''
+    const before = buildStructuredSimulationReview({ session: source, project, cards: cards(), existingTasks: [], now: REVIEW_NOW })
+    const after = buildStructuredSimulationReview({ session: reviewedSession('after', REVIEW_NOW + 60_000), project, cards: cards(), existingTasks: [], now: REVIEW_NOW + 60_000 })
+    expect(() => compareSimulationPractices(before.session, after.session, [])).toThrow(/来源不一致/u)
+  })
   it('builds a complete question-by-question review from real persisted evidence only', () => {
     const sourceCards = cards()
     const beforeCards = JSON.stringify(sourceCards)

@@ -36,6 +36,8 @@ let cpuForwarder
 let application
 let page
 let legacyBaseline
+let firstDirectedPracticeId
+let repeatedDirectedPracticeId
 
 function isPreserved(before, after) {
   if (Array.isArray(before)) return Array.isArray(after) && before.length === after.length && before.every((item, index) => isPreserved(item, after[index]))
@@ -356,6 +358,7 @@ try {
   await step(12, '核验三题来源、维度、回答和复盘', async () => {
     const state = await page.evaluate(() => window.interviewApi.state.load())
     const session = state.practiceSessions[0]
+    firstDirectedPracticeId = session.id
     assert(session?.status === 'completed' && session.plan.questions.length === 3 && session.responses.length === 3 && session.reviews.length === 3, '三题练习或复盘没有完整保存')
     assert(session.plan.questions.every((item) => item.sources.length > 0 && item.mainDirection && item.evaluationDimensions.length > 0), '练习题缺少来源、方向或维度')
     assert(session.responses.every((item) => item.actualAnswer?.trim()), '练习回答为空')
@@ -616,10 +619,11 @@ try {
 
   await step(24, '完成一项回流任务并再次练习同一方向', async () => {
     const before = await page.evaluate(() => window.interviewApi.state.load())
-    const overrun = before.simulationSessions.find((item) => item.planSnapshot.settings.directions.filter((direction) => direction.enabled).length === 2)
-    const mainDirection = overrun.review.questions[0].mainDirectionName
-    const task = before.preparationTasks.find((item) => item.origin.sourceId === overrun.id && item.status === 'pending' && item.type === 'answer-preparation')
-    assert(task, '没有可完成的模拟复盘回答准备任务')
+    const prior = before.practiceSessions.find((item) => item.id === firstDirectedPracticeId)
+    assert(prior?.status === 'completed', '没有找到第11～12步完成的定向练习')
+    const mainDirection = prior.plan.primaryDirection
+    const task = before.preparationTasks.find((item) => item.origin.sourceId === prior.id && item.status === 'pending' && item.type === 'answer-preparation')
+    assert(task, '没有可完成的同方向定向练习回流任务')
     await page.locator('.project-section-tabs button').filter({ hasText: '准备任务' }).click()
     const tasks = page.getByTestId('preparation-tasks-workbench')
     await tasks.locator('.preparation-list > button').filter({ hasText: task.title }).first().click()
@@ -648,20 +652,23 @@ try {
     await page.getByTestId('directed-practice-review').getByRole('heading', { name: '定向练习已完成' }).waitFor()
     const after = await page.evaluate(() => window.interviewApi.state.load())
     assert(after.practiceSessions[0].status === 'completed' && after.practiceSessions[0].responses.length === 3, '同方向再次练习没有完整保存')
-    return { completedTaskId: task.id, direction: mainDirection, practiceQuestions: 3 }
+    repeatedDirectedPracticeId = after.practiceSessions[0].id
+    return { completedTaskId: task.id, direction: mainDirection, practiceQuestions: 3, previousId: prior.id, currentId: repeatedDirectedPracticeId }
   })
 
-  await step(25, '查看两场模拟的真实记录比较', async () => {
-    await page.locator('.project-section-tabs button').filter({ hasText: '模拟面试' }).click()
-    const review = page.getByTestId('structured-simulation-review')
+  await step(25, '查看第24步同方向再次定向练习的真实记录比较', async () => {
+    await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
+    const review = page.getByTestId('directed-practice-review')
     const state = await page.evaluate(() => window.interviewApi.state.load())
-    const second = state.simulationSessions.find((item) => item.planSnapshot.settings.directions.filter((direction) => direction.enabled).length === 2)
-    await review.getByLabel('选择模拟复盘记录').selectOption(second.id)
-    const comparison = page.getByTestId('simulation-practice-comparison')
+    await review.getByLabel('查看历史练习').selectOption(repeatedDirectedPracticeId)
+    const comparison = page.getByTestId('directed-practice-comparison')
     await comparison.getByText('再次练习真实记录比较').waitFor({ timeout: 20_000 })
     await comparison.getByText('只展示事实差异，不推断进步').waitFor()
-    assert(await comparison.locator('article').count() >= 5, '比较缺少充分维度、用时、追问、卡片事实和任务数据')
-    return { sessionCount: state.simulationSessions.length, comparisonMetrics: await comparison.locator('article').count() }
+    assert(await comparison.getAttribute('data-previous-id') === firstDirectedPracticeId && await comparison.getAttribute('data-current-id') === repeatedDirectedPracticeId, '比较的不是第11～12步与第24步的同一对练习')
+    assert(await comparison.locator('[data-testid="comparison-dimension"]').count() > 0, '没有逐项显示上次薄弱维度和本次原始回答')
+    await comparison.getByTestId('comparison-card-changes').waitFor()
+    await comparison.getByTestId('comparison-open-tasks').waitFor()
+    return { sessionCount: state.practiceSessions.length, previousId: firstDirectedPracticeId, currentId: repeatedDirectedPracticeId, dimensionCount: await comparison.locator('[data-testid="comparison-dimension"]').count() }
   })
 
   await step(26, '从同一面试项目启动实时面试', async () => {

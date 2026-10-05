@@ -1,4 +1,5 @@
 import { compactCapabilityPayload } from '../../shared/capabilityCards'
+import { compactPracticeCardSnapshot } from '../../shared/practiceCardSnapshot'
 import type { PracticeAiCoachInput, PracticeAiCoachResult } from '../../shared/types'
 import { getSecret, loadState } from './storage'
 import { requestStructuredModel } from './structuredModel'
@@ -67,11 +68,13 @@ export async function coachPracticeQuestion(input: PracticeAiCoachInput): Promis
   const relatedCards = question.capabilityCardIds
     .map((id) => state.capabilityCards.find((card) => card.id === id))
     .filter((card): card is NonNullable<typeof card> => card !== undefined && card.status === 'confirmed' && card.projectSnapshotId === session.projectSnapshotId)
+  const snapshot = session.plan.cardSnapshot
+  const snapshotCardIds = snapshot?.cards.filter((card) => question.capabilityCardIds.includes(card.id) && card.status === 'confirmed').map((card) => card.id)
   const base = {
     question: review.question,
     answer: review.actualAnswer,
     dimensions: question.evaluationDimensions,
-    cardContext: relatedCards.map(compactCapabilityPayload)
+    cardContext: snapshot ? compactPracticeCardSnapshot(snapshot, snapshotCardIds ?? []) : relatedCards.map(compactCapabilityPayload)
   }
   let payload: CoachPayload
   const firstResponse = await requestStructuredModel(provider, apiKey, coachingPrompt(base), '练习补充点评')
@@ -86,7 +89,7 @@ export async function coachPracticeQuestion(input: PracticeAiCoachInput): Promis
     providerId: provider.id,
     model: provider.model,
     ...payload,
-    sourceCardIds: relatedCards.map((card) => card.id),
+    sourceCardIds: snapshotCardIds ?? relatedCards.map((card) => card.id),
     createdAt: Date.now()
   }
 }

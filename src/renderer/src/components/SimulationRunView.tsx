@@ -82,7 +82,9 @@ export function SimulationWorkspaceView({ project }: { project: InterviewProject
     setError('')
     try {
       const relatedCards = cards.filter((card) => card.projectId === project.id)
-      const facts = Object.fromEntries(relatedCards.map((card) => [card.id, cardFactIds(card)]))
+      const facts = plan.cardSnapshot
+        ? Object.fromEntries(plan.cardSnapshot.cards.map((card) => [card.id, card.facts.filter((fact) => fact.status !== 'rejected').map((fact) => fact.id)]))
+        : Object.fromEntries(relatedCards.map((card) => [card.id, cardFactIds(card)]))
       let session = createSimulationSession(plan, facts)
       await saveSession(session)
       session = prepareSimulationSession(session)

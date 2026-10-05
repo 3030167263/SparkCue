@@ -133,6 +133,9 @@ function migratePracticeSessions(stored: unknown[] | undefined, projects: Interv
     if (!session.id || !projectIds.has(session.projectId) || !session.plan || validatePracticePlan(session.plan).length) {
       throw new Error(`第 ${index + 1} 个定向练习无效。`)
     }
+    if (Array.isArray(session.responses) && session.responses.some((response) => response.followUpAsked !== undefined && typeof response.followUpAsked !== 'boolean')) {
+      throw new Error(`第 ${index + 1} 个定向练习追问记录无效。`)
+    }
     return {
       ...session,
       responses: Array.isArray(session.responses) ? session.responses : [],

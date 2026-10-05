@@ -1,4 +1,5 @@
 import { createReviewPreparationTask, upsertReviewPreparationTask } from './preparationTasks'
+import { comparePracticeCardSnapshots, validatePracticeCardSnapshot } from './practiceCardSnapshot'
 import type {
   CapabilityCard,
   CapabilityFact,
@@ -43,7 +44,7 @@ function allFacts(card: CapabilityCard): CapabilityFact[] {
   ]
 }
 
-function reviewFact(card: CapabilityCard, fact: CapabilityFact): SimulationCardFactReview {
+function reviewFact(card: Pick<CapabilityCard, 'id' | 'name'>, fact: CapabilityFact): SimulationCardFactReview {
   return {
     cardId: card.id,
     cardName: card.name,
@@ -112,8 +113,10 @@ function taskReasonForDimension(dimensionId: string, label: string, missingConte
 function buildCardGroups(session: SimulationSession, questionId: string, cards: CapabilityCard[], transcript: string): SimulationQuestionReview['cardFacts'] {
   const question = session.planSnapshot.questions.find((item) => item.id === questionId)
   const run = session.questionRuns.find((item) => item.questionId === questionId)
-  const linked = cards.filter((card) => question?.capabilityCardIds.includes(card.id))
-  const facts = linked.flatMap((card) => allFacts(card).filter((fact) => fact.status !== 'rejected').map((fact) => reviewFact(card, fact)))
+  const snapshot = session.planSnapshot.cardSnapshot
+  const linked = snapshot ? snapshot.cards.filter((card) => question?.capabilityCardIds.includes(card.id))
+    : cards.filter((card) => question?.capabilityCardIds.includes(card.id))
+  const facts = linked.flatMap((card) => ('facts' in card ? card.facts : allFacts(card)).filter((fact) => fact.status !== 'rejected').map((fact) => reviewFact(card, fact)))
   const used = facts.filter((fact) => factMentioned(fact, transcript))
   const usedIds = new Set(used.map((fact) => fact.factId))
   const clarifyCardIds = new Set([
@@ -291,6 +294,8 @@ function sameRecordedTurns(reviewTurns: SimulationAnswerTurn[], recordedTurns: S
 function comparisonSnapshot(session: SimulationSession, unfinishedTasks: PreparationTask[]): SimulationPracticeComparisonSnapshot {
   if (!session.review || !Number.isFinite(session.endedAt) || !session.endedAt || !['COMPLETED', 'CANCELLED'].includes(session.state)) throw new Error('比较只能使用两次已结束且有逐题复盘的真实记录。')
   const errors = validateStructuredSimulationReview(session.review, session)
+  errors.push(...validatePracticeCardSnapshot(session.planSnapshot.cardSnapshot, session.projectId, session.projectSnapshotId,
+    [...new Set(session.planSnapshot.questions.flatMap((question) => question.capabilityCardIds))]))
   const reviewIds = session.review.questions.map((question) => question.questionId)
   const planIds = session.planSnapshot.questions.map((question) => question.id)
   const runIds = session.questionRuns.map((run) => run.questionId)
@@ -426,6 +431,9 @@ export function compareSimulationPractices(previous: SimulationSession, current:
       unfinishedTasks: after.unfinishedTaskIds.length - before.unfinishedTaskIds.length
     },
     directionComparisons,
+    cardChanges: comparePracticeCardSnapshots(previous.planSnapshot.cardSnapshot, current.planSnapshot.cardSnapshot,
+      [...new Set(previous.planSnapshot.questions.filter((question) => commonDirections.includes(directionKey(question.mainDirectionName))).flatMap((question) => question.capabilityCardIds))],
+      [...new Set(current.planSnapshot.questions.filter((question) => commonDirections.includes(directionKey(question.mainDirectionName))).flatMap((question) => question.capabilityCardIds))]),
     openTasks: linkedTasks.filter((task) => !['completed', 'dismissed'].includes(task.status)).map((task) => ({
       id: task.id, title: task.title, reason: task.reason, status: task.status, question: task.question,
       questionIds: [...new Set(questions.filter((question) => question.preparationTaskIds.includes(task.id)).map((question) => question.questionId))]

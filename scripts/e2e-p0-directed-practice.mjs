@@ -10,7 +10,8 @@ const projectDir = path.resolve(import.meta.dirname, '..')
 const require = createRequire(import.meta.url)
 const executable = process.env.E2E_EXECUTABLE?.trim() || require('electron')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-directed-practice-e2e-'))
-const artifactDir = path.join(projectDir, 'work', 'p0', 'phase-6')
+const comparisonTest = process.argv.includes('--comparison')
+const artifactDir = path.join(projectDir, 'work', 'p0', comparisonTest ? 'phase-9' : 'phase-6')
 let application
 const voiceTimeoutTest = process.argv.includes('--voice-timeout')
 const historyDirectionTest = process.argv.includes('--history-direction')
@@ -94,8 +95,10 @@ try {
   const cards = page.getByTestId('capability-cards-workbench')
   await cards.getByRole('button', { name: '扫描并生成候选卡片' }).click()
   await cards.getByText(/个资料区块已完成本地定位校验/).waitFor({ timeout: 15_000 })
-  await cards.getByRole('button', { name: '确认这张卡片' }).click()
-  await cards.getByText('已保存用户确认内容', { exact: false }).waitFor()
+  if (!comparisonTest) {
+    await cards.getByRole('button', { name: '确认这张卡片' }).click()
+    await cards.getByText('已保存用户确认内容', { exact: false }).waitFor()
+  }
 
   await page.locator('.project-section-tabs button').filter({ hasText: '岗位匹配' }).click()
   const matrix = page.getByTestId('job-capability-matrix')
@@ -104,6 +107,7 @@ try {
 
   await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
   const setup = page.getByTestId('directed-practice-setup')
+  if (comparisonTest) await setup.locator('.practice-card-choices input').first().check()
   await setup.getByRole('button', { name: '3 题' }).click()
   await setup.getByRole('button', { name: '约 30 秒' }).click()
   await setup.getByRole('button', { name: '生成并预览题目计划' }).click()
@@ -118,7 +122,7 @@ try {
     const running = page.getByTestId('directed-practice-running')
     await running.locator('.practice-workbench-header p').filter({ hasText: `第 ${index + 1}/3 题` }).waitFor()
     await running.getByRole('button', { name: '保存并进入下一题' }).waitFor({ state: 'visible' })
-    voiceAnswer = `第 ${index + 1} 题：我负责梳理问题、推动团队执行，并通过指标验证结果提升 20%。`
+    voiceAnswer = comparisonTest ? `第 ${index + 1} 题：暂时没有更多信息。` : `第 ${index + 1} 题：我负责梳理问题、推动团队执行，并通过指标验证结果提升 20%。`
     if (voiceFlushTest) {
       await running.getByRole('button', { name: '语音', exact: true }).click()
       await running.getByRole('button', { name: '开始录音', exact: true }).click()
@@ -180,6 +184,72 @@ try {
   assert(await restarted.getByText(/来源：/).isVisible(), '再次练习没有展示上次薄弱项来源')
 
   let historyEvidence
+  let comparisonEvidence
+  if (comparisonTest) {
+    const original = savedState.practiceSessions[0]
+    const originalSnapshot = JSON.stringify(original.plan.cardSnapshot)
+    assert(original.plan.cardSnapshot?.cards.length > 0, '首次计划没有保存所选卡片字段快照')
+    await page.locator('.project-section-tabs button').filter({ hasText: '能力卡片' }).click()
+    const cardWorkbench = page.getByTestId('capability-cards-workbench')
+    await cardWorkbench.getByRole('button', { name: '确认这张卡片' }).click()
+    await cardWorkbench.getByText('已保存用户确认内容', { exact: false }).waitFor()
+    await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
+    await page.getByTestId('directed-practice-review').getByRole('button', { name: '再次练习' }).click()
+    const repeatSetup = page.getByTestId('directed-practice-setup')
+    await repeatSetup.getByLabel('岗位能力方向').selectOption('')
+    await repeatSetup.getByLabel('本次主方向').fill(original.plan.primaryDirection)
+    await repeatSetup.locator('.practice-card-choices input').first().check()
+    await repeatSetup.getByRole('button', { name: '生成并预览题目计划' }).click()
+    await page.getByTestId('directed-practice-plan').getByRole('button', { name: '确认并开始' }).click()
+    for (let index = 0; index < 3; index++) {
+      const running = page.getByTestId('directed-practice-running')
+      await running.locator('.practice-workbench-header p').filter({ hasText: `第 ${index + 1}/3 题` }).waitFor()
+      await running.locator('textarea').fill(`第${index + 1}题：我负责梳理真实用户需求。我先访谈用户并拆解问题，再推动团队验证；结果按期上线。如果重来，我会先定义验收规则。`)
+      await running.getByRole('button', { name: '保存并进入下一题' }).click()
+    }
+    const comparison = page.getByTestId('directed-practice-comparison')
+    await comparison.getByText('再次练习真实记录比较', { exact: true }).waitFor()
+    const state = await page.evaluate(() => window.interviewApi.state.load())
+    const repeated = state.practiceSessions.find((session) => session.id !== original.id && session.status === 'completed')
+    assert(repeated && await comparison.getAttribute('data-previous-id') === original.id && await comparison.getAttribute('data-current-id') === repeated.id, '比较不是同方向两条真实记录')
+    assert(JSON.stringify(state.practiceSessions.find((session) => session.id === original.id)?.plan.cardSnapshot) === originalSnapshot, '卡片确认改写了过去的快照')
+    assert(await comparison.getByTestId('comparison-dimension').count() > 0, '没有逐项比较上次薄弱维度')
+    assert((await comparison.getByTestId('comparison-card-changes').innerText()).includes('完成确认'), '没有显示实际卡片确认前后变化')
+    const layouts = []
+    for (const width of [1366, 1920]) {
+      await application.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setContentSize(size.width, size.height), { width, height: width === 1366 ? 768 : 1080 })
+      const firstDetail = comparison.getByTestId('comparison-dimension').first().locator('details')
+      if (await firstDetail.getAttribute('open') === null) await firstDetail.locator('summary').click()
+      const changes = comparison.getByTestId('comparison-card-changes')
+      const fieldDetail = changes.locator('details').first()
+      if (await fieldDetail.getAttribute('open') === null) await fieldDetail.locator('summary').click()
+      assert(await fieldDetail.getByText('上次：待确认', { exact: true }).isVisible() && await fieldDetail.getByText('本次：已确认', { exact: true }).isVisible(), '无法正常展开原文确认状态')
+      await page.screenshot({ path: path.join(artifactDir, `directed-comparison-${width}.png`) })
+      const layout = await comparison.evaluate((element) => ({
+        width: innerWidth, outerRadius: getComputedStyle(element).borderRadius,
+        innerRadius: getComputedStyle(element.querySelector('.comparison-dimension')).borderRadius,
+        minFont: Math.min(...[...element.querySelectorAll('p,small,strong,summary')].map((node) => parseFloat(getComputedStyle(node).fontSize))),
+        quoteInk: getComputedStyle(element.querySelector('blockquote')).webkitTextFillColor,
+        rootOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        scrollable: getComputedStyle(element.closest('.practice-review-list')).overflowY
+      }))
+      assert(layout.outerRadius === '20px' && layout.innerRadius === '14px' && layout.minFont >= 13 && layout.quoteInk === 'rgb(231, 236, 251)' && !layout.rootOverflow && ['auto', 'scroll'].includes(layout.scrollable), `比较页面样式异常：${JSON.stringify(layout)}`)
+      layouts.push(layout)
+      await page.getByTestId('directed-practice-review').locator('.practice-review-list > article').last().scrollIntoViewIfNeeded()
+      assert(await page.getByTestId('directed-practice-review').locator('.practice-review-list > article').last().isVisible(), '展开比较后遮挡逐题复盘')
+    }
+    await application.close()
+    application = await launch()
+    page = await application.firstWindow()
+    await openProjects(page)
+    await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
+    await page.getByTestId('directed-practice-comparison').waitFor()
+    const restored = await page.evaluate(() => window.interviewApi.state.load())
+    assert(JSON.stringify(restored.practiceSessions.find((session) => session.id === original.id)?.plan.cardSnapshot) === originalSnapshot, '重启后历史快照改变')
+    assert(restored.practiceSessions.length === 2 && restored.sessions.length === 0, '比较污染正式面试记录')
+    comparisonEvidence = { previousId: original.id, currentId: repeated.id, direction: original.plan.primaryDirection, layouts,
+      actualCloudModelValidated: false, physicalAsrValidated: false, originalProfileAccessed: false }
+  }
   if (historyDirectionTest) {
     const original = savedState.practiceSessions[0]
     const direction = original.plan.primaryDirection
@@ -259,11 +329,12 @@ try {
     assert(restored.sessions.length === 0, '历史练习回归写入了正式面试记录')
   }
 
-  const result = { passed: true, finalizationTimeout: voiceTimeoutTest, build: process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source', deterministicAsrFixture: voiceFlushTest, historyEvidence, checked: [
+  const result = { passed: true, finalizationTimeout: voiceTimeoutTest, build: process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source', deterministicAsrFixture: voiceFlushTest, historyEvidence, comparisonEvidence, checked: [
     '严格 3 题结构化计划', '逐题来源/主方向/辅助方向/关联卡片可见', voiceTimeoutTest ? '最终转写超时阻止提交、保留临时草稿、明确核对后按手动来源保存' : voiceFlushTest ? '停止录音期间返回的最终校正完整保存（确定性测试，不代表真实ASR验收）' : '手动真实回答完整保存',
     '逐题复盘与准备任务闭环', '练习不写入正式面试记录', '重启后上次薄弱维度及来源可见',
     '20px/14px 圆角统一', '1366×768 无根页面横向溢出'
   ] }
+  if (comparisonTest) await writeFile(path.join(artifactDir, `directed-comparison-${result.build}.json`), JSON.stringify(result, null, 2), 'utf8')
   if (historyDirectionTest) {
     result.checked.push('两次不同方向真实手动练习隔离', '摘要与历史题使用相同记录/问题ID', '切换方向与去除首尾空白', '历史选择不修改原记录', '1366/1920长ID无横向溢出', '摘要/方向标签/预计时长按浅深表面检查文字对比度与字号', '重启计划来源与正式记录隔离')
     await writeFile(path.join(artifactDir, `practice-history-direction-${result.build}.json`), JSON.stringify(result, null, 2), 'utf8')
@@ -275,6 +346,7 @@ try {
   }
   process.stdout.write(JSON.stringify(result, null, 2))
 } catch (error) {
+  if (comparisonTest) await writeFile(path.join(artifactDir, `directed-comparison-${process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source'}.json`), JSON.stringify({ passed: false, errors: [String(error)], finishedAt: new Date().toISOString() }, null, 2), 'utf8')
   if (historyDirectionTest) {
     await mkdir(artifactDir, { recursive: true })
     await writeFile(path.join(artifactDir, `practice-history-direction-${process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source'}.json`), JSON.stringify({

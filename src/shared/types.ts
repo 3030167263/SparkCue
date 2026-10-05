@@ -615,6 +615,42 @@ export interface CapabilityCard {
   updatedAt: number
 }
 
+/** Immutable evidence at plan creation; never reconstructed from today's cards. */
+export interface PracticeCardSnapshot {
+  version: 1
+  projectId: string
+  projectSnapshotId: string
+  capturedAt: number
+  cardIds: string[]
+  missingCardIds: string[]
+  cards: Array<{ id: string; name: string; status: CapabilityCardStatus; updatedAt: number; facts: CapabilityFact[]; unknowns: string[] }>
+}
+
+export interface PracticeCardChanges {
+  status: 'recorded' | 'unrecorded'
+  previousCapturedAt?: number
+  currentCapturedAt?: number
+  changes: Array<{
+    cardId: string; cardName: string; factId: string; kind: CapabilityFactKind
+    change: 'added' | 'confirmed' | 'edited' | 'removed' | 'status-changed' | 'source-changed'
+    previous?: CapabilityFact
+    current?: CapabilityFact
+  }>
+  unavailableCardIds: string[]
+  note: string
+}
+
+/** Common read-only presentation, with no model-generated progress verdict. */
+export interface PracticeRecordComparison {
+  previous: { sessionId: string; endedAt: number }
+  current: { sessionId: string; endedAt: number }
+  directionComparisons: SimulationDirectionComparison[]
+  cardChanges: PracticeCardChanges
+  openTasks: { id: string; title: string; reason: string; status: PreparationTaskStatus; questionIds: string[]; question?: string }[]
+  unavailableTaskIds: string[]
+  note: string
+}
+
 export interface CapabilityExtractionInput {
   projectId: string
 }
@@ -764,6 +800,7 @@ export interface PracticePlan {
   usePreviousWeakQuestions: boolean
   previousWeakDimensions: Array<{ dimension: string; sourceSessionId: string; sourceQuestionId: string }>
   questions: PracticeQuestion[]
+  cardSnapshot?: PracticeCardSnapshot
   createdAt: number
 }
 
@@ -774,6 +811,7 @@ export interface PracticeResponse {
   voiceRecorded: boolean
   durationMs?: number
   followUpAnswer?: string
+  followUpAsked?: boolean
   completedAt: number
 }
 
@@ -954,6 +992,7 @@ export interface SimulationPlan {
   projectSnapshotId: string
   settings: SimulationPlanSettings
   questions: PlannedSimulationQuestion[]
+  cardSnapshot?: PracticeCardSnapshot
   preview: SimulationPlanPreview
   confirmedAt?: number
   createdAt: number
@@ -1208,11 +1247,11 @@ export interface SimulationDirectionComparison {
   /** Undefined means timing was not recorded; never substitute whole-session elapsed time. */
   previousAnswerDurationMs?: number
   currentAnswerDurationMs?: number
-  previousFollowUpCount: number
-  currentFollowUpCount: number
+  previousFollowUpCount?: number
+  currentFollowUpCount?: number
 }
 
-export interface SimulationPracticeComparison {
+export interface SimulationPracticeComparison extends PracticeRecordComparison {
   previous: SimulationPracticeComparisonSnapshot
   current: SimulationPracticeComparisonSnapshot
   differences: {

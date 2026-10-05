@@ -1,4 +1,5 @@
 import { reallocateSimulationPlanAfterOverrun, simulationEndDecision } from './simulationPlanner'
+import { validatePracticeCardSnapshot } from './practiceCardSnapshot'
 import type {
   PlannedSimulationQuestion,
   SimulationAnswerTurn,
@@ -620,6 +621,8 @@ export function createMockSimulationCandidate(input: {
 
 export function validateSimulationSession(session: SimulationSession): string[] {
   const errors: string[] = []
+  errors.push(...validatePracticeCardSnapshot(session.planSnapshot.cardSnapshot, session.projectId, session.projectSnapshotId,
+    [...new Set(session.planSnapshot.questions.flatMap((question) => question.capabilityCardIds))]))
   if (!session.id || !session.projectId || !session.projectSnapshotId || !session.planId) errors.push('模拟会话缺少身份字段。')
   if (session.planSnapshot.id !== session.planId || session.planSnapshot.projectId !== session.projectId) errors.push('模拟会话与计划快照不一致。')
   if (!SIMULATION_RUNTIME_STATE_LABELS[session.state]) errors.push('模拟会话状态无效。')
