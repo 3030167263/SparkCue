@@ -24,6 +24,7 @@ import {
   applySimulationEvaluation,
   beginSimulationAnswer,
   cancelSimulationSession,
+  continueSimulationAnswerTiming,
   createSimulationSession,
   enforceSimulationDeadlines,
   failSimulationEvaluation,
@@ -35,6 +36,7 @@ import {
   skipSimulationQuestion,
   snapshotSimulationTiming,
   startSimulationSession,
+  stopSimulationAnswerTiming,
   submitSimulationAnswer
 } from '../../../shared/simulationRuntime'
 import type { CapabilityCard, InterviewProject, SimulationInputMode, SimulationPlan, SimulationSession } from '../../../shared/types'
@@ -112,7 +114,6 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
   const [voiceRecorded, setVoiceRecorded] = useState(false)
   const answerDraftRef = useRef({ answer, voiceRecorded })
   answerDraftRef.current = { answer, voiceRecorded }
-  const [voiceStartedAt, setVoiceStartedAt] = useState(0)
   const [voiceRunning, setVoiceRunning] = useState(false)
   const [message, setMessage] = useState('')
   const [cancelConfirm, setCancelConfirm] = useState(false)
@@ -141,6 +142,15 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
       if (runtime) {
         let warning = ''
         let unconfirmedText = ''
+        let timingSaved = true
+        const latest = useAppStore.getState().simulationSessions.find((item) => item.id === session.id)
+        if (latest) {
+          const frozen = stopSimulationAnswerTiming(latest)
+          if (frozen !== latest) {
+            try { await saveSession(frozen) }
+            catch { timingSaved = false; setMessage('回答计时尚未保存。录音会安全停止，请重试提交；本题没有被标为完成。') }
+          }
+        }
         try {
           await runtime.stop()
           const result = runtime.finalization?.()
@@ -161,11 +171,12 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
           }
           setInputMode('manual')
         }
+        if (!timingSaved) return false
       }
       return !voiceReviewRef.current
     })()
     stoppingVoiceRef.current = stopping
-    void stopping.finally(() => { stoppingVoiceRef.current = undefined })
+    void stopping.then(() => { stoppingVoiceRef.current = undefined }, () => { stoppingVoiceRef.current = undefined })
     return stopping
   }
 
@@ -178,7 +189,6 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
     setAnswer('')
     setVoicePartial('')
     setVoiceRecorded(false)
-    setVoiceStartedAt(0)
     setMessage('')
   }, [question?.id, run?.answerTurns.length, session.state === 'FOLLOW_UP'])
 
@@ -236,11 +246,13 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
     try {
       if (settings.asr.mode === 'demo') throw new Error('演示模式不会伪造语音回答，请选择本地 FunASR 或云端识别。')
       if (!await stopVoice()) return
+      const latest = useAppStore.getState().simulationSessions.find((item) => item.id === session.id) ?? session
+      const continued = continueSimulationAnswerTiming(latest)
+      if (continued !== latest) await saveSession(continued)
       const stream = await captureMicrophone()
       setInputMode('voice')
       setVoiceRunning(true)
       setVoiceRecorded(false)
-      setVoiceStartedAt(Date.now())
       setMessage('正在记录真实回答；最终转写会原样保存到本场模拟。')
       const onMessage = (item: { text: string; final: boolean }): void => {
         if (item.final) {
@@ -285,7 +297,6 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
 
   const startAnswer = async (): Promise<void> => {
     try {
-      setVoiceStartedAt(Date.now())
       await saveSession(beginSimulationAnswer(session))
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : '无法开始回答。')
@@ -294,18 +305,27 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
 
   const submit = async (): Promise<void> => {
     try {
+      const latest = useAppStore.getState().simulationSessions.find((item) => item.id === session.id) ?? session
+      const frozen = stopSimulationAnswerTiming(latest)
+      if (frozen !== latest) await saveSession(frozen)
       if (!await stopVoice()) return
-      const next = submitSimulationAnswer(session, {
+      const current = useAppStore.getState().simulationSessions.find((item) => item.id === session.id) ?? frozen
+      const next = submitSimulationAnswer(current, {
         actualAnswer: answerDraftRef.current.answer,
         inputMode,
-        voiceRecorded: answerDraftRef.current.voiceRecorded,
-        ...(voiceStartedAt ? { startedAt: voiceStartedAt, durationMs: Date.now() - voiceStartedAt } : {})
+        voiceRecorded: answerDraftRef.current.voiceRecorded
       })
       evaluatingTurnRef.current = ''
       await saveSession(next)
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : '回答保存失败。')
     }
+  }
+
+  const continueAnswerClock = (): void => {
+    const latest = useAppStore.getState().simulationSessions.find((item) => item.id === session.id) ?? session
+    const continued = continueSimulationAnswerTiming(latest)
+    if (continued !== latest) void saveSession(continued).catch(() => setMessage('作答计时未恢复，请稍后重试；文字仍在当前输入框中。'))
   }
 
   const update = async (next: SimulationSession, successMessage = ''): Promise<void> => {
@@ -371,7 +391,7 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
                     <header><div><span className="eyebrow">你的真实回答</span><h3>{inputMode === 'voice' ? '麦克风实时转写' : '手动输入'}</h3></div><div className="practice-input-switch"><button className={inputMode === 'manual' ? 'active' : ''} onClick={() => { void stopVoice(); setInputMode('manual') }}>键盘</button><button className={inputMode === 'voice' ? 'active' : ''} onClick={() => setInputMode('voice')}>语音</button></div></header>
                     {inputMode === 'voice' && <div className={`practice-voice-status ${voiceRunning ? 'recording' : ''}`}><Mic size={17} /><div><strong>{voiceRunning ? '正在录音与识别' : voiceRecorded ? '真实语音转写已就绪' : '尚未开始录音'}</strong><span>{settings.asr.mode === 'local-funasr' ? '本地 FunASR' : settings.asr.mode === 'cloud-realtime' ? '云端实时流' : settings.asr.mode === 'cloud' ? '云端分片识别' : '演示模式不可录音'}</span></div>{voiceRunning ? <button onClick={() => void stopVoice()}><Square size={13} />停止</button> : <button onClick={() => void startVoice()}><Mic size={13} />开始录音</button>}</div>}
                     {voiceReview && <div className="practice-voice-status" role="alert"><AlertTriangle size={17} /><div><strong>回答文字需要你核对</strong><span>{voiceReview}</span></div><button onClick={() => { voiceReviewRef.current = ''; setVoiceReview(''); setMessage('已确认手动核对后的文字，可提交回答。') }}>已核对文字，允许提交</button></div>}
-                    <textarea value={`${answer}${voicePartial ? `${answer ? ' ' : ''}${voicePartial}` : ''}`} onChange={(event) => { answerDraftRef.current = { ...answerDraftRef.current, answer: event.target.value }; setAnswer(event.target.value); setVoicePartial(''); if (inputMode === 'voice' && !voiceRunning) setInputMode('manual') }} placeholder="请按真实情况回答。角色、行动、结果和决策越具体，越可能提前结束追问。" />
+                    <textarea value={`${answer}${voicePartial ? `${answer ? ' ' : ''}${voicePartial}` : ''}`} onChange={(event) => { continueAnswerClock(); answerDraftRef.current = { ...answerDraftRef.current, answer: event.target.value }; setAnswer(event.target.value); setVoicePartial(''); if (inputMode === 'voice' && !voiceRunning) setInputMode('manual') }} placeholder="请按真实情况回答。角色、行动、结果和决策越具体，越可能提前结束追问。" />
                     <footer><span>{answer.trim().length} 字{timers.remainingMs <= 0 ? ' · 全场时间已到，仍可完成当前回答' : ''}</span><button className="primary-button" onClick={() => void submit()} disabled={Boolean(voiceReview) || !answer.trim() || (inputMode === 'voice' && !voiceRecorded)}><Send size={14} />提交并判断覆盖</button></footer>
                   </>}
         {message && <div className="simulation-runtime-message">{message}</div>}

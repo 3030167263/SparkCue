@@ -5,6 +5,7 @@ import {
   createSimulationSession,
   prepareSimulationSession,
   startSimulationSession,
+  stopSimulationAnswerTiming,
   submitSimulationAnswer
 } from '../src/shared/simulationRuntime'
 import { buildStructuredSimulationReview, compareSimulationPractices, selectPreviousSimulationComparison } from '../src/shared/simulationReview'
@@ -33,6 +34,7 @@ function completed(direction: string, startAt: number, roleCoverage: SimulationD
   plan.preview.followUpRange = { min: 0, max: 0 }
   let session = startSimulationSession(prepareSimulationSession(createSimulationSession(plan, {}, startAt), startAt + 1), startAt + 2)
   session = beginSimulationAnswer(session, startAt + 3)
+  session = stopSimulationAnswerTiming(session, startAt + 15_003)
   session = submitSimulationAnswer(session, {
     actualAnswer: '我担任项目负责人，我拆解需求并逐项验证，最终提升20%。',
     inputMode: 'manual', voiceRecorded: false, durationMs: 15_000

@@ -281,7 +281,11 @@ function sameRecordedTurns(reviewTurns: SimulationAnswerTurn[], recordedTurns: S
   // turn order, so equivalent imports pass but edited or reordered answers do not.
   const fields = ['id', 'questionId', 'kind', 'prompt', 'actualAnswer', 'inputMode', 'voiceRecorded', 'startedAt', 'completedAt', 'durationMs'] as const satisfies readonly (keyof SimulationAnswerTurn)[]
   return reviewTurns.length === recordedTurns.length && reviewTurns.every((turn, index) =>
-    fields.every((field) => turn[field] === recordedTurns[index][field]))
+    fields.every((field) => turn[field] === recordedTurns[index][field])
+      && (turn.timing === undefined ? recordedTurns[index].timing === undefined
+        : turn.timing.version === recordedTurns[index].timing?.version && turn.timing.source === recordedTurns[index].timing?.source
+          && turn.timing.stoppedAt === recordedTurns[index].timing?.stoppedAt
+          && turn.timing.recoveredFromCheckpoint === recordedTurns[index].timing?.recoveredFromCheckpoint))
 }
 
 function comparisonSnapshot(session: SimulationSession, unfinishedTasks: PreparationTask[]): SimulationPracticeComparisonSnapshot {

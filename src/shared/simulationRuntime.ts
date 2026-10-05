@@ -2,6 +2,7 @@ import { reallocateSimulationPlanAfterOverrun, simulationEndDecision } from './s
 import type {
   PlannedSimulationQuestion,
   SimulationAnswerTurn,
+  SimulationAnswerTiming,
   SimulationCoverageCandidate,
   SimulationCoverageLevel,
   SimulationDimensionCandidate,
@@ -96,12 +97,31 @@ function timerSnapshot(session: SimulationSession, now: number, keepRunning: boo
   const shouldRun = keepRunning && ACTIVE_STATES.has(session.state)
   return {
     ...next,
+    ...(session.answerTiming ? { answerTiming: answerTimingSnapshot(session.answerTiming, now, keepRunning && session.state === 'ANSWERING') } : {}),
     elapsedMs: session.elapsedMs + sessionDelta,
     currentQuestionElapsedMs: session.currentQuestionElapsedMs + questionDelta,
     runningSince: shouldRun ? now : undefined,
     questionRunningSince: shouldRun ? now : undefined,
     updatedAt: now
   }
+}
+
+function answerTimingSnapshot(timing: SimulationAnswerTiming, now: number, keepRunning: boolean): SimulationAnswerTiming {
+  const delta = timing.runningSince === undefined ? 0 : Math.max(0, now - timing.runningSince)
+  return { ...timing, elapsedMs: timing.elapsedMs + delta,
+    runningSince: keepRunning && timing.runningSince !== undefined ? now : undefined }
+}
+
+/** Freeze before awaiting ASR finalization. It never changes the answer text. */
+export function stopSimulationAnswerTiming(session: SimulationSession, now = Date.now()): SimulationSession {
+  if (session.state !== 'ANSWERING' || !session.answerTiming || session.answerTiming.stoppedAt !== undefined) return session
+  return { ...session, answerTiming: { ...answerTimingSnapshot(session.answerTiming, now, false), stoppedAt: now }, updatedAt: now }
+}
+
+/** Editing or recording again is new answer activity, not a new answer clock. */
+export function continueSimulationAnswerTiming(session: SimulationSession, now = Date.now()): SimulationSession {
+  if (session.state !== 'ANSWERING' || !session.answerTiming || session.answerTiming.runningSince !== undefined) return session
+  return { ...session, answerTiming: { ...session.answerTiming, stoppedAt: undefined, runningSince: now }, updatedAt: now }
 }
 
 export function snapshotSimulationTiming(session: SimulationSession, now = Date.now()): SimulationSession {
@@ -189,7 +209,9 @@ export function startSimulationSession(session: SimulationSession, now = Date.no
 
 export function beginSimulationAnswer(session: SimulationSession, now = Date.now()): SimulationSession {
   if (!['ASKING', 'FOLLOW_UP'].includes(session.state)) throw new Error('当前状态不能开始回答。')
-  return { ...session, state: 'ANSWERING', updatedAt: now }
+  const question = currentQuestion(session)
+  if (!question) throw new Error('当前题目不存在。')
+  return { ...session, state: 'ANSWERING', answerTiming: { version: 1, questionId: question.id, startedAt: now, elapsedMs: 0, runningSince: now }, updatedAt: now }
 }
 
 function activePrompt(session: SimulationSession): { kind: 'main' | 'follow-up'; prompt: string } {
@@ -216,7 +238,9 @@ export function submitSimulationAnswer(session: SimulationSession, input: {
   const question = currentQuestion(stopped)
   if (!run || !question) throw new Error('当前题目不存在。')
   const prompt = activePrompt(session)
-  const startedAt = input.startedAt ?? Math.max(run.startedAt ?? now, now - Math.max(0, input.durationMs ?? 0))
+  const timing = stopped.answerTiming
+  if (timing && timing.questionId !== question.id) throw new Error('回答计时与当前题目不一致。')
+  const startedAt = timing?.startedAt ?? input.startedAt ?? Math.max(run.startedAt ?? now, now - Math.max(0, input.durationMs ?? 0))
   const turn: SimulationAnswerTurn = {
     id: makeId('simulation-turn', [session.id, question.id, run.answerTurns.length, now]),
     questionId: question.id,
@@ -227,9 +251,10 @@ export function submitSimulationAnswer(session: SimulationSession, input: {
     voiceRecorded: input.voiceRecorded,
     startedAt,
     completedAt: now,
-    durationMs: Math.max(0, input.durationMs ?? now - startedAt)
+    durationMs: timing ? timing.elapsedMs : Math.max(0, input.durationMs ?? now - startedAt),
+    ...(timing ? { timing: { version: 1 as const, source: 'active-answer-clock' as const, stoppedAt: timing.stoppedAt ?? now, recoveredFromCheckpoint: timing.recoveredFromCheckpoint === true } } : {})
   }
-  return replaceRun({ ...stopped, state: 'EVALUATING', updatedAt: now, error: undefined }, { ...run, answerTurns: [...run.answerTurns, turn] })
+  return replaceRun({ ...stopped, state: 'EVALUATING', answerTiming: undefined, updatedAt: now, error: undefined }, { ...run, answerTurns: [...run.answerTurns, turn] })
 }
 
 function assertCandidateShape(candidate: SimulationCoverageCandidate): void {
@@ -452,7 +477,7 @@ export function skipSimulationQuestion(session: SimulationSession, now = Date.no
   if (!run) throw new Error('当前题目不存在。')
   const updated = replaceRun(stopped, { ...run, status: 'cancelled', cancellationReason: 'user-skipped', completedAt: now })
   const hasNext = pendingQuestionIndex(updated) >= 0
-  return { ...updated, state: hasNext ? 'NEXT_QUESTION' : 'COMPLETED', ...(hasNext ? {} : { endedAt: now }), updatedAt: now }
+  return { ...updated, answerTiming: undefined, state: hasNext ? 'NEXT_QUESTION' : 'COMPLETED', ...(hasNext ? {} : { endedAt: now }), updatedAt: now }
 }
 
 /** Applies hard clocks without ever truncating an answer that is in progress. */
@@ -496,6 +521,8 @@ export function resumeSimulationSession(session: SimulationSession, now = Date.n
     pausedAt: undefined,
     runningSince: active ? now : undefined,
     questionRunningSince: active ? now : undefined,
+    ...(session.answerTiming && session.resumeState === 'ANSWERING' && session.answerTiming.stoppedAt === undefined
+      ? { answerTiming: { ...session.answerTiming, runningSince: now } } : {}),
     updatedAt: now
   }
 }
@@ -506,6 +533,7 @@ export function cancelSimulationSession(session: SimulationSession, now = Date.n
   return {
     ...stopped,
     state: 'CANCELLED',
+    answerTiming: undefined,
     questionRuns: stopped.questionRuns.map((run) => ['pending', 'active'].includes(run.status) ? { ...run, status: 'cancelled', cancellationReason: 'user-ended', completedAt: run.status === 'active' ? now : run.completedAt } : run),
     endedAt: now,
     error: undefined,
@@ -527,7 +555,7 @@ export function recoverSimulationSession(session: SimulationSession, now = Date.
   if (session.state === 'EVALUATING') return failSimulationEvaluation(session, '应用在覆盖判断完成前退出。已保留回答，可重新评估。', 'model-failed', now)
   if (isPausableState(session.state)) {
     const stopped = timerSnapshot(session, session.updatedAt, false)
-    return { ...stopped, state: 'PAUSED', resumeState: session.state, pausedAt: now, updatedAt: now }
+    return { ...stopped, ...(stopped.answerTiming ? { answerTiming: { ...stopped.answerTiming, recoveredFromCheckpoint: true } } : {}), state: 'PAUSED', resumeState: session.state, pausedAt: now, updatedAt: now }
   }
   return session
 }
@@ -598,11 +626,32 @@ export function validateSimulationSession(session: SimulationSession): string[] 
   if (session.currentQuestionIndex < 0 || session.currentQuestionIndex >= Math.max(1, session.planSnapshot.questions.length)) errors.push('当前题目位置无效。')
   if (session.questionRuns.length !== session.planSnapshot.questions.length) errors.push('题目运行记录与计划题目数量不一致。')
   if (new Set(session.questionRuns.map((item) => item.questionId)).size !== session.questionRuns.length) errors.push('题目运行记录存在重复 ID。')
+  const timing = session.answerTiming
+  if (timing !== undefined) {
+    const validNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
+    if (!timing || timing.version !== 1 || timing.questionId !== currentQuestion(session)?.id
+      || !(session.state === 'ANSWERING' || (session.state === 'PAUSED' && session.resumeState === 'ANSWERING'))
+      || !validNumber(timing.startedAt) || !validNumber(timing.elapsedMs)
+      || !validNumber(session.updatedAt) || timing.startedAt > session.updatedAt || timing.elapsedMs > session.updatedAt - timing.startedAt
+      || (timing.runningSince !== undefined && (!validNumber(timing.runningSince) || timing.runningSince < timing.startedAt))
+      || (timing.runningSince !== undefined && timing.runningSince > session.updatedAt)
+      || (timing.stoppedAt !== undefined && (!validNumber(timing.stoppedAt) || timing.stoppedAt < timing.startedAt || timing.runningSince !== undefined))
+      || (timing.stoppedAt !== undefined && timing.stoppedAt > session.updatedAt)
+      || (session.state === 'PAUSED' && timing.runningSince !== undefined)
+      || (timing.recoveredFromCheckpoint !== undefined && typeof timing.recoveredFromCheckpoint !== 'boolean')) errors.push('回答计时结构、来源或暂停状态无效。')
+  }
   for (const run of session.questionRuns) {
     const question = session.planSnapshot.questions.find((item) => item.id === run.questionId)
     if (!question) errors.push(`题目运行记录 ${run.questionId} 没有计划来源。`)
     if (question && run.followUpCount > question.followUpRule.maxRounds) errors.push(`题目 ${question.order} 超过追问上限。`)
     if (run.followUpDecisions.some((decision) => decision.decision === 'ask' && (!decision.trigger || !decision.targetDimensionId || !decision.prompt))) errors.push(`题目 ${question?.order ?? run.questionId} 的追问决策缺少追溯信息。`)
+    for (const turn of run.answerTurns) {
+      if (turn.timing !== undefined && (!turn.timing || turn.timing.version !== 1 || turn.timing.source !== 'active-answer-clock'
+        || !Number.isFinite(turn.startedAt) || !Number.isFinite(turn.completedAt)
+        || !Number.isFinite(turn.timing.stoppedAt) || turn.timing.stoppedAt < turn.startedAt || turn.timing.stoppedAt > turn.completedAt
+        || typeof turn.timing.recoveredFromCheckpoint !== 'boolean' || !Number.isFinite(turn.durationMs) || turn.durationMs < 0
+        || turn.durationMs > turn.timing.stoppedAt - turn.startedAt)) errors.push('已保存回答的计时来源或用时无效。')
+    }
   }
   return [...new Set(errors)]
 }

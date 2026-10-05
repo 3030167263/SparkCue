@@ -16,7 +16,11 @@ const sourceProfile = path.resolve(process.env.SPARKCUE_REAL_PROFILE_DIR?.trim()
 const artifactDir = path.join(projectDir, 'work', 'p0', 'phase-8')
 let application
 const voiceTimeoutTest = process.argv.includes('--voice-timeout')
-const voiceFlushTest = process.argv.includes('--voice-flush') || voiceTimeoutTest
+const answerTimingTest = process.argv.includes('--answer-timing')
+if (answerTimingTest && realProvider) throw new Error('计时专项只使用受控本地识别与 Mock，不调用云端模型。')
+const voiceFlushTest = process.argv.includes('--voice-flush') || voiceTimeoutTest || answerTimingTest
+const answerTimingEvidence = []
+let answerPauseChecked = false
 const voiceServer = voiceFlushTest ? new WebSocketServer({ host: '127.0.0.1', port: 0 }) : undefined
 if (voiceServer) await new Promise((resolve) => voiceServer.once('listening', resolve))
 let voiceAnswer = ''
@@ -28,7 +32,7 @@ voiceServer?.on('connection', (socket) => socket.on('message', (data, binary) =>
     socket.send(JSON.stringify({ text: '尚未完成的临时文字', mode: '2pass-online' }))
   } else if (payload.is_speaking === false && !voiceTimeoutTest) setTimeout(() => {
     if (socket.readyState === 1) socket.send(JSON.stringify({ text: '这是停止录音后返回的最后一句。', mode: '2pass-offline', is_final: true }))
-  }, 300)
+  }, answerTimingTest ? 750 : 300)
 }))
 
 function assert(condition, message) { if (!condition) throw new Error(message) }
@@ -81,6 +85,19 @@ async function answerCurrent(page, text) {
     return { count: run.answerTurns.length, questionId: run.questionId }
   })
   await runtime.getByRole('button', { name: '开始回答' }).click()
+  let pausedMs = 0
+  if (answerTimingTest && !answerPauseChecked) {
+    await runtime.getByRole('button', { name: '暂停' }).click()
+    await runtime.locator('h2').filter({ hasText: '模拟已暂停' }).waitFor()
+    const paused = await page.evaluate(async () => (await window.interviewApi.state.load()).simulationSessions[0])
+    assert(paused.answerTiming?.runningSince === undefined, '暂停后回答时钟仍在运行')
+    await page.waitForTimeout(800)
+    await runtime.getByRole('button', { name: '继续模拟' }).click()
+    const resumed = await page.evaluate(async () => (await window.interviewApi.state.load()).simulationSessions[0])
+    pausedMs = resumed.answerTiming.runningSince - paused.updatedAt
+    assert(pausedMs >= 750 && resumed.answerTiming.elapsedMs === paused.answerTiming.elapsedMs, '恢复时把暂停时间计入了作答')
+    answerPauseChecked = true
+  }
   if (voiceFlushTest) {
     voiceAnswer = text
     await page.evaluate(() => {
@@ -118,6 +135,14 @@ async function answerCurrent(page, text) {
     await page.waitForTimeout(100)
   }
   assert(savedTurn, '回答未在15秒内保存')
+  if (answerTimingTest) {
+    const clock = savedTurn.timing
+    assert(clock?.source === 'active-answer-clock', '没有持久化回答计时来源')
+    const finalWaitMs = savedTurn.completedAt - clock.stoppedAt
+    assert(finalWaitMs >= 650, '受控停止录音后转写等待未被独立记录')
+    assert(savedTurn.durationMs <= clock.stoppedAt - savedTurn.startedAt - pausedMs, '回答时长包含暂停或转写收尾等待')
+    answerTimingEvidence.push({ turnId: savedTurn.id, durationMs: savedTurn.durationMs, pausedMs, finalWaitMs, clock })
+  }
   if (voiceTimeoutTest) {
     assert(savedTurn.actualAnswer === text && savedTurn.inputMode === 'manual', '模拟没有按手动来源保存核对后的文字')
   } else if (voiceFlushTest) {
@@ -298,6 +323,14 @@ try {
     const evidence = path.join(projectDir, 'work', 'p0', 'phase-10', `simulation-voice-${voiceTimeoutTest ? 'timeout' : 'flush'}-${result.build}.json`)
     await mkdir(path.dirname(evidence), { recursive: true })
     await writeFile(evidence, JSON.stringify(result, null, 2), 'utf8')
+  }
+  if (answerTimingTest) {
+    result.answerTimingEvidence = answerTimingEvidence
+    result.cloudModelCalled = false
+    result.physicalVoiceValidated = false
+    assert(answerPauseChecked && answerTimingEvidence.length > 1, '未覆盖暂停或后续回答的新计时')
+    await mkdir(path.join(projectDir, 'work', 'p0', 'phase-9'), { recursive: true })
+    await writeFile(path.join(projectDir, 'work', 'p0', 'phase-9', 'answer-timing-source.json'), JSON.stringify(result, null, 2), 'utf8')
   }
   process.stdout.write(JSON.stringify(result, null, 2))
 } finally {

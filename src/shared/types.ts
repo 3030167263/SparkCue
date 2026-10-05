@@ -1019,6 +1019,18 @@ export interface SimulationDimensionEvaluation extends SimulationDimensionCandid
   validationNote?: string
 }
 
+/** Optional on old records; measures answer activity, not acoustic speaking time. */
+export interface SimulationAnswerTiming {
+  version: 1
+  questionId: string
+  startedAt: number
+  elapsedMs: number
+  runningSince?: number
+  stoppedAt?: number
+  /** An interrupted session can only account for time saved at its last checkpoint. */
+  recoveredFromCheckpoint?: boolean
+}
+
 export interface SimulationAnswerTurn {
   id: string
   questionId: string
@@ -1030,6 +1042,12 @@ export interface SimulationAnswerTurn {
   startedAt: number
   completedAt: number
   durationMs: number
+  timing?: {
+    version: 1
+    source: 'active-answer-clock'
+    stoppedAt: number
+    recoveredFromCheckpoint: boolean
+  }
 }
 
 export interface SimulationFollowUpDecision {
@@ -1234,6 +1252,7 @@ export interface SimulationSession {
   currentQuestionElapsedMs: number
   runningSince?: number
   questionRunningSince?: number
+  answerTiming?: SimulationAnswerTiming
   startedAt?: number
   pausedAt?: number
   endedAt?: number
