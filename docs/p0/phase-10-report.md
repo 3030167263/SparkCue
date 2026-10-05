@@ -1,5 +1,18 @@
 # SparkCue P0 Phase 10 阶段验收记录（未通过最终 Gate）
 
+## 2026-10-05 后续轮次实时控制修复（51项Windows与真实专项通过，P0未完成）
+
+- Completed：新增失败桌面测试复现松紧度/回答长度只更新当前答案、下一题沿用旧设置；5行生产修正使prepare/generate在调用时从唯一appStore读取当次设置并同步语言追踪模式，不重建状态机或覆盖历史请求。
+- Files：`LiveView.tsx`、`e2e-p0-generation-interruption.mjs`、`e2e-smoke.mjs`、`run-windows-acceptance.mjs`、`windows-acceptance-manifest.mjs`、发布校验器及其测试；不改Schema、资料库、Prompt默认模板、ASR分块、权重或语音依赖。
+- Tests：类型/生产构建通过；源码Mock和真实DeepSeek热切换专项均通过。先切7档简短再发送新追问，随后反向切1档详细并发送第三题，实际AnswerRecord和PromptTrace参数一致，第一题原始记录保持不变；真实测试原目录哈希不变、零渲染错误。输入为手动测试问题和隔离业务样例，不当作语音或最终UI31步验收。
+- Regression：Windows增加源码/展开版两项，共51项。首次运行在源码综合场景退出1，记录`windows-acceptance-before-explicit-star-control.json`；旧测试先选择brief后要求完整STAR，现从UI明确选择detailed并保留Reflection和实际记录/Trace断言。独立重跑出现帧P95 20.8ms超20.5ms与读持久化过早两项失败，均归档；只补齐实际保存等待，不降帧或业务门槛。完整回归仍待终态，旧49项及ASR报告归档为`*-before-live-controls-fix.json`，不继承为本次通过。
+- 边界与证据保护：新增切换后立即提交下一题的源码专项通过，第四题及Trace使用brief、当前问题保持第四题。验收脚本和发布保护共用51个明确步骤ID，不能用总数或无关ID冒充完整回归；57项受控保护检查通过，包含漏掉热切换、替换ID和重复ID拒绝，不是产品真实验收。
+- Windows终态：2026-10-05 15:09:37（北京时间）本轮正常退出0，51/51全部通过，包括源码/展开版热切换及详细STAR真实持久化断言，331项含OCR、便携主窗口、图标/版本/哈希和diff均通过。`releaseAccepted=false`、签名NotSigned；未授予正式交付资格。此前失败报告与20.8ms帧超标记录保留，自动化重跑通过不代替真人闪屏验证。
+- Artifact：未签名测试包`dist/SparkCue 0.5.5.exe`，117,086,747字节，SHA-256 `E1DA66EBE95512BA30C4530D34A6F6C7FAE8880A097FC7A4237B17774F8996B7`；展开版exe `CD514C87C25FB08193183C6EE254071FF41C1B66F469EC98BC91AB9F85CD200A`，app.asar `17CB73B6FE91AB1A9D3DDA555111E52780B75B999710922B9ABB166FEE571117`。
+- Real evidence：源码/展开版真实DeepSeek各5次请求热切换均退出0，正向7档brief、反向1档detailed及不等待当前刷新完成就提交第四题的brief参数/Trace一致，原始历史记录不变、原用户配置/密钥哈希不变、零渲染错误。源码正常CPU→DeepSeek15:13:34、展开版15:14:58通过；源码8秒final诊断15:15:45、展开版15:17:06通过：九阶段完整、提前检索、最终问题一致，提前可见但未提前保存、最终恰好一条确认答案。输入是隔离业务样例及合成WAV，不作为31步真实UI、物理麦克风或真人准确率证据。正常展开版单次首字610ms是VAD估计，不代替原始十次P95 1.060秒。
+- Acceptance：本次实时控制修复通过Windows自动化和真实CPU/DeepSeek专项。UI可读性自查、最终双路径/长时和外部门槛未闭合；15:16:57严格发布校验退出1、`releaseEligible=false`、10组未通过，不能把测试包作为正式交付。Phase 10、P0保持INCOMPLETE，没有安装CUDA/PyTorch或下载/替换语音模型。
+- UI自查未闭合：实际截图`work/p0/phase-10/live-control-readability-before-fix.png`显示资料约束/回答长度反馈说明在浅色玻璃背景上偏淡。CSS仍使用旧深色界面的`#bed5e4`/`#c7d3e8`及11px说明字；浅色主题只覆盖了容器背景，未覆盖这两条说明。此项列为待修可读性问题，不因桌面自动化通过便宣称所有UI细节已达标；不修改正在验收的构建。需要统一现有浅色文案令牌并补充渲染样式/实际截图验证后，才推进最终长时与双路径。
+
 ## 2026-10-05 同一轮晚到校正修复（Windows与实际链路通过，长时与完整真实双路径待复验）
 
 - Completed：以真实延迟诊断先复现同句两条答案，再以失败单元测试固定根因。QuestionMachine按decoder片段身份通知原轮修订，不按12秒字符串窗口猜新问题；LiveAsrTurns是会话内协调器，唯一持久化源仍是现有store。建议流式显示不等待final，但只在真实final确认后保存；校正改变文字时取消旧生成、重检资料并生成最终建议，连续追问仍可中断校正请求。旧轮校正不会抢占新轮UI。

@@ -872,6 +872,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     background = false,
     latencySeed = turnLatencyRef.current
   ): { ranked: EvidenceItem[]; language: AnswerLanguage; confidence: number; framework: AnswerFramework } => {
+    const settings = useAppStore.getState().settings
+    languageTrackerRef.current.setMode(settings.asr.languageMode)
     if (!background) {
       setCurrentQuestion(question)
       setActiveInteractionMode(interactionMode)
@@ -907,6 +909,9 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     dialogue?: DialogueClassification,
     options: GenerateOptions = {}
   ): Promise<void> => {
+    // QuestionMachine callbacks outlive their creating render. Snapshot live
+    // controls for this request, rather than the settings captured at start.
+    const settings = useAppStore.getState().settings
     const promptScheme = publishedPromptSelection()
     if (!promptScheme) {
       setError('AI 方案尚未加载完成，请稍后重试。')

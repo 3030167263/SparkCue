@@ -1,5 +1,6 @@
 // Evidence consistency guard, not a replacement for inspecting real UI/runtime
 // evidence against all 14 product completion criteria.
+import { WINDOWS_ACCEPTANCE_STEP_IDS } from './windows-acceptance-manifest.mjs'
 const verified = (item) => item?.status === 'VERIFIED'
 const nonemptyString = (value) => typeof value === 'string' && value.trim().length > 0
 const emptyArray = (value) => Array.isArray(value) && value.length === 0
@@ -90,9 +91,10 @@ export function evaluateP0ReleaseEvidence(input = {}) {
   const windows = input.windowsAudit
   const windowsResults = Array.isArray(windows?.results) ? windows.results : []
   add('windows', windows?.releaseAccepted === true && windows.testBuildOnly === false
-    && windows.automationPassed === true && windowsResults.length === 49
+    && windows.automationPassed === true && windowsResults.length === WINDOWS_ACCEPTANCE_STEP_IDS.length
     && windowsResults.every((item) => nonemptyString(item?.id))
-    && new Set(windowsResults.map((item) => item.id)).size === 49
+    && new Set(windowsResults.map((item) => item.id)).size === WINDOWS_ACCEPTANCE_STEP_IDS.length
+    && WINDOWS_ACCEPTANCE_STEP_IDS.every((id) => windowsResults.some((item) => item.id === id))
     && windowsResults.every((item) => item.passed === true && item.exitCode === 0), '完整Windows回归须通过且不能是未签名测试构建。')
   const artifact = input.artifact
   add('artifact', artifact?.passed === true && artifact.testBuildOnly === false

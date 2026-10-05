@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
+import { WINDOWS_SOURCE_E2E_SCRIPTS as sourceE2eScripts, WINDOWS_ACCEPTANCE_STEP_IDS } from './lib/windows-acceptance-manifest.mjs'
 
 const projectDir = path.resolve(import.meta.dirname, '..')
 const reportDir = path.join(projectDir, 'work', 'p0', 'phase-10')
@@ -10,28 +11,6 @@ const continueOnFailure = process.argv.includes('--continue-on-failure')
 const executable = path.join(projectDir, 'dist', 'win-unpacked', 'SparkCue.exe')
 const npmCli = process.env.npm_execpath || path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js')
 const vitestCli = path.join(projectDir, 'node_modules', 'vitest', 'vitest.mjs')
-const sourceE2eScripts = [
-  ['native-compact', 'e2e-native-compact.mjs'],
-  ['data', 'e2e-data-reliability.mjs'],
-  ['upgrade', 'e2e-upgrade-0.5.5.mjs'],
-  ['prompt-schemes', 'e2e-prompt-schemes.mjs'],
-  ['prompt-versions', 'e2e-prompt-versions.mjs'],
-  ['projects', 'e2e-p0-projects.mjs'],
-  ['capability-cards', 'e2e-p0-capability-cards.mjs'],
-  ['job-matrix', 'e2e-p0-job-matrix.mjs'],
-  ['preparation-tasks', 'e2e-p0-preparation-tasks.mjs'],
-  ['directed-practice', 'e2e-p0-directed-practice.mjs'],
-  ['practice-voice-flush', 'e2e-p0-directed-practice.mjs', ['--voice-flush']],
-  ['practice-voice-timeout', 'e2e-p0-directed-practice.mjs', ['--voice-timeout']],
-  ['simulation-plan', 'e2e-p0-simulation-plan.mjs'],
-  ['simulation-runtime', 'e2e-p0-simulation-runtime.mjs'],
-  ['simulation-voice-flush', 'e2e-p0-simulation-runtime.mjs', ['--voice-flush']],
-  ['simulation-voice-timeout', 'e2e-p0-simulation-runtime.mjs', ['--voice-timeout']],
-  ['generation-interruption', 'e2e-p0-generation-interruption.mjs'],
-  ['review-loop', 'e2e-p0-review-loop.mjs'],
-  ['integrated-01-30', 'e2e-p0-integrated-01-30.mjs'],
-  ['integrated-upgrade-01-30', 'e2e-p0-integrated-01-30.mjs']
-]
 const steps = [
   { id: 'typecheck', command: process.execPath, args: [npmCli, 'run', 'typecheck'] },
   { id: 'unit', command: process.execPath, args: [npmCli, 'test'], env: { RUN_LOCAL_OCR_INTEGRATION: '1' } },
@@ -45,6 +24,9 @@ const steps = [
   { id: 'artifact-verification', command: 'powershell.exe', args: ['-NoProfile', '-File', 'scripts/verify-windows-artifact.ps1', ...(testBuildOnly ? ['-AllowUnsignedTestBuild'] : [])] },
   { id: 'diff-check', command: 'git.exe', args: ['diff', '--check'] }
 ]
+if (JSON.stringify(steps.map((step) => step.id)) !== JSON.stringify(WINDOWS_ACCEPTANCE_STEP_IDS)) {
+  throw new Error('Windows验收步骤与正式发布校验清单不一致，停止执行')
+}
 
 async function runStep(step) {
   const startedAt = new Date().toISOString()

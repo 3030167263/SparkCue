@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { evaluateP0ReleaseEvidence, P0_REQUIREMENT_IDS, P0_LEGACY_055_HASH } from './lib/p0-release-gate.mjs'
+import { WINDOWS_ACCEPTANCE_STEP_IDS } from './lib/windows-acceptance-manifest.mjs'
 
 // These are controlled validator inputs, never real final-acceptance evidence.
 const hash = 'a'.repeat(64)
@@ -19,7 +20,7 @@ function fixture() {
       first_partial_after_voice_seconds: .99, final_lag_seconds: .3, pacing: 'absolute-frame-end-deadline', audio_frames: 307 })) }
   return {
     matrix: { requirementCount: 281, requirements: P0_REQUIREMENT_IDS.map((id) => ({ requirement_id: id, final_status: 'VERIFIED' })) },
-    windowsAudit: { releaseAccepted: true, testBuildOnly: false, automationPassed: true, results: Array.from({ length: 49 }, (_, i) => ({ id: `controlled-${i}`, passed: true, exitCode: 0 })) },
+    windowsAudit: { releaseAccepted: true, testBuildOnly: false, automationPassed: true, results: WINDOWS_ACCEPTANCE_STEP_IDS.map((id) => ({ id, passed: true, exitCode: 0 })) },
     artifact: { passed: true, testBuildOnly: false, verificationExitCode: 0, signatureStatus: 'Valid', signerThumbprint: 'controlled-unit-fixture', versionMatches: true, iconExtracted: true, sha256: hash }, currentPortableHash: hash, currentAsarHash: hash,
     fresh: scenario('fresh-isolated'), upgrade: scenario('legacy-upgrade-isolated'), sourceProviders: providers(), packagedProviders: providers(), localLatency: structuredClone(latency), cloudLatency: { ...structuredClone(latency), providerKind: 'actual-provider-controlled-fixture' },
     soak: { passed: true, sixtyMinuteSoakCompleted: true, elapsedMs: 3_600_001, executionKind: 'real-audio-model-60m-soak', sourceProfileUnmodified: true, manualQuestionSubmitted: false, appAsarSha256: hash, errors: [], rendererErrors: [], savedAnswerCount: 12,
@@ -33,6 +34,9 @@ assert.equal(evaluateP0ReleaseEvidence({}).releaseEligible, false); checked += 1
 rejects('requirements', (data) => { data.matrix.requirements[0].final_status = 'PARTIAL' })
 rejects('requirements', (data) => { data.matrix.requirements[0].requirement_id = data.matrix.requirements[1].requirement_id })
 rejects('windows', (data) => { data.windowsAudit.testBuildOnly = true })
+rejects('windows', (data) => { data.windowsAudit.results = data.windowsAudit.results.filter((item) => !item.id.endsWith('live-hot-controls')) })
+rejects('windows', (data) => { data.windowsAudit.results[0].id = 'unrelated-check' })
+rejects('windows', (data) => { data.windowsAudit.results[0].id = data.windowsAudit.results[1].id })
 rejects('artifact', (data) => { data.artifact.signatureStatus = 'NotSigned' })
 rejects('artifact', (data) => { data.currentPortableHash = 'b'.repeat(64) })
 rejects('scenario-fresh', (data) => { data.fresh.configuration.llmProvider = 'mock' })

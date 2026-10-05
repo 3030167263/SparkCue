@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
+import { waitForCondition } from './lib/wait-for-condition.mjs'
 
 const projectDir = path.resolve(import.meta.dirname, '..')
 const require = createRequire(import.meta.url)
@@ -426,6 +427,12 @@ try {
   // must not resume later and overwrite the user's deliberate next question.
   await page.waitForTimeout(1_000)
   assert(await page.locator('.transcript-item').filter({ hasText: 'Tell me about your most relevant project?' }).count() > 0, '手动提问未保留在转写中')
+  // Full STAR/Reflection is a detailed-answer check. The earlier brief control
+  // now correctly applies to later turns, so choose detailed through the UI;
+  // do not rely on the old stale callback silently ignoring the selection.
+  await liveAnswerLength.click()
+  await page.getByRole('listbox', { name: '实时回答种类' }).getByRole('option', { name: '详细 · 60 秒', exact: true }).click()
+  assert(await liveAnswerLength.getAttribute('data-value') === 'detailed', '完整英文 STAR 测试没有明确选中60秒回答')
   await page.getByPlaceholder('输入测试问题…').fill('Tell me about a time you resolved a difficult project conflict.')
   await page.getByTitle('提交测试问题').click()
   await page.locator('.question-card strong').filter({ hasText: 'Tell me about a time you resolved a difficult project conflict.' }).waitFor({ timeout: 5_000 })
@@ -440,6 +447,11 @@ try {
   ).then(() => true).catch(() => false)
   const streamedEnglishAnswer = (await page.locator('.final-answer .answer-text').textContent())?.trim() ?? ''
   assert(reflectionReady, `英文 STAR 回答未完成：${JSON.stringify({ question: await page.locator('.question-card strong').textContent(), answer: streamedEnglishAnswer, status: await page.locator('.status-strip').textContent() })}`)
+  const englishRecord = await waitForCondition(async () => {
+    const state = await page.evaluate(() => window.interviewApi.state.load())
+    return state.sessions.at(-1)?.answers?.filter((record) => record.question === 'Tell me about a time you resolved a difficult project conflict.').at(-1)
+  }, { timeoutMs: 15_000, message: '完整英文 STAR 流式结束后未保存实际记录' })
+  assert(englishRecord.answerLength === 'detailed' && englishRecord.promptTrace?.answerLength === 'detailed', `完整英文 STAR 的实际记录或请求未使用选中的60秒配置：${JSON.stringify({ answerLength: englishRecord.answerLength, traceLength: englishRecord.promptTrace?.answerLength })}`)
   await page.getByTitle('查看 AI 实际收到的内容').click()
   const liveTraceDialog = page.locator('.prompt-trace-dialog')
   await liveTraceDialog.waitFor({ state: 'visible', timeout: 5_000 })
