@@ -114,7 +114,7 @@ const phaseDefaults = {
   },
   P10: {
     source: '推进计划 §十三', currentStatus: 'PARTIAL', baseline: 'PARTIAL',
-    existing: 'DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；断线恢复构建60分钟通过，新增语音收尾保护后的构建正在回归，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。',
+    existing: 'DeepSeek 真流、能力卡片、模拟评估、正式回答、阶段 Trace 和未签名 Windows 测试构建已验证；当前隐私与校正构建真实CPU→DeepSeek60分钟通过，云 ASR、OpenAI、通义千问、1 秒 ASR 目标、商业签名及最终整体验收仍未完成。',
     target: 'RuntimeLatencyTrace、ReleaseManifest、PrivacyDisclosure、RealProviderEvidence',
     implementation: 'src/shared/runtimeTelemetry.ts；设置/数据与隐私；scripts/run-windows-acceptance.mjs；scripts/verify-windows-artifact.ps1',
     ui: '设置 → 数据与隐私/诊断；正式发布物', unit: 'tests/runtimeTelemetry.test.ts',
@@ -491,12 +491,12 @@ const phase10Progress = {
     }
   },
   'P10-017': {
-    status: 'PARTIAL',
+    status: 'VERIFIED',
     evidence: 'work/p0/phase-10/soak-progress-before-provider-error-privacy.json；work/p0/phase-10/funasr-deepseek-soak-smoke-win-unpacked.json；work/p0/phase-10/funasr-deepseek-soak-win-unpacked.json；docs/p0/phase-10-report.md',
     details: {
-      existing_implementation: '历史演示模式60分钟成功已归档；新隐私/校正构建49/49回归及两轮真实CPU→DeepSeek短程自检通过。独立真实CPU→DeepSeek一小时已于03:53:28开始，首轮通过、无错误但未完成，保持PARTIAL。',
+      existing_implementation: '当前隐私/校正展开版2026-10-05 03:53:28～04:53:28连续运行3,600,148ms；60次检查、12轮真实CPU FunASR→DeepSeek，12条最终转写与12条完整答案均恰好保存一次，零渲染/保存错误，原目录哈希不变。当前构建哈希由最终证据校验器独立核对通过。',
       E2E_test: 'scripts/e2e-funasr-deepseek-pipeline-real.mjs --soak-60m（本次win-unpacked）；--soak-smoke只验脚本不替代一小时',
-      real_world_validation: '一小时每5分钟播放同一合成WAV经实际PCM/CPU解码/真实DeepSeek，共12轮；最终持久化及原目录哈希须在结束时验证。未完成不继承历史结果，也不是连续真人语音/声纹质量验收'
+      real_world_validation: '一小时每5分钟播放同一合成WAV经实际PCM/CPU解码/真实DeepSeek，共12轮；终态退出码0、持久化与原目录哈希通过，各轮问题与最终转写一致、九阶段齐全且时序正确、提前检索完成。仅验证长时稳定性，不代表连续真人语音、声纹质量或一秒P95达标'
     }
   },
   'P10-018': { status: 'BLOCKED', evidence: 'work/p0/phase-10/artifact-verification.log' },
