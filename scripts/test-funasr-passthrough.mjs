@@ -36,6 +36,51 @@ try {
   await bridge.close()
   bridge = undefined
   assert.equal(server.address().port, Number(new URL(backend).port)); tests += 1
+  socket.terminate()
+  bridge = await startFunAsrForwarder({ backend, port: 0, finalDelayMs: 80 })
+  socket = new WebSocket(bridge.endpoint, 'binary')
+  await new Promise((resolve, reject) => { socket.once('open', resolve); socket.once('error', reject) })
+  const delayedMessages = []
+  socket.on('message', (data, binary) => delayedMessages.push({ data: Buffer.from(data), binary }))
+  const finalText = '{"is_final":true,"text":"exact controlled final bytes"}'
+  const partialText = '{"is_final":false,"text":"partial bytes"}'
+  socket.send(finalText)
+  socket.send(partialText)
+  socket.send('{"is_final":true,"text":""}')
+  const finalDeadline = Date.now() + 3_000
+  while (delayedMessages.length < 3 && Date.now() < finalDeadline) await new Promise((resolve) => setTimeout(resolve, 10))
+  assert.equal(delayedMessages.length, 3); tests += 1
+  assert.equal(delayedMessages[0].data.toString(), partialText); tests += 1
+  assert.equal(delayedMessages[1].data.toString(), '{"is_final":true,"text":""}'); tests += 1
+  assert.equal(delayedMessages[2].data.toString(), finalText)
+  assert.equal(delayedMessages[2].binary, false); tests += 1
+  assert.equal(bridge.delayedFinals.length, 1)
+  assert.ok(bridge.delayedFinals[0].deliveredAt - bridge.delayedFinals[0].scheduledAt >= 80); tests += 1
+  const snapshot = bridge.delayedFinals
+  snapshot[0].delayMs = 0
+  assert.equal(bridge.delayedFinals[0].delayMs, 80); tests += 1
+  const binaryFinal = Buffer.from(finalText)
+  socket.send(binaryFinal)
+  socket.send('not-json')
+  socket.send('{"type":"audio_ack","is_final":true}')
+  const immediateDeadline = Date.now() + 3_000
+  while (delayedMessages.length < 6 && Date.now() < immediateDeadline) await new Promise((resolve) => setTimeout(resolve, 10))
+  assert.equal(delayedMessages.length, 6)
+  assert.deepEqual(delayedMessages[3].data, binaryFinal)
+  assert.equal(delayedMessages[3].binary, true); tests += 1
+  assert.equal(delayedMessages[4].data.toString(), 'not-json'); tests += 1
+  assert.equal(delayedMessages[5].data.toString(), '{"type":"audio_ack","is_final":true}')
+  assert.equal(bridge.delayedFinals.length, 1); tests += 1
+  socket.send(finalText)
+  const pendingDeadline = Date.now() + 3_000
+  while (bridge.delayedFinals.length < 2 && Date.now() < pendingDeadline) await new Promise((resolve) => setTimeout(resolve, 5))
+  assert.equal(bridge.delayedFinals.length, 2)
+  await bridge.close()
+  assert.equal(bridge.delayedFinals[1].deliveredAt, null); tests += 1
+  bridge = undefined
+  for (const finalDelayMs of [-1, 1.5, 30_001, Number.NaN]) {
+    await assert.rejects(startFunAsrForwarder({ backend, port: 0, finalDelayMs })); tests += 1
+  }
   console.log(JSON.stringify({ passed: true, controlledTransportTests: tests, realAsrAcceptance: false }))
 } finally {
   socket?.terminate()

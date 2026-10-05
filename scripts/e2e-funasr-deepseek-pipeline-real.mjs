@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import WebSocket from 'ws'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { startFunAsrForwarder } from './lib/funasr-passthrough.mjs'
 
 // Real cached FunASR + real DeepSeek, driven only by recorded WAV audio.
 // Web Audio supplies PCM to the normal application capture path. This is NOT
@@ -14,12 +15,14 @@ const require = createRequire(import.meta.url)
 const packaged = process.env.E2E_EXECUTABLE?.trim()
 const executable = packaged || require('electron')
 const sourceProfile = path.resolve(process.env.SPARKCUE_REAL_PROFILE_DIR?.trim() || path.join(process.env.APPDATA || '', 'interview-copilot-mvp'))
-const endpoint = process.env.SPARKCUE_ASR_RECOVERY_ENDPOINT || 'ws://127.0.0.1:10196'
+let endpoint = process.env.SPARKCUE_ASR_RECOVERY_ENDPOINT || 'ws://127.0.0.1:10196'
 const fixtureAudioPath = path.join(projectDir, 'work', 'phase10-tts-question.wav')
 const audioPath = path.resolve(process.env.SPARKCUE_ASR_RECOVERY_AUDIO || fixtureAudioPath)
 const soak60m = process.argv.includes('--soak-60m')
 const soakSmoke = process.argv.includes('--soak-smoke')
+const lateFinal = process.argv.includes('--late-final')
 if (soak60m && soakSmoke) throw new Error('长时验收与短程自检不能同时指定')
+if (lateFinal && (soak60m || soakSmoke)) throw new Error('受控final延迟诊断不能混入正常长时或测速证据')
 const soak = soak60m || soakSmoke
 const roundCount = soak60m ? 12 : soakSmoke ? 2 : 1
 const roundIntervalMs = soak60m ? 5 * 60_000 : 20_000
@@ -39,13 +42,19 @@ if (soak) Object.assign(evidence, {
   executionKind: soak60m ? 'real-audio-model-60m-soak' : 'short-soak-script-check',
   requiredDurationMs, iterations: [], checks: 0, elapsedMs: 0, sixtyMinuteSoakCompleted: false
 })
-const evidenceFile = path.join(reportDir, `${soak ? 'funasr-deepseek-soak' : 'funasr-deepseek-pipeline'}-${soakSmoke ? 'smoke-' : ''}${packaged ? 'win-unpacked' : 'source'}.json`)
+if (lateFinal) Object.assign(evidence, {
+  executionKind: 'controlled-final-delivery-real-backend-diagnostic',
+  finalAcceptance: false, controlledFinalDelayMs: 8_000,
+  seededIsolatedBusinessFixtures: true
+})
+const evidenceFile = path.join(reportDir, `${lateFinal ? 'funasr-deepseek-late-final' : soak ? 'funasr-deepseek-soak' : 'funasr-deepseek-pipeline'}-${soakSmoke ? 'smoke-' : ''}${packaged ? 'win-unpacked' : 'source'}.json`)
 async function saveProgress() {
   await writeFile(evidenceFile, JSON.stringify({ ...evidence, updatedAt: new Date().toISOString() }, null, 2), 'utf8')
 }
 let application
+let delayedForwarder
 let sourceHashes
-const protectedFiles = ['interview-state.json', 'provider-secrets.json', 'Local State']
+const protectedFiles = ['interview-state.json', 'prompt-workspace.json', 'provider-secrets.json', 'Local State']
 function assert(condition, message) { if (!condition) throw new Error(message) }
 async function profileHashes() {
   return Promise.all(protectedFiles.map(async (file) => createHash('sha256').update(await readFile(path.join(sourceProfile, file))).digest('hex')))
@@ -91,12 +100,17 @@ try {
     && !backend.username && !backend.password && !backend.search, '本专项只允许无凭据的本机 FunASR 地址')
   evidence.backend = backend.toString()
   evidence.backendPreflight = await verifyLocalService()
+  if (lateFinal) {
+    delayedForwarder = await startFunAsrForwarder({ backend: endpoint, port: 0, finalDelayMs: 8_000 })
+    endpoint = delayedForwarder.endpoint
+    evidence.controlledDeliveryEndpoint = endpoint
+  }
   const audio = await readFile(audioPath)
   evidence.audioSha256 = createHash('sha256').update(audio).digest('hex')
   evidence.executableSha256 = createHash('sha256').update(await readFile(executable)).digest('hex')
   if (packaged) evidence.appAsarSha256 = createHash('sha256').update(await readFile(path.join(path.dirname(executable), 'resources', 'app.asar'))).digest('hex')
   sourceHashes = await profileHashes()
-  for (const file of ['provider-secrets.json', 'Local State']) await copyFile(path.join(sourceProfile, file), path.join(profile, file))
+  for (const file of ['provider-secrets.json', 'Local State', 'prompt-workspace.json']) await copyFile(path.join(sourceProfile, file), path.join(profile, file))
   const source = JSON.parse(await readFile(path.join(sourceProfile, 'interview-state.json'), 'utf8'))
   const provider = source.providers.find((item) => item.id === 'deepseek')
   assert(provider, '缺少真实 DeepSeek 提供商配置；不可使用 Mock 替代')
@@ -184,7 +198,33 @@ try {
     if (answerRecord) break
     await page.waitForTimeout(200)
   }
+  if (lateFinal) {
+    const finalDeadline = Date.now() + 30_000
+    let finalSaved = false
+    while (Date.now() < finalDeadline) {
+      const saved = (await page.evaluate(() => window.interviewApi.state.load())).sessions.at(-1)
+      const delivered = delayedForwarder.delayedFinals.some((item) => item.deliveredAt)
+      finalSaved = delivered && saved?.transcripts.slice(priorTranscriptCount).some((item) => item.kind === 'final' && item.speaker === 'interviewer')
+      if (finalSaved) break
+      await page.waitForTimeout(100)
+    }
+    evidence.controlledFinalDeliveries = delayedForwarder.delayedFinals
+    assert(finalSaved, '真实ASR final受控晚到后未保存最终转写，不能仅以临时文字完成诊断')
+    // Allow the normal merge window and any correction-triggered generation
+    // to settle before checking for duplicate records or missing timing.
+    await page.waitForTimeout(2_500)
+    await page.locator('.answer-panel .status-strip .spin').waitFor({ state: 'hidden', timeout: 120_000 })
+  }
   const beforeEnd = await page.evaluate(() => window.interviewApi.state.load())
+  if (lateFinal) {
+    const newAnswers = beforeEnd.sessions.at(-1)?.answers.slice(priorAnswerCount) ?? []
+    evidence.savedAnswerCount = newAnswers.length
+    evidence.savedAnswerDiagnostics = newAnswers.map((item) => ({
+      question: item.question, requestId: item.promptTrace?.runtimeLatency?.requestId,
+      stageTimings: Object.fromEntries(stageKeys.map((key) => [key, item.promptTrace?.runtimeLatency?.[key] ?? null]))
+    }))
+    answerRecord = newAnswers.find((item) => item.id === answerRecord?.id) ?? answerRecord
+  }
   evidence.transcripts = beforeEnd.sessions.at(-1)?.transcripts.slice(priorTranscriptCount).map(({ speaker, kind, text }) => ({ speaker, kind, text })) ?? []
   assert((beforeEnd.sessions.at(-1)?.answers.length ?? 0) === priorAnswerCount + 1, '同一段真实音频发生重复回答或意外保存')
   assert(answerRecord, '真实音频问题未自动生成并持久化回答（120 秒），没有提交手动测试问题')
@@ -256,6 +296,10 @@ try {
   process.exitCode = 1
 } finally {
   if (application) await application.close().catch(() => undefined)
+  if (delayedForwarder) {
+    evidence.controlledFinalDeliveries = delayedForwarder.delayedFinals
+    await delayedForwarder.close()
+  }
   await rm(profile, { recursive: true, force: true })
   if (sourceHashes) {
     try {
