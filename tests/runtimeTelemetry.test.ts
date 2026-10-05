@@ -34,6 +34,39 @@ describe('runtime latency telemetry', () => {
     ]))
   })
 
+  it('accepts a genuine late ASR final without moving it before model output', () => {
+    const trace = beginRuntimeLatencyTrace(request({
+      origin: 'live-answer', asrMode: 'local-funasr', audioStartedAt: 1_000,
+      asrPartialAt: 1_100, contextReadyAt: 1_200, questionFinalizedAt: 1_900
+    }), 'deepseek-chat', 1_910, 1_920)
+    trace.firstTokenAt = 2_000
+    trace.fullResponseAt = 2_200
+    trace.status = 'completed'
+
+    expect(validateRuntimeLatencyTrace(trace, true)).toContain('ASR 稳定文本未记录')
+    // Stable-text correction can finish after an answer based on a partial.
+    // Its actual arrival time must remain visible, not be backdated to pass QA.
+    trace.asrStableAt = 2_300
+    expect(validateRuntimeLatencyTrace(trace, true)).toEqual([])
+    expect(trace.asrStableAt).toBeGreaterThan(trace.fullResponseAt!)
+    expect(latencyStageRows(trace).find((item) => item.key === 'asrStableAt')?.elapsedMs).toBe(1_300)
+  })
+
+  it('does not silently fill an already assembled trace from a later seed mutation', () => {
+    const seed: NonNullable<GenerateAnswerRequest['latencyContext']> = {
+      origin: 'live-answer', asrMode: 'local-funasr', audioStartedAt: 1_000,
+      asrPartialAt: 1_100, contextReadyAt: 1_200, questionFinalizedAt: 1_900
+    }
+    const trace = beginRuntimeLatencyTrace(request(seed), 'deepseek-chat', 1_910, 1_920)
+    seed.asrStableAt = 2_300
+    trace.firstTokenAt = 2_000
+    trace.fullResponseAt = 2_200
+    trace.status = 'completed'
+
+    expect(trace.asrStableAt).toBeUndefined()
+    expect(validateRuntimeLatencyTrace(trace, true)).toContain('ASR 稳定文本未记录')
+  })
+
   it('sanitizes invalid renderer timestamps and calculates an exact nearest-rank P95', () => {
     expect(sanitizeLatencySeed({
       origin: 'prompt-test', audioStartedAt: Number.NaN, contextReadyAt: -1,
