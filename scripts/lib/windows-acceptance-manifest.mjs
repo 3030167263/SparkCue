@@ -11,6 +11,7 @@ export const WINDOWS_SOURCE_E2E_SCRIPTS = Object.freeze([
   ['job-matrix', 'e2e-p0-job-matrix.mjs'],
   ['preparation-tasks', 'e2e-p0-preparation-tasks.mjs'],
   ['directed-practice', 'e2e-p0-directed-practice.mjs'],
+  ['practice-history-direction', 'e2e-p0-directed-practice.mjs', ['--history-direction']],
   ['practice-voice-flush', 'e2e-p0-directed-practice.mjs', ['--voice-flush']],
   ['practice-voice-timeout', 'e2e-p0-directed-practice.mjs', ['--voice-timeout']],
   ['simulation-plan', 'e2e-p0-simulation-plan.mjs'],

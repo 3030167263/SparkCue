@@ -13,6 +13,7 @@ const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-directed-practice-e2
 const artifactDir = path.join(projectDir, 'work', 'p0', 'phase-6')
 let application
 const voiceTimeoutTest = process.argv.includes('--voice-timeout')
+const historyDirectionTest = process.argv.includes('--history-direction')
 const voiceFlushTest = process.argv.includes('--voice-flush') || voiceTimeoutTest
 const voiceServer = voiceFlushTest ? new WebSocketServer({ host: '127.0.0.1', port: 0 }) : undefined
 if (voiceServer) await new Promise((resolve) => voiceServer.once('listening', resolve))
@@ -178,17 +179,110 @@ try {
   await restarted.getByText('上次薄弱方向').waitFor()
   assert(await restarted.getByText(/来源：/).isVisible(), '再次练习没有展示上次薄弱项来源')
 
-  const result = { passed: true, finalizationTimeout: voiceTimeoutTest, build: process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source', deterministicAsrFixture: voiceFlushTest, checked: [
+  let historyEvidence
+  if (historyDirectionTest) {
+    const original = savedState.practiceSessions[0]
+    const direction = original.plan.primaryDirection
+    const otherDirection = '独立的历史隔离验收方向'
+    assert((await restarted.locator('.practice-previous-card').innerText()).includes(original.id), '摘要没有显示实际前次练习ID')
+    await restarted.getByLabel('岗位能力方向').selectOption('')
+    await restarted.getByLabel('本次主方向').fill(otherDirection)
+    assert(await restarted.locator('.practice-previous-card').count() === 0, '未练习方向错误展示其他方向的历史薄弱项')
+    await restarted.getByRole('button', { name: '生成并预览题目计划' }).click()
+    await page.getByTestId('directed-practice-plan').waitFor()
+    let state = await page.evaluate(() => window.interviewApi.state.load())
+    const otherPlan = state.practiceSessions.find((session) => session.status === 'planned')
+    assert(otherPlan?.plan.primaryDirection === otherDirection && otherPlan.plan.previousWeakDimensions.length === 0, '未练习方向的计划错误继承历史')
+    assert(!otherPlan.plan.questions.some((question) => question.sources.some((source) => source.type === 'historical-gap')), '未练习方向生成了伪历史题')
+    await page.getByTestId('directed-practice-plan').getByRole('button', { name: '确认并开始' }).click()
+    for (let index = 0; index < 3; index += 1) {
+      const running = page.getByTestId('directed-practice-running')
+      await running.locator('.practice-workbench-header p').filter({ hasText: `第 ${index + 1}/3 题` }).waitFor()
+      await running.locator('textarea').fill(`其他方向第${index + 1}题：暂时没有更多信息。`)
+      await running.getByRole('button', { name: '保存并进入下一题' }).click()
+    }
+    const otherReview = page.getByTestId('directed-practice-review')
+    await otherReview.getByRole('heading', { name: '定向练习已完成' }).waitFor()
+    state = await page.evaluate(() => window.interviewApi.state.load())
+    const other = state.practiceSessions.find((session) => session.id === otherPlan.id)
+    assert(other?.status === 'completed' && other.responses.length === 3 && other.reviews.length === 3, '其他方向没有三条真实手动回答与复盘')
+    await otherReview.getByRole('button', { name: '再次练习' }).click()
+    const setup = page.getByTestId('directed-practice-setup')
+    assert(await setup.getByLabel('本次主方向').inputValue() === otherDirection, '再次练习没有沿用选中记录的主方向')
+    assert((await setup.locator('.practice-previous-card').innerText()).includes(other.id), '当前方向没有显示其实际前次记录')
+    await setup.getByLabel('本次主方向').fill(`  ${direction}  `)
+    const previousText = await setup.locator('.practice-previous-card').innerText()
+    assert(previousText.includes(original.id) && !previousText.includes(other.id), '切回原方向的摘要串到较新的其他方向')
+    for (const width of [1366, 1920]) {
+      await application.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setContentSize(size.width, size.height), { width, height: width === 1366 ? 768 : 1080 })
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), '长来源ID造成根页面横向溢出')
+      await setup.screenshot({ path: path.join(artifactDir, `practice-history-direction-${width}.png`) })
+      const readability = await setup.evaluate((element) => {
+        const luminance = (rgb) => rgb.reduce((sum, value, index) => {
+          const channel = value / 255
+          return sum + (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][index]
+        }, 0)
+        return [
+          ['.practice-previous-card strong', [255, 255, 255]],
+          ['.practice-previous-card small', [255, 255, 255]],
+          ['.practice-config-card > label:not(.practice-toggle)', [8, 16, 35]],
+          ['.practice-setup-footer > div span', [255, 255, 255]]
+        ].flatMap(([selector, background]) => [...element.querySelectorAll(selector)].map((node) => {
+          const style = getComputedStyle(node)
+          const fill = style.webkitTextFillColor === 'currentcolor' ? style.color : style.webkitTextFillColor
+          const rgb = fill.match(/[\d.]+/g)?.slice(0, 3).map(Number) ?? []
+          const ink = luminance(rgb)
+          const surface = luminance(background)
+          return { selector, fill, fontSize: parseFloat(style.fontSize), contrast: (Math.max(ink, surface) + 0.05) / (Math.min(ink, surface) + 0.05) }
+        }))
+      })
+      assert(readability.length >= 5 && readability.every((item) => item.contrast >= 4.5 && item.fontSize >= 13), `练习摘要/标签在所属玻璃表面不可读：${JSON.stringify(readability)}`)
+    }
+    await setup.getByRole('button', { name: '生成并预览题目计划' }).click()
+    await page.getByTestId('directed-practice-plan').waitFor()
+    state = await page.evaluate(() => window.interviewApi.state.load())
+    const repeated = state.practiceSessions.find((session) => session.status === 'planned')
+    assert(repeated?.plan.primaryDirection === direction && repeated.plan.previousWeakDimensions.length > 0, '原方向再次练习缺少历史计划')
+    assert(repeated.plan.previousWeakDimensions.every((item) => item.sourceSessionId === original.id), '摘要与计划使用不同前次记录')
+    assert(repeated.plan.questions.flatMap((question) => question.sources).filter((source) => source.type === 'historical-gap').every((source) => source.sourceId === original.id), '历史题引用了另一方向记录')
+    assert(JSON.stringify(state.practiceSessions.find((session) => session.id === original.id)) === JSON.stringify(original), '选择历史时修改了前次原始记录')
+    historyEvidence = { originalId: original.id, otherId: other.id, repeatedId: repeated.id, direction, otherDirection }
+    await application.close()
+    application = undefined
+    application = await launch()
+    page = await application.firstWindow()
+    await openProjects(page)
+    await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
+    await page.getByTestId('directed-practice-plan').getByRole('heading', { name: '结构化题目计划' }).waitFor()
+    const restored = await page.evaluate(() => window.interviewApi.state.load())
+    assert(restored.practiceSessions.find((session) => session.id === repeated.id)?.plan.previousWeakDimensions.every((item) => item.sourceSessionId === original.id), '重启后历史来源关系丢失')
+    assert(restored.sessions.length === 0, '历史练习回归写入了正式面试记录')
+  }
+
+  const result = { passed: true, finalizationTimeout: voiceTimeoutTest, build: process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source', deterministicAsrFixture: voiceFlushTest, historyEvidence, checked: [
     '严格 3 题结构化计划', '逐题来源/主方向/辅助方向/关联卡片可见', voiceTimeoutTest ? '最终转写超时阻止提交、保留临时草稿、明确核对后按手动来源保存' : voiceFlushTest ? '停止录音期间返回的最终校正完整保存（确定性测试，不代表真实ASR验收）' : '手动真实回答完整保存',
     '逐题复盘与准备任务闭环', '练习不写入正式面试记录', '重启后上次薄弱维度及来源可见',
     '20px/14px 圆角统一', '1366×768 无根页面横向溢出'
   ] }
+  if (historyDirectionTest) {
+    result.checked.push('两次不同方向真实手动练习隔离', '摘要与历史题使用相同记录/问题ID', '切换方向与去除首尾空白', '历史选择不修改原记录', '1366/1920长ID无横向溢出', '摘要/方向标签/预计时长按浅深表面检查文字对比度与字号', '重启计划来源与正式记录隔离')
+    await writeFile(path.join(artifactDir, `practice-history-direction-${result.build}.json`), JSON.stringify(result, null, 2), 'utf8')
+  }
   if (voiceFlushTest) {
     const evidenceFile = path.join(projectDir, 'work', 'p0', 'phase-10', `practice-voice-${voiceTimeoutTest ? 'timeout' : 'flush'}-${result.build}.json`)
     await mkdir(path.dirname(evidenceFile), { recursive: true })
     await writeFile(evidenceFile, JSON.stringify(result, null, 2), 'utf8')
   }
   process.stdout.write(JSON.stringify(result, null, 2))
+} catch (error) {
+  if (historyDirectionTest) {
+    await mkdir(artifactDir, { recursive: true })
+    await writeFile(path.join(artifactDir, `practice-history-direction-${process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source'}.json`), JSON.stringify({
+      passed: false, build: process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source',
+      errors: [error instanceof Error ? error.message : String(error)], finishedAt: new Date().toISOString()
+    }, null, 2), 'utf8')
+  }
+  throw error
 } finally {
   if (application) await application.close().catch(() => undefined)
   if (voiceServer) await new Promise((resolve) => voiceServer.close(resolve))

@@ -4,6 +4,7 @@ import {
   completePracticeSession,
   createPracticePlan,
   createPracticeSession,
+  previousPracticeSummary,
   recordPracticeResponse,
   startPracticeSession
 } from '../src/shared/practice'
@@ -27,14 +28,14 @@ function repeatPlan(direction: string, previousSessions: PracticeSession[], enab
 
 // Fixtures pass through the actual plan, response and completion rules. They do
 // not stand in for the eventual real-model/desktop acceptance.
-function completedPractice(direction: string, startAt: number, targetProject = project): PracticeSession {
+function completedPractice(direction: string, startAt: number, targetProject = project, answer = '暂时没有更多信息。'): PracticeSession {
   const plan = createPracticePlan({
     project: targetProject, primaryDirection: direction, cards: [], capabilities: [], questionCount: 3,
     answerLength: 'standard', usePreviousWeakQuestions: false, previousSessions: []
   }, startAt)
   let session = startPracticeSession(createPracticeSession(plan, startAt + 1), startAt + 2)
   for (let index = 0; index < 3; index += 1) {
-    session = recordPracticeResponse(session, { actualAnswer: `第${index + 1}题：暂时没有更多信息。`, inputMode: 'manual' }, startAt + 10 + index)
+    session = recordPracticeResponse(session, { actualAnswer: `第${index + 1}题：${answer}`, inputMode: 'manual' }, startAt + 10 + index)
   }
   return completePracticeSession({ session, project: targetProject, existingTasks: [] }, startAt + 30).session
 }
@@ -131,5 +132,89 @@ describe('P6-016 same-direction practice history', () => {
     const newer = { ...completedPractice('项目推进', NOW + 1_000), endedAt: undefined }
     const plan = repeatPlan('项目推进', [newer, older])
     expect(new Set(plan.previousWeakDimensions.map((item) => item.sourceSessionId))).toEqual(new Set([newer.id]))
+  })
+
+  it('uses the same history record and question references for the visible summary and plan', () => {
+    const matching = completedPractice('项目推进', NOW)
+    const unrelated = completedPractice('沟通协作', NOW + 1_000)
+    const sessions = [matching, unrelated]
+    const plan = repeatPlan('项目推进', sessions)
+    const summary = previousPracticeSummary(project.id, sessions, '项目推进')
+    expect(summary).toMatchObject({ sessionId: matching.id, completedAt: matching.endedAt })
+    expect(summary.dimensions).toEqual([...new Set(plan.previousWeakDimensions.map((item) => item.dimension))])
+    expect(summary.questionIds).toEqual([...new Set(plan.previousWeakDimensions.map((item) => item.sourceQuestionId))])
+    expect(previousPracticeSummary(project.id, sessions, '未练习方向')).toEqual({ dimensions: [], sources: [] })
+  })
+
+  it('does not revive older weaknesses when the latest real practice covered every dimension', () => {
+    const older = completedPractice('项目推进', NOW)
+    const current = completedPractice('项目推进', NOW + 1_000, project,
+      '我负责客户服务智能体项目。我先分析用户访谈，再推动团队逐项拆解需求，设计灰度方案并验证上线效果，结果提升20%。复盘时我发现需要更早核对异常样本，并持续改进验收方法和团队协作流程。')
+    expect(current.reviews.every((review) => review.uncoveredDimensions.length === 0)).toBe(true)
+    expect(repeatPlan('项目推进', [older, current]).previousWeakDimensions).toEqual([])
+    expect(previousPracticeSummary(project.id, [older, current], '项目推进').sessionId).toBe(current.id)
+  })
+
+  it('does not introduce a dimension that was never in the reviewed question plan', () => {
+    const real = completedPractice('项目推进', NOW)
+    const invalidDimension = { ...real, reviews: real.reviews.map((review) => ({ ...review, uncoveredDimensions: ['未在计划中出现的维度'] })) }
+    expect(repeatPlan('项目推进', [invalidDimension]).previousWeakDimensions).toEqual([])
+    expect(previousPracticeSummary(project.id, [invalidDimension], '项目推进').dimensions).toEqual([])
+  })
+
+  it('does not read a foreign plan attached to an otherwise matching project record', () => {
+    const real = completedPractice('项目推进', NOW)
+    const invalid = { ...real, plan: { ...real.plan, projectId: 'foreign-plan-project' } }
+    expect(repeatPlan('项目推进', [invalid]).previousWeakDimensions).toEqual([])
+  })
+
+  it('does not mistake an unrecorded voice answer for a real response', () => {
+    const real = completedPractice('项目推进', NOW)
+    const invalid = { ...real, responses: real.responses.map((response) => ({ ...response, inputMode: 'voice' as const, voiceRecorded: false })) }
+    expect(repeatPlan('项目推进', [invalid]).previousWeakDimensions).toEqual([])
+  })
+
+  it('does not mutate the history records while selecting or summarising them', () => {
+    const sessions = [completedPractice('沟通协作', NOW + 1_000), completedPractice('项目推进', NOW)]
+    const before = JSON.stringify(sessions)
+    repeatPlan('项目推进', sessions)
+    previousPracticeSummary(project.id, sessions, '项目推进')
+    expect(JSON.stringify(sessions)).toBe(before)
+  })
+
+  it('does not treat a truthy non-boolean recording flag as recorded voice', () => {
+    const invalid = JSON.parse(JSON.stringify(completedPractice('项目推进', NOW)))
+    for (const response of invalid.responses) { response.inputMode = 'voice'; response.voiceRecorded = 'false' }
+    expect(repeatPlan('项目推进', [invalid]).previousWeakDimensions).toEqual([])
+  })
+
+  it('keeps malformed history rows from crashing plan creation or summary', () => {
+    const real = completedPractice('项目推进', NOW)
+    const malformed = JSON.parse(JSON.stringify(completedPractice('项目推进', NOW + 1_000)))
+    malformed.responses.push(null)
+    malformed.plan.questions.push(null)
+    malformed.reviews.push(null)
+    const sessions = [null, malformed, real]
+    expect(repeatPlan('项目推进', sessions).previousWeakDimensions.every((item) => item.sourceSessionId === real.id)).toBe(true)
+    expect(previousPracticeSummary(project.id, sessions, '项目推进').sessionId).toBe(real.id)
+  })
+
+  it('rejects ambiguous duplicate response, question or review IDs', () => {
+    const real = completedPractice('项目推进', NOW)
+    const duplicateResponse = structuredClone(real)
+    duplicateResponse.responses.push(structuredClone(duplicateResponse.responses[0]))
+    const duplicateReview = structuredClone(real)
+    duplicateReview.reviews.push(structuredClone(duplicateReview.reviews[0]))
+    for (const duplicate of [duplicateResponse, duplicateReview]) expect(repeatPlan('项目推进', [duplicate]).previousWeakDimensions).toEqual([])
+    const duplicateQuestion = structuredClone(real)
+    duplicateQuestion.plan.questions.push(structuredClone(duplicateQuestion.plan.questions[0]))
+    expect(repeatPlan('项目推进', [duplicateQuestion]).previousWeakDimensions).toEqual([])
+  })
+
+  it('does not turn invalid non-text dimension entries into historical gaps', () => {
+    const invalid = JSON.parse(JSON.stringify(completedPractice('项目推进', NOW)))
+    for (const question of invalid.plan.questions) question.evaluationDimensions = [null]
+    for (const review of invalid.reviews) review.uncoveredDimensions = [null]
+    expect(repeatPlan('项目推进', [invalid]).previousWeakDimensions).toEqual([])
   })
 })

@@ -37,17 +37,85 @@ function unique<T>(values: T[]): T[] {
   return [...new Set(values)]
 }
 
-function latestPreviousWeak(projectId: string, sessions: PracticeSession[]): PracticePlan['previousWeakDimensions'] {
-  const latest = sessions
-    .filter((session) => session.projectId === projectId && session.reviews.length > 0)
-    .sort((left, right) => right.updatedAt - left.updatedAt)[0]
-  if (!latest) return []
+function directionKey(value: string): string {
+  return typeof value === 'string' ? value.trim().toLowerCase() : ''
+}
+
+function capabilityMatchesDirection(capability: JobCapability, direction: string): boolean {
+  const key = directionKey(direction)
+  return Boolean(key && [capability.name, ...capability.questionDirections].some((value) => directionKey(value) === key))
+}
+
+export interface PreviousPracticeRecord {
+  session: PracticeSession
+  reviews: PracticeQuestionReview[]
+  completedAt: number
+}
+
+function hasUniqueHistoryIds<T>(rows: T[], id: (row: T) => unknown): boolean {
   const seen = new Set<string>()
-  return latest.reviews.flatMap((review) => review.uncoveredDimensions.map((dimension) => ({
-    dimension,
-    sourceSessionId: latest.id,
-    sourceQuestionId: review.questionId
-  }))).filter((item) => {
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') return false
+    const value = id(row)
+    if (typeof value !== 'string' || !value.trim() || seen.has(value)) return false
+    seen.add(value)
+  }
+  return true
+}
+
+/** Read only recorded answers; a terminal label or a later coach edit is not evidence. */
+export function selectPreviousPractice(
+  projectId: string,
+  primaryDirection: string,
+  sessions: PracticeSession[]
+): PreviousPracticeRecord | undefined {
+  const direction = directionKey(primaryDirection)
+  if (!direction || !Array.isArray(sessions)) return undefined
+  const candidates: PreviousPracticeRecord[] = []
+  for (const session of sessions) {
+    if (!session || typeof session.id !== 'string' || !session.id.trim() || !session.plan || !Array.isArray(session.responses) || !Array.isArray(session.reviews) || !Array.isArray(session.plan.questions) ||
+      session.projectId !== projectId || session.plan.projectId !== projectId ||
+      !['completed', 'cancelled'].includes(session.status) || directionKey(session.plan.primaryDirection) !== direction) continue
+    if (!hasUniqueHistoryIds(session.responses, (response) => response.questionId) ||
+      !hasUniqueHistoryIds(session.plan.questions, (question) => question.id) ||
+      !hasUniqueHistoryIds(session.reviews, (review) => review.questionId)) continue
+    const responses = new Map(session.responses.map((response) => [response.questionId, response]))
+    const questions = new Map(session.plan.questions.map((question) => [question.id, question]))
+    const reviews = session.reviews.filter((review) => {
+      const question = questions.get(review.questionId)
+      const response = responses.get(review.questionId)
+      return Boolean(question && response && directionKey(question.mainDirection) === direction &&
+        typeof response.actualAnswer === 'string' && typeof review.actualAnswer === 'string' &&
+        typeof question.text === 'string' && typeof review.question === 'string' &&
+        Array.isArray(question.evaluationDimensions) && question.evaluationDimensions.every((item) => typeof item === 'string') &&
+        Array.isArray(review.uncoveredDimensions) && review.uncoveredDimensions.every((item) => typeof item === 'string') &&
+        response.actualAnswer.trim() && response.actualAnswer.trim() === review.actualAnswer.trim() &&
+        question.text.trim() === review.question.trim() &&
+        Number.isFinite(response.completedAt) && response.completedAt > 0 &&
+        (response.inputMode === 'manual' || (response.inputMode === 'voice' && response.voiceRecorded === true)))
+    })
+    if (!reviews.length) continue
+    const responseCompletedAt = Math.max(...reviews.map((review) => responses.get(review.questionId)!.completedAt))
+    // Legacy records may lack endedAt. Never use updatedAt: generating coaching
+    // after an interview must not change which interview happened last.
+    const completedAt = session.endedAt === undefined ? responseCompletedAt : session.endedAt
+    if (!Number.isFinite(completedAt) || completedAt < responseCompletedAt) continue
+    candidates.push({ session, reviews, completedAt })
+  }
+  return candidates.sort((left, right) => right.completedAt - left.completedAt || left.session.id.localeCompare(right.session.id))[0]
+}
+
+function latestPreviousWeak(projectId: string, primaryDirection: string, sessions: PracticeSession[]): PracticePlan['previousWeakDimensions'] {
+  const previous = selectPreviousPractice(projectId, primaryDirection, sessions)
+  if (!previous) return []
+  const seen = new Set<string>()
+  return previous.reviews.flatMap((review) => review.uncoveredDimensions
+    .filter((dimension) => previous.session.plan.questions.find((question) => question.id === review.questionId)?.evaluationDimensions.includes(dimension))
+    .map((dimension) => ({
+      dimension,
+      sourceSessionId: previous.session.id,
+      sourceQuestionId: review.questionId
+    }))).filter((item) => {
     const key = item.dimension.trim().toLowerCase()
     if (!key || seen.has(key)) return false
     seen.add(key)
@@ -61,7 +129,7 @@ export function recommendPracticeCards(
   cards: CapabilityCard[],
   capabilities: JobCapability[]
 ): string[] {
-  const primary = capabilities.find((item) => item.id === primaryJobCapabilityId)
+  const primary = capabilities.find((item) => item.id === primaryJobCapabilityId && capabilityMatchesDirection(item, primaryDirection))
   const linked = primary?.links.map((link) => link.cardId) ?? []
   const needle = primaryDirection.toLowerCase()
   const semantic = cards
@@ -96,9 +164,10 @@ function questionPool(input: {
     }
   }
 
-  const explicit = input.primaryJobCapability?.sourceAnchor
+  const relatedCapabilities = input.capabilities.filter((item) => capabilityMatchesDirection(item, input.primaryDirection))
+  const explicit = input.primaryJobCapability?.sourceLevel === 'jd-explicit' && input.primaryJobCapability.sourceAnchor
     ? input.primaryJobCapability
-    : input.capabilities.find((item) => item.sourceLevel === 'jd-explicit' && item.sourceAnchor)
+    : relatedCapabilities.find((item) => item.sourceLevel === 'jd-explicit' && item.sourceAnchor)
   if (explicit?.sourceAnchor) {
     pool.push({
       text: `JD 明确提到“${explicit.sourceAnchor.quote}”。请结合本人真实经历说明你如何满足这项要求。`,
@@ -112,7 +181,7 @@ function questionPool(input: {
 
   const gap = input.primaryJobCapability?.evidenceStrength === 'gap' || input.primaryJobCapability?.missingFields.length
     ? input.primaryJobCapability
-    : input.capabilities.find((item) => ['gap', 'weak', 'pending'].includes(item.evidenceStrength))
+    : relatedCapabilities.find((item) => ['gap', 'weak', 'pending'].includes(item.evidenceStrength))
   if (gap) {
     pool.push({
       text: `针对“${gap.name}”，当前证据还缺少${gap.missingFields.join('、') || '完整支撑'}。请说明一段可以核验的真实经历；没有相关经历时请直接说明。`,
@@ -164,10 +233,10 @@ export function createPracticePlan(input: {
   if (!input.primaryDirection.trim()) throw new Error('请选择一个主练习方向。')
   const projectCards = input.cards.filter((card) => card.projectId === input.project.id)
   const capabilities = input.capabilities.filter((item) => item.projectId === input.project.id)
-  const primary = capabilities.find((item) => item.id === input.primaryJobCapabilityId)
+  const primary = capabilities.find((item) => item.id === input.primaryJobCapabilityId && capabilityMatchesDirection(item, input.primaryDirection))
   const recommendedCardIds = recommendPracticeCards(input.primaryDirection, input.primaryJobCapabilityId, projectCards, capabilities)
   const confirmedCardIds = unique(input.confirmedCardIds ?? recommendedCardIds).filter((id) => projectCards.some((card) => card.id === id))
-  const previousWeakDimensions = latestPreviousWeak(input.project.id, input.previousSessions)
+  const previousWeakDimensions = latestPreviousWeak(input.project.id, input.primaryDirection, input.previousSessions)
   const candidates = questionPool({
     project: input.project,
     primaryDirection: input.primaryDirection.trim(),
@@ -362,11 +431,21 @@ export function completePracticeSession(input: {
   }
 }
 
-export function previousPracticeSummary(projectId: string, sessions: PracticeSession[]): { dimensions: string[]; sources: string[] } {
-  const latest = sessions.filter((session) => session.projectId === projectId && session.reviews.length > 0).sort((left, right) => right.updatedAt - left.updatedAt)[0]
-  if (!latest) return { dimensions: [], sources: [] }
+export function previousPracticeSummary(projectId: string, sessions: PracticeSession[], primaryDirection: string): {
+  dimensions: string[]
+  sources: string[]
+  sessionId?: string
+  questionIds?: string[]
+  completedAt?: number
+} {
+  const previous = selectPreviousPractice(projectId, primaryDirection, sessions)
+  if (!previous) return { dimensions: [], sources: [] }
+  const weak = latestPreviousWeak(projectId, primaryDirection, [previous.session])
   return {
-    dimensions: unique(latest.reviews.flatMap((review) => review.uncoveredDimensions)),
-    sources: unique(latest.reviews.flatMap((review) => review.sourceIds))
+    dimensions: unique(weak.map((item) => item.dimension)),
+    sources: unique(previous.reviews.flatMap((review) => review.sourceIds)),
+    sessionId: previous.session.id,
+    questionIds: unique(weak.map((item) => item.sourceQuestionId)),
+    completedAt: previous.completedAt
   }
 }

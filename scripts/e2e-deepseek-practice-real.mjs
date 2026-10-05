@@ -1,6 +1,7 @@
 import { _electron as electron } from 'playwright-core'
-import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
@@ -10,9 +11,16 @@ const require = createRequire(import.meta.url)
 const executable = process.env.E2E_EXECUTABLE?.trim() || require('electron')
 const sourceProfile = path.resolve(process.env.SPARKCUE_REAL_PROFILE_DIR?.trim() || path.join(process.env.APPDATA || '', 'interview-copilot-mvp'))
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-deepseek-practice-'))
+const evidenceFile = path.join(projectDir, 'work', 'p0', 'phase-6', `practice-deepseek-history-${process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source'}.json`)
+const protectedFiles = ['interview-state.json', 'prompt-workspace.json', 'provider-secrets.json', 'Local State']
+const startedAt = new Date().toISOString()
 let application
+let sourceHashes
 
 function assert(condition, message) { if (!condition) throw new Error(message) }
+async function profileHashes() {
+  return Promise.all(protectedFiles.map(async (file) => createHash('sha256').update(await readFile(path.join(sourceProfile, file))).digest('hex')))
+}
 async function launch() {
   return electron.launch({
     executablePath: executable,
@@ -29,6 +37,7 @@ async function openPractice(page) {
 }
 
 try {
+  sourceHashes = await profileHashes()
   for (const file of ['provider-secrets.json', 'Local State']) await copyFile(path.join(sourceProfile, file), path.join(profile, file))
   const source = JSON.parse(await readFile(path.join(sourceProfile, 'interview-state.json'), 'utf8'))
   const provider = source.providers.find((item) => item.id === 'deepseek')
@@ -108,7 +117,32 @@ try {
   await page.getByTestId('directed-practice-review').locator('.practice-ai-coach-result').first().waitFor({ timeout: 15_000 })
   const restarted = await page.evaluate(() => window.interviewApi.state.load())
   assert(restarted.practiceSessions.find((item) => item.id === session.id)?.reviews.some((item) => item.id === reviewId && item.aiCoach?.providerId === 'deepseek'), '重启后 AI 补充建议丢失')
-  process.stdout.write(JSON.stringify({ passed: true, provider: 'DeepSeek', model: provider.model, reviewedQuestions: saved.reviews.length, coachedQuestionId: saved.reviews[0].questionId, strengths: ai.strengths.length, improvements: ai.improvements.length, tasksUnchanged: true, persistedAfterRestart: true, sourceProfileUnmodified: true }, null, 2))
+  const restoredReview = page.getByTestId('directed-practice-review')
+  await restoredReview.getByRole('button', { name: '再次练习' }).click()
+  const repeatedSetup = page.getByTestId('directed-practice-setup')
+  const direction = saved.plan.primaryDirection
+  assert(await repeatedSetup.getByLabel('本次主方向').inputValue() === direction, '真实模型点评后的再次练习方向丢失')
+  assert((await repeatedSetup.locator('.practice-previous-card').innerText()).includes(saved.id), '真实点评后历史摘要没有引用原始记录')
+  await repeatedSetup.getByLabel('本次主方向').fill('未练习的隔离方向')
+  assert(await repeatedSetup.locator('.practice-previous-card').count() === 0, '真实点评后未练习方向错误继承薄弱项')
+  await repeatedSetup.getByLabel('本次主方向').fill(direction)
+  await repeatedSetup.getByRole('button', { name: '生成并预览题目计划' }).click()
+  await page.getByTestId('directed-practice-plan').waitFor()
+  const repeatedState = await page.evaluate(() => window.interviewApi.state.load())
+  const repeated = repeatedState.practiceSessions.find((item) => item.status === 'planned')
+  assert(repeated?.plan.previousWeakDimensions.length > 0 && repeated.plan.previousWeakDimensions.every((item) => item.sourceSessionId === saved.id), '真实点评后再次练习计划没有采用正确历史来源')
+  assert(JSON.stringify(repeatedState.practiceSessions.find((item) => item.id === saved.id)) === JSON.stringify(saved), '预览历史问题改动了原练习记录')
+  const sourceProfileUnmodified = JSON.stringify(sourceHashes) === JSON.stringify(await profileHashes())
+  assert(sourceProfileUnmodified, '原用户资料、方案或加密密钥发生变化')
+  const result = { passed: true, finalAcceptance: false, startedAt, finishedAt: new Date().toISOString(), provider: 'DeepSeek', model: provider.model, input: 'manual-actual-answer', seededDocuments: true, asrAcceptance: false, reviewedQuestions: saved.reviews.length, coachedQuestionId: saved.reviews[0].questionId, strengths: ai.strengths.length, improvements: ai.improvements.length, tasksUnchanged: true, persistedAfterRestart: true, sourceProfileUnmodified, historySourceSessionId: saved.id, repeatedSessionId: repeated.id }
+  await mkdir(path.dirname(evidenceFile), { recursive: true })
+  await writeFile(evidenceFile, JSON.stringify(result, null, 2), 'utf8')
+  process.stdout.write(JSON.stringify(result, null, 2))
+} catch (error) {
+  await mkdir(path.dirname(evidenceFile), { recursive: true })
+  const diagnostic = (error instanceof Error ? error.message : String(error)).replace(/\bsk-[a-z\d_-]{10,}\b/giu, '[REDACTED]').replace(/Bearer\s+\S+/giu, 'Bearer [REDACTED]')
+  await writeFile(evidenceFile, JSON.stringify({ passed: false, finalAcceptance: false, startedAt, finishedAt: new Date().toISOString(), errors: [diagnostic] }, null, 2), 'utf8')
+  throw new Error(diagnostic)
 } finally {
   if (application) await application.close().catch(() => undefined)
   await rm(profile, { recursive: true, force: true })

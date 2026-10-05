@@ -516,10 +516,15 @@ function requirementId(phase, index) {
 
 // New failure-boundary coverage must not inherit the earlier build's verification.
 const focusedProgress = {
+  'P6-005': {
+    status: 'IMPLEMENTED',
+    evidence: 'docs/p0/phase-6-report.md；src/shared/practice.ts',
+    details: { existing_implementation: '复现并修正自定义方向误带无关JD/缺口及旧岗位能力选择；只匹配当前方向，手动修改清除旧选择。68项相关规则及源码/展开版跨方向UI、真实DeepSeek再次练习通过。全量含OCR360项仍4项P9比较失败，完整53项Windows未执行，不授予整体Gate。', unit_test: 'tests/practicePlan.test.ts', real_world_validation: '失败：work/p0/phase-10/practice-direction-sources-before-fix.json；修后：practice-history-dependency-regression.json；源码/展开版UI：work/p0/phase-6/practice-history-direction-*.json；真实点评/再次练习：practice-deepseek-history-*.json（手动输入，非ASR验收）。' }
+  },
   'P6-016': {
     status: 'PARTIAL',
     evidence: 'docs/p0/phase-6-report.md；src/shared/practice.ts',
-    details: { existing_implementation: '2026-10-05源码复核后新增12项规则测试，3通过9失败；实际复现跨方向混入、未练习方向误带历史、点评修改时间覆盖实际练习排序、空白方向、planned残留复盘、无实际回答、题目不在计划、复盘原文不匹配及旧记录结束时间边界。产品未修复；原同方向样例不覆盖此边界。', unit_test: 'tests/practicePlan.test.ts；tests/practiceDirectionHistory.test.ts', real_world_validation: '规则测试失败JSON：work/p0/phase-10/practice-direction-history-before-fix.json；跨方向真实UI尚未复现，不授予完整通过。' }
+    details: { existing_implementation: '统一同项目同方向真实历史选择器与摘要/计划原题来源；68项相关规则及源码/展开版UI与真实DeepSeek通过。原9项历史失败、4项坏数据和文字可读性失败保留。最新全覆盖不回退、无实际回答/非计划题/真假语音/重复ID等均校验；完整回归仍4项P9比较失败，不提前授予Gate。', unit_test: 'tests/practicePlan.test.ts；tests/practiceDirectionHistory.test.ts', real_world_validation: '失败：work/p0/phase-10/practice-direction-history-before-fix.json；practice-history-invalid-data-before-fix.json；修后：practice-history-dependency-regression.json；源码/展开版UI与真实点评：work/p0/phase-6/practice-history-direction-*.json；practice-deepseek-history-*.json。' }
   },
   'P9-015': {
     status: 'PARTIAL',

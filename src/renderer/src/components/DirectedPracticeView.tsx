@@ -80,7 +80,7 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
   const voiceReviewRef = useRef('')
   const [voiceReview, setVoiceReview] = useState('')
   const savingRef = useRef(false)
-  const previous = previousPracticeSummary(project.id, projectSessions)
+  const previous = previousPracticeSummary(project.id, projectSessions, primaryDirection)
   const recommended = useMemo(() => recommendPracticeCards(primaryDirection, primaryJobCapabilityId || undefined, cards, capabilities), [cards, capabilities, primaryDirection, primaryJobCapabilityId])
 
   useEffect(() => {
@@ -291,6 +291,10 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
 
   const newPractice = (): void => {
     void stopVoice()
+    if (active) {
+      setPrimaryDirection(active.plan.primaryDirection)
+      setPrimaryJobCapabilityId(active.plan.primaryJobCapabilityId ?? '')
+    }
     setSelectedSessionId('')
     setCreatingNew(true)
     resetAnswer()
@@ -336,11 +340,11 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
 
   return <div className="practice-workbench practice-setup" data-testid="directed-practice-setup">
     <header className="practice-workbench-header"><div><span className="eyebrow">项目内定向练习</span><h2>用真实回答练 3～5 题</h2><p>先固定主方向和题目来源；系统只使用当前项目快照、能力卡片、证据缺口和限定通用意图。</p></div><Target size={25} /></header>
-    {previous.dimensions.length > 0 && <section className="practice-previous-card"><History size={18} /><div><strong>上次薄弱方向</strong><p>{previous.dimensions.join('、')}</p><small>来源：{previous.sources.join('、')} · 开启“使用上次薄弱问题”后会优先安排。</small></div></section>}
+    {previous.dimensions.length > 0 && <section className="practice-previous-card"><History size={18} /><div><strong>上次薄弱方向</strong><p>{previous.dimensions.join('、')}</p><small>来源：{previous.sessionId} · {previous.completedAt ? new Date(previous.completedAt).toLocaleString() : '时间未记录'} · 原题 {previous.questionIds?.join('、')}；资料来源：{previous.sources.join('、')} · 开启“使用上次薄弱问题”后会优先安排。</small></div></section>}
     <div className="practice-setup-grid">
-      <section className="practice-config-card"><header><span>01</span><div><h3>主练习方向</h3><p>每次只绑定一个主方向，所有题目都会围绕它展开。</p></div></header><label>岗位能力方向<select value={primaryJobCapabilityId} onChange={(event) => { const capability = capabilities.find((item) => item.id === event.target.value); setPrimaryJobCapabilityId(event.target.value); if (capability) setPrimaryDirection(capability.name) }}><option value="">自定义方向</option>{capabilities.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.sourceLabel}</option>)}</select></label><label>本次主方向<input value={primaryDirection} onChange={(event) => setPrimaryDirection(event.target.value)} placeholder="例如：跨团队项目推进" /></label></section>
+      <section className="practice-config-card"><header><span>01</span><div><h3>主练习方向</h3><p>每次只绑定一个主方向，所有题目都会围绕它展开。</p></div></header><label>岗位能力方向<select value={primaryJobCapabilityId} onChange={(event) => { const capability = capabilities.find((item) => item.id === event.target.value); setPrimaryJobCapabilityId(event.target.value); if (capability) setPrimaryDirection(capability.name) }}><option value="">自定义方向</option>{capabilities.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.sourceLabel}</option>)}</select></label><label>本次主方向<input value={primaryDirection} onChange={(event) => { setPrimaryDirection(event.target.value); setPrimaryJobCapabilityId('') }} placeholder="例如：跨团队项目推进" /></label></section>
       <section className="practice-config-card"><header><span>02</span><div><h3>确认关联卡片</h3><p>系统先推荐；你可以逐张确认，不会把未选卡片偷偷带入题目。</p></div></header><div className="practice-card-choices">{cards.length ? cards.map((card) => <label key={card.id} className={confirmedCardIds.includes(card.id) ? 'selected' : ''}><input type="checkbox" checked={confirmedCardIds.includes(card.id)} onChange={() => setConfirmedCardIds((current) => current.includes(card.id) ? current.filter((id) => id !== card.id) : [...current, card.id])} /><span><strong>{card.name}</strong><small>{recommended.includes(card.id) ? '系统推荐' : '可选'} · 完整度 {card.completeness}%</small></span></label>) : <p>当前项目还没有可用能力卡片，仍可用 JD、证据缺口和限定通用意图练习。</p>}</div></section>
-      <section className="practice-config-card practice-config-span"><header><span>03</span><div><h3>练习参数</h3><p>题数只允许 3、4、5；回答长度影响目标表达时长，不改变事实边界。</p></div></header><div className="practice-option-row"><fieldset><legend>主问题数量</legend>{([3, 4, 5] as const).map((count) => <button key={count} className={questionCount === count ? 'active' : ''} onClick={() => setQuestionCount(count)}>{count} 题</button>)}</fieldset><fieldset><legend>回答长度</legend>{(['brief', 'standard', 'detailed'] as const).map((length) => <button key={length} className={answerLength === length ? 'active' : ''} onClick={() => setAnswerLength(length)}>{LENGTH_LABELS[length]}</button>)}</fieldset><label className="practice-toggle"><input type="checkbox" checked={usePreviousWeakQuestions} onChange={(event) => setUsePreviousWeakQuestions(event.target.checked)} /><span><strong>使用上次薄弱问题</strong><small>仅在本项目有历史逐题复盘时生效。</small></span></label></div></section>
+      <section className="practice-config-card practice-config-span"><header><span>03</span><div><h3>练习参数</h3><p>题数只允许 3、4、5；回答长度影响目标表达时长，不改变事实边界。</p></div></header><div className="practice-option-row"><fieldset><legend>主问题数量</legend>{([3, 4, 5] as const).map((count) => <button key={count} className={questionCount === count ? 'active' : ''} onClick={() => setQuestionCount(count)}>{count} 题</button>)}</fieldset><fieldset><legend>回答长度</legend>{(['brief', 'standard', 'detailed'] as const).map((length) => <button key={length} className={answerLength === length ? 'active' : ''} onClick={() => setAnswerLength(length)}>{LENGTH_LABELS[length]}</button>)}</fieldset><label className="practice-toggle"><input type="checkbox" checked={usePreviousWeakQuestions} onChange={(event) => setUsePreviousWeakQuestions(event.target.checked)} /><span><strong>使用上次薄弱问题</strong><small>仅使用本项目同一主方向、已有实际回答的上次逐题复盘。</small></span></label></div></section>
     </div>
     {message && <div className="practice-inline-message"><AlertTriangle size={14} />{message}</div>}
     <footer className="practice-setup-footer"><div><Clock3 size={15} /><span>预计 {questionCount * (answerLength === 'brief' ? 1 : answerLength === 'standard' ? 2 : 3)}～{questionCount * (answerLength === 'brief' ? 2 : answerLength === 'standard' ? 4 : 6)} 分钟</span></div><button className="primary-button" disabled={saving || !primaryDirection.trim()} onClick={() => void generatePlan()}><FileText size={14} />{saving ? '正在保存…' : '生成并预览题目计划'}</button></footer>

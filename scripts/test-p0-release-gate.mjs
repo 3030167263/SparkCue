@@ -35,6 +35,7 @@ rejects('requirements', (data) => { data.matrix.requirements[0].final_status = '
 rejects('requirements', (data) => { data.matrix.requirements[0].requirement_id = data.matrix.requirements[1].requirement_id })
 rejects('windows', (data) => { data.windowsAudit.testBuildOnly = true })
 rejects('windows', (data) => { data.windowsAudit.results = data.windowsAudit.results.filter((item) => !item.id.endsWith('live-hot-controls')) })
+rejects('windows', (data) => { data.windowsAudit.results = data.windowsAudit.results.filter((item) => !item.id.endsWith('practice-history-direction')) })
 rejects('windows', (data) => { data.windowsAudit.results[0].id = 'unrelated-check' })
 rejects('windows', (data) => { data.windowsAudit.results[0].id = data.windowsAudit.results[1].id })
 rejects('artifact', (data) => { data.artifact.signatureStatus = 'NotSigned' })

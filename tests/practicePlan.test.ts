@@ -77,6 +77,29 @@ describe('directed practice plan', () => {
     }, NOW)).toThrow(/3、4 或 5/u)
   })
 
+  it('does not assign unrelated JD statements or gaps to a custom direction', () => {
+    const { project, matrix } = fixture()
+    const plan = createPracticePlan({
+      project, primaryDirection: '独立的自定义验收方向', cards: [], capabilities: matrix,
+      confirmedCardIds: [], questionCount: 3, answerLength: 'standard',
+      usePreviousWeakQuestions: false, previousSessions: []
+    }, NOW + 100)
+    expect(plan.questions.flatMap((question) => question.sources).every((source) => source.type === 'general-intent')).toBe(true)
+  })
+
+  it('does not use a stale selected capability after the user changes the direction', () => {
+    const { project, cards, matrix } = fixture()
+    const selected = matrix.find((item) => item.sourceLevel === 'jd-explicit')!
+    const plan = createPracticePlan({
+      project, primaryDirection: '独立的自定义验收方向', primaryJobCapabilityId: selected.id,
+      cards, capabilities: matrix, confirmedCardIds: [], questionCount: 3, answerLength: 'standard',
+      usePreviousWeakQuestions: false, previousSessions: []
+    }, NOW + 100)
+    expect(plan.primaryJobCapabilityId).toBeUndefined()
+    expect(plan.recommendedCardIds).toEqual([])
+    expect(plan.questions.flatMap((question) => question.sources).every((source) => source.type === 'general-intent')).toBe(true)
+  })
+
   it('supports JD, card, evidence gap, historical gap, and bounded general intent sources', () => {
     const { project, cards, matrix } = fixture()
     const primary = matrix.find((item) => item.sourceLevel === 'jd-explicit') ?? matrix[0]
@@ -85,11 +108,11 @@ describe('directed practice plan', () => {
       confirmedCardIds: cards.slice(0, 1).map((card) => card.id), questionCount: 3,
       answerLength: 'standard', usePreviousWeakQuestions: false, previousSessions: []
     }, NOW + 100)
-    const previous: PracticeSession = {
-      ...createPracticeSession(basePlan, NOW + 200), status: 'completed', updatedAt: NOW + 300,
-      responses: [{ questionId: basePlan.questions[0].id, actualAnswer: '回答', inputMode: 'manual', voiceRecorded: false, completedAt: NOW + 250 }],
-      reviews: [{ id: 'review-old', questionId: basePlan.questions[0].id, question: basePlan.questions[0].text, actualAnswer: '回答', strengths: [], improvements: ['补充本人行动'], coveredDimensions: [], uncoveredDimensions: ['本人行动'], preparationTaskIds: [], sourceIds: ['old-source'], createdAt: NOW + 260 }]
-    }
+    const previous = cancelPracticeSession(recordPracticeResponse(
+      startPracticeSession(createPracticeSession(basePlan, NOW + 200), NOW + 201),
+      { actualAnswer: '在客户服务智能体试点中，团队先访谈一线客服并分类高频问题，再安排灰度上线与逐条验收，最终验证了处理时长降低20%的结果。', inputMode: 'manual' }, NOW + 250
+    ), NOW + 300)
+    expect(previous.reviews[0].uncoveredDimensions).toEqual(['本人行动'])
     const plan = createPracticePlan({
       project, primaryDirection: primary.name, primaryJobCapabilityId: primary.id, cards, capabilities: matrix,
       confirmedCardIds: cards.slice(0, 1).map((card) => card.id), questionCount: 5,
@@ -140,10 +163,16 @@ describe('directed practice session', () => {
 
   it('exposes previous weak dimensions and their traceable sources for repeat practice', () => {
     const { plan } = planFixture(3)
-    const session = {
-      ...createPracticeSession(plan, NOW), status: 'completed' as const, updatedAt: NOW + 2,
-      reviews: [{ id: 'r1', questionId: plan.questions[0].id, question: plan.questions[0].text, actualAnswer: '答', strengths: [], improvements: [], coveredDimensions: [], uncoveredDimensions: ['本人行动', '可验证结果'], preparationTaskIds: [], sourceIds: ['source-a'], createdAt: NOW + 1 }]
-    }
-    expect(previousPracticeSummary(plan.projectId, [session])).toEqual({ dimensions: ['本人行动', '可验证结果'], sources: ['source-a'] })
+    const session = cancelPracticeSession(recordPracticeResponse(
+      startPracticeSession(createPracticeSession(plan, NOW + 200), NOW + 201),
+      { actualAnswer: '答', inputMode: 'manual' }, NOW + 250
+    ), NOW + 300)
+    expect(previousPracticeSummary(plan.projectId, [session], plan.primaryDirection)).toEqual({
+      dimensions: session.reviews[0].uncoveredDimensions,
+      sources: session.reviews[0].sourceIds,
+      sessionId: session.id,
+      questionIds: [session.responses[0].questionId],
+      completedAt: session.endedAt
+    })
   })
 })
