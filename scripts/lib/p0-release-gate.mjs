@@ -3,6 +3,7 @@
 const verified = (item) => item?.status === 'VERIFIED'
 const nonemptyString = (value) => typeof value === 'string' && value.trim().length > 0
 const emptyArray = (value) => Array.isArray(value) && value.length === 0
+export const P0_LEGACY_055_HASH = 'ed57330f4535407d581a8a2ae57fce2fc583f736c26c3316bb506ab5bdac8589'
 export const P0_REQUIREMENT_IDS = Object.freeze([
   ...[['G', 14], ['P0', 9], ['P1', 21], ['P2', 17], ['P3', 26], ['P4', 16],
     ['P5', 18], ['P6', 16], ['P7', 31], ['P8', 24], ['P9', 18], ['P10', 26],
@@ -14,11 +15,32 @@ const hashMatches = (left, right) => typeof left === 'string' && /^[a-f0-9]{64}$
 
 function scenarioComplete(record, profileKind, asarHash) {
   const steps = Array.isArray(record?.steps) ? record.steps : []
+  const overrun = steps.find((step) => step?.id === 'E2E-020')
+  const baseline = record?.upgradeBaseline
+  const upgradePreserved = profileKind !== 'legacy-upgrade-isolated' || (
+    baseline?.sourceKind === 'frozen-0.5.5-app-generated-through-ui'
+    && hashMatches(baseline.executableSha256, P0_LEGACY_055_HASH)
+    && baseline.sourceSchemaVersion === null && baseline.targetSchemaVersion === 10
+    && baseline.documentCount >= 2 && baseline.sessionCount >= 1
+    && baseline.manualQuestionWithRealModel === true && baseline.asrAcceptance === false
+    && emptyArray(baseline.rendererErrors)
+    && ['documentHash', 'sessionHash', 'userProfileHash', 'promptVersionHash']
+      .every((key) => typeof baseline[key] === 'string' && /^[a-f0-9]{64}$/iu.test(baseline[key]))
+    && Array.isArray(baseline.migrationPreserved)
+    && ['documents', 'sessions', 'settings', 'userProfile', 'promptCurrentVersion', 'activeModel']
+      .every((key) => baseline.migrationPreserved.includes(key)))
   return record?.profileKind === profileKind && record.scenarioComplete === true
     && record.evidenceKind === 'real-ui-final-acceptance' && record.clockMode === 'wall-clock'
     && nonemptyString(record.configuration?.llmProvider) && record.configuration.llmProvider !== 'mock'
     && ['local-funasr', 'cloud-realtime', 'cloud'].includes(record.configuration?.asrMode)
     && hashMatches(record.build?.appAsarSha256, asarHash)
+    && record.sourceProfileUnmodified === true && emptyArray(record.rendererErrors)
+    && Number.isFinite(Date.parse(record.generatedAt)) && Number.isFinite(Date.parse(record.finishedAt))
+    && Date.parse(record.finishedAt) - Date.parse(record.generatedAt) >= 28 * 60_000
+    && Number.isFinite(record.overrunWallClockMs) && record.overrunWallClockMs >= 28 * 60_000
+    && overrun?.detail?.clockMode === 'wall-clock'
+    && overrun.detail.actualOverrunMs === record.overrunWallClockMs
+    && overrun.durationMs >= record.overrunWallClockMs && upgradePreserved
     && steps.length === 31 && new Set(steps.map((step) => step?.id)).size === 31
     && Array.from({ length: 31 }, (_, index) => `E2E-${String(index + 1).padStart(3, '0')}`)
       .every((id) => steps.some((step) => step?.id === id && verified(step)))

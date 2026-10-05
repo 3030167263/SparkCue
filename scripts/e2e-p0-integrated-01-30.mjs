@@ -1,9 +1,15 @@
 import { _electron as electron } from 'playwright-core'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import WebSocket from 'ws'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
+import { startFunAsrForwarder } from './lib/funasr-passthrough.mjs'
+import { waitForCondition } from './lib/wait-for-condition.mjs'
+import { configureDeepSeekThroughUi } from './lib/configure-deepseek-through-ui.mjs'
+import { createLegacy055ProfileThroughUi } from './lib/legacy-055-profile.mjs'
 
 const projectDir = path.resolve(import.meta.dirname, '..')
 const fixtures = path.join(projectDir, 'docs', 'p0', 'fixtures')
@@ -11,12 +17,93 @@ const evidenceDir = path.join(projectDir, 'work', 'p0', 'final')
 const executable = process.env.E2E_EXECUTABLE?.trim() || createRequire(import.meta.url)('electron')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-integrated-01-30-'))
 const upgradeMode = process.argv.includes('--upgrade') || process.env.SPARKCUE_INTEGRATED_PROFILE_KIND === 'upgrade'
-const recordFile = path.join(evidenceDir, upgradeMode ? 'integrated-upgrade-01-30.json' : 'integrated-01-30.json')
-const record = { generatedAt: new Date().toISOString(), profileKind: upgradeMode ? 'legacy-upgrade-isolated' : 'fresh-isolated', scenarioComplete: false, steps: [] }
+const realMode = process.argv.includes('--real')
+const recordFile = path.join(evidenceDir, `integrated-${realMode ? 'real-' : ''}${upgradeMode ? 'upgrade-' : ''}01-30.json`)
+const record = {
+  generatedAt: new Date().toISOString(), profileKind: upgradeMode ? 'legacy-upgrade-isolated' : 'fresh-isolated',
+  scenarioComplete: false, evidenceKind: realMode ? 'real-ui-final-acceptance' : 'controlled-ui-regression',
+  clockMode: realMode ? 'wall-clock' : 'virtual-clock',
+  configuration: { llmProvider: realMode ? 'deepseek' : 'mock', asrMode: realMode ? 'local-funasr' : 'demo' },
+  syntheticMaterials: true, physicalMicrophoneValidated: false, humanAccuracyValidated: false,
+  steps: [], rendererErrors: []
+}
+const realProfile = path.resolve(process.env.SPARKCUE_REAL_PROFILE_DIR?.trim() || path.join(process.env.APPDATA || '', 'interview-copilot-mvp'))
+const protectedFiles = ['interview-state.json', 'prompt-workspace.json', 'provider-secrets.json', 'Local State']
+let originalHashes
+let realProvider
+let cpuForwarder
 let application
 let page
+let legacyBaseline
+
+function isPreserved(before, after) {
+  if (Array.isArray(before)) return Array.isArray(after) && before.length === after.length && before.every((item, index) => isPreserved(item, after[index]))
+  if (before && typeof before === 'object') return Boolean(after && typeof after === 'object') && Object.entries(before).every(([key, value]) => isPreserved(value, after[key]))
+  return Object.is(before, after)
+}
 
 function assert(condition, message) { if (!condition) throw new Error(message) }
+async function profileHashes() {
+  return Promise.all(protectedFiles.map(async (file) => createHash('sha256').update(await readFile(path.join(realProfile, file))).digest('hex')))
+}
+async function requireExistingCpuAsr(endpoint = 'ws://127.0.0.1:10095') {
+  // UI starts from its normal default endpoint. Refuse before opening the app
+  // if it is not already ready, so selecting local mode cannot run an installer.
+  return new Promise((resolve, reject) => {
+    const socket = new WebSocket(endpoint, 'binary', { handshakeTimeout: 8_000 })
+    let settled = false
+    const finish = (error, device) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      socket.terminate()
+      if (error) reject(error)
+      else resolve(device)
+    }
+    const timer = setTimeout(() => finish(new Error('真实完整流程需要已运行的CPU FunASR（127.0.0.1:10095）；本脚本不安装或下载组件。')), 8_000)
+    socket.on('open', () => socket.send(JSON.stringify({ diagnostics: true })))
+    socket.on('error', () => finish(new Error('现有CPU FunASR未就绪；不使用演示音频替代，也不自动安装。')))
+    socket.on('close', () => finish(new Error('CPU FunASR诊断尚未返回便关闭连接')))
+    socket.on('message', (bytes) => {
+      try {
+        const data = JSON.parse(bytes.toString())
+        if (data.type !== 'diagnostic') return
+        if (data.runtime_device !== 'cpu') finish(new Error('本次仅允许既有CPU运行环境'))
+        else finish(undefined, data.runtime_device)
+      } catch { /* Only a valid diagnostic proves readiness. */ }
+    })
+  })
+}
+async function configureRealModelThroughUi() {
+  return configureDeepSeekThroughUi(page, realProvider)
+}
+async function prepareRealAudioThroughUi() {
+  await requireExistingCpuAsr()
+  await page.locator('.sidebar nav button').filter({ hasText: '设置' }).click()
+  await page.getByRole('tab', { name: '语音与设备' }).click()
+  await page.getByRole('button', { name: /本地 FunASR/ }).click()
+  await page.locator('label.field').filter({ has: page.getByText('运行设备', { exact: true }) }).locator('select').selectOption('cpu')
+  await page.getByLabel('开始面试时自动启动', { exact: false }).uncheck()
+  await page.getByRole('button', { name: /耳机 · 双通道/ }).click()
+  await page.getByLabel('转写求职者声音', { exact: false }).uncheck()
+  const audio = await readFile(path.join(projectDir, 'work', 'phase10-tts-question.wav'))
+  record.audioSha256 = createHash('sha256').update(audio).digest('hex')
+  await page.evaluate(async (base64) => {
+    const context = new AudioContext({ sampleRate: 16000 })
+    const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))
+    const buffer = await context.decodeAudioData(bytes.buffer)
+    const destination = context.createMediaStreamDestination()
+    navigator.mediaDevices.getDisplayMedia = async () => destination.stream
+    window.__sparkcueIntegratedAudio = async () => {
+      await context.resume()
+      const source = context.createBufferSource()
+      source.buffer = buffer
+      source.connect(destination)
+      source.start()
+    }
+  }, audio.toString('base64'))
+  await page.locator('.sidebar nav button').filter({ hasText: '面试准备' }).click()
+}
 async function answerSimulation(text) {
   const runtime = page.getByTestId('simulation-runtime')
   await runtime.getByRole('button', { name: '开始回答' }).click()
@@ -31,6 +118,9 @@ async function waitForSavedFormalAnswer(question, timeoutMs = 30_000) {
     await new Promise((resolve) => setTimeout(resolve, 250))
   }
   throw new Error('完整回答及 Prompt Trace 在等待时限内未写入本地记录')
+}
+async function waitForSavedState(accept, message, timeoutMs = 30_000) {
+  return waitForCondition(async () => accept(await page.evaluate(() => window.interviewApi.state.load())), { timeoutMs, message })
 }
 async function step(number, name, action) {
   const started = Date.now()
@@ -48,7 +138,35 @@ async function step(number, name, action) {
 
 try {
   await mkdir(evidenceDir, { recursive: true })
-  if (upgradeMode) {
+  if (realMode) {
+    // The existing test CPU engine listens on 10196. A transparent bridge lets
+    // normal UI select its default endpoint without preparation or DB writes.
+    // If 10095 is occupied, use it only after a real CPU diagnostic succeeds.
+    await requireExistingCpuAsr('ws://127.0.0.1:10196')
+    try {
+      cpuForwarder = await startFunAsrForwarder({ backend: 'ws://127.0.0.1:10196', port: 10095 })
+      record.asrForwarder = { backend: 'ws://127.0.0.1:10196', endpoint: cpuForwarder.endpoint, responseMutation: false }
+    } catch (error) {
+      if (error.code !== 'EADDRINUSE') throw error
+    }
+    record.cpuAsrPreflight = await requireExistingCpuAsr()
+    originalHashes = await profileHashes()
+    const source = JSON.parse(await readFile(path.join(realProfile, 'interview-state.json'), 'utf8'))
+    realProvider = source.providers.find((item) => item.id === 'deepseek')
+    assert(realProvider?.kind !== 'mock' && realProvider?.model && realProvider?.endpoint, '真实DeepSeek配置缺失')
+    // Only encrypted credentials and the OS encryption metadata are copied.
+    // No current business objects or Prompt versions are seeded into fresh data.
+    for (const file of ['provider-secrets.json', 'Local State']) await copyFile(path.join(realProfile, file), path.join(profile, file))
+    record.build = { executableSha256: createHash('sha256').update(await readFile(executable)).digest('hex') }
+    if (process.env.E2E_EXECUTABLE?.trim()) record.build.appAsarSha256 = createHash('sha256').update(await readFile(path.join(path.dirname(executable), 'resources', 'app.asar'))).digest('hex')
+  }
+  if (upgradeMode && realMode) {
+    record.upgradePreparation = { status: 'IN_PROGRESS', source: 'frozen-0.5.5-payload' }
+    await writeFile(recordFile, JSON.stringify(record, null, 2), 'utf8')
+    legacyBaseline = await createLegacy055ProfileThroughUi({ projectDir, profile, provider: realProvider })
+    record.upgradePreparation.status = 'VERIFIED'
+    record.upgradeBaseline = { sourceKind: legacyBaseline.sourceKind, executableSha256: legacyBaseline.executableSha256, runtimeExecutableSha256: legacyBaseline.runtimeExecutableSha256, legacyAppAsarSha256: legacyBaseline.legacyAppAsarSha256, sourceSchemaVersion: legacyBaseline.sourceSchemaVersion, ...legacyBaseline.evidence }
+  } else if (upgradeMode) {
     await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify({
       schemaVersion: 2,
       settings: { activeProviderId: 'mock', asr: { mode: 'demo', localAutoStart: false } },
@@ -67,8 +185,25 @@ try {
       timeout: 45_000
     })
     page = await application.firstWindow()
+    page.on('pageerror', (error) => record.rendererErrors.push(error.message))
     await page.getByTestId('window-chrome').waitFor({ timeout: 20_000 })
+    if (legacyBaseline) {
+      const upgraded = await page.evaluate(() => window.interviewApi.state.load())
+      const workspace = await page.evaluate(() => window.interviewApi.prompts.load())
+      assert(upgraded.schemaVersion === 10, '真实旧版状态没有迁移到当前结构')
+      for (const key of ['documents', 'sessions', 'settings', 'userProfile']) assert(isPreserved(legacyBaseline[key], upgraded[key]), `真实0.5.5升级没有完整保留${key}`)
+      const oldProvider = legacyBaseline.providers.find((item) => item.id === legacyBaseline.settings.activeProviderId)
+      const upgradedProvider = upgraded.providers.find((item) => item.id === oldProvider?.id)
+      assert(oldProvider && isPreserved(oldProvider, upgradedProvider), '升级改变了当前模型连接或生成参数')
+      assert(workspace.currentSchemeId === legacyBaseline.promptCurrentSchemeId, '升级改变了原当前Prompt方案')
+      const version = workspace.versions.find((item) => item.id === legacyBaseline.promptVersion.id)
+      assert(JSON.stringify(version) === JSON.stringify(legacyBaseline.promptVersion), '升级覆盖了旧版不可变Prompt版本')
+      record.upgradeBaseline.migrationPreserved = ['documents', 'sessions', 'settings', 'userProfile', 'promptCurrentVersion', 'activeModel']
+      record.upgradeBaseline.targetSchemaVersion = upgraded.schemaVersion
+    }
+    if (realMode) await configureRealModelThroughUi()
     if (upgradeMode) {
+      if (legacyBaseline) return record.upgradeBaseline
       const upgraded = await page.evaluate(() => window.interviewApi.state.load())
       assert(upgraded.schemaVersion === 10 && upgraded.documents.some((item) => item.id === 'legacy-resume-01'), '旧版合成资料升级后未保留')
       return { sourceSchemaVersion: 2, targetSchemaVersion: upgraded.schemaVersion, legacyDocumentPreserved: true }
@@ -120,6 +255,10 @@ try {
     await cards.getByRole('button', { name: '扫描并生成候选卡片' }).click()
     await cards.getByText(/个资料区块已完成本地定位校验/).waitFor({ timeout: 30_000 })
     assert(await cards.locator('.capability-card-list > button').count() >= 4, '能力卡片候选少于固定样例预期')
+    if (realMode) {
+      const state = await page.evaluate(() => window.interviewApi.state.load())
+      assert(state.capabilityCards.some((card) => card.extractionSource === 'model-assisted'), '真实流程没有模型辅助能力提取')
+    }
   })
 
   await step(5, '确认、待确认和拒绝候选卡片', async () => {
@@ -219,7 +358,15 @@ try {
     assert(session?.status === 'completed' && session.plan.questions.length === 3 && session.responses.length === 3 && session.reviews.length === 3, '三题练习或复盘没有完整保存')
     assert(session.plan.questions.every((item) => item.sources.length > 0 && item.mainDirection && item.evaluationDimensions.length > 0), '练习题缺少来源、方向或维度')
     assert(session.responses.every((item) => item.actualAnswer?.trim()), '练习回答为空')
-    assert(state.sessions.length === 0, '定向练习错误写入正式面试记录')
+    assert(state.sessions.length === (legacyBaseline?.formalSessionCount ?? 0), '定向练习错误写入正式面试记录或丢失旧会话')
+    if (realMode) {
+      const review = page.getByTestId('directed-practice-review')
+      await review.getByRole('button', { name: '生成建议' }).first().click()
+      await review.locator('.practice-ai-coach-result').first().waitFor({ timeout: 90_000 })
+      const saved = (await page.evaluate(() => window.interviewApi.state.load())).practiceSessions.find((item) => item.id === session.id)
+      assert(saved.reviews[0].aiCoach?.providerId === 'deepseek', '练习建议没有经真实DeepSeek持久化')
+      assert(saved.reviews[0].aiCoach.strengths.every((item) => saved.reviews[0].actualAnswer.includes(item.evidenceQuote)), '练习建议缺少实际回答引文')
+    }
     return { questionCount: session.plan.questions.length, reviewCount: session.reviews.length }
   })
 
@@ -270,12 +417,14 @@ try {
 
   await step(17, '分别触发角色、行动、结果和决策四类追问', async () => {
     const runtime = page.getByTestId('simulation-runtime')
-    const fullAnswer = '我担任客服智能体产品负责人。我先访谈26名一线客服，随后推动灰度发布，自动解决率从50%提升到78%。因为高风险问答需要核验，我选择人工兜底，并在复盘中总结改进方法。'
+    const fullAnswer = realMode
+      ? '我本人担任客服智能体项目的产品负责人，负责需求定义、方案推进和最终验收。我逐一访谈了26名一线客服，把访谈记录按意图归类，整理出42个高频问题；随后制定验收表，分两批安排灰度上线，逐条核查误答并设置异常转人工流程。上线后自动解决率从50%提高到78%，平均处理时长下降32%，这些结果来自上线前后的客服报表。因为高风险问答需要核验，我比较了直接自动回复与人工兜底两种方案后选择后者，理由是先控制误答风险；复盘时我计划改进灰度退出条件，并更早观察客服反馈。'
+      : '我担任客服智能体产品负责人。我先访谈26名一线客服，随后推动灰度发布，自动解决率从50%提升到78%。因为高风险问答需要核验，我选择人工兜底，并在复盘中总结改进方法。'
     const scenarios = [
       { trigger: 'role-unclear' },
-      { trigger: 'action-abstract', answer: '我担任客服智能体产品负责人。因为目标是控制风险，我选择人工兜底，自动解决率从50%提升到78%。复盘发现这项工作仍有改进空间。' },
-      { trigger: 'result-missing', answer: '我担任客服智能体产品负责人。我先访谈一线客服，再与团队推进试点。因为高风险场景需要核验，我选择人工兜底。复盘发现方法可以迭代。' },
-      { trigger: 'decision-missing', answer: '我担任客服智能体产品负责人。我先访谈一线客服，随后推动灰度发布，自动解决率从50%提升到78%。复盘发现方法可以迭代。' }
+      { trigger: 'action-abstract', answer: realMode ? '我本人是客服智能体项目的产品负责人，对项目目标、方案和最终验收负责。团队后来采用了人工兜底方案，因为高风险问答不能直接自动处理。项目通过验收，自动解决率从50%提高到78%；复盘认为仍有优化空间。' : '我担任客服智能体产品负责人。因为目标是控制风险，我选择人工兜底，自动解决率从50%提升到78%。复盘发现这项工作仍有改进空间。' },
+      { trigger: 'result-missing', answer: realMode ? '我本人担任客服智能体项目的产品负责人，负责需求定义、方案推进和最终验收。我逐一访谈了26名一线客服，把访谈记录按意图归类，整理出42个高频问题；然后制定验收表，分两批安排灰度上线，逐条核查误答并设置异常转人工流程。因为高风险问答需要核验，我比较了直接自动回复与人工兜底两种方案后选择后者，理由是先控制误答风险；复盘时我计划改进灰度退出条件。目前没有可核验的上线效果数据或明确反馈。' : '我担任客服智能体产品负责人。我先访谈一线客服，再与团队推进试点。因为高风险场景需要核验，我选择人工兜底。复盘发现方法可以迭代。' },
+      { trigger: 'decision-missing', answer: realMode ? '我本人担任客服智能体项目的产品负责人，负责需求定义、方案推进和最终验收。我逐一访谈了26名一线客服，把访谈记录按意图归类，整理出42个高频问题；随后制定验收表，分两批安排灰度上线，逐条核查误答并设置异常转人工流程。上线后自动解决率从50%提高到78%，平均处理时长下降32%，这些结果来自上线前后的客服报表。复盘时我认为应更早观察客服反馈。' : '我担任客服智能体产品负责人。我先访谈一线客服，随后推动灰度发布，自动解决率从50%提升到78%。复盘发现方法可以迭代。' }
     ]
     const observed = []
     for (let index = 0; index < scenarios.length; index += 1) {
@@ -295,14 +444,20 @@ try {
       for (let round = 0; round < 3; round += 1) {
         const before = await page.evaluate(() => window.interviewApi.state.load())
         const previousTurns = before.simulationSessions.at(-1).questionRuns[index].answerTurns.length
+        const submittedAt = Date.now()
         await answerSimulation(fullAnswer)
-        await page.waitForFunction(async ({ questionIndex, turnCount }) => {
-          const saved = await window.interviewApi.state.load()
+        const evaluatedState = await waitForSavedState((saved) => {
           const current = saved.simulationSessions.at(-1)
-          return current.questionRuns[questionIndex].answerTurns.length > turnCount && ['FOLLOW_UP', 'NEXT_QUESTION'].includes(current.state)
-        }, { questionIndex: index, turnCount: previousTurns }, { timeout: 20_000 })
-        const latest = await page.evaluate(() => window.interviewApi.state.load())
-        if (latest.simulationSessions.at(-1)?.state === 'NEXT_QUESTION') break
+          const checkedRun = current.questionRuns[index]
+          const lastTurn = checkedRun.answerTurns.at(-1)
+          return checkedRun.answerTurns.length > previousTurns
+            && lastTurn?.actualAnswer === fullAnswer && lastTurn.completedAt >= submittedAt
+            && checkedRun.modelCandidates.some((candidate) => candidate.answerTurnId === lastTurn?.id)
+            && ['FOLLOW_UP', 'NEXT_QUESTION'].includes(current.state)
+            ? current.state : false
+        }, '本轮追问回答的实际评估未完成')
+        console.log(`Integrated follow-up Q${index + 1} round${round + 1}: ${evaluatedState}`)
+        if (evaluatedState === 'NEXT_QUESTION') break
       }
       await runtime.getByRole('heading', { name: '本题已结束', level: 2 }).waitFor({ timeout: 20_000 })
     }
@@ -326,12 +481,17 @@ try {
     const active = before.simulationSessions.at(-1)
     const planned = active.planSnapshot.questions[active.currentQuestionIndex]
     const cardNames = planned.capabilityCardIds.map((id) => before.capabilityCards.find((card) => card.id === id)?.name).filter(Boolean)
-    await answerSimulation(`我担任客服智能体产品负责人。我先访谈26名一线客服，随后推动灰度发布，自动解决率从50%提升到78%。因为高风险问答需要核验，我选择人工兜底，并在复盘中总结改进方法。${cardNames.length ? `这与已核对资料中的${cardNames.join('、')}相对应。` : ''}`)
-    await page.waitForFunction(async () => {
-      const saved = await window.interviewApi.state.load()
+    const sufficientAnswer = realMode
+      ? '我担任客户服务智能体的产品负责人，负责需求拆解、方案设计和验收，并协调8人的算法、工程、设计与运营团队。首先，我访谈26名一线客服，将反馈拆成42个核心意图和失败样本标签；然后设计RAG检索、答案置信度与人工兜底流程，明确高风险问题不自动回复。我建立离线评测集、每周Badcase复盘和灰度监控面板，协调2名算法工程师、3名工程师、1名设计师和1名运营同学完成两轮灰度，由我根据面板数据决定扩量或回滚。关键取舍是没有直接追求全自动回复，而是保留人工兜底，因为高风险政策问题误答会影响用户，先保障可控性再扩量。连续灰度4周后扩大到全部试点团队，自动解决率从50%提升到78%，平均处理时长下降32%，这些是灰度监控的前后对比指标，不是我个人独立创造的团队成果。复盘后我会继续利用每周错误样本来核验意图、修正检索和验收用例；资料没有绝对人力成本和个人绩效评级，我不会补写这些数字。'
+      : '我担任客服智能体产品负责人。我先访谈26名一线客服，随后推动灰度发布，自动解决率从50%提升到78%。因为高风险问答需要核验，我选择人工兜底，并在复盘中总结改进方法。'
+    await answerSimulation(`${sufficientAnswer}${cardNames.length ? `这与已核对资料中的${cardNames.join('、')}相对应。` : ''}`)
+    await waitForSavedState((saved) => {
       const current = saved.simulationSessions.at(-1)
-      return current.questionRuns[4].answerTurns.length > 0 && ['FOLLOW_UP', 'NEXT_QUESTION'].includes(current.state)
-    }, undefined, { timeout: 20_000 })
+      const checkedRun = current.questionRuns[4]
+      return checkedRun.answerTurns.length > 0
+        && checkedRun.modelCandidates.some((candidate) => candidate.answerTurnId === checkedRun.answerTurns.at(-1)?.id)
+        && ['FOLLOW_UP', 'NEXT_QUESTION', 'COMPLETED'].includes(current.state)
+    }, '充分回答后的评估未完成')
     const state = await page.evaluate(() => window.interviewApi.state.load())
     const run = state.simulationSessions.at(-1).questionRuns[4]
     assert(run.status === 'completed' && run.followUpCount === 0 && run.followUpDecisions.at(-1)?.decision === 'stop', `充分回答后没有提前结束追问：${JSON.stringify({ state: state.simulationSessions.at(-1).state, cardNames, evaluations: run.evaluations.map((item) => [item.dimensionId, item.coverage]), decisions: run.followUpDecisions.map((item) => [item.trigger, item.reason]) })}`)
@@ -363,17 +523,30 @@ try {
     const runtime = page.getByTestId('simulation-runtime')
     await runtime.getByRole('button', { name: '开始回答' }).click()
     await runtime.locator('.simulation-runtime-answer-card textarea').fill('我们一起做了客服智能体项目，整体效果还不错。')
-    await page.evaluate(() => {
-      const originalNow = Date.now
-      window.__sparkcueTestOriginalNow = originalNow
-      Date.now = () => originalNow() + 28 * 60_000
-    })
+    if (realMode) {
+      const started = Date.now()
+      while (Date.now() - started < 28 * 60_000) {
+        await page.waitForTimeout(Math.min(50_000, 28 * 60_000 - (Date.now() - started)))
+        assert(!page.isClosed() && await runtime.getByRole('button', { name: '提交并判断覆盖' }).isVisible(), '真实单题计时期间运行界面丢失')
+        assert(!record.rendererErrors.length, '真实单题计时期间发生渲染错误')
+        console.log(`Real overrun wall-clock: ${Date.now() - started}ms / 1680000ms`)
+      }
+      record.overrunWallClockMs = Date.now() - started
+    } else {
+      await page.evaluate(() => {
+        const originalNow = Date.now
+        window.__sparkcueTestOriginalNow = originalNow
+        Date.now = () => originalNow() + 28 * 60_000
+      })
+    }
     await runtime.getByRole('button', { name: '提交并判断覆盖' }).click()
-    await page.waitForFunction(async () => {
-      const saved = await window.interviewApi.state.load()
+    await waitForSavedState((saved) => {
       const session = saved.simulationSessions[0]
-      return session.questionRuns[0].answerTurns.length > 0 && ['FOLLOW_UP', 'NEXT_QUESTION', 'COMPLETED'].includes(session.state)
-    }, undefined, { timeout: 20_000 })
+      const checkedRun = session.questionRuns[0]
+      return checkedRun.answerTurns.length > 0
+        && checkedRun.modelCandidates.some((candidate) => candidate.answerTurnId === checkedRun.answerTurns.at(-1)?.id)
+        && ['FOLLOW_UP', 'NEXT_QUESTION', 'COMPLETED'].includes(session.state)
+    }, '实际超时回答的评估未完成')
     const after = await page.evaluate(() => window.interviewApi.state.load())
     const session = after.simulationSessions[0]
     const priorities = new Map(session.planSnapshot.settings.directions.map((item) => [item.id, item.importance]))
@@ -384,11 +557,11 @@ try {
       await runtime.getByRole('button', { name: '结束模拟' }).click()
       await runtime.getByRole('button', { name: '确认结束' }).click()
     }
-    await page.evaluate(() => {
+    if (!realMode) await page.evaluate(() => {
       Date.now = window.__sparkcueTestOriginalNow
       delete window.__sparkcueTestOriginalNow
     })
-    return { virtualOverrunMinutes: 28, lowCancelled: lowCancelled.length, highRetained: highRetained.length }
+    return { clockMode: record.clockMode, ...(realMode ? { actualOverrunMs: record.overrunWallClockMs } : { virtualOverrunMinutes: 28 }), lowCancelled: lowCancelled.length, highRetained: highRetained.length }
   })
 
   await step(21, '完成模拟并查看逐题复盘', async () => {
@@ -398,7 +571,7 @@ try {
     const review = page.getByTestId('structured-simulation-review')
     await review.getByLabel('选择模拟复盘记录').selectOption(original.id)
     await review.getByRole('heading', { name: '本场模拟已完成' }).waitFor({ timeout: 20_000 })
-    await page.waitForFunction(async (id) => Boolean((await window.interviewApi.state.load()).simulationSessions.find((item) => item.id === id)?.review), original.id, { timeout: 20_000 })
+    await waitForSavedState((saved) => Boolean(saved.simulationSessions.find((item) => item.id === original.id)?.review), '原场次复盘未保存')
     assert(await review.locator('.structured-review-question').count() === 5, '逐题复盘没有展示五道主问题')
     await review.getByText('完整问答环节').first().waitFor()
     return { sessionId: original.id, questionCount: 5 }
@@ -424,7 +597,7 @@ try {
     const overrunSession = before.simulationSessions.find((item) => item.planSnapshot.settings.directions.filter((direction) => direction.enabled).length === 2)
     assert(overrunSession, '未找到真实超时模拟记录')
     await review.getByLabel('选择模拟复盘记录').selectOption(overrunSession.id)
-    await page.waitForFunction(async (id) => Boolean((await window.interviewApi.state.load()).simulationSessions.find((item) => item.id === id)?.review), overrunSession.id, { timeout: 20_000 })
+    await waitForSavedState((saved) => Boolean(saved.simulationSessions.find((item) => item.id === overrunSession.id)?.review), '超时场次复盘未保存')
     const state = await page.evaluate(() => window.interviewApi.state.load())
     const session = state.simulationSessions.find((item) => item.id === overrunSession.id)
     const checks = []
@@ -451,7 +624,7 @@ try {
     await tasks.locator('.preparation-list > button').filter({ hasText: task.title }).first().click()
     await tasks.locator('.preparation-completion textarea').first().fill('已核对主简历与项目资料。真实角色是产品负责人；回答时先说明本人行动，再说明验证结果，不会补写未经确认的成绩。')
     await tasks.getByRole('button', { name: '保存产物并完成' }).click()
-    await page.waitForFunction(async (id) => (await window.interviewApi.state.load()).preparationTasks.find((item) => item.id === id)?.status === 'completed', task.id)
+    await waitForSavedState((saved) => saved.preparationTasks.find((item) => item.id === task.id)?.status === 'completed', '回流任务未完成持久化')
     await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
     const priorReview = page.getByTestId('directed-practice-review')
     if (await priorReview.count()) await priorReview.getByRole('button', { name: '再次练习' }).click()
@@ -491,6 +664,7 @@ try {
   })
 
   await step(26, '从同一面试项目启动实时面试', async () => {
+    if (realMode) await prepareRealAudioThroughUi()
     await page.getByRole('button', { name: '开始正式面试' }).click()
     await page.locator('.project-live-context').waitFor({ state: 'visible', timeout: 10_000 })
     await page.getByText(/来自面试项目：/).waitFor()
@@ -504,9 +678,14 @@ try {
   })
 
   await step(27, '检查转写、回答、请求追踪、暂停恢复与历史复盘', async () => {
-    const manualQuestion = '请介绍一次你亲自推动项目落地并验证效果的经历。'
-    await page.getByPlaceholder('输入测试问题…').fill(manualQuestion)
-    await page.getByPlaceholder('输入测试问题…').press('Enter')
+    const manualQuestion = realMode ? '请介绍一下你最近负责的项目以及你解决了什么问题。' : '请介绍一次你亲自推动项目落地并验证效果的经历。'
+    if (realMode) {
+      await page.getByText('FunASR：已连接', { exact: true }).waitFor({ timeout: 30_000 })
+      await page.evaluate(() => window.__sparkcueIntegratedAudio())
+    } else {
+      await page.getByPlaceholder('输入测试问题…').fill(manualQuestion)
+      await page.getByPlaceholder('输入测试问题…').press('Enter')
+    }
     await page.locator('.final-answer .answer-text').waitFor({ timeout: 20_000 })
     await waitForSavedFormalAnswer(manualQuestion)
     await page.getByRole('button', { name: '暂停转写' }).click()
@@ -528,6 +707,17 @@ try {
     const saved = await page.evaluate(() => window.interviewApi.state.load())
     const formal = saved.sessions.find((session) => session.id === running.sessions[0].id)
     assert(formal?.projectSnapshot && formal.answers.some((answer) => answer.promptTrace?.providerRequest?.body), '历史复盘缺少项目资料快照或 Prompt Trace')
+    if (realMode) {
+      const result = formal.answers.find((answer) => answer.question === manualQuestion)
+      assert(formal.transcripts.some((item) => item.kind === 'final' && item.speaker === 'interviewer'), '实际FunASR转写未保存')
+      assert(result.promptTrace.providerRequest.providerId === 'deepseek', '正式请求并非真实DeepSeek')
+      assert(result.runtimeLatency?.asrMode === 'local-funasr', '缺少真实ASR请求时序')
+      const stages = ['audioStartedAt', 'asrPartialAt', 'asrStableAt', 'questionFinalizedAt', 'contextReadyAt', 'promptAssembledAt', 'llmRequestAt', 'firstTokenAt', 'fullResponseAt']
+      assert(stages.every((key) => Number.isFinite(result.runtimeLatency[key])), '真实正式回答的九阶段时序不完整')
+      return { formalSessionId: formal.id, transcriptCount: formal.transcripts.length, answerCount: formal.answers.length, promptTrace: true, audioSource: 'synthetic-pcm-through-web-audio', manualQuestionSubmitted: false,
+        requestId: result.runtimeLatency.requestId, stageTimings: Object.fromEntries(stages.map((key) => [key, result.runtimeLatency[key]])),
+        providerId: result.promptTrace.providerRequest.providerId, finalQuestionMatches: formal.transcripts.some((item) => item.kind === 'final' && item.text === result.question) }
+    }
     return { status: 'PARTIAL', formalSessionId: formal.id, transcriptCount: formal.transcripts.length, answerCount: formal.answers.length, promptTrace: true, limitation: '本连续脚本使用人工输入验证面试 UI 链路，未在同一条用例中注入真实麦克风/系统音频；真实 FunASR 另有独立基准且 P95 未达 1 秒。' }
   })
 
@@ -603,8 +793,31 @@ try {
   record.steps.push({ id: 'E2E-031', name: '在商业签名便携版上重复核心场景', status: 'BLOCKED', detail: '当前没有可用商业代码签名证书；未签名测试构建不能替代本步骤。' })
   await writeFile(recordFile, JSON.stringify(record, null, 2), 'utf8')
   process.stdout.write(JSON.stringify({ integratedRunCompleted: true, verifiedSteps: record.steps.filter((item) => item.status === 'VERIFIED').length, partialSteps: record.steps.filter((item) => item.status === 'PARTIAL').map((item) => item.id), blockedSteps: record.steps.filter((item) => item.status === 'BLOCKED').map((item) => item.id), finalAcceptance: false }, null, 2))
+} catch (error) {
+  record.error = error instanceof Error ? error.message : String(error)
+  if (realMode && page && !page.isClosed()) {
+    // Read-only synthetic-fixture diagnostics; never copy settings or secrets.
+    record.failureSimulation = await page.evaluate(async () => {
+      const session = (await window.interviewApi.state.load()).simulationSessions.at(-1)
+      return session ? { state: session.state, questions: session.planSnapshot.questions, runs: session.questionRuns } : null
+    }).catch(() => null)
+  }
+  process.exitCode = 1
+  throw error
 } finally {
   if (application) await application.close().catch(() => undefined)
   const resolvedProfile = path.resolve(profile)
   if (resolvedProfile.startsWith(`${path.resolve(tmpdir())}${path.sep}`)) await rm(resolvedProfile, { recursive: true, force: true })
+  if (cpuForwarder) {
+    record.forwardedAudioFrames = cpuForwarder.forwardedFrames
+    await cpuForwarder.close()
+  }
+  if (realMode) {
+    if (originalHashes) {
+      record.sourceProfileUnmodified = JSON.stringify(originalHashes) === JSON.stringify(await profileHashes())
+      if (!record.sourceProfileUnmodified) process.exitCode = 1
+    }
+    record.finishedAt = new Date().toISOString()
+    await writeFile(recordFile, JSON.stringify(record, null, 2), 'utf8')
+  }
 }

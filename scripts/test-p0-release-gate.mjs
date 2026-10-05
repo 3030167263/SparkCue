@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict'
-import { evaluateP0ReleaseEvidence, P0_REQUIREMENT_IDS } from './lib/p0-release-gate.mjs'
+import { evaluateP0ReleaseEvidence, P0_REQUIREMENT_IDS, P0_LEGACY_055_HASH } from './lib/p0-release-gate.mjs'
 
 // These are controlled validator inputs, never real final-acceptance evidence.
 const hash = 'a'.repeat(64)
 const keys = ['audioStartedAt', 'asrPartialAt', 'asrStableAt', 'questionFinalizedAt', 'contextReadyAt', 'promptAssembledAt', 'llmRequestAt', 'firstTokenAt', 'fullResponseAt']
 function fixture() {
-  const scenario = (profileKind) => ({ profileKind, scenarioComplete: true, evidenceKind: 'real-ui-final-acceptance', clockMode: 'wall-clock', configuration: { llmProvider: 'deepseek', asrMode: 'local-funasr' }, build: { appAsarSha256: hash }, steps: Array.from({ length: 31 }, (_, i) => ({ id: `E2E-${String(i + 1).padStart(3, '0')}`, status: 'VERIFIED' })) })
+  const scenario = (profileKind) => ({ profileKind, scenarioComplete: true, evidenceKind: 'real-ui-final-acceptance', clockMode: 'wall-clock', configuration: { llmProvider: 'deepseek', asrMode: 'local-funasr' }, build: { appAsarSha256: hash },
+    sourceProfileUnmodified: true, rendererErrors: [], generatedAt: '2026-10-05T01:00:00Z', finishedAt: '2026-10-05T02:00:00Z', overrunWallClockMs: 1_680_000,
+    ...(profileKind === 'legacy-upgrade-isolated' ? { upgradeBaseline: { sourceKind: 'frozen-0.5.5-app-generated-through-ui', executableSha256: P0_LEGACY_055_HASH,
+      sourceSchemaVersion: null, targetSchemaVersion: 10, documentCount: 2, sessionCount: 1, manualQuestionWithRealModel: true, asrAcceptance: false, rendererErrors: [],
+      documentHash: hash, sessionHash: hash, userProfileHash: hash, promptVersionHash: hash,
+      migrationPreserved: ['documents', 'sessions', 'settings', 'userProfile', 'promptCurrentVersion', 'activeModel'] } } : {}),
+    steps: Array.from({ length: 31 }, (_, i) => ({ id: `E2E-${String(i + 1).padStart(3, '0')}`, status: 'VERIFIED',
+      ...(i === 19 ? { durationMs: 1_680_001, detail: { clockMode: 'wall-clock', actualOverrunMs: 1_680_000 } } : {}) })) })
   const providers = () => ({ checks: ['deepseek-stream', 'deepseek-capabilities', 'deepseek-simulation', 'deepseek-formal', 'provider-errors', 'openai-stream', 'qwen-stream'].map((id) => ({ id, status: 'VERIFIED', exitCode: 0, result: { passed: true, sourceProfileUnmodified: true } })) })
   const latency = { measurement_complete: true, runs: 10, missing_first_partial_runs: 0, first_partial_measured_runs: 10, first_partial_after_voice_p95_seconds: .99,
     samples: Array.from({ length: 10 }, (_, i) => ({ run: i + 1, completion_acknowledged: true, final_text: 'controlled fixture text',
@@ -32,6 +39,19 @@ rejects('scenario-fresh', (data) => { data.fresh.configuration.llmProvider = 'mo
 rejects('scenario-fresh', (data) => { data.fresh.clockMode = 'virtual-clock' })
 rejects('scenario-upgrade', (data) => { data.upgrade.steps.pop() })
 rejects('scenario-upgrade', (data) => { data.upgrade.build.appAsarSha256 = 'b'.repeat(64) })
+rejects('scenario-upgrade', (data) => { delete data.upgrade.upgradeBaseline })
+rejects('scenario-upgrade', (data) => { data.upgrade.upgradeBaseline.sourceKind = 'handwritten-json' })
+rejects('scenario-upgrade', (data) => { data.upgrade.upgradeBaseline.sourceSchemaVersion = 10 })
+rejects('scenario-upgrade', (data) => { data.upgrade.upgradeBaseline.executableSha256 = 'b'.repeat(64) })
+rejects('scenario-upgrade', (data) => { data.upgrade.upgradeBaseline.sessionCount = 0 })
+rejects('scenario-upgrade', (data) => { data.upgrade.upgradeBaseline.migrationPreserved.pop() })
+rejects('scenario-upgrade', (data) => { data.upgrade.upgradeBaseline.promptVersionHash = '' })
+rejects('scenario-fresh', (data) => { data.fresh.sourceProfileUnmodified = false })
+rejects('scenario-fresh', (data) => { data.fresh.rendererErrors.push('controlled error') })
+rejects('scenario-fresh', (data) => { data.fresh.overrunWallClockMs = 30_000 })
+rejects('scenario-fresh', (data) => { data.fresh.finishedAt = 'invalid' })
+rejects('scenario-fresh', (data) => { data.fresh.steps[19].detail.actualOverrunMs = 30_000 })
+rejects('scenario-fresh', (data) => { data.fresh.steps[19].durationMs = 30_000 })
 rejects('providers-source', (data) => { data.sourceProviders.checks.at(-1).status = 'BLOCKED_OR_FAILED' })
 rejects('providers-win-unpacked', (data) => { data.packagedProviders.checks[0].result.sourceProfileUnmodified = false })
 rejects('local-asr-p95', (data) => { data.localLatency.first_partial_after_voice_p95_seconds = 1.060 })
