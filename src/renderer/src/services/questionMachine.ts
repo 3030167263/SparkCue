@@ -19,10 +19,27 @@ export interface QuestionMachineHandlers {
   onState(state: QuestionState): void
   onPrepare(question: string, classification: DialogueClassification): void
   onOutline(question: string, classification: DialogueClassification): void
-  onFinal(question: string, classification: DialogueClassification): void
+  onFinal(question: string, classification: DialogueClassification, turn: QuestionTurn): void
+  /** A decoder correction belongs to its original turn, even after another turn starts. */
+  onRevision?(question: string, classification: DialogueClassification, turn: QuestionTurn, changed: boolean): void
   onConfidence?(question: string, confidence: number): void
   onDialogue?(classification: DialogueClassification): void
   onSpeechResumed?(): void
+}
+
+export interface QuestionTurn {
+  id: string
+  utteranceIds: string[]
+  stable: boolean
+}
+
+interface FinalizedTurn {
+  id: string
+  fragments: Map<string, string>
+  finals: Set<string>
+  question: string
+  context?: DialogueContext
+  classification: DialogueClassification
 }
 
 export interface QuestionMachineOptions {
@@ -181,6 +198,11 @@ export function areDuplicateQuestions(left: string, right: string): boolean {
   return longer.includes(shorter) && shorter.length / longer.length >= 0.88
 }
 
+/** Ignore punctuation only; changed numbers, negations and corrected words are not equivalent. */
+export function sameQuestionWording(left: string, right: string): boolean {
+  return normalizeQuestion(left) === normalizeQuestion(right)
+}
+
 export class QuestionMachine {
   private mode: TriggerMode
   private handlers: QuestionMachineHandlers
@@ -197,6 +219,14 @@ export class QuestionMachine {
   private lastInputAt = 0
   private currentClassification?: DialogueClassification
   private generationInFlight = false
+  private fragmentFinals = new Set<string>()
+  private currentTurnId = ''
+  private visibleTurnId = ''
+  private turnSequence = 0
+  private currentContext?: DialogueContext
+  // Session-scoped identity, not a text-similarity or time-window heuristic.
+  private finalizedUtterances = new Map<string, FinalizedTurn>()
+  private revisionTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
   constructor(mode: TriggerMode, handlers: QuestionMachineHandlers, options: QuestionMachineOptions = {}) {
     this.mode = mode
@@ -238,12 +268,21 @@ export class QuestionMachine {
     this.preparedQuestion = ''
     this.lastInputAt = 0
     this.currentClassification = undefined
+    for (const timer of this.revisionTimers.values()) clearTimeout(timer)
+    this.revisionTimers.clear()
+    this.finalizedUtterances.clear()
+    this.visibleTurnId = ''
     this.handlers.onState('idle')
   }
 
   push(text: string, isFinal: boolean, context?: DialogueContext, utteranceId?: string): void {
     if (!this.active || !text.trim()) return
     const now = Date.now()
+    const priorTurn = utteranceId ? this.finalizedUtterances.get(utteranceId) : undefined
+    if (priorTurn && utteranceId) {
+      this.revise(priorTurn, utteranceId, text, isFinal)
+      return
+    }
     // A later, unrelated utterance must never be appended to a held partial.
     if (this.lastInputAt && now - this.lastInputAt > Math.max(2_000, this.mergeGapMs * 3)) {
       this.current = ''
@@ -252,9 +291,13 @@ export class QuestionMachine {
     }
     this.lastInputAt = now
     const next = this.mergeInput(text, utteranceId, now)
+    if (!this.currentTurnId) this.currentTurnId = `question-turn-${++this.turnSequence}`
+    this.visibleTurnId = this.currentTurnId
+    this.currentContext = context
+    if (utteranceId && isFinal) this.fragmentFinals.add(utteranceId)
     const changed = next !== this.current
     if (!changed && !isFinal) return
-    const repeatsTriggeredTurn = this.generationInFlight
+    const repeatsTriggeredTurn = !utteranceId && this.generationInFlight
       && Date.now() - this.lastTriggeredAt < QUESTION_DUPLICATE_WINDOW_MS
       && areDuplicateQuestions(next, this.lastTriggeredQuestion)
     if (repeatsTriggeredTurn) return
@@ -274,7 +317,7 @@ export class QuestionMachine {
     const confidence = questionConfidence(next)
     this.handlers.onConfidence?.(next, confidence)
     const sinceLastTrigger = Date.now() - this.lastTriggeredAt
-    if (sinceLastTrigger < QUESTION_DUPLICATE_WINDOW_MS && areDuplicateQuestions(next, this.lastTriggeredQuestion)) {
+    if (!utteranceId && sinceLastTrigger < QUESTION_DUPLICATE_WINDOW_MS && areDuplicateQuestions(next, this.lastTriggeredQuestion)) {
       this.handlers.onState('listening')
       return
     }
@@ -308,7 +351,7 @@ export class QuestionMachine {
       this.lastTriggeredAt = Date.now()
       this.generationInFlight = true
       this.fragmentTurnFinalized = true
-      this.handlers.onFinal(this.current, this.currentClassification ?? classification)
+      this.emitFinal(this.current, this.currentClassification ?? classification, isFinal)
       this.handlers.onState('generating')
       this.current = ''
       this.preparedQuestion = ''
@@ -326,7 +369,59 @@ export class QuestionMachine {
 
   private resetFragments(): void {
     this.fragments.clear()
+    this.fragmentFinals.clear()
+    this.currentTurnId = ''
     this.fragmentTurnFinalized = false
+  }
+
+  isCurrentTurn(id: string): boolean {
+    return this.visibleTurnId === id
+  }
+
+  private emitFinal(question: string, classification: DialogueClassification, isFinal: boolean): void {
+    const ids = [...this.fragments.keys()].filter((id) => id !== 'unidentified-prefix')
+    const turn: QuestionTurn = {
+      id: this.currentTurnId,
+      utteranceIds: ids,
+      stable: ids.length ? ids.every((id) => this.fragmentFinals.has(id)) : isFinal
+    }
+    if (ids.length) {
+      const record: FinalizedTurn = {
+        id: turn.id, fragments: new Map(this.fragments), finals: new Set(this.fragmentFinals),
+        question, context: this.currentContext, classification
+      }
+      for (const id of ids) this.finalizedUtterances.set(id, record)
+    }
+    this.handlers.onFinal(question, classification, turn)
+  }
+
+  private revise(record: FinalizedTurn, id: string, text: string, isFinal: boolean): void {
+    // Final messages are immutable decoder endpoints. Repeated delivery is idempotent.
+    if (record.finals.has(id)) return
+    record.fragments.set(id, text.trim())
+    if (isFinal) record.finals.add(id)
+    const timer = this.revisionTimers.get(record.id)
+    if (timer) clearTimeout(timer)
+    this.revisionTimers.delete(record.id)
+    const dispatch = (): void => {
+      this.revisionTimers.delete(record.id)
+      const question = [...record.fragments.values()].reduce((joined, fragment) => {
+        const separator = /[a-z0-9]$/iu.test(joined) && /^[a-z0-9]/iu.test(fragment) ? ' ' : ''
+        return `${joined}${separator}${fragment}`
+      }, '')
+      const changed = !sameQuestionWording(question, record.question)
+      record.question = question
+      record.classification = classifyInterviewerTurn(question, record.context)
+      const ids = [...record.fragments.keys()].filter((key) => key !== 'unidentified-prefix')
+      this.handlers.onRevision?.(question, record.classification, {
+        id: record.id, utteranceIds: ids, stable: ids.every((key) => record.finals.has(key))
+      }, changed)
+      // The handler cancels the obsolete stream first. A replacement stream
+      // must still be interruptible by a genuinely new interviewer utterance.
+      if (changed && this.isCurrentTurn(record.id) && record.classification.shouldGenerate) this.generationInFlight = true
+    }
+    if (isFinal) dispatch()
+    else this.revisionTimers.set(record.id, setTimeout(dispatch, TRIGGER_DELAYS[this.mode]))
   }
 
   private mergeInput(text: string, utteranceId: string | undefined, now: number): string {
@@ -382,7 +477,7 @@ export class QuestionMachine {
       this.lastTriggeredAt = Date.now()
       this.generationInFlight = true
       this.fragmentTurnFinalized = true
-      this.handlers.onFinal(current, currentClassification)
+      this.emitFinal(current, currentClassification, isFinal)
       this.handlers.onState('generating')
       this.current = ''
       this.preparedQuestion = ''

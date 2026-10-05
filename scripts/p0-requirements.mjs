@@ -491,10 +491,10 @@ const phase10Progress = {
     }
   },
   'P10-017': {
-    status: 'VERIFIED',
-    evidence: 'work/p0/phase-10/soak-progress-before-provider-error-privacy.json；work/p0/phase-10/funasr-deepseek-soak-smoke-win-unpacked.json；work/p0/phase-10/funasr-deepseek-soak-win-unpacked.json；docs/p0/phase-10-report.md',
+    status: 'PARTIAL',
+    evidence: 'work/p0/phase-10/funasr-deepseek-soak-before-late-turn-fix.json；docs/p0/phase-10-report.md',
     details: {
-      existing_implementation: '当前隐私/校正展开版2026-10-05 03:53:28～04:53:28连续运行3,600,148ms；60次检查、12轮真实CPU FunASR→DeepSeek，12条最终转写与12条完整答案均恰好保存一次，零渲染/保存错误，原目录哈希不变。当前构建哈希由最终证据校验器独立核对通过。',
+      existing_implementation: '旧隐私/校正展开版真实一小时3,600,148ms、12轮通过，已归档为funasr-deepseek-soak-before-late-turn-fix.json。本次同轮校正/保存修复改变生产代码，331项含OCR、49项Windows、源码/展开版真实正常和晚到final诊断通过；新构建一小时尚未执行，不能继承旧构建VERIFIED。',
       E2E_test: 'scripts/e2e-funasr-deepseek-pipeline-real.mjs --soak-60m（本次win-unpacked）；--soak-smoke只验脚本不替代一小时',
       real_world_validation: '一小时每5分钟播放同一合成WAV经实际PCM/CPU解码/真实DeepSeek，共12轮；终态退出码0、持久化与原目录哈希通过，各轮问题与最终转写一致、九阶段齐全且时序正确、提前检索完成。仅验证长时稳定性，不代表连续真人语音、声纹质量或一秒P95达标'
     }
@@ -518,9 +518,9 @@ function requirementId(phase, index) {
 const focusedProgress = {
   'P10-010': {
     status: 'PARTIAL',
-    evidence: 'work/p0/final/integrated-real-01-30.json；work/p0/final/integrated-real-upgrade-01-30.json；work/p0/phase-10/funasr-deepseek-late-final-before-turn-fix.json',
+    evidence: 'work/p0/phase-10/funasr-deepseek-late-final-source.json；work/p0/phase-10/funasr-deepseek-late-final-win-unpacked.json；work/p0/phase-10/windows-acceptance-run.json；work/p0/phase-10/funasr-deepseek-late-final-before-turn-fix.json；docs/p0/phase-10-report.md',
     details: {
-      existing_implementation: '双路径正常真实CPU→DeepSeek保存九阶段；受控8秒final晚到专项复现第一条稳定时间缺失、第二条音频起点重新归属，尚未修复。',
+      existing_implementation: '先复现晚到final同句两条答案和错误时间归属，再修复同轮revision及临时建议确认。331项含OCR、49项Windows及源码/展开版真实CPU→DeepSeek正常和8秒延迟诊断通过：提前可见但不提前保存，最终仅一条答案、九阶段完整、原起点保留。最终代码真实双路径/长时仍待执行。',
       E2E_test: 'scripts/e2e-funasr-deepseek-pipeline-real.mjs --late-final；scripts/e2e-p0-integrated-01-30.mjs --real（含 --upgrade）',
       real_world_validation: '真实CPU模型与真实DeepSeek；只受控延迟原始final字节，输入为合成WAV；不证明物理人声、正常P95或缺失提供商链路'
     }

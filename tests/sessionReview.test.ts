@@ -47,6 +47,17 @@ const session: InterviewSession = {
 }
 
 describe('session review and export', () => {
+  it('preserves unconfirmed suggestions but does not score them as completed answer coverage', () => {
+    const unconfirmed: InterviewSession = { ...session, answers: session.answers.map((item) => ({ ...item, asrConfirmation: 'unconfirmed' })) }
+    const review = reviewSession(unconfirmed)
+    expect(review.coverageScore).toBe(0)
+    expect(review.evidenceScore).toBe(0)
+    expect(review.structureScore).toBe(0)
+    expect(review.improvements.some((item) => item.includes('最终语音尚未确认'))).toBe(true)
+    expect(review.lowEvidenceQuestions).toEqual([])
+    expect(formatSessionMarkdown(unconfirmed)).toContain('语音未确认')
+    expect(formatSessionMarkdown(unconfirmed)).toContain(session.answers[0].answer)
+  })
   it('scores recorded preparation without claiming to judge unrecorded speech', () => {
     const review = reviewSession(session)
     expect(review.overallScore).toBeGreaterThan(70)

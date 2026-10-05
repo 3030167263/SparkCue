@@ -82,7 +82,8 @@ import { LiquidAudioSignal } from './LiquidAudioSignal'
 import { PromptTraceDialog, PromptTraceViewer } from './PromptTraceDialog'
 import { rankEvidence, scoreAnswerBasis } from '../services/knowledge'
 import { LanguageTracker, languageDecisionLabel, realtimeLanguages } from '../services/language'
-import { QuestionMachine, questionConfidence as calculateQuestionConfidence, type QuestionState } from '../services/questionMachine'
+import { QuestionMachine, sameQuestionWording, questionConfidence as calculateQuestionConfidence, type QuestionState, type QuestionTurn } from '../services/questionMachine'
+import { LiveAsrTurns } from '../services/liveAsrTurns'
 import { classifyInterviewerTurn, type DialogueClassification, type DialogueContext } from '../services/dialogueState'
 import { isLikelyCrossChannelEcho, retainRecentSpeech, type FinalSpeechSource } from '../services/speakerGuard'
 import { currentSession, useAppStore } from '../store/appStore'
@@ -103,6 +104,11 @@ const STATUS_LABELS: Record<QuestionState, string> = {
 }
 
 interface RequestMeta {
+  explicitRefresh?: boolean
+  buffer: string
+  sessionId?: string
+  turn?: QuestionTurn
+  background?: boolean
   question: string
   interactionMode: InteractionMode
   dialogueAct?: DialogueAct
@@ -123,6 +129,7 @@ interface ComparisonView extends AnswerComparison {
 }
 
 interface ComparisonRequestMeta {
+  turnId?: string
   provider: ProviderProfile
   evidence: EvidenceItem[]
   buffer: string
@@ -142,6 +149,10 @@ interface AnswerLengthFeedback {
 }
 
 interface GenerateOptions {
+  explicitRefresh?: boolean
+  turn?: QuestionTurn
+  background?: boolean
+  latencySeed?: RuntimeLatencySeed
   priorAnswer?: string
   refreshKind?: 'grounding' | 'answer-length'
 }
@@ -319,6 +330,10 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const outlineRequestRef = useRef('')
   const finalRequestRef = useRef('')
   const requestMetaRef = useRef<Record<string, RequestMeta>>({})
+  const asrTurnsRef = useRef(new LiveAsrTurns())
+  const activeTurnRef = useRef<QuestionTurn>()
+  const turnContextRef = useRef(new Map<string, string>())
+  const [asrConfirmationNotice, setAsrConfirmationNotice] = useState('')
   const turnLatencyRef = useRef<RuntimeLatencySeed>({ origin: 'live-answer', asrMode: settings.asr.mode })
   const comparisonRequestsRef = useRef<Record<string, ComparisonRequestMeta>>({})
   const currentAnswerIdRef = useRef('')
@@ -493,6 +508,10 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     if (answerLengthRefreshTimerRef.current) window.clearTimeout(answerLengthRefreshTimerRef.current)
     clearAudioInputWatch()
     audioMeterStopRef.current?.()
+    for (const record of asrTurnsRef.current.drainUnconfirmed()) useAppStore.getState().addAnswer(record)
+    for (const requestId of Object.keys(requestMetaRef.current)) void window.interviewApi.llm.cancel(requestId)
+    requestMetaRef.current = {}
+    machineRef.current?.stop()
   }, [])
 
   useEffect(() => {
@@ -718,6 +737,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           ...(chunk.error ? { error: chunk.error } : {})
         }
         if (currentAnswerIdRef.current) useAppStore.getState().updateAnswerComparison(currentAnswerIdRef.current, comparison)
+        else if (comparisonMeta.turnId) asrTurnsRef.current.addComparison(comparisonMeta.turnId, comparison)
         delete comparisonRequestsRef.current[chunk.requestId]
       }
       return
@@ -730,19 +750,24 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       }
       if (chunk.done) outlineRequestRef.current = ''
     }
-    if (chunk.requestId === finalRequestRef.current) {
-      if (chunk.promptTrace) setActivePromptTrace(chunk.promptTrace)
-      if (chunk.error) setError(chunk.error)
+    const finalMeta = requestMetaRef.current[chunk.requestId]
+    if (finalMeta) {
+      const visible = chunk.requestId === finalRequestRef.current
+      if (chunk.promptTrace && visible) setActivePromptTrace(chunk.promptTrace)
+      if (chunk.error) setError(finalMeta.background ? `上一轮校正回答未完成：${chunk.error}` : chunk.error)
       else if (chunk.text) {
-        answerBufferRef.current += chunk.text
-        setAnswer(answerBufferRef.current)
+        finalMeta.buffer += chunk.text
+        if (visible) {
+          answerBufferRef.current = finalMeta.buffer
+          setAnswer(answerBufferRef.current)
+        }
       }
       if (chunk.done) {
         const meta = requestMetaRef.current[chunk.requestId]
         const completedAnswer = useAppStore.getState()
         if (meta && !chunk.error) {
           const latestSession = currentSession(completedAnswer)
-          const finalText = answerBufferRef.current
+          const finalText = meta.buffer
           const answerCitations = extractAnswerCitations(finalText, meta.evidence)
           const predictedFollowUps = meta.interactionMode === 'question'
             ? predictFollowUpQuestions({
@@ -753,8 +778,10 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
                 evidence: meta.evidence
               })
             : []
-          setCitations(answerCitations)
-          setFollowUpQuestions(predictedFollowUps)
+          if (visible) {
+            setCitations(answerCitations)
+            setFollowUpQuestions(predictedFollowUps)
+          }
           const basis = meta.evidence.length ? (meta.evidence[0].score > 0.45 ? 'documents' : 'mixed') : 'general'
           const score = scoreAnswerBasis(meta.evidence)
           const answerId = makeId('answer')
@@ -783,18 +810,29 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             capabilityCardIds: meta.capabilityCardIds,
             createdAt: Date.now()
           }
-          if (latestSession && finalText.trim()) {
-            currentAnswerIdRef.current = answerId
-            completedAnswer.addAnswer(record)
+          if (latestSession?.id === meta.sessionId && finalText.trim()) {
+            const confirmed = meta.turn
+              ? asrTurnsRef.current.complete(meta.turn, record, Boolean(meta.refreshKind || meta.explicitRefresh))
+              : record
+            if (confirmed) {
+              if (visible) currentAnswerIdRef.current = confirmed.id
+              completedAnswer.addAnswer(confirmed)
+              if (visible) {
+                setAsrConfirmationNotice('语音校正已确认，回答已保存。')
+                if (confirmed.promptTrace) setActivePromptTrace(confirmed.promptTrace)
+              }
+            } else if (visible) {
+              setAsrConfirmationNotice('建议已显示；等待本轮语音校正，确认后保存到复盘。')
+            }
           }
-          setGroundingFeedback((current) => current?.level === meta.groundingLevel && current.state === 'refreshing'
+          if (visible) setGroundingFeedback((current) => current?.level === meta.groundingLevel && current.state === 'refreshing'
             ? {
                 ...current,
                 state: 'ready',
                 message: '当前建议已按此资料约束更新完成；后续生成会继续沿用。'
               }
             : current)
-          if (meta.refreshKind === 'answer-length') {
+          if (visible && meta.refreshKind === 'answer-length') {
             setAnswerLengthFeedback((current) => current?.answerLength === meta.answerLength && current.state === 'refreshing'
               ? {
                   ...current,
@@ -805,9 +843,11 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           }
         }
         delete requestMetaRef.current[chunk.requestId]
-        finalRequestRef.current = ''
-        machineRef.current?.markGenerationSettled()
-        setStatus('listening')
+        if (visible) {
+          finalRequestRef.current = ''
+          machineRef.current?.markGenerationSettled()
+          setStatus('listening')
+        }
       }
     }
   }
@@ -828,11 +868,15 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const prepare = (
     question: string,
     interactionMode: InteractionMode = 'question',
-    dialogue?: DialogueClassification
+    dialogue?: DialogueClassification,
+    background = false,
+    latencySeed = turnLatencyRef.current
   ): { ranked: EvidenceItem[]; language: AnswerLanguage; confidence: number; framework: AnswerFramework } => {
-    setCurrentQuestion(question)
-    setActiveInteractionMode(interactionMode)
-    if (dialogue) setActiveDialogue(dialogue)
+    if (!background) {
+      setCurrentQuestion(question)
+      setActiveInteractionMode(interactionMode)
+      if (dialogue) setActiveDialogue(dialogue)
+    }
     const sourceDocuments = boundDocuments.length ? boundDocuments : selectedDocuments
     const ranked = rankEvidence(
       question,
@@ -844,13 +888,15 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       ? Math.max(calculateQuestionConfidence(question), dialogue?.confidence ?? 0)
       : dialogue?.confidence ?? .58
     const framework = interactionMode === 'question' ? detectAnswerFramework(question) : 'direct'
-    setEvidence(ranked)
-    setScores(scoreAnswerBasis(ranked))
-    setQuestionLanguageStatus(languageDecisionLabel(languageDecision, settings.asr.languageMode))
-    setAnswerLanguage(language)
-    setDetectedQuestionConfidence(confidence)
-    setAnswerFramework(framework)
-    if (!turnLatencyRef.current.contextReadyAt) turnLatencyRef.current.contextReadyAt = Date.now()
+    if (!background) {
+      setEvidence(ranked)
+      setScores(scoreAnswerBasis(ranked))
+      setQuestionLanguageStatus(languageDecisionLabel(languageDecision, settings.asr.languageMode))
+      setAnswerLanguage(language)
+      setDetectedQuestionConfidence(confidence)
+      setAnswerFramework(framework)
+    }
+    if (!latencySeed.contextReadyAt) latencySeed.contextReadyAt = Date.now()
     return { ranked, language, confidence, framework }
   }
 
@@ -866,7 +912,12 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       setError('AI 方案尚未加载完成，请稍后重试。')
       return
     }
-    const prepared = prepare(question, interactionMode, dialogue)
+    const fallbackTurn = activeTurnRef.current
+    const turn = options.turn ?? (stage === 'final' && fallbackTurn && machineRef.current?.isCurrentTurn(fallbackTurn.id)
+      && sameQuestionWording(question, asrTurnsRef.current.question(fallbackTurn.id) ?? '')
+      ? asrTurnsRef.current.current(fallbackTurn.id) : undefined)
+    const latencySeed = options.latencySeed ?? (turn ? asrTurnsRef.current.seedFor(turn, turnLatencyRef.current) : turnLatencyRef.current)
+    const prepared = prepare(question, interactionMode, dialogue, options.background, latencySeed)
     const ranked = prepared.ranked
     const capabilityContext = capabilityContextFor(question)
     const requestCandidateContext = capabilityContext.length
@@ -874,7 +925,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       : candidateContext
     const reviewBeforeSend = useAppStore.getState().promptWorkspace?.reviewBeforeSend === true
     if (stage === 'outline' && reviewBeforeSend) {
-      if (outlineRequestRef.current) await window.interviewApi.llm.cancel(outlineRequestRef.current)
+      if (outlineRequestRef.current) void window.interviewApi.llm.cancel(outlineRequestRef.current)
       outlineRequestRef.current = ''
       setOutline('')
       outlineBufferRef.current = ''
@@ -884,13 +935,13 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     }
     const requestId = makeId(stage)
     if (stage === 'outline') {
-      if (outlineRequestRef.current) await window.interviewApi.llm.cancel(outlineRequestRef.current)
+      if (outlineRequestRef.current) void window.interviewApi.llm.cancel(outlineRequestRef.current)
       outlineRequestRef.current = requestId
       setOutline('')
       outlineBufferRef.current = ''
       outlineForRef.current = question
       outlineInteractionModeRef.current = interactionMode
-    } else {
+    } else if (!options.background) {
       if (outlineRequestRef.current) void window.interviewApi.llm.cancel(outlineRequestRef.current)
       outlineRequestRef.current = ''
       if (outlineForRef.current !== question || outlineInteractionModeRef.current !== interactionMode) {
@@ -899,7 +950,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         outlineForRef.current = ''
       }
       if (finalRequestRef.current) {
-        await window.interviewApi.llm.cancel(finalRequestRef.current)
+        void window.interviewApi.llm.cancel(finalRequestRef.current)
         delete requestMetaRef.current[finalRequestRef.current]
       }
       if (pendingPromptReviewRef.current) {
@@ -918,7 +969,11 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       setPromptTraceDialogOpen(false)
       setCurrentAnswerProviderId(settings.activeProviderId)
       answerBufferRef.current = ''
+    }
+    if (stage === 'final') {
       requestMetaRef.current[requestId] = {
+        buffer: '', sessionId: currentSession(useAppStore.getState())?.id,
+        turn, background: options.background,
         question,
         interactionMode,
         dialogueAct: dialogue?.act,
@@ -930,7 +985,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         providerId: settings.activeProviderId,
         groundingLevel: settings.groundingLevel,
         capabilityCardIds: capabilityContext.map((item) => item.cardId),
-        refreshKind: options.refreshKind
+        refreshKind: options.refreshKind,
+        explicitRefresh: options.explicitRefresh
       }
     }
     const request: GenerateAnswerRequest = {
@@ -944,7 +1000,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       answerLength: settings.answerLength,
       groundingLevel: settings.groundingLevel,
       priorAnswer: options.priorAnswer,
-      transcriptContext: transcriptContext(),
+      transcriptContext: turn ? turnContextRef.current.get(turn.id) ?? transcriptContext() : transcriptContext(),
       evidence: ranked,
       candidateContext: requestCandidateContext,
       capabilityContext,
@@ -952,9 +1008,14 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       language: prepared.language,
       framework: prepared.framework,
       promptScheme,
-      latencyContext: { ...turnLatencyRef.current, origin: 'live-answer', asrMode: settings.asr.mode }
+      latencyContext: { ...latencySeed, origin: 'live-answer', asrMode: settings.asr.mode }
     }
     if (stage === 'final' && reviewBeforeSend) {
+      if (options.background) {
+        delete requestMetaRef.current[requestId]
+        setError('上一轮语音已校正，但“发送前审阅”已开启，未自动发送旧轮次请求。请在复盘对照最终转写核实；当前轮次不受影响。')
+        return
+      }
       try {
         const trace = await window.interviewApi.llm.preview({ request, source: 'published' })
         if (finalRequestRef.current !== requestId) return
@@ -970,7 +1031,17 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       }
       return
     }
-    await window.interviewApi.llm.generate(request)
+    try {
+      await window.interviewApi.llm.generate(request)
+    } catch (generationError) {
+      delete requestMetaRef.current[requestId]
+      if (finalRequestRef.current === requestId) {
+        finalRequestRef.current = ''
+        machineRef.current?.markGenerationSettled()
+        setStatus('listening')
+      }
+      setError(generationError instanceof Error ? generationError.message : 'AI 回答未完成，请重试。')
+    }
   }
 
   const confirmPromptReview = async (): Promise<void> => {
@@ -1096,6 +1167,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       const provider = providers.find((item) => item.id === row.providerId)
       if (!provider) continue
       comparisonRequestsRef.current[row.requestId] = {
+        turnId: activeTurnRef.current?.id,
         provider,
         evidence: prepared.ranked,
         buffer: '',
@@ -1142,15 +1214,17 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     reportLocalAsrLatency(message)
     const now = Date.now()
     if (message.speaker === 'interviewer') {
-      if (turnLatencyRef.current.questionFinalizedAt) {
+      const knownTurn = message.utteranceId && asrTurnsRef.current.hasTurnForUtterance(message.utteranceId)
+      asrTurnsRef.current.observe(message, now)
+      if (!knownTurn && turnLatencyRef.current.questionFinalizedAt) {
         turnLatencyRef.current = { origin: 'live-answer', asrMode: settings.asr.mode }
       }
-      if (!turnLatencyRef.current.audioStartedAt) {
+      if (!knownTurn && !turnLatencyRef.current.audioStartedAt) {
         turnLatencyRef.current.audioStartedAt = message.audioStartedAt
           ?? (message.processingLatencyMs !== undefined ? now - message.processingLatencyMs : now)
       }
-      if (!turnLatencyRef.current.asrPartialAt) turnLatencyRef.current.asrPartialAt = now
-      if (message.final) turnLatencyRef.current.asrStableAt = now
+      if (!knownTurn && !turnLatencyRef.current.asrPartialAt) turnLatencyRef.current.asrPartialAt = now
+      if (!knownTurn && message.final) turnLatencyRef.current.asrStableAt = now
     }
     if (message.final && settings.asr.speakerEchoSuppression) {
       const source = { speaker: message.speaker, text: message.text, timestamp: now }
@@ -1209,12 +1283,56 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     onState: setStatus,
     onPrepare: (question, dialogue) => { prepare(question, dialogue.mode, dialogue) },
     onOutline: (question, dialogue) => { void generate('outline', question, dialogue.mode, dialogue) },
-    onFinal: (question, dialogue) => {
+    onFinal: (question, dialogue, turn) => {
+      activeTurnRef.current = turn
       turnLatencyRef.current.questionFinalizedAt = Date.now()
       if (!turnLatencyRef.current.contextReadyAt) {
         turnLatencyRef.current.contextPreparationIssue = '问题确认前未完成资料预选，已在发送请求前同步补齐。'
       }
-      void generate('final', question, dialogue.mode, dialogue)
+      asrTurnsRef.current.register(turn, question, turnLatencyRef.current)
+      turnContextRef.current.set(turn.id, transcriptContext())
+      setAsrConfirmationNotice(turn.stable ? '' : '基于实时文字准备建议；语音校正后再确认保存。')
+      void generate('final', question, dialogue.mode, dialogue, { turn })
+    },
+    onRevision: (question, dialogue, turn, changed) => {
+      const confirmed = asrTurnsRef.current.revise(turn, question, changed)
+      const visible = machineRef.current?.isCurrentTurn(turn.id) === true
+      if (confirmed) {
+        useAppStore.getState().addAnswer(confirmed)
+        if (visible) {
+          currentAnswerIdRef.current = confirmed.id
+          setCurrentQuestion(question)
+          setAsrConfirmationNotice('语音校正已确认，回答已保存。')
+          if (confirmed.promptTrace) setActivePromptTrace(confirmed.promptTrace)
+        }
+      }
+      if (!changed) return
+      for (const [requestId, meta] of Object.entries(requestMetaRef.current)) {
+        if (meta.turn?.id !== turn.id) continue
+        void window.interviewApi.llm.cancel(requestId)
+        delete requestMetaRef.current[requestId]
+        if (finalRequestRef.current === requestId) finalRequestRef.current = ''
+      }
+      const latencySeed = asrTurnsRef.current.seedFor(turn)
+      latencySeed.questionFinalizedAt = Date.now()
+      delete latencySeed.contextReadyAt
+      latencySeed.contextPreparationIssue = '最终语音修正了问题文字，发送校正请求前重新检索资料。'
+      if (visible) {
+        cancelActiveGeneration(true)
+        activeTurnRef.current = turn
+        turnLatencyRef.current = latencySeed
+        setStatus('generating')
+        setAsrConfirmationNotice('语音文字已校正，正在更新同一轮回答，不会重复保存。')
+      }
+      if (!dialogue.shouldGenerate) {
+        if (visible) {
+          setStatus('listening')
+          setCurrentQuestion(question)
+          setAsrConfirmationNotice('最终语音是无需回应的反馈，已撤回临时建议；转写仍会保留。')
+        }
+        return
+      }
+      void generate('final', question, dialogue.mode, dialogue, { turn, background: !visible, latencySeed })
     },
     onConfidence: (_question, confidence) => setDetectedQuestionConfidence(confidence),
     onDialogue: (dialogue) => {
@@ -1227,7 +1345,13 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const applyPauseState = (pauseTranscription: boolean, pauseGeneration: boolean): void => {
     if (!running) return
     if (pauseTranscription || pauseGeneration) {
+      for (const record of asrTurnsRef.current.drainUnconfirmed()) useAppStore.getState().addAnswer(record)
+      setAsrConfirmationNotice('已暂停；未收到最终语音的建议会在复盘中标为“语音未确认”。')
       machineRef.current?.stop()
+      for (const requestId of Object.keys(requestMetaRef.current)) {
+        void window.interviewApi.llm.cancel(requestId)
+        delete requestMetaRef.current[requestId]
+      }
       cancelActiveGeneration()
       setStatus(pauseTranscription ? 'transcription-paused' : 'generation-paused')
     } else {
@@ -1387,6 +1511,10 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     setAnswer('')
     setCurrentQuestion('')
     turnLatencyRef.current = { origin: 'live-answer', asrMode: settings.asr.mode }
+    asrTurnsRef.current.reset()
+    activeTurnRef.current = undefined
+    turnContextRef.current.clear()
+    setAsrConfirmationNotice('')
     setCitations([])
     setFollowUpQuestions([])
     setAnswerFramework('direct')
@@ -1572,6 +1700,11 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     const cleanupTasks = runtimesRef.current.splice(0).map((runtime) => settleCleanup(runtime.stop()))
     machineRef.current?.stop()
     machineRef.current = null
+    for (const record of asrTurnsRef.current.drainUnconfirmed()) useAppStore.getState().addAnswer(record)
+    for (const requestId of Object.keys(requestMetaRef.current)) {
+      void window.interviewApi.llm.cancel(requestId)
+      delete requestMetaRef.current[requestId]
+    }
     cancelActiveGeneration()
     recentFinalSpeechRef.current = []
     candidateDelayTimersRef.current.forEach((timer) => window.clearTimeout(timer))
@@ -1742,6 +1875,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           <div className="panel-header"><div><BrainCircuit size={16} />{isChatAssistance ? 'AI 聊天辅助' : 'AI 回答建议'}</div><div className="panel-actions">{activePromptTrace && <button className="icon-button" title="查看 AI 实际收到的内容" onClick={() => setPromptTraceDialogOpen(true)}><Eye size={14} /></button>}{!running && <><span className="model-badge">{activeProvider.name}</span><button className="icon-button" title={detailsCollapsed ? '展开回答详情' : '收起回答详情'} onClick={() => setDetailsCollapsed((value) => !value)}>{detailsCollapsed ? <ChevronsDown size={14} /> : <ChevronsUp size={14} />}</button></>}</div></div>
           <div className="status-strip" data-signal={signalMode}><span className={`status-icon ${running ? 'active' : ''}`}>{status === 'generating' || status === 'preparing' ? <LoaderCircle size={14} className="spin" /> : status === 'listening' || status === 'chatting' ? <Mic size={14} /> : <CheckCircle2 size={14} />}</span><span>{STATUS_LABELS[status]}</span></div>
           <div className="answer-content">
+            {running && asrConfirmationNotice && <div className="notice" role="status" aria-live="polite">{asrConfirmationNotice}</div>}
             {running && <div className={`grounding-live-feedback ${groundingFeedback?.state ?? 'ready'}`} role="status" aria-live="polite">
               <strong>资料约束已生效：{settings.groundingLevel}/10 · {grounding.shortLabel}</strong>
               <span>{groundingFeedback?.message ?? grounding.description}</span>
@@ -1762,7 +1896,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
               <div className="score-row">
                 <Score label="资料依据" value={scores.evidenceScore} />
                 <Score label="可信度" value={scores.confidenceScore} />
-                <button className="icon-button" title="重新生成" onClick={() => currentQuestion && void generate('final', currentQuestion, activeInteractionMode, activeDialogue ?? undefined)}><RefreshCw size={15} /></button>
+                <button className="icon-button" title="重新生成" onClick={() => currentQuestion && void generate('final', currentQuestion, activeInteractionMode, activeDialogue ?? undefined, { explicitRefresh: true })}><RefreshCw size={15} /></button>
               </div>
             )}
             {evidence.length > 0 && !detailsCollapsed && <details className="evidence-list"><summary>查看 {evidence.length} 条资料依据</summary>{evidence.map((item) => <blockquote key={item.documentId}><strong>{evidenceSourceLabel(item.documentType)} · {item.documentName}</strong><span>{item.quote}</span></blockquote>)}</details>}

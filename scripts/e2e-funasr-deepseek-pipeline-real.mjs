@@ -194,11 +194,21 @@ try {
   let answerRecord
   while (Date.now() < deadline) {
     const state = await page.evaluate(() => window.interviewApi.state.load())
+    if (lateFinal && !evidence.provisionalVisibleAt) {
+      const visible = await page.locator('.answer-panel .answer-text').textContent().catch(() => '')
+      if (visible?.trim() && !delayedForwarder.delayedFinals.some((item) => item.deliveredAt)) {
+        evidence.provisionalVisibleAt = Date.now()
+        evidence.provisionalVisibleBeforeFinal = true
+        evidence.provisionalSavedBeforeFinal = (state.sessions.at(-1)?.answers.length ?? 0) > priorAnswerCount
+      }
+    }
     answerRecord = state.sessions.at(-1)?.answers.slice(priorAnswerCount).find((item) => item.answer?.trim())
     if (answerRecord) break
     await page.waitForTimeout(200)
   }
   if (lateFinal) {
+    assert(evidence.provisionalVisibleBeforeFinal, '晚到final之前未显示实时建议，不能以阻塞早期生成来掩盖重复保存问题')
+    assert(evidence.provisionalSavedBeforeFinal === false, '临时建议在真实校正文到达前已被当成最终答案保存')
     const finalDeadline = Date.now() + 30_000
     let finalSaved = false
     while (Date.now() < finalDeadline) {

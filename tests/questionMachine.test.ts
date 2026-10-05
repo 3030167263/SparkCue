@@ -215,9 +215,10 @@ describe('question detection', () => {
     vi.useFakeTimers()
     const finals: string[] = []
     const interrupted = vi.fn()
+    const revised = vi.fn()
     const machine = new QuestionMachine('fast', {
       onState: () => undefined, onPrepare: () => undefined, onOutline: () => undefined,
-      onFinal: (question) => finals.push(question), onSpeechResumed: interrupted
+      onFinal: (question) => finals.push(question), onSpeechResumed: interrupted, onRevision: revised
     })
     machine.start()
     machine.push('你在项目里负责团体工作', false, undefined, 'utterance-a')
@@ -225,8 +226,10 @@ describe('question detection', () => {
     interrupted.mockClear()
     machine.push('你在项目里负责具体什么工作？', true, undefined, 'utterance-a')
     vi.advanceTimersByTime(600)
-    expect(interrupted).toHaveBeenCalledTimes(1)
-    expect(finals).toEqual(['你在项目里负责团体工作', '你在项目里负责具体什么工作？'])
+    expect(interrupted).not.toHaveBeenCalled()
+    expect(finals).toEqual(['你在项目里负责团体工作'])
+    expect(revised).toHaveBeenCalledWith('你在项目里负责具体什么工作？', expect.anything(),
+      expect.objectContaining({ utteranceIds: ['utterance-a'], stable: true }), true)
   })
 
   it('starts a deliberately submitted question as a separate turn from pending ASR text', () => {
@@ -245,6 +248,107 @@ describe('question detection', () => {
     machine.push('Tell me about a time you resolved a difficult project conflict.', true)
     vi.advanceTimersByTime(700)
     expect(finals).toEqual(['Tell me about a time you resolved a difficult project conflict.'])
+  })
+
+  it('does not treat an eight-second-late correction of the same decoder utterance as a new question', () => {
+    vi.useFakeTimers()
+    const finals: string[] = []
+    const revised = vi.fn()
+    const machine = new QuestionMachine('balanced', {
+      onState: () => undefined, onPrepare: () => undefined, onOutline: () => undefined,
+      onFinal: (question) => finals.push(question), onRevision: revised
+    })
+    machine.start()
+    machine.push('并介绍一下你最近负责的项目以及你解决了什么问题', false, undefined, 'late-a')
+    vi.advanceTimersByTime(800)
+    machine.markGenerationSettled()
+    vi.advanceTimersByTime(8_000)
+    machine.push('请介绍一下你最近负责的项目以及你解决了什么问题。', true, undefined, 'late-a')
+    vi.advanceTimersByTime(800)
+    expect(finals).toHaveLength(1)
+    expect(revised).toHaveBeenCalledWith('请介绍一下你最近负责的项目以及你解决了什么问题。', expect.anything(),
+      expect.objectContaining({ utteranceIds: ['late-a'], stable: true }), true)
+  })
+
+  it('routes a correction beyond the text duplicate window to the original turn without interrupting a new turn', () => {
+    vi.useFakeTimers()
+    const finalized = vi.fn()
+    const revised = vi.fn()
+    const resumed = vi.fn()
+    const machine = new QuestionMachine('balanced', {
+      onState: () => undefined, onPrepare: () => undefined, onOutline: () => undefined,
+      onFinal: finalized, onRevision: revised, onSpeechResumed: resumed
+    })
+    machine.start()
+    machine.push('请介绍一下项目', false, undefined, 'old-id')
+    vi.advanceTimersByTime(800)
+    const firstTurn = finalized.mock.calls[0][2]
+    machine.markGenerationSettled()
+    vi.advanceTimersByTime(20_000)
+    machine.push('请介绍一下项目', true, undefined, 'new-id')
+    vi.advanceTimersByTime(600)
+    const newTurn = finalized.mock.calls[1][2]
+    resumed.mockClear()
+    machine.push('请介绍一下你个人在项目中的贡献', true, undefined, 'old-id')
+    expect(finalized).toHaveBeenCalledTimes(2)
+    expect(revised.mock.calls[0][2].id).toBe(firstTurn.id)
+    expect(machine.isCurrentTurn(firstTurn.id)).toBe(false)
+    expect(machine.isCurrentTurn(newTurn.id)).toBe(true)
+    expect(resumed).not.toHaveBeenCalled()
+  })
+
+  it('confirms unchanged wording once, including while generation is in flight', () => {
+    vi.useFakeTimers()
+    const finalized = vi.fn()
+    const revised = vi.fn()
+    const machine = new QuestionMachine('balanced', {
+      onState: () => undefined, onPrepare: () => undefined, onOutline: () => undefined,
+      onFinal: finalized, onRevision: revised
+    })
+    machine.start()
+    machine.push('请介绍一下最近的项目', false, undefined, 'same-id')
+    vi.advanceTimersByTime(800)
+    machine.push('请介绍一下最近的项目。', true, undefined, 'same-id')
+    machine.push('请介绍一下最近的项目。', true, undefined, 'same-id')
+    expect(finalized).toHaveBeenCalledTimes(1)
+    expect(revised).toHaveBeenCalledTimes(1)
+    expect(revised.mock.calls[0][3]).toBe(false)
+    expect(revised.mock.calls[0][2].stable).toBe(true)
+  })
+
+  it('debounces revised partials and lets the final cancel a pending revision timer', () => {
+    vi.useFakeTimers()
+    const revised = vi.fn()
+    const machine = new QuestionMachine('balanced', {
+      onState: () => undefined, onPrepare: () => undefined, onOutline: () => undefined,
+      onFinal: () => undefined, onRevision: revised
+    })
+    machine.start()
+    machine.push('请介绍一下最近的项目', false, undefined, 'same-id')
+    vi.advanceTimersByTime(800)
+    machine.push('请介绍一下最近项目的结果', false, undefined, 'same-id')
+    vi.advanceTimersByTime(200)
+    machine.push('请介绍一下最近项目的结果和贡献。', true, undefined, 'same-id')
+    vi.advanceTimersByTime(1_000)
+    expect(revised).toHaveBeenCalledTimes(1)
+    expect(revised.mock.calls[0][0]).toBe('请介绍一下最近项目的结果和贡献。')
+  })
+
+  it('still interrupts a correction generation when the interviewer starts a new utterance', () => {
+    vi.useFakeTimers()
+    const resumed = vi.fn()
+    const machine = new QuestionMachine('balanced', {
+      onState: () => undefined, onPrepare: () => undefined, onOutline: () => undefined,
+      onFinal: () => undefined, onSpeechResumed: resumed,
+      onRevision: () => { machine.markGenerationSettled() }
+    })
+    machine.start()
+    machine.push('并介绍一下你的项目', false, undefined, 'first')
+    vi.advanceTimersByTime(800)
+    machine.markGenerationSettled()
+    machine.push('请介绍一下你的项目', true, undefined, 'first')
+    machine.push('你个人负责什么？', false, undefined, 'second')
+    expect(resumed).toHaveBeenCalledOnce()
   })
 
   it('routes a chat turn through the final handler but skips bare feedback', () => {

@@ -135,6 +135,9 @@ function reviewRound(round: SessionInterviewRound): SessionRoundReview {
   if (!answer) {
     improvements.push('本题未保存 AI 回答建议，无法核对资料依据或回答结构。')
     preparationItems.push('根据真实经历补写一版可核验的回答，并标注使用的资料依据。')
+  } else if (answer.asrConfirmation === 'unconfirmed') {
+    improvements.push('本轮最终语音尚未确认，保存的是暂停或结束前的临时建议，不能据此认定问题识别和回答覆盖已完成。')
+    preparationItems.push('先对照最终转写或原始录音核实题目，再核对这条临时建议；不要把缺少校正的题目作为真实资料缺口。')
   } else {
     if (answer.evidenceScore >= 70) strengths.push(`AI 建议资料依据评分 ${answer.evidenceScore}/100，已有可追溯资料支撑。`)
     if (answer.framework !== 'star' || starComplete(answer)) strengths.push(`AI 建议结构${answer.framework === 'star' ? '完整覆盖 STAR' : '清晰完整'}，可作为本题表达提纲。`)
@@ -176,7 +179,7 @@ function reviewRound(round: SessionInterviewRound): SessionRoundReview {
 export function reviewSession(session: InterviewSession): SessionReview {
   const interviewerTurns = session.transcripts.filter((item) => item.kind === 'final' && item.speaker === 'interviewer')
   const candidateTurns = session.transcripts.filter((item) => item.kind === 'final' && item.speaker === 'candidate')
-  const answers = session.answers.filter((answer) => answer.interactionMode !== 'chat' && answer.answer.trim())
+  const answers = session.answers.filter((answer) => answer.interactionMode !== 'chat' && answer.asrConfirmation !== 'unconfirmed' && answer.answer.trim())
   const expectedQuestions = Math.max(interviewerTurns.length, answers.length, 1)
   const coverageScore = clampScore((answers.length / expectedQuestions) * 100)
   const evidenceScore = clampScore(average(answers.map((answer) => answer.evidenceScore), 0))
@@ -274,6 +277,7 @@ export function formatSessionMarkdown(session: InterviewSession): string {
       lines.push(
         '#### AI 回答建议',
         '',
+        ...(answer.asrConfirmation === 'unconfirmed' ? ['> 语音未确认：这是最终校正文到达前显示的临时建议，请对照转写核实。', ''] : []),
         `- 结构：${answer.framework === 'star' ? 'STAR' : '直接回答'}`,
         `- 长度：${answerLengthLabel(answer)}`,
         `- 资料依据评分：${answer.evidenceScore}/100`,
@@ -333,6 +337,7 @@ export function formatSessionMarkdown(session: InterviewSession): string {
         '',
         '#### AI 聊天辅助建议（请核实后自行表达）',
         '',
+        ...(chat.asrConfirmation === 'unconfirmed' ? ['> 语音未确认：这是最终校正文到达前显示的临时建议，请对照转写核实。', ''] : []),
         chat.answer,
         ''
       )

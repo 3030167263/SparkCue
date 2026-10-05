@@ -190,7 +190,7 @@ export function HistoryView(): JSX.Element {
                 {chatSuggestions.map((item, index) => <article className="panel history-answer" key={item.id}>
                   <header><div><span>交流 {index + 1} · {item.dialogueAct ?? 'chat'}</span><strong>{item.question}</strong></div>{item.promptTrace && <button className="secondary-button history-trace-button" onClick={() => setTraceView({ trace: item.promptTrace!, title: `聊天辅助 · ${item.question}` })}><Eye size={13} />查看 AI 请求</button>}</header>
                   <div className="history-turn-block interviewer"><span>面试官表达</span><p>{item.question}</p></div>
-                  <div className="history-turn-block ai"><span>AI 聊天辅助建议（请核实后自行表达）</span><div className="history-answer-text">{item.answer}</div>{item.evidence.length > 0 && <details><summary>资料依据（{item.evidence.length}）</summary>{item.evidence.map((evidence, evidenceIndex) => <blockquote key={evidence.documentId}><strong>[资料{evidenceIndex + 1}] {evidence.documentName}</strong><span>{evidence.quote}</span></blockquote>)}</details>}</div>
+                  <div className="history-turn-block ai"><span>AI 聊天辅助建议（请核实后自行表达）</span>{item.asrConfirmation === 'unconfirmed' && <p className="notice">语音未确认：这是最终校正文到达前显示的临时建议，请对照转写核实。</p>}<div className="history-answer-text">{item.answer}</div>{item.evidence.length > 0 && <details><summary>资料依据（{item.evidence.length}）</summary>{item.evidence.map((evidence, evidenceIndex) => <blockquote key={evidence.documentId}><strong>[资料{evidenceIndex + 1}] {evidence.documentName}</strong><span>{evidence.quote}</span></blockquote>)}</details>}</div>
                 </article>)}
               </div>
             </section> : <section className="panel history-empty-section">本场没有保存聊天辅助记录。</section>)}
@@ -236,6 +236,7 @@ function HistoryRound({
       <div className="history-turn-block interviewer"><span>面试官提问</span><p>{round.question}</p></div>
       <div className="history-turn-block ai">
         <span>AI 回答建议</span>
+        {answer?.asrConfirmation === 'unconfirmed' && <p className="notice">语音未确认：暂停或结束前未收到本轮最终校正文。这是当时已显示的临时建议，请对照转写核实，不代表识别已完成。</p>}
         {answer ? <>
           <div className="history-answer-meta"><span>{frameworkLabel(answer.framework ?? 'direct', answer.language ?? 'zh')}</span><span>资料 {answer.evidenceScore}</span><span>可信度 {answer.confidenceScore}</span>{answer.groundingLevel && <span>约束 {answer.groundingLevel}/10</span>}{answer.sourceMix && <span>资料句 {answer.sourceMix.evidencePercent}% · 通用句 {answer.sourceMix.generalPercent}%</span>}</div>
           <div className="history-answer-text">{answer.answer}</div>

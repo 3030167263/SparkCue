@@ -1252,6 +1252,8 @@ export interface EvidenceItem {
 }
 
 export interface AnswerRecord {
+  /** Missing on legacy/manual answers. A provisional suggestion is never silently treated as stable ASR. */
+  asrConfirmation?: 'confirmed' | 'unconfirmed'
   id: string
   question: string
   /** Question flow or transparent chat-assistance flow that produced this suggestion. */
