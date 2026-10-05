@@ -516,6 +516,21 @@ function requirementId(phase, index) {
 
 // New failure-boundary coverage must not inherit the earlier build's verification.
 const focusedProgress = {
+  'P6-016': {
+    status: 'PARTIAL',
+    evidence: 'docs/p0/phase-6-report.md；src/shared/practice.ts',
+    details: { existing_implementation: '2026-10-05源码复核发现latestPreviousWeak仅按projectId筛选最新练习，未限定当前主方向；可能把另一方向的薄弱项当成本方向历史。原同方向样例不覆盖此边界，需补充跨方向失败用例并修复后重新验收。', real_world_validation: '尚未完成跨方向真实UI失败复现；不以旧受控同方向测试授予完整通过。' }
+  },
+  'P9-015': {
+    status: 'PARTIAL',
+    evidence: 'docs/p0/phase-9-report.md；src/shared/simulationReview.ts；src/renderer/src/components/StructuredReviewView.tsx；src/renderer/src/components/DirectedPracticeView.tsx',
+    details: { existing_implementation: '2026-10-05源码复核确认现有比较只汇总同项目两场模拟，不限定同方向，不展示上次具体薄弱维度本次是否覆盖，也未展示新增/完成卡片字段；定向练习复盘没有对应两次练习比较。现有用时/追问/事实引用数不等同计划要求的完整逐项比较。', real_world_validation: '待补充同方向重复练习、跨方向排除、缺少时长及卡片变化等真实UI/规则验收。' }
+  },
+  'E2E-025': {
+    status: 'PARTIAL',
+    evidence: 'docs/p0/phase-9-report.md；scripts/e2e-p0-integrated-01-30.mjs',
+    details: { existing_implementation: '现有第24步完成定向练习后，第25步切回模拟页面，只检查两场模拟的五张汇总卡片数量；并未比较第24步生成的练习与其同方向前次记录。旧第25步VERIFIED不证明原计划业务要求，须修复界面/规则和脚本后重跑两条真实路径。' }
+  },
   'P10-009': {
     status: 'VERIFIED',
     evidence: 'work/p0/phase-10/generation-hot-controls-deepseek-source.json；work/p0/phase-10/generation-hot-controls-deepseek-win-unpacked.json；work/p0/phase-10/funasr-deepseek-pipeline-source.json；work/p0/phase-10/funasr-deepseek-pipeline-win-unpacked.json；docs/p0/phase-10-report.md',
