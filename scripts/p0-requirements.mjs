@@ -518,23 +518,33 @@ function requirementId(phase, index) {
 const focusedProgress = {
   'P6-005': {
     status: 'IMPLEMENTED',
-    evidence: 'docs/p0/phase-6-report.md；src/shared/practice.ts',
+    evidence: 'docs/p0/phase-6-report.md；src/shared/practice.ts；work/p0/final/core-candidate-source-6f7710a.json；work/p0/final/core-candidate-win-unpacked-6f7710a.json',
     details: { existing_implementation: '复现并修正自定义方向误带无关JD/缺口及旧岗位能力选择；只匹配当前方向，手动修改清除旧选择。68项相关规则及源码/展开版跨方向UI、真实DeepSeek再次练习通过。随后全量含现有OCR372项全部通过，但完整53项Windows及Phase 9完整比较仍未验证，不授予整体Gate。', unit_test: 'tests/practicePlan.test.ts', real_world_validation: '失败：work/p0/phase-10/practice-direction-sources-before-fix.json；修后：practice-history-dependency-regression.json；源码/展开版UI：work/p0/phase-6/practice-history-direction-*.json；真实点评/再次练习：practice-deepseek-history-*.json（手动输入，非ASR验收）。' }
   },
   'P6-016': {
     status: 'PARTIAL',
-    evidence: 'docs/p0/phase-6-report.md；src/shared/practice.ts',
+    evidence: 'docs/p0/phase-6-report.md；src/shared/practice.ts；work/p0/final/core-candidate-source-6f7710a.json；work/p0/final/core-candidate-win-unpacked-6f7710a.json',
     details: { existing_implementation: '统一同项目同方向真实历史选择器与摘要/计划原题来源；68项相关规则及源码/展开版UI与真实DeepSeek通过。原9项历史失败、4项坏数据和文字可读性失败保留。最新全覆盖不回退、无实际回答/非计划题/真假语音/重复ID等均校验；随后全量含现有OCR372项全部通过，但完整53项Windows及Phase 9完整比较仍未验证，不提前授予Gate。', unit_test: 'tests/practicePlan.test.ts；tests/practiceDirectionHistory.test.ts', real_world_validation: '失败：work/p0/phase-10/practice-direction-history-before-fix.json；practice-history-invalid-data-before-fix.json；修后：practice-history-dependency-regression.json；源码/展开版UI与真实点评：work/p0/phase-6/practice-history-direction-*.json；practice-deepseek-history-*.json。' }
   },
   'P9-015': {
     status: 'PARTIAL',
-    evidence: 'docs/p0/phase-9-report.md；src/shared/simulationReview.ts；src/renderer/src/components/StructuredReviewView.tsx；src/renderer/src/components/DirectedPracticeView.tsx',
-    details: { existing_implementation: '定向与模拟共享同方向原题/本人回答/薄弱维度/已记录用时/实际追问/任务比较，新增不可变卡片字段及来源快照，旧记录不倒填。112项卡片/比较专项与两次正常手动作答、卡片确认前后比较、1366/1920字体13px和20/14圆角、重启保护通过。模拟计时37项及定向计时55项针对性检查、手动/受控语音源码桌面通过；定向计时排除final等待。共用草稿恢复41项受影响检查、故障重试/切页/主答与追答异常退出恢复通过，临时语音需核对，不计完成回答。完整候选路径未执行，Gate保持PARTIAL。', implementation_location: 'src/shared/practiceComparison.ts；practiceCardSnapshot.ts；practiceTiming.ts；answerDraft.ts；simulationReview.ts；SimulationComparisonView.tsx；DirectedPracticeView.tsx；SimulationRunView.tsx', UI_entry: '面试准备 → 定向练习/模拟复盘 → 再次练习比较', unit_test: 'tests/practiceEvidenceComparison.test.ts；tests/practiceAnswerTiming.test.ts；tests/answerDraft.test.ts；tests/simulationReview.test.ts；tests/practiceComparisonContract.test.ts', real_world_validation: 'work/p0/phase-9/evidence-comparison-targeted.json（112项）；directed-comparison-source.json；answer-timing-source.json；directed-answer-timing-targeted.json（55项）；answer-draft-targeted.json（41项）；answer-draft-directed-manual-source.json；answer-draft-directed-voice-source.json；answer-draft-simulation-source.json；work/p0/phase-6/directed-answer-timing-manual-source.json与voice-source.json。原失败归档保留，新增模拟语音空日志退出记录保留，专项复测通过但首次原因未确认。只代表源码针对性检查，不代表新便携版、云端、物理ASR或完整阶段通过。' }
+    evidence: 'docs/p0/phase-9-report.md；work/p0/final/core-candidate-source-6f7710a.json；work/p0/final/core-candidate-win-unpacked-6f7710a.json；work/p0/final/candidate-payload-source.json；work/p0/final/candidate-portable-startup.json',
+    details: { existing_implementation: '定向与模拟共享同方向原题/本人回答/薄弱维度/已记录用时/实际追问/任务比较，新增不可变卡片字段及来源快照，旧记录不倒填。112项卡片/比较专项与两次正常手动作答、卡片确认前后比较、1366/1920字体13px和20/14圆角、重启保护通过。模拟计时37项及定向计时55项针对性检查、手动/受控语音源码桌面通过；定向计时排除final等待。共用草稿恢复41项受影响检查、故障重试/切页/主答与追答异常退出恢复通过，临时语音需核对，不计完成回答。2026-10-06源码及新展开版各一次29步受控核心闭环通过，24/25步比较同一对定向记录；新便携候选已启动、载荷与交付哈希一致。完整真实31步未验证，Gate保持PARTIAL。', implementation_location: 'src/shared/practiceComparison.ts；practiceCardSnapshot.ts；practiceTiming.ts；answerDraft.ts；simulationReview.ts；SimulationComparisonView.tsx；DirectedPracticeView.tsx；SimulationRunView.tsx', UI_entry: '面试准备 → 定向练习/模拟复盘 → 再次练习比较', unit_test: 'tests/practiceEvidenceComparison.test.ts；tests/practiceAnswerTiming.test.ts；tests/answerDraft.test.ts；tests/simulationReview.test.ts；tests/practiceComparisonContract.test.ts', real_world_validation: 'work/p0/phase-9/evidence-comparison-targeted.json（112项）；directed-comparison-source.json；answer-timing-source.json；directed-answer-timing-targeted.json（55项）；answer-draft-targeted.json（41项）；answer-draft-directed-manual-source.json；answer-draft-directed-voice-source.json；answer-draft-simulation-source.json；work/p0/phase-6/directed-answer-timing-manual-source.json与voice-source.json。原失败归档保留，模拟语音空日志退出记录保留，专项复测通过但首次原因未确认。新增候选源码/展开版受控核心检查及便携启动证明当前包含修复，但不代表云端、物理ASR或完整阶段通过。' }
   },
   'E2E-025': {
     status: 'IMPLEMENTED',
-    evidence: 'docs/p0/phase-9-report.md；scripts/e2e-p0-integrated-01-30.mjs',
-    details: { existing_implementation: '第24～25步已改为比较第11～12步与第24步的同一对同方向定向练习，并核对原始ID、逐项维度、卡片字段和任务入口；脚本语法及隔离源码正常作答比较路径通过。本轮全新/升级完整路径未重跑，不继承旧第25步VERIFIED。' }
+    evidence: 'docs/p0/phase-9-report.md；scripts/e2e-p0-integrated-01-30.mjs；work/p0/final/core-candidate-source-6f7710a.json；work/p0/final/core-candidate-win-unpacked-6f7710a.json',
+    details: { existing_implementation: '第24～25步比较第11～12步与第24步的同一对同方向定向练习，核对原始ID、逐项维度、卡片字段和任务入口。2026-10-06源码和新展开版各一次29步受控核心闭环通过；Mock、虚拟时钟与合成资料明确标注，不等于真实云模型全新/升级31步，也不继承旧第25步VERIFIED。' }
+  },
+  'P10-023': {
+    status: 'PARTIAL',
+    evidence: 'work/p0/final/core-candidate-source-6f7710a.json；work/p0/final/core-candidate-win-unpacked-6f7710a.json；work/p0/final/candidate-payload-source.json；work/p0/final/candidate-portable-startup.json',
+    details: { existing_implementation: '源码与新展开版29步受控核心闭环分别通过；便携主窗口启动通过，ASAR内7个构建文件逐字节一致，交付EXE与dist逐字节一致。未签名，便携启动不冒充完整业务检查，不授予最终签名版同路径通过。', E2E_test: 'scripts/e2e-p0-integrated-01-30.mjs（源码/展开版）；scripts/portable-startup-smoke.mjs；scripts/verify-candidate-payload.mjs', real_world_validation: '2026-10-06本地Windows候选版，受控UI/Mock/虚拟时钟/合成资料；云端和物理ASR不验证，商业签名缺失。' }
+  },
+  'P10-024': {
+    status: 'PARTIAL',
+    evidence: 'work/p0/final/candidate-payload-source.json；docs/p0/phase-10-report.md',
+    details: { existing_implementation: '个人候选EXE与dist逐字节一致，SHA-256 D06522C38A42D11E2CCECDBB82809195B0FF26A80619289565EC75F55FDF21E3与交付.sha256文件、文件名及报告版本/哈希一致。商业最终签名发布尚未闭合，个人候选一致性不授予整阶段VERIFIED。', implementation_location: 'scripts/verify-candidate-payload.mjs', real_world_validation: '2026-10-06只读检查已交付EXE、哈希文件及中文报告，不联网、不调用模型、不改原用户目录。' }
   },
   'P10-009': {
     status: 'VERIFIED',

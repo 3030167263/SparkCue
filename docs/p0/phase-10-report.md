@@ -8,6 +8,8 @@
 - 载荷检查首轮因Windows归档路径分隔符退出1；修正测试脚本路径后通过，未修改产品载荷，不将其解释为产品缺陷。
 - 证据：`work/p0/final/core-candidate-source-6f7710a.json`、`core-candidate-win-unpacked-6f7710a.json`、`candidate-payload-source.json`。便携主窗口检查单独记录，不替代业务、物理ASR或真实云端验收。
 - 隔离便携主窗口启动通过，标题“SparkCue · 面试思路助手”，证据`candidate-portable-startup.json`。新包已复制为`github/outputs/SparkCue-Windows-x64-0.5.5-P0-个人测试版-20261006.exe`，副本哈希一致；原四个用户文件与冻结旧EXE哈希不变。哈希文件及中文验收说明已随包生成。
+- 交付后一致性核对通过：`verify-candidate-payload.mjs <交付EXE绝对路径> <验收说明绝对路径>`确认交付副本与dist逐字节一致，并核对旁边的.sha256文件名/哈希和报告版本/哈希。证据写入`candidate-payload-source.json`的delivery节点；不为个人包授予商业签名或业务Gate通过。需求表已关联本次候选证据，状态保持原验证边界，不因报告过时重复执行全套业务测试。
+- 本次证据同步的281项生成及3项基线结构测试通过，相关脚本语法/diff检查通过；严格`validate-p0-baseline.mjs`仍实际退出1，原因为Phase 6/9需求尚未VERIFIED，未删除该断言或把失败算作通过。没有产品源码变化，因此不重建/重包、不重跑E2E或长时。本包仍是相同哈希的个人候选。
 - 用户已取消本轮本地ASR小于一秒硬阈值，云端密钥测试暂缓；不安装CUDA/模型。固定60FPS/商业签名的个人版阻断调整仍待确认；严格商业Gate未修改。完整P0仍INCOMPLETE，下文是历史证据，不是本包通过证明。
 
 ## 2026-10-05 17:14 整体业务审计：前序Gate重新打开
