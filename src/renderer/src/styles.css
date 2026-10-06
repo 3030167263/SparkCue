@@ -5768,6 +5768,21 @@ body,
 .practice-config-card > label:not(.practice-toggle) { display: grid; gap: 7px; margin-top: 11px; color: #bdc8e2; font-size: 12px; }
 .practice-config-card input:not([type='checkbox']),
 .practice-config-card select,
+.answer-draft-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-width: 0;
+  margin: 8px 0;
+  color: #bdc8df;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.answer-draft-notice span { overflow-wrap: anywhere; }
+.answer-draft-notice .secondary-button { flex: 0 0 auto; font-size: inherit; }
+
 .practice-answer-card textarea {
   width: 100%; box-sizing: border-box; border: 1px solid rgba(145, 160, 214, .21); border-radius: 14px;
   background: rgba(5, 12, 29, .74); color: #f2f5ff; outline: none;

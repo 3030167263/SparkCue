@@ -1,6 +1,7 @@
 import { createReviewPreparationTask, upsertReviewPreparationTask } from './preparationTasks'
 import { capturePracticeCards, validatePracticeCardSnapshot } from './practiceCardSnapshot'
 import { snapshotPracticeAnswerTiming, validatePracticeAnswerTiming } from './practiceTiming'
+import { validateAnswerDraft } from './answerDraft'
 import type {
   AnswerLength,
   CapabilityCard,
@@ -339,6 +340,7 @@ export function recordPracticeResponse(session: PracticeSession, input: {
   if (!question) throw new Error('当前没有可回答的练习题。')
   if (!input.actualAnswer.trim()) throw new Error('请通过真实语音转写或手动输入完成回答。')
   if (input.inputMode === 'voice' && !input.voiceRecorded) throw new Error('语音回答必须来自本次真实录音。')
+  if (validateAnswerDraft(session).length || session.answerDraft?.requiresReview) throw new Error('请先核对恢复的回答草稿，再提交。')
   const timingErrors = validatePracticeAnswerTiming(session)
   if (timingErrors.length) throw new Error(timingErrors.join(' '))
   if (input.durationMs !== undefined && (!Number.isFinite(input.durationMs) || input.durationMs < 0)) throw new Error('回答用时必须为有效的非负数。')
@@ -358,6 +360,7 @@ export function recordPracticeResponse(session: PracticeSession, input: {
   return {
     ...session,
     answerTiming: undefined,
+    answerDraft: undefined,
     responses: [...session.responses.filter((item) => item.questionId !== question.id), response],
     currentQuestionIndex: Math.min(session.plan.questions.length, session.currentQuestionIndex + 1),
     updatedAt: now
@@ -402,7 +405,7 @@ export function cancelPracticeSession(session: PracticeSession, now = Date.now()
   const reviews = session.plan.questions
     .filter((question) => completedIds.has(question.id))
     .map((question) => reviewsByQuestion.get(question.id) ?? reviewPracticeResponse(question, session.responses.find((item) => item.questionId === question.id)!, now))
-  return { ...session, answerTiming: undefined, status: 'cancelled', reviews, endedAt: now, updatedAt: now }
+  return { ...session, answerTiming: undefined, answerDraft: undefined, status: 'cancelled', reviews, endedAt: now, updatedAt: now }
 }
 
 export function completePracticeSession(input: {

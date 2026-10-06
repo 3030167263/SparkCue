@@ -858,6 +858,7 @@ export interface PracticeSession {
   reviews: PracticeQuestionReview[]
   /** Saved answer activity, not acoustic speaking duration or total session time. */
   answerTiming?: SimulationAnswerTiming
+  answerDraft?: AnswerDraft
   startedAt?: number
   endedAt?: number
   createdAt: number
@@ -1017,6 +1018,22 @@ export type SimulationRuntimeState =
 
 export type SimulationCoverageLevel = 'sufficient' | 'partial' | 'missing'
 export type SimulationInputMode = 'manual' | 'voice'
+
+/** Unsubmitted input, separate from completed answers and review evidence. */
+export interface AnswerDraftContent {
+  text: string
+  partialText: string
+  inputMode: PracticeInputMode
+  voiceRecorded: boolean
+  requiresReview: boolean
+}
+
+export interface AnswerDraft extends AnswerDraftContent {
+  version: 1
+  questionId: string
+  turnIndex: number
+  savedAt: number
+}
 export type SimulationFollowUpTrigger =
   | 'role-unclear'
   | 'action-abstract'
@@ -1295,6 +1312,7 @@ export interface SimulationSession {
   runningSince?: number
   questionRunningSince?: number
   answerTiming?: SimulationAnswerTiming
+  answerDraft?: AnswerDraft
   startedAt?: number
   pausedAt?: number
   endedAt?: number

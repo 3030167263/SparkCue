@@ -1,5 +1,5 @@
 import { _electron as electron } from 'playwright-core'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -12,7 +12,9 @@ const executable = process.env.E2E_EXECUTABLE?.trim() || require('electron')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-directed-practice-e2e-'))
 const comparisonTest = process.argv.includes('--comparison')
 const answerTimingTest = process.argv.includes('--answer-timing')
-const artifactDir = path.join(projectDir, 'work', 'p0', comparisonTest ? 'phase-9' : 'phase-6')
+const draftRecoveryTest = process.argv.includes('--draft-recovery')
+if (draftRecoveryTest && process.env.E2E_EXECUTABLE?.trim()) throw new Error('草稿专项目前只验证当前源码，不使用旧展开版。')
+const artifactDir = path.join(projectDir, 'work', 'p0', comparisonTest || draftRecoveryTest ? 'phase-9' : 'phase-6')
 let application
 const voiceTimeoutTest = process.argv.includes('--voice-timeout')
 const historyDirectionTest = process.argv.includes('--history-direction')
@@ -119,6 +121,72 @@ try {
   await plan.screenshot({ path: path.join(artifactDir, 'directed-practice-plan-1366x768.png') })
   await plan.getByRole('button', { name: '确认并开始' }).click()
 
+  if (draftRecoveryTest) {
+    let running = page.getByTestId('directed-practice-running')
+    const manual = '我负责需求拆解。\n随后逐项核验上线结果，提升 20%。'
+    const expected = voiceFlushTest ? '已完成前半句。 尚未完成的临时文字' : manual
+    if (voiceFlushTest) {
+      await running.getByRole('button', { name: '语音', exact: true }).click()
+      await running.getByRole('button', { name: '开始录音', exact: true }).click()
+      await page.waitForFunction(() => document.querySelector('[data-testid="directed-practice-running"] textarea')?.value.includes('尚未完成的临时文字'))
+    } else {
+      // Make the test-owned state-file target temporarily unwritable, without touching the real profile.
+      const stateFile = path.join(profile, 'interview-state.json')
+      const preserved = path.join(profile, 'draft-test-preserved.json')
+      await rename(stateFile, preserved)
+      await mkdir(stateFile)
+      try {
+        await running.locator('textarea').fill(manual)
+        await running.getByTestId('answer-draft-status').getByRole('button', { name: '重试保存草稿' }).waitFor()
+        assert(await running.locator('textarea').inputValue() === manual, '保存失败后输入文字丢失')
+      } finally {
+        await rmdir(stateFile)
+        await rename(preserved, stateFile)
+      }
+      await running.getByRole('button', { name: '重试保存草稿' }).click()
+    }
+    await running.getByTestId('answer-draft-status').getByText('草稿已保存到本机 · 尚未提交回答', { exact: true }).waitFor()
+    const before = (await page.evaluate(() => window.interviewApi.state.load())).practiceSessions[0]
+    assert(before.responses.length === 0 && before.answerDraft?.text, '未提交草稿被当成完成回答或未保存')
+    if (!voiceFlushTest) {
+      await page.locator('.project-section-tabs button').filter({ hasText: '岗位匹配' }).click()
+      await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
+      assert(await running.locator('textarea').inputValue() === expected, '切页后草稿原文丢失')
+    }
+    // Kill only this test-owned Electron process after the visible disk-save checkpoint.
+    application.process().kill()
+    await application.close().catch(() => undefined)
+    application = await launch()
+    page = await application.firstWindow()
+    await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1920, 1080))
+    await openProjects(page)
+    await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
+    running = page.getByTestId('directed-practice-running')
+    await running.locator('textarea').waitFor()
+    assert(await running.locator('textarea').inputValue() === expected, '重启后草稿原文/临时尾句丢失')
+    const restored = (await page.evaluate(() => window.interviewApi.state.load())).practiceSessions[0]
+    assert(restored.id === before.id && restored.currentQuestionIndex === before.currentQuestionIndex && restored.responses.length === 0, '草稿恢复改变了题目或完成记录')
+    if (voiceFlushTest) {
+      assert(await running.getByRole('button', { name: '保存并进入下一题' }).isDisabled(), '恢复语音未经核对就可提交')
+      await running.getByRole('button', { name: '已核对文字，允许提交' }).click()
+    }
+    await running.getByRole('button', { name: '保存并进入下一题' }).click()
+    await running.locator('.practice-workbench-header p').filter({ hasText: '第 2/3 题' }).waitFor()
+    assert(await running.locator('textarea').inputValue() === '', '上一题草稿串入下一题')
+    const submitted = (await page.evaluate(() => window.interviewApi.state.load())).practiceSessions[0]
+    assert(submitted.responses.length === 1 && submitted.responses[0].actualAnswer === expected && !submitted.answerDraft, '显式提交没有保存原文或未清空草稿')
+    assert(submitted.responses[0].inputMode === 'manual', '恢复草稿被误当作重新录音')
+    await running.locator('textarea').fill('未完成的第二题，不应进入复盘')
+    await running.getByTestId('answer-draft-status').getByText('草稿已保存到本机 · 尚未提交回答', { exact: true }).waitFor()
+    await running.getByRole('button', { name: '取消练习' }).click()
+    await page.getByTestId('directed-practice-review').waitFor()
+    const cancelled = (await page.evaluate(() => window.interviewApi.state.load())).practiceSessions[0]
+    assert(cancelled.responses.length === 1 && !cancelled.answerDraft, '取消时把未提交草稿计为完成')
+    const result = { passed: true, build: 'source', cloudCalled: false, physicalVoiceValidated: false, deterministicAsrFixture: voiceFlushTest,
+      checked: ['可见本机保存状态', '未提交不计完成', ...(!voiceFlushTest ? ['保存失败文字仍保留、修复后重试保存', '切页恢复原文'] : ['恢复临时语音必须核对并按手动来源提交']), '测试进程异常退出后原题恢复', '提交清空防串题', '取消仅保留完成回答'], questionId: before.answerDraft.questionId }
+    await writeFile(path.join(artifactDir, `answer-draft-directed-${voiceFlushTest ? 'voice' : 'manual'}-source.json`), JSON.stringify(result, null, 2), 'utf8')
+    process.stdout.write(JSON.stringify(result, null, 2))
+  } else {
   for (let index = 0; index < 3; index += 1) {
     const running = page.getByTestId('directed-practice-running')
     await running.locator('.practice-workbench-header p').filter({ hasText: `第 ${index + 1}/3 题` }).waitFor()
@@ -362,7 +430,9 @@ try {
     await writeFile(evidenceFile, JSON.stringify(result, null, 2), 'utf8')
   }
   process.stdout.write(JSON.stringify(result, null, 2))
+  }
 } catch (error) {
+  if (draftRecoveryTest) await writeFile(path.join(artifactDir, `answer-draft-directed-${voiceFlushTest ? 'voice' : 'manual'}-source.json`), JSON.stringify({ passed: false, errors: [String(error)], finishedAt: new Date().toISOString() }, null, 2), 'utf8')
   if (answerTimingTest) await writeFile(path.join(artifactDir, `directed-answer-timing-${voiceFlushTest ? 'voice' : 'manual'}-${process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source'}.json`), JSON.stringify({ passed: false, errors: [String(error)], finishedAt: new Date().toISOString() }, null, 2), 'utf8')
   if (comparisonTest) await writeFile(path.join(artifactDir, `directed-comparison-${process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source'}.json`), JSON.stringify({ passed: false, errors: [String(error)], finishedAt: new Date().toISOString() }, null, 2), 'utf8')
   if (historyDirectionTest) {

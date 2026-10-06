@@ -17,7 +17,11 @@ const artifactDir = path.join(projectDir, 'work', 'p0', 'phase-8')
 let application
 const voiceTimeoutTest = process.argv.includes('--voice-timeout')
 const answerTimingTest = process.argv.includes('--answer-timing')
-if (answerTimingTest && realProvider) throw new Error('计时专项只使用受控本地识别与 Mock，不调用云端模型。')
+const draftRecoveryTest = process.argv.includes('--draft-recovery')
+if (draftRecoveryTest && process.env.E2E_EXECUTABLE?.trim()) throw new Error('草稿专项目前只验证当前源码，不使用旧展开版。')
+const diagnosticTest = process.argv.includes('--diagnostic')
+const checkpoint = (message) => { if (diagnosticTest) process.stderr.write(`[simulation checkpoint] ${message}\n`) }
+if ((answerTimingTest || draftRecoveryTest) && realProvider) throw new Error('专项只使用受控本地识别与 Mock，不调用云端模型。')
 const voiceFlushTest = process.argv.includes('--voice-flush') || voiceTimeoutTest || answerTimingTest
 const answerTimingEvidence = []
 let answerPauseChecked = false
@@ -78,6 +82,7 @@ async function createProject(page) {
   await wizard.waitFor({ state: 'detached' })
 }
 async function answerCurrent(page, text) {
+  checkpoint('answer entered')
   const runtime = page.getByTestId('simulation-runtime')
   const before = await page.evaluate(async () => {
     const session = (await window.interviewApi.state.load()).simulationSessions[0]
@@ -106,9 +111,11 @@ async function answerCurrent(page, text) {
     })
     await runtime.getByRole('button', { name: '语音', exact: true }).click()
     await runtime.getByRole('button', { name: '开始录音', exact: true }).click()
+    checkpoint('voice capture started')
     await page.waitForFunction(() => document.querySelector('.simulation-runtime-answer-card textarea')?.value.includes('尚未完成的临时文字'))
   } else await runtime.locator('.simulation-runtime-answer-card textarea').fill(text)
   await runtime.getByRole('button', { name: '提交并判断覆盖' }).click()
+  checkpoint('answer submit clicked')
   if (voiceTimeoutTest) {
     await runtime.getByRole('alert').filter({ hasText: '回答文字需要你核对' }).waitFor()
     assert(await runtime.getByRole('button', { name: '提交并判断覆盖' }).isDisabled(), '收尾超时后仍允许未经核对提交')
@@ -188,12 +195,14 @@ try {
   }, null, 2), 'utf8')
 
   application = await launch()
+  checkpoint('Electron launched')
   let page = await application.firstWindow()
   if (realProvider) assert(await page.evaluate(() => window.interviewApi.secrets.has('deepseek')), '隔离目录中的 DeepSeek 密钥无法解密')
   page.on('pageerror', (error) => console.error('[renderer error]', error.message))
   await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1366, 768))
   await openProjects(page)
   await createProject(page)
+  checkpoint('project created')
 
   await page.locator('.project-section-tabs button').filter({ hasText: '能力卡片' }).click()
   const cards = page.getByTestId('capability-cards-workbench')
@@ -214,6 +223,7 @@ try {
   const preview = page.getByTestId('simulation-plan-preview')
   await preview.getByRole('button', { name: '确认并保存计划' }).click()
   await preview.getByRole('button', { name: '开始模拟' }).click()
+  checkpoint('simulation started')
 
   let runtime = page.getByTestId('simulation-runtime')
   await runtime.getByRole('heading', { name: '面试官提问' }).waitFor({ timeout: 15_000 })
@@ -226,6 +236,60 @@ try {
   assert(!geometry.rootOverflow, '1366×768 运行页产生根页面横向溢出')
   await runtime.screenshot({ path: path.join(artifactDir, 'runtime-asking-1366x768.png') })
 
+  if (draftRecoveryTest) {
+    await runtime.getByRole('button', { name: '开始回答' }).click()
+    const expected = '我们一起做了这个项目。\n整体效果还不错。'
+    await runtime.locator('textarea').fill(expected)
+    await runtime.getByTestId('answer-draft-status').getByText('草稿已保存到本机 · 尚未提交回答', { exact: true }).waitFor()
+    const before = (await page.evaluate(() => window.interviewApi.state.load())).simulationSessions[0]
+    await runtime.getByRole('button', { name: '暂停' }).click()
+    await runtime.getByRole('button', { name: '继续模拟' }).click()
+    assert(await runtime.locator('textarea').inputValue() === expected, '暂停恢复丢失或覆盖草稿')
+    await page.locator('.project-section-tabs button').filter({ hasText: '岗位匹配' }).click()
+    await page.locator('.project-section-tabs button').filter({ hasText: '模拟面试' }).click()
+    assert(await runtime.locator('textarea').inputValue() === expected, '模拟切页草稿丢失')
+    application.process().kill()
+    await application.close().catch(() => undefined)
+    application = await launch()
+    page = await application.firstWindow()
+    await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1920, 1080))
+    await openProjects(page)
+    await page.locator('.project-section-tabs button').filter({ hasText: '模拟面试' }).click()
+    runtime = page.getByTestId('simulation-runtime')
+    await runtime.getByRole('button', { name: '继续模拟' }).click()
+    assert(await runtime.locator('textarea').inputValue() === expected, '重启后原题草稿丢失')
+    const restored = (await page.evaluate(() => window.interviewApi.state.load())).simulationSessions[0]
+    assert(restored.id === before.id && restored.currentQuestionIndex === before.currentQuestionIndex && restored.questionRuns[0].answerTurns.length === 0, '重启恢复伪造了完成回答或改变题目')
+    await runtime.getByRole('button', { name: '提交并判断覆盖' }).click()
+    await page.waitForFunction(async () => (await window.interviewApi.state.load()).simulationSessions[0]?.questionRuns[0]?.answerTurns.length === 1)
+    const submitted = (await page.evaluate(() => window.interviewApi.state.load())).simulationSessions[0]
+    assert(submitted.questionRuns[0].answerTurns[0].actualAnswer === expected && !submitted.answerDraft, '提交后原文/草稿清理错误')
+    await runtime.getByRole('heading', { name: '进入追问' }).waitFor({ timeout: 15_000 })
+    await runtime.getByRole('button', { name: '开始回答' }).click()
+    assert(await runtime.locator('textarea').inputValue() === '', '主回答串入追问输入框')
+    const followUpText = '追问未提交：我本人负责方案和灰度验证。'
+    await runtime.locator('textarea').fill(followUpText)
+    await runtime.getByTestId('answer-draft-status').getByText('草稿已保存到本机 · 尚未提交回答', { exact: true }).waitFor()
+    const followUp = (await page.evaluate(() => window.interviewApi.state.load())).simulationSessions[0]
+    assert(followUp.answerDraft?.turnIndex === 1 && followUp.questionRuns[0].answerTurns.length === 1, '追问草稿轮次错误或被当作完成回答')
+    application.process().kill()
+    await application.close().catch(() => undefined)
+    application = await launch()
+    page = await application.firstWindow()
+    await openProjects(page)
+    await page.locator('.project-section-tabs button').filter({ hasText: '模拟面试' }).click()
+    runtime = page.getByTestId('simulation-runtime')
+    await runtime.getByRole('button', { name: '继续模拟' }).click()
+    assert(await runtime.locator('textarea').inputValue() === followUpText, '追问草稿重启后丢失')
+    const recoveredFollowUp = (await page.evaluate(() => window.interviewApi.state.load())).simulationSessions[0]
+    assert(recoveredFollowUp.answerDraft?.turnIndex === 1 && recoveredFollowUp.questionRuns[0].followUpCount === followUp.questionRuns[0].followUpCount, '重启改变了追问轮次')
+    const target = path.join(projectDir, 'work', 'p0', 'phase-9', 'answer-draft-simulation-source.json')
+    await mkdir(path.dirname(target), { recursive: true })
+    const result = { passed: true, build: 'source', cloudCalled: false, physicalVoiceValidated: false,
+      checked: ['可见本机保存状态', '暂停继续不覆盖草稿', '切页恢复', '测试进程异常退出后原题原文恢复', '草稿不算完成回答', '显式提交保存原文并清空草稿', '主回答不串入追问', '追问草稿/轮数异常退出后恢复'] }
+    await writeFile(target, JSON.stringify(result, null, 2), 'utf8')
+    process.stdout.write(JSON.stringify(result, null, 2))
+  } else {
   await runtime.getByRole('button', { name: '暂停' }).click()
   await runtime.locator('h2').filter({ hasText: '模拟已暂停' }).waitFor()
   await runtime.getByRole('button', { name: '继续模拟' }).click()
@@ -333,6 +397,12 @@ try {
     await writeFile(path.join(projectDir, 'work', 'p0', 'phase-9', 'answer-timing-source.json'), JSON.stringify(result, null, 2), 'utf8')
   }
   process.stdout.write(JSON.stringify(result, null, 2))
+  }
+} catch (error) {
+  const target = path.join(projectDir, 'work', 'p0', 'phase-9', `answer-draft-simulation-${draftRecoveryTest ? 'recovery' : 'voice-flush'}-failure.json`)
+  await mkdir(path.dirname(target), { recursive: true })
+  await writeFile(target, JSON.stringify({ passed: false, errors: [String(error)], finishedAt: new Date().toISOString() }, null, 2), 'utf8')
+  throw error
 } finally {
   if (application) await application.close().catch(() => undefined)
   if (voiceServer) await new Promise((resolve) => voiceServer.close(resolve))

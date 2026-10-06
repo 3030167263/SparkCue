@@ -1,5 +1,6 @@
 import { reallocateSimulationPlanAfterOverrun, simulationEndDecision } from './simulationPlanner'
 import { validatePracticeCardSnapshot } from './practiceCardSnapshot'
+import { validateAnswerDraft } from './answerDraft'
 import type {
   PlannedSimulationQuestion,
   SimulationAnswerTurn,
@@ -234,6 +235,7 @@ export function submitSimulationAnswer(session: SimulationSession, input: {
   const actualAnswer = input.actualAnswer.trim()
   if (!actualAnswer) throw new Error('回答不能为空。')
   if (input.inputMode === 'voice' && !input.voiceRecorded) throw new Error('语音回答必须包含真实识别记录。')
+  if (validateAnswerDraft(session).length || session.answerDraft?.requiresReview) throw new Error('请先核对恢复的回答草稿，再提交。')
   const stopped = timerSnapshot(session, now, false)
   const run = currentRun(stopped)
   const question = currentQuestion(stopped)
@@ -255,7 +257,7 @@ export function submitSimulationAnswer(session: SimulationSession, input: {
     durationMs: timing ? timing.elapsedMs : Math.max(0, input.durationMs ?? now - startedAt),
     ...(timing ? { timing: { version: 1 as const, source: 'active-answer-clock' as const, stoppedAt: timing.stoppedAt ?? now, recoveredFromCheckpoint: timing.recoveredFromCheckpoint === true } } : {})
   }
-  return replaceRun({ ...stopped, state: 'EVALUATING', answerTiming: undefined, updatedAt: now, error: undefined }, { ...run, answerTurns: [...run.answerTurns, turn] })
+  return replaceRun({ ...stopped, state: 'EVALUATING', answerTiming: undefined, answerDraft: undefined, updatedAt: now, error: undefined }, { ...run, answerTurns: [...run.answerTurns, turn] })
 }
 
 function assertCandidateShape(candidate: SimulationCoverageCandidate): void {
@@ -478,7 +480,7 @@ export function skipSimulationQuestion(session: SimulationSession, now = Date.no
   if (!run) throw new Error('当前题目不存在。')
   const updated = replaceRun(stopped, { ...run, status: 'cancelled', cancellationReason: 'user-skipped', completedAt: now })
   const hasNext = pendingQuestionIndex(updated) >= 0
-  return { ...updated, answerTiming: undefined, state: hasNext ? 'NEXT_QUESTION' : 'COMPLETED', ...(hasNext ? {} : { endedAt: now }), updatedAt: now }
+  return { ...updated, answerTiming: undefined, answerDraft: undefined, state: hasNext ? 'NEXT_QUESTION' : 'COMPLETED', ...(hasNext ? {} : { endedAt: now }), updatedAt: now }
 }
 
 /** Applies hard clocks without ever truncating an answer that is in progress. */
@@ -535,6 +537,7 @@ export function cancelSimulationSession(session: SimulationSession, now = Date.n
     ...stopped,
     state: 'CANCELLED',
     answerTiming: undefined,
+    answerDraft: undefined,
     questionRuns: stopped.questionRuns.map((run) => ['pending', 'active'].includes(run.status) ? { ...run, status: 'cancelled', cancellationReason: 'user-ended', completedAt: run.status === 'active' ? now : run.completedAt } : run),
     endedAt: now,
     error: undefined,
@@ -621,6 +624,7 @@ export function createMockSimulationCandidate(input: {
 
 export function validateSimulationSession(session: SimulationSession): string[] {
   const errors: string[] = []
+  errors.push(...validateAnswerDraft(session))
   errors.push(...validatePracticeCardSnapshot(session.planSnapshot.cardSnapshot, session.projectId, session.projectSnapshotId,
     [...new Set(session.planSnapshot.questions.flatMap((question) => question.capabilityCardIds))]))
   if (!session.id || !session.projectId || !session.projectSnapshotId || !session.planId) errors.push('模拟会话缺少身份字段。')
