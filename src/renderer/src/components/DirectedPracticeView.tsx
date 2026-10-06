@@ -35,6 +35,7 @@ import {
 import { useAppStore } from '../store/appStore'
 import { selectPreviousDirectedComparison } from '../../../shared/practiceComparison'
 import { SimulationComparisonView } from './SimulationComparisonView'
+import { beginPracticeAnswerTiming, snapshotPracticeAnswerTiming } from '../../../shared/practiceTiming'
 
 const LENGTH_LABELS: Record<AnswerLength, string> = { brief: '简短提示', standard: '约 30 秒', detailed: '约 60 秒' }
 const SOURCE_LABELS = {
@@ -73,7 +74,6 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
   const [voiceRecorded, setVoiceRecorded] = useState(false)
   const answerDraftRef = useRef({ answer, voiceRecorded })
   answerDraftRef.current = { answer, voiceRecorded }
-  const [voiceStartedAt, setVoiceStartedAt] = useState(0)
   const [voiceRunning, setVoiceRunning] = useState(false)
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
@@ -82,6 +82,8 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
   const voiceReviewRef = useRef('')
   const [voiceReview, setVoiceReview] = useState('')
   const savingRef = useRef(false)
+  const activeIdRef = useRef(active?.id)
+  activeIdRef.current = active?.id
   const previous = previousPracticeSummary(project.id, projectSessions, primaryDirection)
   const recommended = useMemo(() => recommendPracticeCards(primaryDirection, primaryJobCapabilityId || undefined, cards, capabilities), [cards, capabilities, primaryDirection, primaryJobCapabilityId])
 
@@ -94,7 +96,24 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
     setCreatingNew(false)
   }, [project.id])
 
-  useEffect(() => () => { void runtimeRef.current?.stop() }, [])
+  const saveTiming = async (start: boolean, keepRunning = false, sessionId = activeIdRef.current): Promise<void> => {
+    const current = useAppStore.getState().practiceSessions.find((item) => item.id === sessionId)
+    if (!current || current.status !== 'running') return
+    const next = start ? beginPracticeAnswerTiming(current) : snapshotPracticeAnswerTiming(current, Date.now(), keepRunning)
+    if (next !== current) await saveSession(next)
+  }
+
+  useEffect(() => {
+    const sessionId = active?.id
+    const timer = setInterval(() => {
+      if (!savingRef.current) void saveTiming(false, true, sessionId).catch(() => setMessage('回答计时检查点保存失败，文字仍在输入框内；请重试保存。'))
+    }, 5_000)
+    return () => {
+      clearInterval(timer)
+      void saveTiming(false, false, sessionId).catch(() => useAppStore.setState({ storageError: '练习计时保存失败，请重试保存。' }))
+      void runtimeRef.current?.stop()
+    }
+  }, [active?.id])
 
   const resetAnswer = (): void => {
     voiceReviewRef.current = ''
@@ -103,7 +122,6 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
     setAnswer('')
     setVoicePartial('')
     setVoiceRecorded(false)
-    setVoiceStartedAt(0)
   }
 
   const withSaveLock = async (work: () => Promise<void>): Promise<void> => {
@@ -158,6 +176,11 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
     runtimeRef.current = undefined
     setVoiceRunning(false)
     const stopping = (async () => {
+      let timingSaved = true
+      try { await saveTiming(false) } catch {
+        timingSaved = false
+        setMessage('回答计时保存失败，尚未提交回答；请重试。')
+      }
       if (runtime) {
         let warning = ''
         let unconfirmedText = ''
@@ -182,7 +205,7 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
           setInputMode('manual')
         }
       }
-      return !voiceReviewRef.current
+      return timingSaved && !voiceReviewRef.current
     })()
     stoppingVoiceRef.current = stopping
     void stopping.finally(() => { stoppingVoiceRef.current = undefined })
@@ -190,14 +213,16 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
   }
 
   const startVoice = async (): Promise<void> => {
+    let acquiredStream: MediaStream | undefined
     try {
       if (settings.asr.mode === 'demo') throw new Error('演示模式不会伪造语音记录。请在设置中选择本地 FunASR 或云端识别后再录音。')
       if (!await stopVoice()) return
       const stream = await captureMicrophone()
+      acquiredStream = stream
       setInputMode('voice')
       setVoiceRunning(true)
       setVoiceRecorded(false)
-      setVoiceStartedAt(Date.now())
+      await saveTiming(true)
       setMessage('正在使用麦克风记录真实回答；识别到的文字会实时写入下方输入框。')
       const onMessage = (item: { text: string; final: boolean }): void => {
         if (item.final) {
@@ -235,6 +260,7 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
         }, onMessage, onError)
       }
     } catch (error) {
+      acquiredStream?.getTracks().forEach((track) => track.stop())
       setVoiceRunning(false)
       setMessage(error instanceof Error ? error.message : '麦克风启动失败。')
     }
@@ -250,12 +276,12 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
       // Read the live draft, not the render captured before recording stopped.
       const submittedAnswer = answerDraftRef.current.answer
       const submittedVoiceRecorded = answerDraftRef.current.voiceRecorded
-      const submittedVoiceStartedAt = voiceStartedAt
-      let session = recordPracticeResponse(active, {
+      const current = useAppStore.getState().practiceSessions.find((item) => item.id === active.id)
+      if (!current || current.currentQuestionIndex !== active.currentQuestionIndex) throw new Error('当前题目已变化，请核对后重试。')
+      let session = recordPracticeResponse(current, {
         actualAnswer: submittedAnswer,
         inputMode,
-        voiceRecorded: submittedVoiceRecorded,
-        ...(submittedVoiceStartedAt ? { durationMs: Date.now() - submittedVoiceStartedAt } : {})
+        voiceRecorded: submittedVoiceRecorded
       })
       // The store publishes the next question before disk persistence resolves.
       // Clear the previous answer first so it cannot briefly appear under that question.
@@ -273,7 +299,6 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
       answerDraftRef.current = submittedDraft
       setAnswer(submittedDraft.answer)
       setVoiceRecorded(submittedDraft.voiceRecorded)
-      setVoiceStartedAt(voiceStartedAt)
       setMessage(error instanceof Error ? error.message : '回答保存失败。')
     } })
   }
@@ -282,7 +307,9 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
     if (!active) return
     await withSaveLock(async () => { try {
       await stopVoice()
-      const session = cancelPracticeSession(active)
+      const current = useAppStore.getState().practiceSessions.find((item) => item.id === active.id)
+      if (!current) throw new Error('当前练习已不存在。')
+      const session = cancelPracticeSession(current)
       await saveSession(session)
       setSelectedSessionId(session.id)
       setMessage(`练习已取消，仅保留 ${session.responses.length} 道已完成题及对应复盘。`)
@@ -324,7 +351,7 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
           <header><div><span className="eyebrow">你的实际回答</span><h3>{inputMode === 'voice' ? '麦克风转写' : '手动输入'}</h3></div><div className="practice-input-switch"><button className={inputMode === 'manual' ? 'active' : ''} onClick={() => { void stopVoice(); setInputMode('manual') }}>键盘</button><button className={inputMode === 'voice' ? 'active' : ''} onClick={() => setInputMode('voice')}>语音</button></div></header>
           {inputMode === 'voice' && <div className={`practice-voice-status ${voiceRunning ? 'recording' : ''}`}><Mic size={17} /><div><strong>{voiceRunning ? '正在录音与识别' : voiceRecorded ? '已保存真实语音转写' : '尚未开始录音'}</strong><span>{settings.asr.mode === 'local-funasr' ? '本地 FunASR' : settings.asr.mode === 'cloud-realtime' ? '云端实时流' : settings.asr.mode === 'cloud' ? '云端分片识别' : '演示模式不可录音'}</span></div>{voiceRunning ? <button onClick={() => void stopVoice()}><Square size={13} />停止</button> : <button onClick={() => void startVoice()}><Mic size={13} />开始录音</button>}</div>}
           {voiceReview && <div className="practice-voice-status" role="alert"><AlertTriangle size={17} /><div><strong>回答文字需要你核对</strong><span>{voiceReview}</span></div><button onClick={() => { voiceReviewRef.current = ''; setVoiceReview(''); setMessage('已确认手动核对后的文字，可提交回答。') }}>已核对文字，允许提交</button></div>}
-          <textarea value={`${answer}${voicePartial ? `${answer ? ' ' : ''}${voicePartial}` : ''}`} onChange={(event) => { answerDraftRef.current = { ...answerDraftRef.current, answer: event.target.value }; setAnswer(event.target.value); setVoicePartial(''); if (inputMode === 'voice' && !voiceRunning) setInputMode('manual') }} placeholder="请完整回答当前问题；手动输入会原样保存，语音模式只保存本次真实麦克风转写。" />
+          <textarea value={`${answer}${voicePartial ? `${answer ? ' ' : ''}${voicePartial}` : ''}`} onBlur={() => { if (!voiceRunning) void saveTiming(false).catch(() => setMessage('回答计时保存失败，请重试。')) }} onChange={(event) => { answerDraftRef.current = { ...answerDraftRef.current, answer: event.target.value }; setAnswer(event.target.value); setVoicePartial(''); if (inputMode === 'voice' && !voiceRunning) setInputMode('manual'); void saveTiming(true).catch(() => setMessage('回答计时保存失败，文字仍在输入框内。')) }} placeholder="请完整回答当前问题；手动输入会原样保存，语音模式只保存本次真实麦克风转写。" />
           {message && <div className="practice-inline-message">{message}</div>}
           <footer><span>{answer.trim().length} 字{voiceRecorded ? ' · 已记录真实语音' : ''}</span><button className="primary-button" onClick={() => void submit()} disabled={saving || Boolean(voiceReview) || !answer.trim() || (inputMode === 'voice' && !voiceRecorded)}><Send size={14} />{saving ? '正在保存…' : '保存并进入下一题'}</button></footer>
         </section>

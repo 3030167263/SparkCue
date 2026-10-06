@@ -1,5 +1,6 @@
 import { createReviewPreparationTask, upsertReviewPreparationTask } from './preparationTasks'
 import { capturePracticeCards, validatePracticeCardSnapshot } from './practiceCardSnapshot'
+import { snapshotPracticeAnswerTiming, validatePracticeAnswerTiming } from './practiceTiming'
 import type {
   AnswerLength,
   CapabilityCard,
@@ -338,18 +339,25 @@ export function recordPracticeResponse(session: PracticeSession, input: {
   if (!question) throw new Error('当前没有可回答的练习题。')
   if (!input.actualAnswer.trim()) throw new Error('请通过真实语音转写或手动输入完成回答。')
   if (input.inputMode === 'voice' && !input.voiceRecorded) throw new Error('语音回答必须来自本次真实录音。')
+  const timingErrors = validatePracticeAnswerTiming(session)
+  if (timingErrors.length) throw new Error(timingErrors.join(' '))
+  if (input.durationMs !== undefined && (!Number.isFinite(input.durationMs) || input.durationMs < 0)) throw new Error('回答用时必须为有效的非负数。')
+  const timing = snapshotPracticeAnswerTiming(session, now).answerTiming
   const response: PracticeResponse = {
     questionId: question.id,
     actualAnswer: input.actualAnswer.trim(),
     inputMode: input.inputMode,
     voiceRecorded: input.inputMode === 'voice',
     followUpAsked: Boolean(input.followUpAnswer?.trim()),
-    ...(input.durationMs !== undefined ? { durationMs: Math.max(0, input.durationMs) } : {}),
+    ...(timing ? { durationMs: timing.elapsedMs, timing: { version: 1, source: 'active-answer-clock',
+      stoppedAt: timing.stoppedAt ?? now, recoveredFromCheckpoint: Boolean(timing.recoveredFromCheckpoint) } }
+      : input.durationMs !== undefined ? { durationMs: input.durationMs } : {}),
     ...(input.followUpAnswer?.trim() ? { followUpAnswer: input.followUpAnswer.trim() } : {}),
     completedAt: now
   }
   return {
     ...session,
+    answerTiming: undefined,
     responses: [...session.responses.filter((item) => item.questionId !== question.id), response],
     currentQuestionIndex: Math.min(session.plan.questions.length, session.currentQuestionIndex + 1),
     updatedAt: now
@@ -394,7 +402,7 @@ export function cancelPracticeSession(session: PracticeSession, now = Date.now()
   const reviews = session.plan.questions
     .filter((question) => completedIds.has(question.id))
     .map((question) => reviewsByQuestion.get(question.id) ?? reviewPracticeResponse(question, session.responses.find((item) => item.questionId === question.id)!, now))
-  return { ...session, status: 'cancelled', reviews, endedAt: now, updatedAt: now }
+  return { ...session, answerTiming: undefined, status: 'cancelled', reviews, endedAt: now, updatedAt: now }
 }
 
 export function completePracticeSession(input: {

@@ -11,6 +11,7 @@ const require = createRequire(import.meta.url)
 const executable = process.env.E2E_EXECUTABLE?.trim() || require('electron')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-directed-practice-e2e-'))
 const comparisonTest = process.argv.includes('--comparison')
+const answerTimingTest = process.argv.includes('--answer-timing')
 const artifactDir = path.join(projectDir, 'work', 'p0', comparisonTest ? 'phase-9' : 'phase-6')
 let application
 const voiceTimeoutTest = process.argv.includes('--voice-timeout')
@@ -28,7 +29,7 @@ voiceServer?.on('connection', (socket) => socket.on('message', (data, binary) =>
   }
   else if (payload.is_speaking === false && !voiceTimeoutTest) setTimeout(() => {
     if (socket.readyState === 1) socket.send(JSON.stringify({ text: voiceAnswer, mode: '2pass-offline', is_final: true }))
-  }, 300)
+  }, answerTimingTest ? 800 : 300)
 }))
 
 function assert(condition, message) { if (!condition) throw new Error(message) }
@@ -167,6 +168,12 @@ try {
   assert(savedState.practiceSessions.length === 1 && savedState.practiceSessions[0].status === 'completed', '定向练习没有独立持久化')
   assert(savedState.sessions.length === 0, '定向练习错误写入正式面试记录')
   assert(savedState.practiceSessions[0].responses.length === 3 && savedState.practiceSessions[0].reviews.length === 3, '定向练习回答或逐题复盘不完整')
+  if (answerTimingTest) {
+    for (const response of savedState.practiceSessions[0].responses) {
+      assert(Number.isFinite(response.durationMs) && response.durationMs >= 0 && response.timing?.source === 'active-answer-clock', '手动/语音实际作答计时未保存')
+      if (voiceFlushTest && !voiceTimeoutTest) assert(response.completedAt - response.timing.stoppedAt >= 750, '语音final等待未从计时排除')
+    }
+  }
   if (voiceTimeoutTest) assert(savedState.practiceSessions[0].responses.every((response, index) => response.actualAnswer.startsWith(`第 ${index + 1} 题：`) && response.inputMode === 'manual' && !response.actualAnswer.includes('临时文字')), '人工核对后的文字或来源保存错误')
   else if (voiceFlushTest) assert(savedState.practiceSessions[0].responses.every((response, index) => response.actualAnswer.startsWith(`已完成前半句。 第 ${index + 1} 题：`) && !response.actualAnswer.includes('临时文字')), '停止录音期间返回的最终文字未正确保存')
   await application.close()
@@ -178,6 +185,10 @@ try {
   await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
   const restoredReview = page.getByTestId('directed-practice-review')
   await restoredReview.getByRole('heading', { name: '定向练习已完成' }).waitFor()
+  if (answerTimingTest) {
+    const restoredState = await page.evaluate(() => window.interviewApi.state.load())
+    assert(JSON.stringify(restoredState.practiceSessions[0].responses) === JSON.stringify(savedState.practiceSessions[0].responses), '重启改变实际作答用时或原文')
+  }
   await restoredReview.getByRole('button', { name: '再次练习' }).click()
   const restarted = page.getByTestId('directed-practice-setup')
   await restarted.getByText('上次薄弱方向').waitFor()
@@ -334,6 +345,12 @@ try {
     '逐题复盘与准备任务闭环', '练习不写入正式面试记录', '重启后上次薄弱维度及来源可见',
     '20px/14px 圆角统一', '1366×768 无根页面横向溢出'
   ] }
+  if (answerTimingTest) {
+    result.answerTiming = savedState.practiceSessions[0].responses.map(({ questionId, inputMode, durationMs, completedAt, timing }) => ({ questionId, inputMode, durationMs, completedAt, timing }))
+    result.cloudCalled = false
+    result.checked.push('实际作答活动计时', ...(voiceFlushTest && !voiceTimeoutTest ? ['语音收尾等待排除'] : []), '重启保留原始用时与原文')
+    await writeFile(path.join(artifactDir, `directed-answer-timing-${voiceFlushTest ? 'voice' : 'manual'}-${result.build}.json`), JSON.stringify(result, null, 2), 'utf8')
+  }
   if (comparisonTest) await writeFile(path.join(artifactDir, `directed-comparison-${result.build}.json`), JSON.stringify(result, null, 2), 'utf8')
   if (historyDirectionTest) {
     result.checked.push('两次不同方向真实手动练习隔离', '摘要与历史题使用相同记录/问题ID', '切换方向与去除首尾空白', '历史选择不修改原记录', '1366/1920长ID无横向溢出', '摘要/方向标签/预计时长按浅深表面检查文字对比度与字号', '重启计划来源与正式记录隔离')
@@ -346,6 +363,7 @@ try {
   }
   process.stdout.write(JSON.stringify(result, null, 2))
 } catch (error) {
+  if (answerTimingTest) await writeFile(path.join(artifactDir, `directed-answer-timing-${voiceFlushTest ? 'voice' : 'manual'}-${process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source'}.json`), JSON.stringify({ passed: false, errors: [String(error)], finishedAt: new Date().toISOString() }, null, 2), 'utf8')
   if (comparisonTest) await writeFile(path.join(artifactDir, `directed-comparison-${process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source'}.json`), JSON.stringify({ passed: false, errors: [String(error)], finishedAt: new Date().toISOString() }, null, 2), 'utf8')
   if (historyDirectionTest) {
     await mkdir(artifactDir, { recursive: true })

@@ -8,6 +8,7 @@ import { createEmptyUserProfile, refreshUserProfile, restoreUserProfileRevision,
 import { reconcileCardsWithDocumentRevision } from '../../../shared/capabilityCards'
 import { recalculateJobCapabilityMatrix } from '../../../shared/jobCapabilityMatrix'
 import { recoverSimulationSession } from '../../../shared/simulationRuntime'
+import { recoverPracticeAnswerTiming } from '../../../shared/practiceTiming'
 import {
   completePreparationTask as completePreparationTaskState,
   generatePreparationTasks as generatePreparationTaskSet,
@@ -131,11 +132,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
     // breaks contrast on every page. Normalize legacy saved values once while
     // keeping the setting shape and all other persisted behavior intact.
     const recoveredSessions = state.simulationSessions.map((session) => recoverSimulationSession(session))
-    const runtimeRecovered = recoveredSessions.some((session, index) => session !== state.simulationSessions[index])
+    const recoveredPractice = state.practiceSessions.map(recoverPracticeAnswerTiming)
+    const runtimeRecovered = recoveredSessions.some((session, index) => session !== state.simulationSessions[index]) ||
+      recoveredPractice.some((session, index) => session !== state.practiceSessions[index])
     const normalizedState: PersistedState = {
       ...state,
       settings: state.settings.panelOpacity === 1 ? state.settings : { ...state.settings, panelOpacity: 1 },
-      simulationSessions: recoveredSessions
+      simulationSessions: recoveredSessions,
+      practiceSessions: recoveredPractice
     }
     set({
       ...normalizedState,

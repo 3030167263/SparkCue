@@ -810,6 +810,7 @@ export interface PracticeResponse {
   inputMode: PracticeInputMode
   voiceRecorded: boolean
   durationMs?: number
+  timing?: SimulationAnswerTurn['timing']
   followUpAnswer?: string
   followUpAsked?: boolean
   completedAt: number
@@ -855,6 +856,8 @@ export interface PracticeSession {
   currentQuestionIndex: number
   responses: PracticeResponse[]
   reviews: PracticeQuestionReview[]
+  /** Saved answer activity, not acoustic speaking duration or total session time. */
+  answerTiming?: SimulationAnswerTiming
   startedAt?: number
   endedAt?: number
   createdAt: number
