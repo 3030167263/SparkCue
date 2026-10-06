@@ -75,7 +75,7 @@ try {
   await page.locator('.project-section-tabs button').filter({ hasText: '能力卡片' }).click()
   const workbench = page.getByTestId('capability-cards-workbench')
   await workbench.getByRole('button', { name: '扫描并生成候选卡片' }).click()
-  await workbench.getByText(/个资料区块已完成本地定位校验/).waitFor({ timeout: 15_000 })
+  await workbench.getByText(/张候选卡片/).waitFor({ timeout: 15_000 })
   const cards = workbench.locator('.capability-card-list > button')
   assert(await cards.count() >= 4, '固定资料没有生成预期能力卡片')
   await workbench.getByRole('button', { name: '确认这张卡片' }).click()

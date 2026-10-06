@@ -14,8 +14,8 @@ const RESUME_SECTIONS: SectionDefinition[] = [
 
 const JD_SECTIONS: SectionDefinition[] = [
   { kind: 'company', label: '公司与岗位背景', matcher: /公司(?:简介|信息|背景)?|关于我们|company/iu, inlineMatcher: /公司(?:简介|信息|背景)|关于我们|company/iu },
-  { kind: 'responsibilities', label: '岗位职责', matcher: /岗位职责|工作职责|职责描述|你将负责|responsibilit/iu, inlineMatcher: /岗位职责|工作职责|职责描述|你将负责|responsibilit/iu },
-  { kind: 'requirements', label: '任职要求', matcher: /任职要求|岗位要求|职位要求|我们希望你|qualifications?|requirements?/iu, inlineMatcher: /任职要求|岗位要求|职位要求|我们希望你|qualifications?|requirements?/iu },
+  { kind: 'responsibilities', label: '岗位职责', matcher: /岗位职责|职位职责|工作职责|职责描述|你将负责|responsibilities/iu, inlineMatcher: /岗位职责|职位职责|工作职责|职责描述|你将负责|responsibilities/iu },
+  { kind: 'requirements', label: '任职要求', matcher: /任职要求|岗位要求|职位要求|资格要求|我们希望你|qualifications?|requirements?/iu, inlineMatcher: /任职要求|岗位要求|职位要求|资格要求|我们希望你|qualifications?|requirements?/iu },
   { kind: 'bonus', label: '加分项', matcher: /加分项|优先条件|优先考虑|nice to have|preferred/iu, inlineMatcher: /加分项|优先条件|优先考虑|nice to have|preferred/iu },
   { kind: 'role', label: '岗位概览', matcher: /岗位(?:名称|概述|介绍|信息)?|职位(?:名称|概述|介绍)?|job(?: description| overview)?/iu, inlineMatcher: /岗位(?:名称|概述|介绍)|职位(?:名称|概述|介绍)|job(?: description| overview)?/iu }
 ]
@@ -67,11 +67,10 @@ function inlineHeadings(content: string, type: KnowledgeDocumentType): HeadingMa
 
 function explicitHeadings(content: string, type: KnowledgeDocumentType): HeadingMatch[] {
   const headings: HeadingMatch[] = []
-  let cursor = 0
-  for (const line of content.split(/\r?\n/u)) {
+  for (const match of content.matchAll(/[^\r\n]+/gu)) {
+    const line = match[0]
     const definition = sectionFor(line, type)
-    if (definition) headings.push({ start: cursor, definition })
-    cursor += line.length + 1
+    if (definition) headings.push({ start: match.index ?? 0, definition })
   }
   return headings
 }

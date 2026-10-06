@@ -34,6 +34,7 @@ import type {
   SimulationRound
 } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
+import { PreparationStepGuide } from './PreparationStepGuide'
 
 const DURATION_PRESETS = [10, 20, 30, 45, 60] as const
 const IMPORTANCE_LABELS: Record<SimulationDirectionImportance, string> = { high: '高', medium: '中', low: '低' }
@@ -149,6 +150,7 @@ export function SimulationSetupView({ project, onStart }: { project: InterviewPr
 
   const selectedCount = settings.directions.filter((item) => item.enabled).length
   return <div className="simulation-workbench simulation-setup" data-testid="simulation-plan-setup">
+    <PreparationStepGuide step={1} kind="模拟" />
     <header className="simulation-workbench-header">
       <div><span className="eyebrow">项目内结构化模拟</span><h2>先配置，再查看完整计划</h2><p>系统只从当前 JD、能力卡片与历史薄弱项选题；轮次和难度是 SparkCue 控制参数，不会伪装成公司事实。</p></div>
       <Sparkles size={26} />
@@ -215,23 +217,26 @@ function SimulationPlanPreview({ plan, cards, message, onBack, onReset, onConfir
 }): JSX.Element {
   const confirmed = Boolean(plan.confirmedAt)
   return <div className="simulation-workbench simulation-preview" data-testid="simulation-plan-preview">
+    <PreparationStepGuide step={confirmed ? 3 : 2} kind="模拟" />
     <header className="simulation-workbench-header"><div><span className="eyebrow">开始前确认</span><h2>{confirmed ? '模拟计划已确认' : '结构化模拟计划'}</h2><p>{SIMULATION_ROUND_LABELS[plan.settings.round]} · {plan.preview.durationMinutes} 分钟 · {SIMULATION_DIFFICULTY_LABELS[plan.settings.difficulty]} · {plan.questions.length} 道主问题</p></div><div><button className="secondary-button" onClick={confirmed ? onReset : onBack}><RotateCcw size={14} />{confirmed ? '新建计划' : '返回修改'}</button>{!confirmed && <button className="primary-button" onClick={onConfirm} disabled={plan.preview.blockingIssues.length > 0}><CheckCircle2 size={14} />确认并保存计划</button>}</div></header>
     {message && <div className={`simulation-message ${confirmed ? 'success' : ''}`}>{confirmed ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}{message}</div>}
-    <section className="simulation-preview-summary">
+    <details className="preparation-plan-details"><summary>查看时间预算与来源统计</summary><section className="simulation-preview-summary">
       <article><Clock3 size={17} /><span>开场/收尾预留</span><strong>{Math.round((plan.preview.openingReserveMs + plan.preview.closingReserveMs) / 60_000)} 分钟</strong></article>
       <article><Target size={17} /><span>主问题范围</span><strong>{plan.preview.mainQuestionRange.min}～{plan.preview.mainQuestionRange.max} 题</strong></article>
       <article><Sparkles size={17} /><span>预计追问范围</span><strong>{plan.preview.followUpRange.min}～{plan.preview.followUpRange.max} 轮</strong></article>
       <article><FileText size={17} /><span>三类来源</span><strong>JD {plan.preview.sourceCounts.jdRequirements} · 卡片 {plan.preview.sourceCounts.capabilityCards} · 历史 {plan.preview.sourceCounts.historicalWeaknesses}</strong></article>
-    </section>
+    </section></details>
     <section className="simulation-direction-preview"><header><div><span className="eyebrow">覆盖检查</span><h3>考察方向与题量</h3></div></header><div>{plan.preview.directions.map((direction) => <article key={direction.id} className={direction.questionCount ? '' : 'uncovered'}><span className={`importance ${direction.importance}`}>{IMPORTANCE_LABELS[direction.importance]}</span><strong>{direction.name}</strong><em>{direction.questionCount} 道主问题</em></article>)}</div></section>
     {plan.preview.blockingIssues.length > 0 && <section className="simulation-blocking" role="alert"><AlertTriangle size={18} /><div><strong>计划尚不能开始</strong>{plan.preview.blockingIssues.map((issue) => <p key={issue}>{issue}</p>)}</div></section>}
     <div className="simulation-question-list">{plan.questions.map((question) => <article key={question.id} className="simulation-question-plan">
       <span className="simulation-question-number">{String(question.order).padStart(2, '0')}</span><div className="simulation-question-body"><header><div><span>{question.questionType}</span><h3>{question.question}</h3></div><em>最多 {question.followUpRule.maxRounds} 轮追问</em></header>
       <div className="simulation-question-meta"><b>主方向</b>{question.mainDirectionName}{question.directionWeights.filter((item) => item.role === 'auxiliary').map((item) => <span key={item.directionId}>辅助：{item.directionName}</span>)}</div>
+      <details className="preparation-plan-details"><summary>查看本题依据、评价标准和时间安排</summary>
       <div className="simulation-weight-row">{question.directionWeights.map((item) => <span key={item.directionId}>{item.directionName} {item.weight}%</span>)}</div>
       <div className="simulation-source-list">{question.sources.map((source) => <article key={`${source.type}-${source.sourceId}`}><b>{SOURCE_LABELS[source.type]}</b><span>{source.detail}</span>{source.quote && <blockquote>{source.quote}</blockquote>}</article>)}</div>
-      <div className="simulation-dimension-list"><b>评价维度</b>{question.evaluationDimensions.map((dimension) => <span key={dimension.id}>{dimension.label} {dimension.weight}%</span>)}</div>
+      <div className="simulation-dimension-list"><b>评价维度</b>{question.evaluationDimensions.map((dimension) => <span key={dimension.id}><strong>{dimension.label} {dimension.weight}%</strong><small>{dimension.definition ?? '按本题实际回答核对覆盖情况'}</small></span>)}</div>
       <footer><span><Clock3 size={12} />主问 {Math.round(question.timeBudget.mainQuestionMs / 1_000)} 秒 · 回答 {Math.round(question.timeBudget.answerMs / 1_000)} 秒 · 追问 {Math.round(question.timeBudget.followUpMs / 1_000)} 秒</span><span>关联卡片：{question.capabilityCardIds.map((id) => cards.find((card) => card.id === id)?.name).filter(Boolean).join('、') || '无'}</span></footer>
+      </details>
       </div>
     </article>)}</div>
     <section className="simulation-plan-notes"><History size={16} /><div>{plan.preview.warnings.map((warning) => <p key={warning}>{warning}</p>)}</div></section>

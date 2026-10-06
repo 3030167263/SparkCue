@@ -1,3 +1,4 @@
+import { jdSectionLines } from './preparationAnalysis'
 import type {
   CapabilityCard,
   CapabilityFact,
@@ -40,29 +41,6 @@ function stableHash(value: string): string {
   return (hash >>> 0).toString(36)
 }
 
-function cleanLine(value: string): string {
-  return value.replace(/^\s*(?:[-*•]|\d+[.、)])\s*/u, '').replace(/\s+/gu, ' ').trim()
-}
-
-function sectionLines(content: string, section: RegExp): SectionLine[] {
-  const lines = content.split(/\r?\n/gu)
-  const result: SectionLine[] = []
-  let offset = 0
-  let active = false
-  for (const raw of lines) {
-    const heading = raw.match(/^\s*#{1,4}\s*(.+?)\s*$/u)
-    if (heading) {
-      if (section.test(heading[1])) active = true
-      else if (active) break
-    } else if (active) {
-      const text = cleanLine(raw)
-      if (text) result.push({ text, start: offset + raw.indexOf(text) })
-    }
-    offset += raw.length + 1
-  }
-  return result
-}
-
 function anchor(document: DocumentSessionSnapshot, line: SectionLine): SourceAnchor {
   const exactStart = document.content.indexOf(line.text, Math.max(0, line.start - 8))
   const start = exactStart >= 0 ? exactStart : document.content.indexOf(line.text)
@@ -97,9 +75,9 @@ function inferredName(text: string): string {
 }
 
 function seeds(document: DocumentSessionSnapshot): CapabilitySeed[] {
-  const explicit = sectionLines(document.content, /任职要求|岗位要求|职位要求|资格要求/u)
+  const explicit = jdSectionLines(document, 'requirements')
     .map((line) => ({ name: explicitName(line.text), sourceLevel: 'jd-explicit' as const, importance: 'high' as const, line }))
-  const inferred = sectionLines(document.content, /岗位职责|职位职责|工作职责/u)
+  const inferred = jdSectionLines(document, 'responsibilities')
     .map((line) => ({ name: inferredName(line.text), sourceLevel: 'jd-inferred' as const, importance: 'medium' as const, line }))
   const general = GENERAL_JOB_CAPABILITIES.map((name) => ({ name, sourceLevel: 'general-framework' as const, importance: 'low' as const }))
   const seen = new Set<string>()
@@ -124,7 +102,13 @@ function semanticTags(value: string): string[] {
     [/学习|适应|复盘|改进/u, 'learning'],
     [/主动|责任/u, 'ownership'],
     [/动机|岗位匹配|求职/u, 'motivation'],
-    [/AI\s*产品|企业软件|专业能力/u, 'professional']
+    [/AI\s*产品|企业软件|专业能力/u, 'professional'],
+    [/客户|售后|投诉|接待|客服/u, 'customer-service'],
+    [/销售|成交|业绩|营销/u, 'sales'],
+    [/开发|代码|编程|架构|Java|Python|测试/iu, 'engineering'],
+    [/教学|培训|课程|学生/u, 'teaching'],
+    [/采购|供应链|库存|物流/u, 'supply-chain'],
+    [/财务|会计|审计|核算|预算/u, 'finance']
   ]
   return rules.filter(([pattern]) => pattern.test(value)).map(([, tag]) => tag)
 }
@@ -166,21 +150,29 @@ function linksFor(seed: CapabilitySeed, cards: CapabilityCard[]): JobCapabilityL
     }))
 }
 
-function evidenceFor(links: JobCapabilityLink[], cards: CapabilityCard[]): { strength: EvidenceStrength; missing: string[] } {
+export function evidenceFor(links: JobCapabilityLink[], cards: CapabilityCard[]): { strength: EvidenceStrength; missing: string[] } {
   if (!links.length) return { strength: 'gap', missing: ['相关经历', '本人行动', '可确认结果'] }
   const byId = new Map(cards.map((card) => [card.id, card]))
-  const linked = links.map((link) => byId.get(link.cardId)).filter((card): card is CapabilityCard => Boolean(card))
-  const usable = linked.filter((card) => !['rejected', 'source-stale', 'pending'].includes(card.status))
+  const usable = links.flatMap((link) => {
+    const card = byId.get(link.cardId)
+    if (!card || ['rejected', 'source-stale', 'pending'].includes(card.status)) return []
+    const ids = new Set(link.factIds)
+    return [{
+      actions: card.confirmedActions.filter((fact) => ids.has(fact.id) && fact.status === 'confirmed'),
+      results: card.confirmedResults.filter((fact) => ids.has(fact.id) && fact.status === 'confirmed'),
+      tools: card.toolsAndMethods.filter((fact) => ids.has(fact.id) && fact.status === 'confirmed')
+    }]
+  })
   if (!usable.length) return { strength: 'pending', missing: ['来源或候选内容仍待确认'] }
-  const hasStrong = usable.some((card) => card.confirmedActions.some((fact) => fact.status === 'confirmed') && card.confirmedResults.some((fact) => fact.status === 'confirmed'))
+  const hasStrong = usable.some((item) => item.actions.length > 0 && item.results.length > 0)
   if (hasStrong) return { strength: 'strong', missing: [] }
-  const hasExperience = usable.some((card) => card.confirmedActions.some((fact) => fact.status === 'confirmed') || card.confirmedResults.some((fact) => fact.status === 'confirmed'))
+  const hasExperience = usable.some((item) => item.actions.length > 0 || item.results.length > 0)
   if (hasExperience) {
-    const hasAction = usable.some((card) => card.confirmedActions.some((fact) => fact.status === 'confirmed'))
-    const hasResult = usable.some((card) => card.confirmedResults.some((fact) => fact.status === 'confirmed'))
+    const hasAction = usable.some((item) => item.actions.length > 0)
+    const hasResult = usable.some((item) => item.results.length > 0)
     return { strength: 'medium', missing: [...(!hasAction ? ['本人行动'] : []), ...(!hasResult ? ['可确认结果'] : [])] }
   }
-  const hasTools = usable.some((card) => card.toolsAndMethods.some((fact) => fact.status === 'confirmed'))
+  const hasTools = usable.some((item) => item.tools.length > 0)
   return hasTools ? { strength: 'weak', missing: ['具体场景', '本人行动', '可确认结果'] } : { strength: 'pending', missing: ['关联事实仍待确认'] }
 }
 
@@ -203,13 +195,16 @@ function currentJd(project: InterviewProject): DocumentSessionSnapshot {
 export function generateJobCapabilityMatrix(project: InterviewProject, cards: CapabilityCard[], now = Date.now()): JobCapability[] {
   const jd = currentJd(project)
   return seeds(jd).map((seed) => {
-    const links = linksFor(seed, cards.filter((card) => card.projectId === project.id))
+    const links = linksFor(seed, cards.filter((card) => card.projectId === project.id && card.projectSnapshotId === project.currentSnapshotId))
     const evidence = evidenceFor(links, cards)
     return {
       id: `jobcap-${stableHash(`${project.id}|${project.currentSnapshotId}|${seed.sourceLevel}|${seed.name}`)}`,
       projectId: project.id,
       projectSnapshotId: project.currentSnapshotId,
       name: seed.name,
+      definition: seed.line ? `考察你能否在具体工作中满足“${seed.line.text}”。${seed.sourceLevel === 'jd-inferred' ? '这是从职责提出的准备方向，不等于公司明确的评价标准。' : '该方向来自本场 JD 的要求，不是对你能力的结论。'}` : `通用准备方向：${seed.name}。仅辅助检查，不代表本场 JD 的明确要求。`,
+      observationCriteria: [`说明与${seed.name}相关的实际场景`, '说清自己的职责与具体行动', '提供真实结果、验证方式及可核对依据'],
+      analysisSource: 'local-rules',
       sourceLevel: seed.sourceLevel,
       sourceLabel: SOURCE_LABELS[seed.sourceLevel],
       ...(seed.line ? { sourceAnchor: anchor(jd, seed.line) } : {}),
@@ -226,14 +221,21 @@ export function generateJobCapabilityMatrix(project: InterviewProject, cards: Ca
 
 export function recalculateJobCapabilityMatrix(matrix: JobCapability[], cards: CapabilityCard[], now = Date.now()): JobCapability[] {
   return matrix.map((capability) => {
-    const projectCards = cards.filter((card) => card.projectId === capability.projectId)
+    const projectCards = cards.filter((card) => card.projectId === capability.projectId && card.projectSnapshotId === capability.projectSnapshotId)
     const seed: CapabilitySeed = {
       name: capability.name,
       sourceLevel: capability.sourceLevel,
       importance: capability.importance,
       ...(capability.sourceAnchor ? { line: { text: capability.sourceAnchor.quote, start: capability.sourceAnchor.range.start } } : {})
     }
-    const links = linksFor(seed, projectCards)
+    const links = capability.analysisSource === 'model-assisted'
+      ? capability.links.flatMap((link) => {
+          const card = projectCards.find((item) => item.id === link.cardId && item.status !== 'rejected' && item.status !== 'source-stale')
+          if (!card) return []
+          const factIds = link.factIds.filter((id) => allFacts(card).some((fact) => fact.id === id))
+          return factIds.length ? [{ ...link, factIds }] : []
+        })
+      : linksFor(seed, projectCards)
     const evidence = evidenceFor(links, projectCards)
     return { ...capability, links, evidenceStrength: evidence.strength, missingFields: evidence.missing, updatedAt: now }
   })

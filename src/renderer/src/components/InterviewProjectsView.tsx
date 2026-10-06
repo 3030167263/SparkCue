@@ -17,7 +17,7 @@ import {
   Trash2,
   X
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { assessDocument } from '../../../shared/documentReview'
 import {
   createInterviewProject,
@@ -36,6 +36,16 @@ import { SimulationWorkspaceView } from './SimulationRunView'
 type ProjectSection = 'overview' | 'cards' | 'matrix' | 'tasks' | 'practice' | 'simulation' | 'sessions'
 
 const STEPS = ['公司与岗位', '轮次与日期', '主简历', '本场 JD', '补充资料', '可读校验', '确认创建']
+
+const SECTION_HELP: Record<ProjectSection, { purpose: string; result: string; next?: ProjectSection; nextLabel?: string }> = {
+  overview: { purpose: '先确认这场面试用哪份简历和哪个岗位。', result: '下面按你要完成的事情给出入口，不要求依次通关。' },
+  cards: { purpose: '把你做过的事整理成可用于回答的真实素材。', result: '扫描后核对角色、行动和结果；确认后才作为个人证据。', next: 'matrix', nextLabel: '下一步：看岗位要求' },
+  matrix: { purpose: '看清岗位需要什么，以及你有哪些真实例子。', result: '没有依据不等于没有能力；先区分未整理、待确认和暂缺材料。', next: 'tasks', nextLabel: '下一步：补齐材料' },
+  tasks: { purpose: '一次补齐一个事实或准备一份回答材料。', result: '保存后说明更新范围；普通备注不会自动变成真实经历。', next: 'practice', nextLabel: '下一步：练习表达' },
+  practice: { purpose: '集中练一个方向，回答 3～5 题后看逐题反馈。', result: '题目显示在屏幕上；你用键盘或麦克风作答，不代替你回答。', next: 'simulation', nextLabel: '下一步：整场模拟' },
+  simulation: { purpose: '核对整场计划，再像面试一样逐题作答与追答。', result: '主问题为资料驱动的结构化题；提交实际回答后评估并按缺口追问。' },
+  sessions: { purpose: '回看这场真实面试的提问、AI 建议和本人回答。', result: '正式记录与练习、模拟分开保存。' }
+}
 
 function emptyDraft(): InterviewProjectDraft {
   return {
@@ -96,6 +106,8 @@ export function InterviewProjectsView({
   const [focusCapabilityCardId, setFocusCapabilityCardId] = useState('')
   const [focusJobCapabilityId, setFocusJobCapabilityId] = useState('')
   const selected = projects.find((item) => item.id === selectedId) ?? projects[0]
+  const detailRef = useRef<HTMLElement>(null)
+  useLayoutEffect(() => { if (detailRef.current) detailRef.current.scrollTop = 0 }, [section, selected?.id])
   const resumes = documents.filter((item) => item.type === 'resume')
   const jds = documents.filter((item) => item.type === 'job-description')
   const materials = documents.filter((item) => ['project', 'portfolio', 'other'].includes(item.type))
@@ -137,21 +149,23 @@ export function InterviewProjectsView({
   return <div className="projects-workbench" data-testid="interview-projects-workbench">
     <aside className="project-list-panel">
       <header><div><span className="eyebrow">本地项目</span><h1>面试准备</h1></div><button className="icon-button" aria-label="新建面试项目" title="新建面试项目" onClick={openCreate}><Plus size={16} /></button></header>
-      <div className="project-list">{projects.map((project) => <button key={project.id} className={project.id === selected?.id ? 'selected' : ''} onClick={() => { setSelectedId(project.id); setSection('overview'); setDeleteConfirm(false); setMessage('') }}><span className={`project-status-dot ${project.status}`} /><div><strong>{project.name}</strong><small>{project.companyName} · {project.round}</small><em>{project.status === 'ready' ? '准备就绪' : project.status === 'blocked' ? '资料阻断' : '待重新分析'}</em></div><ChevronRight size={14} /></button>)}</div>
+      <div className="project-list">{projects.map((project) => <button key={project.id} className={project.id === selected?.id ? 'selected' : ''} onClick={() => { setSelectedId(project.id); setSection('overview'); setDeleteConfirm(false); setMessage('') }}><span className={`project-status-dot ${project.status}`} /><div><strong>{project.name}</strong><small>{project.companyName} · {project.round}</small><em>{project.status === 'ready' ? '资料可读取' : project.status === 'blocked' ? '资料阻断' : '待重新分析'}</em></div><ChevronRight size={14} /></button>)}</div>
     </aside>
-    <main className="project-detail-panel">{selected && <>
+    <main ref={detailRef} className="project-detail-panel">{selected && <>
       <header className="project-detail-header"><div><span className="eyebrow">面试项目 · 仅保存在本机</span><h1>{selected.name}</h1><p>{selected.companyName} · {selected.targetRole} · {selected.round}{selected.interviewDate ? ` · ${new Date(selected.interviewDate).toLocaleDateString()}` : ''}</p></div><div><button className="secondary-button" onClick={() => openEdit(selected)}><Pencil size={13} />更换资料/编辑</button><button className="primary-button" disabled={selected.status !== 'ready'} title={selected.status !== 'ready' ? selected.issues.join(' ') : '使用项目当前快照进入实时面试'} onClick={() => onStartInterview(selected.id)}><Play size={14} />开始正式面试</button></div></header>
       {message && <div className="notice project-notice">{message}</div>}
       {selected.status !== 'ready' && <div className="project-blocked-banner" role="alert"><AlertTriangle size={16} /><div><strong>项目尚不可开始</strong><span>{selected.issues.join('；')}</span><small>历史资料快照仍保留，请更换绑定资料后重新分析。</small></div></div>}
       <div className="project-section-tabs" role="tablist" aria-label="面试项目功能">{([
         ['overview', '总览'], ['cards', '能力卡片'], ['matrix', '岗位匹配'], ['tasks', '准备任务'], ['practice', '定向练习'], ['simulation', '模拟面试'], ['sessions', '正式记录']
       ] as Array<[ProjectSection, string]>).map(([id, label]) => <button role="tab" aria-selected={section === id} key={id} className={section === id ? 'active' : ''} onClick={() => setSection(id)}>{label}</button>)}</div>
+      {section !== 'overview' && <section className="preparation-page-guide"><div><strong>{SECTION_HELP[section].purpose}</strong><p>{SECTION_HELP[section].result}</p></div>{SECTION_HELP[section].next && <button className="text-button" onClick={() => setSection(SECTION_HELP[section].next!)}>{SECTION_HELP[section].nextLabel}<ChevronRight size={14} /></button>}</section>}
       {section === 'overview'
         ? <ProjectOverview project={selected} documents={documents} sessions={sessions} onSection={setSection} />
         : section === 'cards'
-          ? <CapabilityCardsView project={selected} focusCardId={focusCapabilityCardId} />
+          ? <CapabilityCardsView key={selected.id} project={selected} focusCardId={focusCapabilityCardId} />
           : section === 'matrix'
             ? <JobCapabilityMatrixView
+                key={selected.id}
                 project={selected}
                 onOpenCard={(cardId) => { setFocusCapabilityCardId(cardId); setSection('cards') }}
                 onCreateTask={(capability) => {
@@ -162,7 +176,7 @@ export function InterviewProjectsView({
                 }}
               />
             : section === 'tasks'
-              ? <PreparationTasksView project={selected} focusJobCapabilityId={focusJobCapabilityId} />
+              ? <PreparationTasksView key={selected.id} project={selected} focusJobCapabilityId={focusJobCapabilityId} onOpenCard={(id) => { setFocusCapabilityCardId(id); setSection('cards') }} onOpenMatrix={() => setSection('matrix')} onPractice={() => setSection('practice')} />
               : section === 'practice'
               ? <DirectedPracticeView key={selected.id} project={selected} />
               : section === 'simulation'
@@ -178,7 +192,7 @@ function ProjectOverview({ project, documents, sessions, onSection }: { project:
   const currentSnapshot = project.snapshots.find((item) => item.id === project.currentSnapshotId)
   const openTaskCount = useAppStore((state) => state.preparationTasks.filter((task) => task.projectId === project.id && ['pending', 'in-progress'].includes(task.status)).length)
   const stats: Array<{ id: ProjectSection; label: string; value: number; detail: string }> = [
-    { id: 'cards', label: '能力卡片', value: project.links.capabilityCardIds.length, detail: '已确认经历与项目事实' },
+    { id: 'cards', label: '能力卡片', value: project.links.capabilityCardIds.length, detail: '经历候选，核对后可用' },
     { id: 'matrix', label: '岗位匹配', value: project.links.jobMatrixIds.length, detail: 'JD 要求与个人依据' },
     { id: 'tasks', label: '未完成任务', value: openTaskCount, detail: '待准备的缺口与练习' },
     { id: 'practice', label: '最近练习', value: project.links.practiceSessionIds.length, detail: '定向练习记录' },
@@ -186,10 +200,27 @@ function ProjectOverview({ project, documents, sessions, onSection }: { project:
     { id: 'sessions', label: '正式面试', value: project.links.formalSessionIds.length, detail: '已保存的面试与复盘' }
   ]
   return <div className="project-overview">
+    <PreparationJourney project={project} onSection={onSection} />
     <section className="project-stat-grid">{stats.map((item) => <button key={item.id} onClick={() => onSection(item.id)}><span>{item.label}</span><strong>{item.value}</strong><small>{item.detail}</small><ChevronRight size={14} /></button>)}</section>
     <div className="project-overview-columns"><section className="panel project-binding-card"><header><div><span className="eyebrow">当前固定版本</span><h2>资料快照 V{currentSnapshot?.revision ?? '—'}</h2></div><FileCheck2 size={21} /></header>{currentSnapshot ? <div className="project-document-list"><ProjectDocumentRow label="主简历" document={currentSnapshot.primaryResume} live={Boolean(findDocument(documents, currentSnapshot.primaryResume.id))} /><ProjectDocumentRow label="本场 JD" document={currentSnapshot.jobDescription} live={Boolean(findDocument(documents, currentSnapshot.jobDescription.id))} />{currentSnapshot.supplementaryResumes.map((item) => <ProjectDocumentRow key={item.id} label="补充简历" document={item} live={Boolean(findDocument(documents, item.id))} />)}{currentSnapshot.workMaterials.map((item) => <ProjectDocumentRow key={item.id} label={item.type === 'portfolio' ? '作品资料' : '项目资料'} document={item} live={Boolean(findDocument(documents, item.id))} />)}</div> : <p>当前快照缺失，请重新分析项目。</p>}</section><section className="panel project-snapshot-card"><header><div><span className="eyebrow">版本历史</span><h2>{project.snapshots.length} 个不可变快照</h2></div><Layers3 size={21} /></header><div>{[...project.snapshots].reverse().map((snapshot) => <article key={snapshot.id}><strong>V{snapshot.revision}</strong><span>{snapshot.reason === 'created' ? '创建项目' : snapshot.reason === 'binding-changed' ? '更换资料并重新分析' : '重新分析'}</span><small>{new Date(snapshot.capturedAt).toLocaleString()}</small></article>)}</div></section></div>
     {project.links.formalSessionIds.length > 0 && <section className="panel project-recent-sessions"><header><h2>最近正式面试</h2><button className="text-button" onClick={() => onSection('sessions')}>查看全部</button></header>{project.links.formalSessionIds.slice(-3).reverse().map((id) => { const session = sessions.find((item) => item.id === id); return session ? <div key={id}><strong>{session.title}</strong><span>{new Date(session.startedAt).toLocaleString()}</span></div> : null })}</section>}
   </div>
+}
+
+function PreparationJourney({ project, onSection }: { project: InterviewProject; onSection(section: ProjectSection): void }): JSX.Element {
+  const state = useAppStore()
+  const cards = state.capabilityCards.filter((card) => card.projectId === project.id && card.projectSnapshotId === project.currentSnapshotId && !['rejected', 'source-stale'].includes(card.status))
+  const confirmed = cards.filter((card) => ['confirmed', 'partial'].includes(card.status)).length
+  const requirements = state.jobCapabilities.filter((row) => row.projectId === project.id && row.projectSnapshotId === project.currentSnapshotId && row.sourceLevel !== 'general-framework').length
+  const open = state.preparationTasks.filter((task) => task.projectId === project.id && ['pending', 'in-progress'].includes(task.status)).length
+  const steps: Array<{ id: ProjectSection; title: string; status: string }> = [
+    { id: 'cards', title: '整理经历', status: cards.length ? `${confirmed}/${cards.length} 张已核对或部分核对` : '先扫描本场资料' },
+    { id: 'matrix', title: '看岗位要求', status: requirements ? `${requirements} 项本场岗位要求` : '尚未拆解本场 JD' },
+    { id: 'tasks', title: '补齐材料', status: open ? `${open} 个待办` : '无待办不等于准备充分' },
+    { id: 'practice', title: '练习表达', status: '一次练一个方向，键盘或语音作答' },
+    { id: 'simulation', title: '整场模拟', status: '核对计划后逐题作答与追问' }
+  ]
+  return <section className="preparation-journey"><h2>这场面试，我该怎么准备？</h2><p>资料可读取不等于经历已经核对。可按需要直接进入任一步，顶部入口仍可快捷切换。</p><div>{steps.map((step, index) => <button key={step.id} onClick={() => onSection(step.id)}><b>{index + 1}</b><strong>{step.title}</strong><small>{step.status}</small><ChevronRight size={14} /></button>)}</div></section>
 }
 
 function ProjectDocumentRow({ label, document, live }: { label: string; document: InterviewProject['snapshots'][number]['primaryResume']; live: boolean }): JSX.Element {

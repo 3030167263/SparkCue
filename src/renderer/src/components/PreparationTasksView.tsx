@@ -58,10 +58,16 @@ function artifactTypeFor(task: PreparationTask, noInformation: boolean): Prepara
 
 export function PreparationTasksView({
   project,
-  focusJobCapabilityId = ''
+  focusJobCapabilityId = '',
+  onOpenCard,
+  onOpenMatrix,
+  onPractice
 }: {
   project: InterviewProject
   focusJobCapabilityId?: string
+  onOpenCard?(id: string): void
+  onOpenMatrix?(): void
+  onPractice?(): void
 }): JSX.Element {
   const allTasks = useAppStore((state) => state.preparationTasks)
   const allCards = useAppStore((state) => state.capabilityCards)
@@ -81,6 +87,7 @@ export function PreparationTasksView({
   const [artifactOpen, setArtifactOpen] = useState(false)
   const [artifactContent, setArtifactContent] = useState('')
   const [noInformation, setNoInformation] = useState(false)
+  const [confirmPersonalFact, setConfirmPersonalFact] = useState(false)
   const [practiceSessionId, setPracticeSessionId] = useState('')
   const [questionReview, setQuestionReview] = useState('')
   const [checks, setChecks] = useState({ systemAudio: false, microphone: false, asr: false, model: false })
@@ -89,7 +96,7 @@ export function PreparationTasksView({
     question: '', capabilityId: '', targetAnswerLength: 'standard' as AnswerLength
   })
   const filtered = tasks.filter((task) => (statusFilter === 'all' || task.status === statusFilter) && (typeFilter === 'all' || task.type === typeFilter))
-  const selected = tasks.find((task) => task.id === selectedId) ?? filtered[0]
+  const selected = filtered.find((task) => task.id === selectedId) ?? filtered[0]
   const openCount = tasks.filter((task) => ['pending', 'in-progress'].includes(task.status)).length
 
   const runGeneration = (): void => {
@@ -137,6 +144,7 @@ export function PreparationTasksView({
         type: artifactTypeFor(selected, noInformation),
         title: `${selected.title} · 完成产物`,
         content: artifactContent,
+        useAsPersonalFact: selected.type === 'fact-completion' && !noInformation && confirmPersonalFact,
         ...(selected.capabilityCardId ? { cardId: selected.capabilityCardId } : {}),
         ...(selected.capabilityFactId ? { factId: selected.capabilityFactId } : {}),
         ...(selected.type === 'expression-practice' ? { practiceSessionId, questionReview } : {}),
@@ -147,9 +155,10 @@ export function PreparationTasksView({
       setPracticeSessionId('')
       setQuestionReview('')
       setNoInformation(false)
+      setConfirmPersonalFact(false)
       setChecks({ systemAudio: false, microphone: false, asr: false, model: false })
       setArtifactOpen(true)
-      setMessage('任务已完成，产物已保存；关联能力卡片与岗位矩阵已同步重算。')
+      setMessage(`已保存完成材料并刷新待办。${selected.capabilityFactId && !noInformation ? '关联原文事实已确认，岗位依据已重算。' : '未新增或伪造能力卡片事实。'}${confirmPersonalFact && !noInformation ? '你核实的补充将作为本项目后续正式回答的依据，可在 AI 请求中查看；不会改写原简历或历史模拟计划。' : '本次材料仅作准备记录，不会自动当成你的真实经历。'}`)
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '任务尚未达到完成标准。')
     }
@@ -165,15 +174,16 @@ export function PreparationTasksView({
     {!tasks.length ? <section className="panel preparation-empty"><ClipboardCheck size={31} /><h3>还没有准备任务</h3><p>先生成岗位匹配矩阵和能力卡片，再点击“生成任务”。高重要度证据缺口会被逐项转成可追溯任务。</p><button className="primary-button" onClick={runGeneration}><Sparkles size={15} />生成当前项目任务</button></section> : <>
       <div className="preparation-filters"><Filter size={14} /><label>状态<select aria-label="筛选任务状态" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}><option value="all">全部状态</option>{Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label>类型<select aria-label="筛选任务类型" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as typeof typeFilter)}><option value="all">全部类型</option>{Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><small>当前显示 {filtered.length}/{tasks.length}</small></div>
       <div className="preparation-layout">
-        <div className="preparation-list" role="list">{filtered.map((task) => <button role="listitem" key={task.id} className={task.id === selected?.id ? 'selected' : ''} onClick={() => { setSelectedId(task.id); setArtifactOpen(false) }}><span className={`task-status ${task.status}`}>{STATUS_LABELS[task.status]}</span><strong>{task.title}</strong><small>{TYPE_LABELS[task.type]} · 优先级 {task.priority}</small><em>{task.origin.sourceLabel}</em><ChevronRight size={14} /></button>)}</div>
+        <div className="preparation-list" role="list">{filtered.map((task) => <button role="listitem" key={task.id} className={task.id === selected?.id ? 'selected' : ''} onClick={() => { setSelectedId(task.id); setArtifactOpen(false); setArtifactContent(''); setNoInformation(false); setConfirmPersonalFact(false); setPracticeSessionId(''); setQuestionReview(''); setChecks({ systemAudio: false, microphone: false, asr: false, model: false }) }}><span className={`task-status ${task.status}`}>{STATUS_LABELS[task.status]}</span><strong>{task.title}</strong><small>{TYPE_LABELS[task.type]} · {task.priority >= 450 ? '优先补齐' : task.priority >= 250 ? '随后处理' : '按需准备'}</small><em>{task.origin.sourceLabel}</em><ChevronRight size={14} /></button>)}</div>
         {selected ? <article className="preparation-detail" data-testid="preparation-task-detail">
           <header><div><span className={`task-status ${selected.status}`}>{STATUS_LABELS[selected.status]}</span><h3>{selected.title}</h3><p>{TYPE_LABELS[selected.type]} · 创建于 {new Date(selected.createdAt).toLocaleString()}</p></div>{!['completed', 'dismissed'].includes(selected.status) && <div>{selected.status === 'pending' && <button className="secondary-button" onClick={() => updateStatus(selected.id, 'in-progress')}>开始任务</button>}<button className="text-button" onClick={() => updateStatus(selected.id, 'dismissed')}><Archive size={13} />忽略</button></div>}</header>
           <div className="preparation-detail-grid">
             <section><h4><FileQuestion size={14} />为什么生成</h4><p>{selected.reason}</p><dl><div><dt>来源类型</dt><dd>{selected.origin.sourceLabel}</dd></div><div><dt>来源编号</dt><dd>{selected.origin.sourceId}</dd></div><div><dt>资料快照</dt><dd>{selected.projectSnapshotId}</dd></div></dl></section>
             <section><h4><BadgeCheck size={14} />完成标准</h4><p>{selected.completionCriteria}</p><dl>{selected.question && <div><dt>绑定题目</dt><dd>{selected.question}</dd></div>}{selected.targetAnswerLength && <div><dt>目标回答</dt><dd>{selected.targetAnswerLength === 'brief' ? '简短提示' : selected.targetAnswerLength === 'standard' ? '约 30 秒' : '约 60 秒'}</dd></div>}{selected.capabilityCardId && <div><dt>能力卡片</dt><dd>{cards.find((item) => item.id === selected.capabilityCardId)?.name ?? selected.capabilityCardId}</dd></div>}{selected.jobCapabilityId && <div><dt>岗位能力</dt><dd>{matrix.find((item) => item.id === selected.jobCapabilityId)?.name ?? selected.jobCapabilityId}</dd></div>}</dl></section>
           </div>
+          <div className="preparation-action-row">{selected.capabilityCardId && onOpenCard && <button className="secondary-button" onClick={() => onOpenCard(selected.capabilityCardId!)}>核对关联经历</button>}{selected.jobCapabilityId && onOpenMatrix && <button className="secondary-button" onClick={onOpenMatrix}>查看岗位要求</button>}{['answer-preparation', 'expression-practice'].includes(selected.type) && onPractice && <button className="secondary-button" onClick={onPractice}>进入定向练习</button>}</div>
           {selected.occurrences.length > 0 && <section className="preparation-occurrences"><h4><RefreshCw size={14} />复盘命中记录 <small>{selected.occurrences.length} 次</small></h4><div>{selected.occurrences.map((item) => <article key={item.id}><strong>{item.sourceLabel}</strong><span>{item.reason}</span><small>{new Date(item.occurredAt).toLocaleString()}{item.questionId ? ` · 题目 ${item.questionId}` : ''}</small></article>)}</div></section>}
-          {selected.status === 'completed' && selected.artifact ? <section className="preparation-artifact"><header><h4><ClipboardCheck size={14} />完成产物</h4><button className="text-button" onClick={() => setArtifactOpen((value) => !value)}>{artifactOpen ? '收起' : '查看完成产物'}</button></header>{artifactOpen && <div data-testid="preparation-artifact-content"><strong>{selected.artifact.title}</strong><p>{selected.artifact.content}</p><small>{new Date(selected.artifact.createdAt).toLocaleString()} · {selected.artifact.type}</small>{selected.artifact.questionReview && <blockquote>{selected.artifact.questionReview}</blockquote>}</div>}</section> : selected.status !== 'dismissed' ? <section className="preparation-completion"><header><div><span className="eyebrow">必须留下产物</span><h4>完成当前任务</h4></div><ShieldCheck size={18} /></header>{selected.type === 'fact-completion' && <label className="task-choice"><input type="checkbox" checked={noInformation} onChange={(event) => setNoInformation(event.target.checked)} /><span><strong>目前没有可用信息</strong><small>选择后仍需说明已核对哪些资料；系统不会补写经历。</small></span></label>}<label>完成内容<textarea rows={4} value={artifactContent} placeholder={selected.type === 'fact-completion' ? noInformation ? '例如：已核对主简历和项目资料，目前没有可确认的量化结果。' : '填写你核对来源后确认的真实表述' : '填写本次完成后留下的材料或检查说明'} onChange={(event) => setArtifactContent(event.target.value)} /></label>{selected.type === 'expression-practice' && <><label>语音练习记录编号<input value={practiceSessionId} placeholder="完成真实语音练习后自动生成或手动填入" onChange={(event) => setPracticeSessionId(event.target.value)} /></label><label>本题复盘<textarea rows={3} value={questionReview} placeholder="说明表达清晰度、证据使用和下一次改进点" onChange={(event) => setQuestionReview(event.target.value)} /></label></>}{selected.type === 'environment-check' && <div className="environment-check-grid">{([['systemAudio', '系统音频'], ['microphone', '麦克风'], ['asr', '语音识别'], ['model', '回答模型']] as const).map(([key, label]) => <label key={key}><input type="checkbox" checked={checks[key]} onChange={(event) => setChecks({ ...checks, [key]: event.target.checked })} />{label}<small>{checks[key] ? '检查成功' : '尚未通过'}</small></label>)}</div>}<button className="primary-button" onClick={finishTask}><Save size={14} />保存产物并完成</button></section> : <section className="preparation-dismissed"><CircleDashed size={20} /><p>该任务已忽略。刷新任务时，仍然存在的同一缺口不会自动恢复，避免打扰。</p></section>}
+          {selected.status === 'completed' && selected.artifact ? <section className="preparation-artifact"><header><h4><ClipboardCheck size={14} />完成产物</h4><button className="text-button" onClick={() => setArtifactOpen((value) => !value)}>{artifactOpen ? '收起' : '查看完成产物'}</button></header>{artifactOpen && <div data-testid="preparation-artifact-content"><strong>{selected.artifact.title}</strong><p>{selected.artifact.content}</p><small>{new Date(selected.artifact.createdAt).toLocaleString()} · {selected.artifact.type}</small><p className="preparation-impact">{selected.artifact.useAsPersonalFact ? '已由你确认：可用于当前项目、相同资料快照后续的正式回答，不改写原简历或历史答案。' : '作为准备记录保留；未将此材料自动作为新增个人事实发送给模型。'}</p>{selected.artifact.questionReview && <blockquote>{selected.artifact.questionReview}</blockquote>}</div>}</section> : selected.status !== 'dismissed' ? <section className="preparation-completion"><header><div><span className="eyebrow">必须留下产物</span><h4>完成当前任务</h4></div><ShieldCheck size={18} /></header>{selected.type === 'fact-completion' && <label className="task-choice"><input type="checkbox" checked={noInformation} onChange={(event) => setNoInformation(event.target.checked)} /><span><strong>目前没有可用信息</strong><small>选择后仍需说明已核对哪些资料；系统不会补写经历。</small></span></label>}<p className="preparation-impact">{selected.capabilityFactId ? '保存事实确认会更新对应原文事实，重新检查岗位依据与待办。' : '保存后留下可查看的准备材料；不会自动补造经历或提高能力评分。'}</p>{selected.type === 'fact-completion' && !noInformation && <label className="task-choice"><input type="checkbox" checked={confirmPersonalFact} onChange={(event) => setConfirmPersonalFact(event.target.checked)} /><span><strong>我确认这是本人真实事实，可用于本项目后续正式回答</strong><small>默认不选。示例、推测和练习稿不可选；不会改写简历或已锁定的模拟计划。</small></span></label>}<label>完成内容<textarea rows={4} value={artifactContent} placeholder={selected.type === 'fact-completion' ? noInformation ? '例如：已核对主简历和项目资料，目前没有可确认的量化结果。' : '填写你核对来源后确认的真实表述' : '填写本次完成后留下的材料或检查说明'} onChange={(event) => setArtifactContent(event.target.value)} /></label>{selected.type === 'expression-practice' && <><label>语音练习记录编号<input value={practiceSessionId} placeholder="完成真实语音练习后自动生成或手动填入" onChange={(event) => setPracticeSessionId(event.target.value)} /></label><label>本题复盘<textarea rows={3} value={questionReview} placeholder="说明表达清晰度、证据使用和下一次改进点" onChange={(event) => setQuestionReview(event.target.value)} /></label></>}{selected.type === 'environment-check' && <div className="environment-check-grid">{([['systemAudio', '系统音频'], ['microphone', '麦克风'], ['asr', '语音识别'], ['model', '回答模型']] as const).map(([key, label]) => <label key={key}><input type="checkbox" checked={checks[key]} onChange={(event) => setChecks({ ...checks, [key]: event.target.checked })} />{label}<small>{checks[key] ? '检查成功' : '尚未通过'}</small></label>)}</div>}<button className="primary-button" onClick={finishTask}><Save size={14} />保存产物并完成</button></section> : <section className="preparation-dismissed"><CircleDashed size={20} /><p>该任务已忽略。刷新任务时，仍然存在的同一缺口不会自动恢复，避免打扰。</p></section>}
         </article> : <section className="preparation-no-selection"><CircleDashed size={26} /><p>当前筛选下没有任务。</p></section>}
       </div>
     </>}

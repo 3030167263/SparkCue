@@ -1,5 +1,5 @@
 import { AlertTriangle, Check, ChevronRight, CircleHelp, Filter, LoaderCircle, Quote, RotateCcw, ShieldCheck, Sparkles, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { confirmCapabilityCard, rejectCapabilityCard } from '../../../shared/capabilityCards'
 import type { CapabilityCard, CapabilityFact, InterviewProject } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
@@ -17,10 +17,21 @@ export function CapabilityCardsView({ project, focusCardId }: { project: Intervi
   const [direction, setDirection] = useState('全部能力')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const [useModel, setUseModel] = useState(false)
+  const activeRequest = useRef('')
   const [edits, setEdits] = useState<Record<string, string>>({})
   const directions = useMemo(() => ['全部能力', ...new Set(cards.flatMap((card) => card.capabilityDirections))], [cards])
   const filtered = cards.filter((card) => direction === '全部能力' || card.capabilityDirections.includes(direction))
-  const selected = cards.find((card) => card.id === selectedId) ?? filtered[0]
+  const selected = filtered.find((card) => card.id === selectedId) ?? filtered[0]
+
+  useEffect(() => {
+    const unsubscribe = window.interviewApi.capabilities.onProgress((progress) => {
+      if (progress.requestId !== activeRequest.current || progress.projectId !== project.id) return
+      setMessage(progress.message)
+      if (progress.cards) upsert(project.id, progress.cards)
+    })
+    return () => { unsubscribe(); if (activeRequest.current) void window.interviewApi.capabilities.cancel(activeRequest.current); activeRequest.current = '' }
+  }, [project.id, upsert])
 
   useEffect(() => {
     if (focusCardId && cards.some((card) => card.id === focusCardId)) {
@@ -32,14 +43,20 @@ export function CapabilityCardsView({ project, focusCardId }: { project: Intervi
 
   const extract = async (): Promise<void> => {
     setBusy(true); setMessage('正在按资料区块提取并校验来源…')
+    const requestId = crypto.randomUUID()
+    activeRequest.current = requestId
     try {
-      const result = await window.interviewApi.capabilities.extract({ projectId: project.id })
+      const local = await window.interviewApi.capabilities.extract({ projectId: project.id })
+      if (activeRequest.current !== requestId) return
+      upsert(project.id, local.cards)
+      const result = useModel ? await window.interviewApi.capabilities.extract({ projectId: project.id, useModel: true, requestId }) : local
+      if (activeRequest.current !== requestId) return
       upsert(project.id, result.cards)
       setSelectedId(result.cards.find((card) => card.status !== 'rejected')?.id ?? '')
-      setMessage(`${result.processedBlocks} 个资料区块已完成本地定位校验${result.usedModel ? '和模型结构化提取' : ''}。${result.warnings.join(' ')}`)
+      setMessage(`${result.cancelled ? '已取消后续分析；' : ''}已检查 ${result.processedBlocks}/${result.totalBlocks ?? result.processedBlocks} 个区块，得到 ${result.cards.length} 张候选卡片${result.usedModel ? '（含 AI 补充）' : '（本地识别）'}。${result.warnings.join(' ')}`)
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '能力卡片提取失败，可以稍后重试。')
-    } finally { setBusy(false) }
+    } finally { if (activeRequest.current === requestId) { activeRequest.current = ''; setBusy(false) } }
   }
 
   const confirm = (): void => {
@@ -52,8 +69,9 @@ export function CapabilityCardsView({ project, focusCardId }: { project: Intervi
   return <section className="capability-workbench" data-testid="capability-cards-workbench">
     <header className="capability-toolbar"><div><span className="eyebrow">个人证据层 · 当前项目独立</span><h2>能力卡片</h2><p>按经历或项目整理可核验事实。模型只能提出候选，确认、修改或拒绝由你决定。</p></div><button className="primary-button" disabled={busy || project.status !== 'ready'} onClick={() => void extract()}>{busy ? <LoaderCircle className="spin" size={15} /> : cards.length ? <RotateCcw size={15} /> : <Sparkles size={15} />}{cards.length ? '重新扫描当前快照' : '扫描并生成候选卡片'}</button></header>
     {message && <div className="notice capability-message" role="status">{message}</div>}
+    <div className="preparation-analysis-choice"><label><input type="checkbox" checked={useModel} disabled={busy} onChange={(event) => setUseModel(event.target.checked)} />使用 AI 补充识别</label><p>默认仅本机扫描。开启后只发送本项目固定的简历和作品文字区块给当前模型，不发送其他项目或密钥；会消耗配额。AI 候选仍须你确认。</p>{busy && <button className="secondary-button" onClick={() => void window.interviewApi.capabilities.cancel(activeRequest.current)}>取消后续分析</button>}</div>
     <div className="capability-filter"><Filter size={14} /><span>按能力方向筛选</span><select aria-label="按能力方向筛选" value={direction} onChange={(event) => setDirection(event.target.value)}>{directions.map((item) => <option key={item}>{item}</option>)}</select><small>已确认 {cards.filter((card) => card.status === 'confirmed').length} · 部分确认 {cards.filter((card) => card.status === 'partial').length} · 待确认 {cards.filter((card) => card.status === 'pending').length}</small></div>
-    {!cards.length ? <div className="panel capability-empty"><ShieldCheck size={30} /><h3>还没有候选卡片</h3><p>系统会先本地识别经历区块、行动、数字和结果；若当前模型可用，再逐区块补充结构化候选。任何无法定位到原文的事实都会被丢弃。</p></div> : <div className="capability-layout">
+    {!cards.length ? <div className="panel capability-empty"><ShieldCheck size={30} /><h3>还没有找到回答素材</h3><p>请确认本场简历和作品含有完整的经历文字，或勾选“使用 AI 补充识别”后重新扫描。没有卡片时筛选只有“全部能力”，不是筛选器失效。无法定位到原文的个人事实不会被保留。</p></div> : <div className="capability-layout">
       <div className="capability-card-list">{filtered.map((card) => <button key={card.id} className={card.id === selected?.id ? 'selected' : ''} onClick={() => { setSelectedId(card.id); setEdits({}) }}><span className={`capability-status ${card.status}`}>{STATUS_LABEL[card.status]}</span><strong>{card.name}</strong><small>完整度 {card.completeness}% · {card.sourceAnchors.length} 个来源</small><em>{card.capabilityDirections.join(' · ')}</em><ChevronRight size={15} /></button>)}</div>
       {selected && <CapabilityCardDetail card={selected} edits={edits} setEdits={setEdits} onConfirm={confirm} onReject={() => { update(rejectCapabilityCard(selected)); setMessage('已拒绝该候选；重启或重新扫描都不会自动恢复。') }} />}
     </div>}

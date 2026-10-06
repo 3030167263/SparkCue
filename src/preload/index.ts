@@ -61,7 +61,14 @@ const api: AppApi = {
     }
   },
   capabilities: {
-    extract: (input) => ipcRenderer.invoke('capabilities:extract', input)
+    extract: (input) => ipcRenderer.invoke('capabilities:extract', input),
+    cancel: (requestId) => ipcRenderer.invoke('capabilities:cancel', requestId),
+    analyzeJob: (input) => ipcRenderer.invoke('capabilities:analyzeJob', input),
+    onProgress: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, payload: Parameters<typeof callback>[0]): void => callback(payload)
+      ipcRenderer.on('capabilities:progress', listener)
+      return () => ipcRenderer.removeListener('capabilities:progress', listener)
+    }
   },
   practice: {
     coach: (input) => ipcRenderer.invoke('practice:coach', input)

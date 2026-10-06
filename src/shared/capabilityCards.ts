@@ -11,9 +11,9 @@ import type {
   SourceAnchor
 } from './types'
 
-type Segment = { title: string; text: string; start: number; end: number; pages: number[] }
+export type CapabilitySegment = { title: string; text: string; start: number; end: number; pages: number[] }
 
-const ACTION = /(?:担任|负责|参与|主导|推动|访谈|设计|建立|搭建|优化|协调|跟进|完成|独立|使用|改进|拆解|制定|验证|复盘|分析|交付)/u
+const ACTION = /(?:担任|负责|参与|主导|推动|访谈|设计|建立|搭建|优化|协调|跟进|完成|独立|使用|改进|拆解|制定|验证|复盘|分析|交付|接待|维护|开发|实施|运营|销售|采购|审核|培训|教学|护理|诊疗|检修|生产|管理|编写|组织|处理|执行)/u
 // Activity volume or test coverage alone is not an outcome. Keep those as
 // actions/metrics until the source states a delivered or measured effect.
 const RESULT = /(?:提升|下降|增长|降低|扩大|上线|发布|达到|缩短|节省|成功率|解决率|处理时长)/u
@@ -32,15 +32,16 @@ function stableHash(value: string): string {
 }
 
 function clean(value: string): string {
-  return value.replace(/^\s*(?:[-*•]|\d+[.、])\s*/u, '').replace(/\s+/gu, ' ').trim()
+  // Preserve internal whitespace: every displayed fact must remain locatable verbatim.
+  return value.replace(/^\s*(?:[-*•]|\d+[.、])\s*/u, '').trim()
 }
 
-function snapshots(project: InterviewProject): DocumentSessionSnapshot[] {
+export function capabilityDocuments(project: InterviewProject): DocumentSessionSnapshot[] {
   const snapshot = project.snapshots.find((item) => item.id === project.currentSnapshotId)
   return snapshot ? [snapshot.primaryResume, ...snapshot.supplementaryResumes, ...snapshot.workMaterials] : []
 }
 
-function segments(document: DocumentSessionSnapshot): Segment[] {
+export function capabilitySegments(document: DocumentSessionSnapshot): CapabilitySegment[] {
   const headingMatches = [...document.content.matchAll(/^#{1,3}\s+(.+)$/gmu)]
   const usefulHeadings = headingMatches.filter((match) => !/(?:个人概览|教育经历|专业技能|本文件仅用于|已知边界)/u.test(match[1]))
   const levelThree = usefulHeadings.filter((match) => match[0].startsWith('###'))
@@ -55,7 +56,7 @@ function segments(document: DocumentSessionSnapshot): Segment[] {
   }
   const structure = structureForDocument(document.content, document.type, document.metadata?.structure)
   return structure.blocks
-    .filter((block) => document.type !== 'resume' || ['work', 'internship', 'projects'].includes(block.kind))
+    .filter((block) => document.type !== 'resume' || ['work', 'internship', 'projects'].includes(block.kind) || (block.kind === 'pending' && ACTION.test(block.text)))
     .map((block) => ({ title: block.title, text: block.text, start: block.sourceStart, end: block.sourceEnd, pages: block.sourcePages }))
 }
 
@@ -109,7 +110,7 @@ function questionTypesFor(cardText: string): string[] {
   return [...new Set(types)]
 }
 
-function candidateFromSegment(project: InterviewProject, document: DocumentSessionSnapshot, segment: Segment, now: number): CapabilityCard | undefined {
+export function candidateFromSegment(project: InterviewProject, document: DocumentSessionSnapshot, segment: CapabilitySegment, now: number): CapabilityCard | undefined {
   const lines = segment.text.split(/\r?\n/gu).map(clean).filter((line) => line && !line.startsWith('#') && !line.startsWith('>'))
   if (!lines.length) return undefined
   const allFacts: CapabilityFact[] = []
@@ -183,7 +184,7 @@ function candidateFromSegment(project: InterviewProject, document: DocumentSessi
 }
 
 export function extractLocalCapabilityCards(project: InterviewProject, now = Date.now()): CapabilityCard[] {
-  const candidates = snapshots(project).flatMap((document) => segments(document).map((segment) => candidateFromSegment(project, document, segment, now)).filter((card): card is CapabilityCard => Boolean(card)))
+  const candidates = capabilityDocuments(project).flatMap((document) => capabilitySegments(document).map((segment) => candidateFromSegment(project, document, segment, now)).filter((card): card is CapabilityCard => Boolean(card)))
   const seen = new Set<string>()
   return candidates.filter((card) => {
     const key = `${card.projectId}|${card.sourceAnchors[0]?.documentRootId}|${card.sourceAnchors[0]?.range.start}|${card.name.toLowerCase()}`

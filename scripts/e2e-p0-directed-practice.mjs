@@ -97,7 +97,7 @@ try {
   await page.locator('.project-section-tabs button').filter({ hasText: '能力卡片' }).click()
   const cards = page.getByTestId('capability-cards-workbench')
   await cards.getByRole('button', { name: '扫描并生成候选卡片' }).click()
-  await cards.getByText(/个资料区块已完成本地定位校验/).waitFor({ timeout: 15_000 })
+  await cards.getByText(/张候选卡片/).waitFor({ timeout: 15_000 })
   if (!comparisonTest) {
     await cards.getByRole('button', { name: '确认这张卡片' }).click()
     await cards.getByText('已保存用户确认内容', { exact: false }).waitFor()
@@ -106,7 +106,7 @@ try {
   await page.locator('.project-section-tabs button').filter({ hasText: '岗位匹配' }).click()
   const matrix = page.getByTestId('job-capability-matrix')
   await matrix.getByRole('button', { name: '生成岗位匹配矩阵' }).click()
-  await matrix.getByText(/明确要求 5 项、职责推断 4 项、通用框架 8 项/).waitFor()
+  await matrix.getByText(/明确要求 5 项、职责推断 4 项/).waitFor()
 
   await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
   const setup = page.getByTestId('directed-practice-setup')
@@ -228,8 +228,8 @@ try {
     }
   })
   assert(geometry.primary === '20px' && geometry.nested === '14px', `定向练习圆角不统一：${JSON.stringify(geometry)}`)
-  assert(geometry.headingColor === 'rgb(242, 245, 255)' && geometry.answerColor === 'rgb(220, 226, 243)', `定向练习深色卡片文字对比度异常：${JSON.stringify(geometry)}`)
-  assert(geometry.headerCopyColor === 'rgb(189, 200, 223)', `定向练习标题说明文字对比度异常：${JSON.stringify(geometry)}`)
+  assert(geometry.headingColor === 'rgb(36, 27, 75)' && geometry.answerColor === 'rgb(36, 27, 75)', `定向练习卡片文字对比度异常：${JSON.stringify(geometry)}`)
+  assert(geometry.headerCopyColor === 'rgb(78, 67, 117)', `定向练习标题说明文字对比度异常：${JSON.stringify(geometry)}`)
   assert(!geometry.rootOverflow, '定向练习产生根页面横向溢出')
   await review.screenshot({ path: path.join(artifactDir, 'directed-practice-review-1366x768.png') })
   const savedState = await page.evaluate(() => window.interviewApi.state.load())

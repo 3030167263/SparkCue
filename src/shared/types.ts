@@ -653,6 +653,17 @@ export interface PracticeRecordComparison {
 
 export interface CapabilityExtractionInput {
   projectId: string
+  useModel?: boolean
+  requestId?: string
+}
+
+export interface PreparationAnalysisProgress {
+  requestId: string
+  projectId: string
+  completed: number
+  total: number
+  message: string
+  cards?: CapabilityCard[]
 }
 
 export interface CapabilityExtractionResult {
@@ -662,6 +673,8 @@ export interface CapabilityExtractionResult {
   providerId: string
   usedModel: boolean
   processedBlocks: number
+  totalBlocks?: number
+  cancelled?: boolean
 }
 
 export type JobCapabilitySourceLevel = 'jd-explicit' | 'jd-inferred' | 'general-framework'
@@ -690,7 +703,13 @@ export interface JobCapability {
   questionDirections: string[]
   createdAt: number
   updatedAt: number
+  definition?: string
+  observationCriteria?: string[]
+  analysisSource?: 'local-rules' | 'model-assisted'
 }
+
+export interface JobAnalysisInput { projectId: string; requestId: string }
+export interface JobAnalysisResult { capabilities: JobCapability[]; warnings: string[]; usedModel: boolean }
 
 export type PreparationTaskType = 'fact-completion' | 'answer-preparation' | 'expression-practice' | 'environment-check'
 export type PreparationTaskStatus = 'pending' | 'in-progress' | 'completed' | 'dismissed'
@@ -724,6 +743,8 @@ export interface PreparationTaskArtifact {
   factId?: string
   practiceSessionId?: string
   questionReview?: string
+  /** Explicit user confirmation; ordinary task notes never become personal facts. */
+  useAsPersonalFact?: boolean
   environmentChecks?: {
     systemAudio: boolean
     microphone: boolean
@@ -931,6 +952,8 @@ export interface SimulationEvaluationDimension {
   required: boolean
   sourceId?: string
   sourceLabel?: string
+  definition?: string
+  observationCriteria?: string[]
 }
 
 export interface SimulationQuestionSource {
@@ -1688,6 +1711,9 @@ export interface AppApi {
   }
   capabilities: {
     extract(input: CapabilityExtractionInput): Promise<CapabilityExtractionResult>
+    cancel(requestId: string): Promise<void>
+    onProgress(callback: (progress: PreparationAnalysisProgress) => void): () => void
+    analyzeJob(input: JobAnalysisInput): Promise<JobAnalysisResult>
   }
   practice: {
     coach(input: PracticeAiCoachInput): Promise<PracticeAiCoachResult>

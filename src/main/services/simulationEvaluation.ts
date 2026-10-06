@@ -19,7 +19,7 @@ type ModelEvaluationPayload = {
 function evaluationPrompt(input: {
   question: string
   answer: string
-  dimensions: Array<{ id: string; label: string; required: boolean }>
+  dimensions: Array<{ id: string; label: string; required: boolean; definition?: string; observationCriteria?: string[] }>
   cardContext: string[]
   followUpRound: number
   repair?: boolean
@@ -34,7 +34,7 @@ function evaluationPrompt(input: {
     input.repair ? '上一次返回格式无效。本次必须输出可由 JSON.parse 直接解析且字段完整的对象。' : '',
     `当前主问题：${input.question}`,
     `当前追问轮数：${input.followUpRound}`,
-    `指定评价维度：\n${input.dimensions.map((item) => `- ${item.id}｜${item.label}｜${item.required ? '必考' : '辅助'}`).join('\n')}`,
+    `指定评价维度：\n${input.dimensions.map((item) => `- ${item.id}｜${item.label}｜${item.required ? '必考' : '辅助'}｜定义：${item.definition ?? '按该维度名称判断实际回答的覆盖情况'}｜观察标准：${item.observationCriteria?.join('；') ?? '必须给出本次实际回答的原句依据'}`).join('\n')}`,
     `候选人本次真实回答：\n${input.answer}`,
     `仅用于事实一致性核验的已确认资料：\n${input.cardContext.length ? input.cardContext.join('\n\n') : '无关联卡片。'}`
   ].filter(Boolean).join('\n\n')
@@ -86,7 +86,7 @@ export async function evaluateSimulationAnswer(input: SimulationEvaluationInput)
   const base = {
     question: turn.prompt,
     answer: turn.actualAnswer,
-    dimensions: question.evaluationDimensions.map(({ id, label, required }) => ({ id, label, required })),
+    dimensions: question.evaluationDimensions.map(({ id, label, required, definition, observationCriteria }) => ({ id, label, required, definition, observationCriteria })),
     cardContext: cardPayloads,
     followUpRound: run.followUpCount
   }

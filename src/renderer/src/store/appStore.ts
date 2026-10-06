@@ -312,6 +312,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
         const existing = existingById.get(card.id)
         return existing && ['confirmed', 'partial', 'rejected'].includes(existing.status) ? existing : card
       })
+      // Partial progress or a narrower scanner must never erase confirmed edits/rejections.
+      merged.push(...[...existingById.values()].filter((card) => ['confirmed', 'partial', 'rejected'].includes(card.status) && !merged.some((item) => item.id === card.id)))
       const ids = merged.map((item) => item.id)
       const allCards = [...state.capabilityCards.filter((item) => item.projectId !== projectId), ...merged]
       return {
@@ -320,7 +322,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         projects: state.projects.map((project) => project.id === projectId ? { ...project, links: { ...project.links, capabilityCardIds: ids }, updatedAt: Date.now() } : project)
       }
     })
-    void get().persist()
+    get().regeneratePreparationTasks(projectId)
   },
 
   updateCapabilityCard(card) {
@@ -331,7 +333,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         jobCapabilities: recalculateJobCapabilityMatrix(state.jobCapabilities, capabilityCards)
       }
     })
-    void get().persist()
+    get().regeneratePreparationTasks(card.projectId)
   },
 
   upsertJobCapabilities(projectId, capabilities) {
@@ -342,7 +344,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         ? { ...project, links: { ...project.links, jobMatrixIds: ids }, updatedAt: Date.now() }
         : project)
     }))
-    void get().persist()
+    get().regeneratePreparationTasks(projectId)
   },
 
   regeneratePreparationTasks(projectId) {
@@ -392,7 +394,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
       matrix: state.jobCapabilities
     })
     set({ preparationTasks: result.tasks, capabilityCards: result.cards, jobCapabilities: result.matrix })
-    void get().persist()
+    const task = result.tasks.find((item) => item.id === taskId)
+    if (task) get().regeneratePreparationTasks(task.projectId)
+    else void get().persist()
   },
 
   updatePreparationTaskStatus(taskId, status) {

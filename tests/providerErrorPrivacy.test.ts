@@ -97,7 +97,7 @@ describe('external error privacy boundary', () => {
     const jd: KnowledgeDocument = { id: 'fixture-jd', name: '测试JD', type: 'job-description', content: '公司：测试公司\n岗位：产品经理\n岗位职责：负责用户研究和产品需求拆解，参与客户服务智能体建设。', createdAt: 100 }
     runtime.state!.projects.push(createInterviewProject([resume, jd], { companyName: '测试公司', targetRole: '产品经理', round: '一面', primaryResumeId: resume.id, supplementaryResumeIds: [], jobDescriptionId: jd.id, workMaterialIds: [] }, 100))
     runtime.state!.settings.activeProviderId = provider.id
-    const result = await extractCapabilityCandidates({ projectId: runtime.state!.projects[0].id })
+    const result = await extractCapabilityCandidates({ projectId: runtime.state!.projects[0].id, useModel: true })
     expect(result.cards.length).toBeGreaterThan(0)
     expect(result.warnings.length).toBeGreaterThan(0)
     result.warnings.forEach(expectPrivate)

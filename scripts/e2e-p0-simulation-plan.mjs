@@ -71,14 +71,14 @@ try {
   await page.locator('.project-section-tabs button').filter({ hasText: '能力卡片' }).click()
   const cards = page.getByTestId('capability-cards-workbench')
   await cards.getByRole('button', { name: '扫描并生成候选卡片' }).click()
-  await cards.getByText(/个资料区块已完成本地定位校验/).waitFor({ timeout: 15_000 })
+  await cards.getByText(/张候选卡片/).waitFor({ timeout: 15_000 })
   await cards.getByRole('button', { name: '确认这张卡片' }).click()
   await cards.getByText('已保存用户确认内容', { exact: false }).waitFor()
 
   await page.locator('.project-section-tabs button').filter({ hasText: '岗位匹配' }).click()
   const matrix = page.getByTestId('job-capability-matrix')
   await matrix.getByRole('button', { name: '生成岗位匹配矩阵' }).click()
-  await matrix.getByText(/明确要求 5 项、职责推断 4 项、通用框架 8 项/).waitFor()
+  await matrix.getByText(/明确要求 5 项、职责推断 4 项/).waitFor()
 
   await page.locator('.project-section-tabs button').filter({ hasText: '模拟面试' }).click()
   const setup = page.getByTestId('simulation-plan-setup')
@@ -109,7 +109,7 @@ try {
     }
   })
   assert(setupGeometry.outerRadius === '20px' && setupGeometry.nestedRadius === '14px', `模拟设置圆角不统一：${JSON.stringify(setupGeometry)}`)
-  assert(setupGeometry.headingColor === 'rgb(242, 245, 255)', `模拟设置深色卡片文字对比度异常：${JSON.stringify(setupGeometry)}`)
+  assert(setupGeometry.headingColor === 'rgb(36, 27, 75)', `模拟设置卡片文字对比度异常：${JSON.stringify(setupGeometry)}`)
   assert(!setupGeometry.rootOverflow, '1366×768 模拟设置产生根页面横向溢出')
   await setup.screenshot({ path: path.join(artifactDir, 'simulation-setup-1366x768.png') })
 
@@ -122,7 +122,8 @@ try {
   assert(await preview.locator('.simulation-source-list article').count() >= questionCount, '存在没有可查看来源的问题')
   assert(await preview.getByText('商业敏感度', { exact: true }).count() > 0, '用户新增方向没有进入计划覆盖预览')
   if (removedDirection) assert(await preview.getByText(removedDirection, { exact: true }).count() === 0, '用户取消的方向仍进入最终计划')
-  assert(await preview.getByText(/JD \d+ · 卡片 \d+ · 历史 \d+/).isVisible(), '计划摘要没有展示三类来源计数')
+  await preview.getByText('查看时间预算与来源统计', { exact: true }).click()
+  assert(await preview.getByText(/JD \d+ · 卡片 \d+ · 历史 \d+/).isVisible(), '展开后的计划摘要没有展示三类来源计数')
   const previewGeometry = await page.evaluate(() => {
     const card = document.querySelector('.simulation-question-plan')
     const source = document.querySelector('.simulation-source-list article')

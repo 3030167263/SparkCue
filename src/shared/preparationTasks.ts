@@ -330,6 +330,7 @@ function refreshCardStatus(card: CapabilityCard): CapabilityCard {
 
 function validateCompletion(task: PreparationTask, artifact: PreparationTaskArtifact): void {
   if (!artifact.content.trim()) throw new Error('请先填写并保存完成产物。')
+  if (artifact.useAsPersonalFact && (task.type !== 'fact-completion' || artifact.type !== 'fact-confirmation')) throw new Error('只有本人明确确认的事实补充可以进入回答依据；说明、示例和暂无信息不可以。')
   if (task.type === 'fact-completion' && !['fact-confirmation', 'no-information'].includes(artifact.type)) {
     throw new Error('事实补全任务只能保存事实确认或“暂无信息”记录。')
   }
@@ -393,4 +394,10 @@ export function completePreparationTask(input: {
 
 export function createPreparationArtifact(input: Omit<PreparationTaskArtifact, 'id' | 'createdAt'>, now = Date.now()): PreparationTaskArtifact {
   return { ...input, id: `artifact-${stableHash(`${now}|${input.type}|${input.title}|${input.content}`)}`, createdAt: now }
+}
+
+export function confirmedPreparationFacts(project: InterviewProject | undefined, tasks: PreparationTask[]): string[] {
+  if (!project) return []
+  return tasks.filter((task) => task.projectId === project.id && task.projectSnapshotId === project.currentSnapshotId && task.status === 'completed' && task.type === 'fact-completion' && task.artifact?.type === 'fact-confirmation' && task.artifact.useAsPersonalFact === true)
+    .map((task) => `用户核实补充［准备任务：${task.title}；${task.id}］：${task.artifact!.content.trim()}`)
 }

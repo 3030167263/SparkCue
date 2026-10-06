@@ -53,6 +53,18 @@ export const DEFAULT_SIMULATION_ADVANCED_SETTINGS: SimulationAdvancedSettings = 
   verifyCapabilityCardConsistency: true
 }
 
+export const SIMULATION_DIMENSION_GUIDANCE: Record<SimulationGeneralDimension, string> = {
+  relevance: '直接回应本题重点，说明经历或观点与目标岗位的关系。',
+  'role-clarity': '明确本人职责、权限和团队分工，区分“我做的”和“团队做的”。',
+  'action-specificity': '说明本人采取了哪些具体步骤、用什么方法，而非只说参与或负责。',
+  'decision-reasoning': '说明约束、备选方案、取舍依据及为何这样决策。',
+  collaboration: '说明协作对象、分歧、沟通方式及如何推动共同结果。',
+  'result-evidence': '给出真实结果，说明指标口径、前后基线和验证方式；没有数字时提供可核验的交付。',
+  reflection: '说清不足、原因、改进及下次如何验证改进。',
+  'fact-consistency': '本次说法与已确认资料一致；资料外的新事实仅待核实，不默认判为虚假。',
+  'expression-quality': '结论清楚、层次连贯，避免重复和无关内容；不以口音或人格作判断。'
+}
+
 const IMPORTANCE_SCORE: Record<SimulationDirectionImportance, number> = { high: 3, medium: 2, low: 1 }
 const DIFFICULTY_CONFIG: Record<SimulationDifficulty, {
   maxFollowUps: number
@@ -251,6 +263,8 @@ function evaluationDimensions(
   const general: Array<Omit<SimulationEvaluationDimension, 'weight'>> = unique(selectedIds).map((id) => ({
     id,
     label: SIMULATION_GENERAL_DIMENSIONS[id],
+    definition: SIMULATION_DIMENSION_GUIDANCE[id],
+    observationCriteria: [SIMULATION_DIMENSION_GUIDANCE[id]],
     type: 'general' as const,
     required: id !== 'expression-quality'
   }))
@@ -258,6 +272,8 @@ function evaluationDimensions(
     general.push({
       id: `professional-${capability.id}`,
       label: `岗位专业：${capability.name}`,
+      definition: capability.definition ?? `说明如何满足岗位要求：${capability.name}`,
+      observationCriteria: capability.observationCriteria ?? ['说明与岗位要求相关的具体实践与验证结果'],
       type: 'professional',
       required: true,
       sourceId: capability.id,
@@ -266,7 +282,7 @@ function evaluationDimensions(
   }
   while (general.length < 3) {
     const fallback: SimulationGeneralDimension = general.some((item) => item.id === 'relevance') ? 'role-clarity' : 'relevance'
-    general.push({ id: fallback, label: SIMULATION_GENERAL_DIMENSIONS[fallback], type: 'general', required: true })
+    general.push({ id: fallback, label: SIMULATION_GENERAL_DIMENSIONS[fallback], definition: SIMULATION_DIMENSION_GUIDANCE[fallback], observationCriteria: [SIMULATION_DIMENSION_GUIDANCE[fallback]], type: 'general', required: true })
   }
   return weightedDimensions(general.slice(0, 5))
 }

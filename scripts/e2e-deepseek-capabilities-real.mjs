@@ -70,8 +70,9 @@ try {
   await page.locator('.project-section-tabs button').filter({ hasText: '能力卡片' }).click()
   const workbench = page.getByTestId('capability-cards-workbench')
   const startedAt = Date.now()
+  await workbench.getByLabel('使用 AI 补充识别').check()
   await workbench.getByRole('button', { name: '扫描并生成候选卡片' }).click()
-  await workbench.getByText(/个资料区块已完成本地定位校验/).waitFor({ timeout: 300_000 })
+  await workbench.getByText(/张候选卡片/).waitFor({ timeout: 300_000 })
   const status = (await workbench.locator('.capability-message').textContent()) ?? ''
   assert(status.includes('模型结构化提取'), `DeepSeek 能力卡片验证未完成：${status}`)
   const persisted = JSON.parse(await readFile(path.join(profile, 'interview-state.json'), 'utf8'))

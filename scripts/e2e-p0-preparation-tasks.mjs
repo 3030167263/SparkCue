@@ -79,18 +79,18 @@ try {
   await page.locator('.project-section-tabs button').filter({ hasText: '能力卡片' }).click()
   const cards = page.getByTestId('capability-cards-workbench')
   await cards.getByRole('button', { name: '扫描并生成候选卡片' }).click()
-  await cards.getByText(/个资料区块已完成本地定位校验/).waitFor({ timeout: 15_000 })
+  await cards.getByText(/张候选卡片/).waitFor({ timeout: 15_000 })
   await cards.getByRole('button', { name: '确认这张卡片' }).click()
   await cards.getByText('已保存用户确认内容', { exact: false }).waitFor()
 
   await page.locator('.project-section-tabs button').filter({ hasText: '岗位匹配' }).click()
   const matrix = page.getByTestId('job-capability-matrix')
   await matrix.getByRole('button', { name: '生成岗位匹配矩阵' }).click()
-  await matrix.getByText(/明确要求 5 项、职责推断 4 项、通用框架 8 项/).waitFor()
+  await matrix.getByText(/明确要求 5 项、职责推断 4 项/).waitFor()
 
   await page.locator('.project-section-tabs button').filter({ hasText: '准备任务' }).click()
   const workbench = page.getByTestId('preparation-tasks-workbench')
-  await workbench.getByRole('button', { name: '生成任务' }).click()
+  await workbench.getByRole('button', { name: /^(生成任务|刷新任务)$/ }).click()
   await workbench.getByText(/高重要度证据缺口覆盖/).waitFor()
   assert(await workbench.locator('.preparation-list > button').count() > 0, '没有生成准备任务')
   assert(await workbench.getByRole('heading', { name: '为什么生成', exact: true }).isVisible(), '任务详情没有展示生成原因')
@@ -102,7 +102,7 @@ try {
   await factTask.click()
   await workbench.locator('.preparation-completion textarea').first().fill('我已核对原资料并确认这条事实属于本人真实经历。')
   await workbench.getByRole('button', { name: '保存产物并完成' }).click()
-  await workbench.getByText('关联能力卡片与岗位矩阵已同步重算', { exact: false }).waitFor()
+  await workbench.getByText('已保存完成材料并刷新待办', { exact: false }).waitFor()
   await workbench.getByTestId('preparation-artifact-content').getByText('我已核对原资料并确认这条事实属于本人真实经历。').waitFor()
 
   const before = await page.evaluate(() => window.interviewApi.state.load().then((state) => ({

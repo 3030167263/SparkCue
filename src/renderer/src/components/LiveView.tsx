@@ -87,6 +87,7 @@ import { LiveAsrTurns } from '../services/liveAsrTurns'
 import { classifyInterviewerTurn, type DialogueClassification, type DialogueContext } from '../services/dialogueState'
 import { isLikelyCrossChannelEcho, retainRecentSpeech, type FinalSpeechSource } from '../services/speakerGuard'
 import { currentSession, useAppStore } from '../store/appStore'
+import { confirmedPreparationFacts } from '../../../shared/preparationTasks'
 
 const STATUS_LABELS: Record<QuestionState, string> = {
   idle: '尚未开始',
@@ -658,6 +659,14 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       sourceDocumentIds: boundDocuments.filter((document) => document.type === 'resume').map((document) => document.id)
     }
   }, [analyzedBinding?.analysis, boundDocuments])
+  const candidateContextFor = (hasCapabilityContext: boolean): GenerateAnswerRequest['candidateContext'] => {
+    if (!candidateContext) return undefined
+    const state = useAppStore.getState()
+    const verifiedFacts = confirmedPreparationFacts(state.projects.find((project) => project.id === activeProjectId), state.preparationTasks)
+    // Selected capability facts replace the broad resume scan, but not the
+    // user's explicitly verified, current-project preparation supplements.
+    return { ...candidateContext, facts: [...(hasCapabilityContext ? [] : candidateContext.facts), ...verifiedFacts] }
+  }
   const capabilityContextFor = (question: string): NonNullable<GenerateAnswerRequest['capabilityContext']> => {
     if (!activeProjectId) return []
     return selectCapabilityCards(useAppStore.getState().capabilityCards, activeProjectId, question, 4).map((card) => ({
@@ -925,9 +934,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     const prepared = prepare(question, interactionMode, dialogue, options.background, latencySeed)
     const ranked = prepared.ranked
     const capabilityContext = capabilityContextFor(question)
-    const requestCandidateContext = capabilityContext.length
-      ? candidateContext && { ...candidateContext, facts: [] }
-      : candidateContext
+    const requestCandidateContext = candidateContextFor(capabilityContext.length > 0)
     const reviewBeforeSend = useAppStore.getState().promptWorkspace?.reviewBeforeSend === true
     if (stage === 'outline' && reviewBeforeSend) {
       if (outlineRequestRef.current) void window.interviewApi.llm.cancel(outlineRequestRef.current)
@@ -1134,9 +1141,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     }
     const prepared = prepare(currentQuestion, activeInteractionMode, activeDialogue ?? undefined)
     const capabilityContext = capabilityContextFor(currentQuestion)
-    const requestCandidateContext = capabilityContext.length
-      ? candidateContext && { ...candidateContext, facts: [] }
-      : candidateContext
+    const requestCandidateContext = candidateContextFor(capabilityContext.length > 0)
     const sourceProvider = providers.find((provider) => provider.id === currentAnswerProviderId)
     const rows: ComparisonView[] = selectedComparisonProviderIds.flatMap((providerId) => {
       const provider = providers.find((item) => item.id === providerId)

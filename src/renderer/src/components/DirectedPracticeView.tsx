@@ -39,6 +39,7 @@ import { beginPracticeAnswerTiming, snapshotPracticeAnswerTiming } from '../../.
 import { answerDraftScope, saveAnswerDraft } from '../../../shared/answerDraft'
 import { useAnswerDraftPersistence } from '../hooks/useAnswerDraftPersistence'
 import { AnswerDraftNotice } from './AnswerDraftNotice'
+import { PreparationStepGuide } from './PreparationStepGuide'
 
 const LENGTH_LABELS: Record<AnswerLength, string> = { brief: '简短提示', standard: '约 30 秒', detailed: '约 60 秒' }
 const SOURCE_LABELS = {
@@ -389,13 +390,15 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
 
   if (active?.status === 'planned') {
     return <div className="practice-workbench" data-testid="directed-practice-plan">
+      <PreparationStepGuide step={2} kind="练习" />
       <header className="practice-workbench-header"><div><span className="eyebrow">开始前确认</span><h2>结构化题目计划</h2><p>{active.plan.questionCount} 道主问题 · {LENGTH_LABELS[active.plan.answerLength]} · 不会写入正式面试记录</p></div><div><button className="secondary-button" disabled={saving} onClick={newPractice}><RotateCcw size={14} />重新配置</button><button className="primary-button" disabled={saving} onClick={() => void begin()}><ChevronRight size={14} />{saving ? '正在保存…' : '确认并开始'}</button></div></header>
       {message && <div className="notice project-notice">{message}</div>}
-      <div className="practice-plan-list">{active.plan.questions.map((question) => <article key={question.id} className="practice-plan-question"><span>{String(question.order).padStart(2, '0')}</span><div><h3>{question.text}</h3><p><b>主方向</b>{question.mainDirection}{question.auxiliaryDirection && <> · <b>辅助方向</b>{question.auxiliaryDirection}</>}</p><div>{question.sources.map((source) => <em key={source.sourceId}>{SOURCE_LABELS[source.type]} · {source.detail}</em>)}</div><small>关联卡片：{question.capabilityCardIds.map((id) => cards.find((card) => card.id === id)?.name).filter(Boolean).join('、') || '无'} · 评价：{question.evaluationDimensions.join('、')}</small></div></article>)}</div>
+      <div className="practice-plan-list">{active.plan.questions.map((question) => <article key={question.id} className="practice-plan-question"><span>{String(question.order).padStart(2, '0')}</span><div><h3>{question.text}</h3><p><b>主方向</b>{question.mainDirection}{question.auxiliaryDirection && <> · <b>辅助方向</b>{question.auxiliaryDirection}</>}</p><details className="preparation-plan-details"><summary>查看本题依据与评价方向</summary><div>{question.sources.map((source) => <em key={source.sourceId}>{SOURCE_LABELS[source.type]} · {source.detail}</em>)}</div><small>关联卡片：{question.capabilityCardIds.map((id) => cards.find((card) => card.id === id)?.name).filter(Boolean).join('、') || '无'} · 评价：{question.evaluationDimensions.join('、')}</small></details></div></article>)}</div>
     </div>
   }
 
   return <div className="practice-workbench practice-setup" data-testid="directed-practice-setup">
+    <PreparationStepGuide step={1} kind="练习" />
     <header className="practice-workbench-header"><div><span className="eyebrow">项目内定向练习</span><h2>用真实回答练 3～5 题</h2><p>先固定主方向和题目来源；系统只使用当前项目快照、能力卡片、证据缺口和限定通用意图。</p></div><Target size={25} /></header>
     {previous.dimensions.length > 0 && <section className="practice-previous-card"><History size={18} /><div><strong>上次薄弱方向</strong><p>{previous.dimensions.join('、')}</p><small>来源：{previous.sessionId} · {previous.completedAt ? new Date(previous.completedAt).toLocaleString() : '时间未记录'} · 原题 {previous.questionIds?.join('、')}；资料来源：{previous.sources.join('、')} · 开启“使用上次薄弱问题”后会优先安排。</small></div></section>}
     <div className="practice-setup-grid">
