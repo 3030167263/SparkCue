@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
@@ -35,12 +35,18 @@ try {
 
   const windows = processes.filter((item) => item.title)
   if (!processes.length || !windows.length) throw new Error(`便携版未在 120 秒内创建 SparkCue 主窗口：${JSON.stringify(processes)}`)
-  console.log(JSON.stringify({
+  const result = {
     passed: true,
+    generatedAt: new Date().toISOString(),
     executable,
     processCount: processes.length,
-    windowTitles: windows.map((item) => item.title)
-  }, null, 2))
+    windowTitles: windows.map((item) => item.title),
+    scope: 'Isolated portable main-window startup only; not cloud, physical ASR or full business acceptance.'
+  }
+  const report = path.join(projectDir, 'work', 'p0', 'final', 'candidate-portable-startup.json')
+  await mkdir(path.dirname(report), { recursive: true })
+  await writeFile(report, JSON.stringify(result, null, 2), 'utf8')
+  console.log(JSON.stringify(result, null, 2))
 } finally {
   for (const item of processes) {
     try { process.kill(item.processId, 'SIGKILL') } catch { /* already closed */ }

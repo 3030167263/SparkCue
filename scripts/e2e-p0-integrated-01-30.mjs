@@ -726,7 +726,7 @@ try {
         requestId: result.runtimeLatency.requestId, stageTimings: Object.fromEntries(stages.map((key) => [key, result.runtimeLatency[key]])),
         providerId: result.promptTrace.providerRequest.providerId, finalQuestionMatches: formal.transcripts.some((item) => item.kind === 'final' && item.text === result.question) }
     }
-    return { status: 'PARTIAL', formalSessionId: formal.id, transcriptCount: formal.transcripts.length, answerCount: formal.answers.length, promptTrace: true, limitation: '本连续脚本使用人工输入验证面试 UI 链路，未在同一条用例中注入真实麦克风/系统音频；真实 FunASR 另有独立基准且 P95 未达 1 秒。' }
+    return { status: 'PARTIAL', formalSessionId: formal.id, transcriptCount: formal.transcripts.length, answerCount: formal.answers.length, promptTrace: true, limitation: '本连续脚本使用人工输入验证面试 UI 链路，未在同一条用例中注入真实麦克风/系统音频，也不测试云端。已有 FunASR 基准单独记录；按最新用户要求，本地一秒仅为优化目标，不是本轮阻断阈值。' }
   })
 
   const backupPath = path.join(profile, 'sparkcue-full-backup.json')
