@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { readdir, rm } from 'node:fs/promises'
 import { addBankQuestions, createQuestionBank, removeBankQuestion, saveBankBatch, setBankFavorite, validateQuestionBank, type QuestionBankEntry, type QuestionBankWorkspace, type QuestionGenerationBatch } from '../../shared/questionBank'
 import { DurableJsonStore, type DurableWriteStage } from './durableJsonStore'
 
@@ -7,7 +8,7 @@ export class QuestionBankRepository {
   private readonly store: DurableJsonStore<QuestionBankWorkspace>
   private mutations: Promise<void> = Promise.resolve()
 
-  constructor(filePath: string, private readonly options: { now?: () => number; onWriteStage?: (stage: DurableWriteStage) => void | Promise<void> } = {}) {
+  constructor(private readonly filePath: string, private readonly options: { now?: () => number; onWriteStage?: (stage: DurableWriteStage) => void | Promise<void> } = {}) {
     this.store = new DurableJsonStore({
       filePath,
       backupDirectory: path.join(path.dirname(filePath), 'data-backups', 'question-bank'),
@@ -73,5 +74,34 @@ export class QuestionBankRepository {
 
   async remove(id: string): Promise<void> {
     return this.mutate((current, now) => ({ bank: removeBankQuestion(current, id, now), result: undefined }))
+  }
+
+  async waitForIdle(): Promise<void> { await this.mutations; await this.store.waitForIdle() }
+
+  /** Only explicit, validated full-data restore/delete uses this recovery write.
+   * Normal generation still refuses to overwrite a damaged bank. */
+  async replaceForRecovery(bank: QuestionBankWorkspace): Promise<void> {
+    validateQuestionBank(bank)
+    const detached = structuredClone(bank)
+    const task = this.mutations.then(() => this.store.save(detached, true))
+    this.mutations = task.then(() => undefined, () => undefined)
+    return task
+  }
+
+  async clearRecoveryCopies(): Promise<void> {
+    const task = this.mutations.then(async () => {
+      await this.store.clearBackups()
+      const directory = path.resolve(path.dirname(this.filePath))
+      const prefix = `${path.basename(this.filePath)}.corrupt-`
+      const files = await readdir(directory, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return []; throw error })
+      for (const file of files) {
+        if (!file.isFile() || !file.name.startsWith(prefix) || !file.name.endsWith('.json')) continue
+        const target = path.resolve(directory, file.name)
+        if (path.dirname(target) !== directory) throw new Error('拒绝清理题库目录之外的副本。')
+        await rm(target, { force: true })
+      }
+    })
+    this.mutations = task.then(() => undefined, () => undefined)
+    return task
   }
 }

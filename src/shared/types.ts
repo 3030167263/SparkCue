@@ -1,4 +1,5 @@
 import type { QuestionGenerationMetadata } from './questionGeneration'
+import type { QuestionBankWorkspace } from './questionBank'
 
 /** `mixed` is a single physical microphone source such as a phone on speaker.
  * Its speakers are intentionally not guessed. */
@@ -1569,6 +1570,7 @@ export interface BackupManifest {
   appVersion: string
   stateSchemaVersion: number
   promptSchemaVersion: number
+  questionBankSchemaVersion?: number
   counts: {
     documents: number
     documentVersions: number
@@ -1583,6 +1585,8 @@ export interface BackupManifest {
     promptSchemes: number
     promptVersions: number
     profileRevisions: number
+    questionBankEntries?: number
+    questionGenerationBatches?: number
   }
   excluded: string[]
 }
@@ -1591,6 +1595,8 @@ export interface SparkCueDataBackup {
   manifest: BackupManifest
   state: PersistedState
   promptWorkspace: PromptWorkspace
+  /** Absent in pre-question-bank archives; omission must not erase a new bank. */
+  questionBank?: QuestionBankWorkspace
 }
 
 export interface DataOperationResult {

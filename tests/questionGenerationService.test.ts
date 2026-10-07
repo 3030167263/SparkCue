@@ -208,6 +208,22 @@ describe('共享出题、上下文缓存与来源隔离', () => {
     await started; f.service.cancel(f.input.requestId); finish(response(rows())); await expected
     expect((await f.repository.load()).entries).toEqual([])
   })
+  it('恢复/删除维护期间取消旧请求并阻止新出题，迟到结果不能重建题库', async () => {
+    const f = await fixture(); let entered!: () => void, finish!: (value: Response) => void
+    const started = new Promise<void>((resolve) => { entered = resolve })
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; entered() }))
+    const pending = f.service.generate(f.input), expected = expect(pending).rejects.toThrow('已取消')
+    await started
+    await f.service.withMaintenance(async () => {
+      await expect(f.service.generate({ ...f.input, requestId: 'during-import' })).rejects.toThrow('正在备份、恢复或删除')
+      await expect(f.service.preview(f.input)).rejects.toThrow('正在备份、恢复或删除')
+      await f.repository.replaceForRecovery({ schemaVersion: 1, entries: [], batches: [], updatedAt: Date.now() })
+      finish(response(rows())); await expected
+    })
+    expect((await f.repository.load()).entries).toEqual([])
+    vi.mocked(fetch).mockResolvedValueOnce(response(rows()))
+    await expect(f.service.generate(f.input)).resolves.toHaveProperty('fromCache', false)
+  })
 
   it('相同请求和不同请求ID的重复点击都不多次调用模型，也不错误解锁正在运行的请求', async () => {
     const f = await fixture(); let entered!: () => void, finish!: (value: Response) => void

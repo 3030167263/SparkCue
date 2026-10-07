@@ -100,21 +100,21 @@ export function DataPrivacySettings(): JSX.Element {
       </section>}
 
       {section === 'backup' && <section className="settings-section panel data-management-card">
-        <div className="section-title"><DatabaseBackup size={19} /><div><h2>完整备份与恢复</h2><p>备份包含当前全部业务状态和 AI Prompt 方案，但不包含任何 API Key 或 Windows 密文。</p></div></div>
+        <div className="section-title"><DatabaseBackup size={19} /><div><h2>完整备份与恢复</h2><p>备份包含当前业务状态、AI Prompt 方案和共享题库，但不包含任何 API Key 或 Windows 密文。</p></div></div>
         <div className="data-action-grid">
           <article>
             <span className="data-action-icon"><Download size={17} /></span>
-            <div><strong>导出完整备份</strong><p>保存资料文本与版本、面试记录、画像及 AI 方案；后续新增的项目、卡片、矩阵、任务和模拟记录也会随主状态一起导出。</p></div>
+            <div><strong>导出完整备份</strong><p>保存资料、项目、卡片、矩阵、任务、练习与模拟记录、画像及 AI 方案；共享题目、收藏、来源和出题缓存也一并保存。</p></div>
             <button className="secondary-button" disabled={busy !== ''} onClick={() => void run('export')}>{busy === 'export' ? <LoaderCircle className="spin" size={14} /> : <Archive size={14} />}选择保存位置</button>
           </article>
           <article>
             <span className="data-action-icon"><Upload size={17} /></span>
-            <div><strong>导入完整备份</strong><p>先检查文件格式、状态 Schema、Prompt 工作区和密钥泄露风险；全部通过后才替换当前业务数据。</p></div>
+            <div><strong>导入完整备份</strong><p>先检查资料、AI 方案、题库和凭据风险，通过后恢复。旧备份如果没有题库，会保留现有题目；恢复时会取消未完成的出题请求。</p></div>
             <button className="secondary-button" disabled={busy !== ''} onClick={() => void run('import')}>{busy === 'import' ? <LoaderCircle className="spin" size={14} /> : <Upload size={14} />}选择备份文件</button>
           </article>
           <article>
             <span className="data-action-icon"><RotateCcw size={17} /></span>
-            <div><strong>恢复最近主状态</strong><p>用于误操作或文件异常；恢复资料、会话、设置与用户画像，当前 AI Prompt 方案保持不变。</p></div>
+            <div><strong>恢复最近主状态</strong><p>用于误操作或文件异常；恢复资料、会话、设置与用户画像，当前 AI Prompt 方案和共享题库保持不变。</p></div>
             <button className="secondary-button" disabled={busy !== '' || !recovery?.canRestore} onClick={() => void run('restore')}>{busy === 'restore' ? <LoaderCircle className="spin" size={14} /> : <RotateCcw size={14} />}恢复最近一份</button>
           </article>
         </div>
@@ -124,7 +124,7 @@ export function DataPrivacySettings(): JSX.Element {
       {section === 'delete' && <section className="settings-section panel data-delete-card">
         <div className="section-title"><Trash2 size={19} /><div><h2>删除本地业务数据</h2><p>删除前必须再次确认，且只处理 SparkCue 自己保存的业务状态。</p></div></div>
         <div className="data-delete-scope">
-          <div><strong>会删除</strong><span>资料文本与版本、导入记录、面试与复盘、用户画像、AI Prompt 方案、滚动备份和损坏恢复副本。</span></div>
+          <div><strong>会删除</strong><span>资料文本与版本、导入记录、面试与复盘、用户画像、AI Prompt 方案、共享题库（含收藏、来源与出题缓存）、滚动备份和损坏恢复副本。</span></div>
           <div><strong>不会删除</strong><span>应用程序、API Key、离线 FunASR/OCR 环境与模型、电脑中的简历/JD 原文件。</span></div>
         </div>
         {!confirmDelete ? <button className="danger-outline-button" disabled={busy !== ''} onClick={() => setConfirmDelete(true)}><Trash2 size={14} />查看并确认删除</button> : <div className="data-delete-confirm" role="alertdialog" aria-label="确认删除全部本地业务数据">

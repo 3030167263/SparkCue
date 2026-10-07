@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createDefaultState } from '../src/shared/defaults'
 import { createPromptWorkspaceFromState } from '../src/shared/promptWorkspace'
+import type { QuestionBankEntry } from '../src/shared/questionBank'
 
 const runtime = vi.hoisted(() => ({
   userData: '',
@@ -70,6 +71,7 @@ describe('full local backup lifecycle', () => {
     const storage = await import('../src/main/services/storage')
     const prompts = await import('../src/main/services/promptStorage')
     const management = await import('../src/main/services/dataManagement')
+    const { localQuestionBank } = await import('../src/main/services/questionBankStorage')
     const state = createDefaultState()
     state.settings.customInstructions = 'keep-this-setting'
     state.documents.push({ id: 'resume-1', name: 'resume.md', type: 'resume', content: '真实资料', createdAt: 10 })
@@ -81,18 +83,23 @@ describe('full local backup lifecycle', () => {
     await storage.saveState(state)
     await prompts.savePromptWorkspace(workspace)
     await storage.setSecret('deepseek', 'never-export-this-secret')
+    const now = Date.now()
+    const bankEntry: QuestionBankEntry = { id: 'bank-saved', text: '请说明一段真实经历中的个人贡献。', questionType: 'behavioral', direction: '本人行动', dimensionLabels: ['本人行动'], scope: 'general', company: '', role: '', origins: [{ kind: 'manual', company: '', role: '' }], favorite: true, createdAt: now, updatedAt: now }
+    await localQuestionBank().add([bankEntry])
 
     const exported = await management.exportFullDataBackup({} as never)
     expect(exported.ok).toBe(true)
     const backupText = await readFile(runtime.savePath, 'utf8')
     expect(backupText).not.toContain('never-export-this-secret')
     expect(backupText).not.toContain('encrypted:never-export-this-secret')
+    expect(JSON.parse(backupText).questionBank.entries[0].favorite).toBe(true)
 
     const deleted = await management.deleteAllBusinessData()
     expect(deleted.ok).toBe(true)
     expect((await storage.loadState()).documents).toHaveLength(0)
     expect((await prompts.loadPromptWorkspace()).mode).toBe('basic')
     expect(await storage.hasSecret('deepseek')).toBe(true)
+    expect((await localQuestionBank().load()).entries).toEqual([])
 
     const imported = await management.importFullDataBackup({} as never)
     expect(imported.ok).toBe(true)
@@ -105,5 +112,35 @@ describe('full local backup lifecycle', () => {
     expect(restoredWorkspace.currentSchemeId).toBe(workspace.currentSchemeId)
     expect(restoredWorkspace.mode).toBe('advanced')
     expect(await storage.hasSecret('deepseek')).toBe(true)
+    expect((await localQuestionBank().load()).entries[0]?.id).toBe('bank-saved')
+    expect((await localQuestionBank().load()).entries[0]?.favorite).toBe(true)
+
+    // Old archives cannot silently erase a bank they never contained.
+    const legacy = JSON.parse(backupText)
+    delete legacy.questionBank; delete legacy.manifest.questionBankSchemaVersion
+    delete legacy.manifest.counts.questionBankEntries; delete legacy.manifest.counts.questionGenerationBatches
+    await writeFile(runtime.openPath, JSON.stringify(legacy), 'utf8')
+    const legacyImport = await management.importFullDataBackup({} as never)
+    expect(legacyImport.message).toContain('题库保持不变')
+    expect((await localQuestionBank().load()).entries[0]?.id).toBe('bank-saved')
+  })
+  it('题库恢复写入失败回滚状态与Prompt，不把部分恢复称为成功', async () => {
+    const storage = await import('../src/main/services/storage')
+    const prompts = await import('../src/main/services/promptStorage')
+    const management = await import('../src/main/services/dataManagement')
+    const { localQuestionBank } = await import('../src/main/services/questionBankStorage')
+    const exportedState = structuredClone(createDefaultState()); exportedState.settings.customInstructions = 'archive'
+    await storage.saveState(exportedState)
+    await prompts.savePromptWorkspace(createPromptWorkspaceFromState(exportedState))
+    await management.exportFullDataBackup({} as never)
+    const current = await storage.loadState(); current.settings.customInstructions = 'current'
+    await storage.saveState(current)
+    const workspace = await prompts.loadPromptWorkspace(); workspace.mode = 'advanced'; await prompts.savePromptWorkspace(workspace)
+    const repo = localQuestionBank(), failure = vi.spyOn(repo, 'replaceForRecovery').mockRejectedValueOnce(new Error('synthetic bank restore failure'))
+    try {
+      await expect(management.importFullDataBackup({} as never)).rejects.toThrow('synthetic bank restore failure')
+      expect((await storage.loadState()).settings.customInstructions).toBe('current')
+      expect((await prompts.loadPromptWorkspace()).mode).toBe('advanced')
+    } finally { failure.mockRestore() }
   })
 })

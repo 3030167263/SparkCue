@@ -171,14 +171,26 @@ function planWithQuestions(resolved: ResolvedGeneration, entries: QuestionBankEn
 export class QuestionGenerationService {
   private readonly controllers = new Map<string, AbortController>()
   private readonly contexts = new Set<string>()
+  private maintenance = false
   constructor(private readonly deps: { loadState(): Promise<PersistedState>; getSecret(providerId: string): Promise<string | null | undefined>; repository: QuestionBankRepository; now?: () => number; timeoutMs?: number }) {}
   cancel(requestId: string): void { this.controllers.get(requestId)?.abort() }
+  assertAvailable(): void { if (this.maintenance) throw new Error('本地数据正在备份、恢复或删除，请完成后再操作题库。') }
+  /** Full-data operations prevent late model results from recreating deleted or
+   * imported data. Queued bank writes finish before replacement begins. */
+  async withMaintenance<T>(operation: () => Promise<T>): Promise<T> {
+    this.assertAvailable(); this.maintenance = true
+    for (const controller of this.controllers.values()) controller.abort()
+    try { await this.deps.repository.waitForIdle(); return await operation() }
+    finally { this.maintenance = false }
+  }
   async preview(input: QuestionGenerationInput): Promise<QuestionGenerationTrace> {
+    this.assertAvailable()
     validateInput(input)
     const resolved = resolveGeneration(await this.deps.loadState(), input, this.deps.now?.() ?? Date.now())
     return { promptVersion: QUESTION_GENERATION_PROMPT_VERSION, contextKey: resolved.contextKey, status: 'preview', preview: resolved.prepared.trace, requests: [] }
   }
   async generate(input: QuestionGenerationInput, progress?: (value: QuestionGenerationProgress) => void): Promise<QuestionGenerationResult> {
+    this.assertAvailable()
     validateInput(input)
     // Detach choices before the first await; caller mutations cannot alter a run.
     input = structuredClone(input)

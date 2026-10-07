@@ -1,6 +1,7 @@
 import type { BackupManifest, PersistedState, PromptWorkspace, SparkCueDataBackup } from './types'
 import { redactProviderEndpoint } from './providerPrivacy'
 import { containsCredentialText } from './sourceQuality'
+import { validateQuestionBank, type QuestionBankWorkspace } from './questionBank'
 
 export const DATA_BACKUP_FORMAT_VERSION = 1 as const
 
@@ -61,8 +62,10 @@ export function createDataBackup(
   state: PersistedState,
   promptWorkspace: PromptWorkspace,
   appVersion: string,
-  createdAt = Date.now()
+  createdAt = Date.now(),
+  questionBank?: QuestionBankWorkspace
 ): SparkCueDataBackup {
+  if (questionBank) validateQuestionBank(questionBank)
   const sanitizedState = sanitizeStateForBackup(state)
   const manifest: BackupManifest = {
     kind: 'sparkcue-full-backup',
@@ -71,6 +74,7 @@ export function createDataBackup(
     appVersion,
     stateSchemaVersion: sanitizedState.schemaVersion,
     promptSchemaVersion: promptWorkspace.schemaVersion,
+    ...(questionBank ? { questionBankSchemaVersion: questionBank.schemaVersion } : {}),
     counts: {
       documents: sanitizedState.documents.length,
       documentVersions: sanitizedState.documents.filter((document) => (document.version ?? 1) > 1 || Boolean(document.supersedesId)).length,
@@ -84,7 +88,8 @@ export function createDataBackup(
       sessions: sanitizedState.sessions.length,
       promptSchemes: promptWorkspace.schemes.length,
       promptVersions: promptWorkspace.versions.length,
-      profileRevisions: sanitizedState.userProfile.revisions.length
+      profileRevisions: sanitizedState.userProfile.revisions.length,
+      ...(questionBank ? { questionBankEntries: questionBank.entries.length, questionGenerationBatches: questionBank.batches.length } : {})
     },
     excluded: [
       'API Key 明文',
@@ -94,7 +99,7 @@ export function createDataBackup(
       '资料原始文件'
     ]
   }
-  const backup: SparkCueDataBackup = { manifest, state: sanitizedState, promptWorkspace }
+  const backup: SparkCueDataBackup = { manifest, state: sanitizedState, promptWorkspace, ...(questionBank ? { questionBank: structuredClone(questionBank) } : {}) }
   assertNoSecretMaterial(backup)
   return backup
 }
@@ -107,6 +112,10 @@ export function parseDataBackup(raw: unknown): SparkCueDataBackup {
   }
   if (!backup.state || !backup.promptWorkspace) throw new Error('备份缺少主状态或 AI Prompt 工作区。')
   assertNoSecretMaterial(backup)
+  if (backup.questionBank !== undefined) {
+    validateQuestionBank(backup.questionBank)
+    if (backup.manifest.questionBankSchemaVersion !== backup.questionBank.schemaVersion || backup.manifest.counts.questionBankEntries !== backup.questionBank.entries.length || backup.manifest.counts.questionGenerationBatches !== backup.questionBank.batches.length) throw new Error('备份题库清单与实际内容不一致。')
+  } else if (backup.manifest.questionBankSchemaVersion !== undefined) throw new Error('备份清单声明含题库，但实际题库缺失。')
   return backup as SparkCueDataBackup
 }
 

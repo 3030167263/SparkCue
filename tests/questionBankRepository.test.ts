@@ -88,6 +88,23 @@ describe('独立本地题库存储', () => {
       expect(await readFile(file, 'utf8')).toBe(content)
     }
   })
+  it('显式恢复可替换损坏库，删除恢复副本仅影响本题库，其他文件保留', async () => {
+    const { file, root, repo } = await fixture()
+    await repo.add([entry()]); const bank = await repo.load()
+    await writeFile(file, '{broken', 'utf8')
+    await expect(repo.load()).rejects.toThrow()
+    await repo.replaceForRecovery(bank)
+    expect((await repo.load()).entries).toEqual(bank.entries)
+    await writeFile(path.join(root, 'interview-state.json'), 'untouched', 'utf8')
+    await writeFile(path.join(root, 'question-bank.json.user-copy.json'), 'untouched', 'utf8')
+    await repo.replaceForRecovery({ schemaVersion: 1, entries: [], batches: [], updatedAt: NOW + 10 })
+    await repo.clearRecoveryCopies()
+    expect((await repo.load()).entries).toEqual([])
+    expect((await readdir(root)).some((name) => name.startsWith('question-bank.json.corrupt-'))).toBe(false)
+    await expect(readdir(path.join(root, 'data-backups', 'question-bank'))).rejects.toMatchObject({ code: 'ENOENT' })
+    expect(await readFile(path.join(root, 'interview-state.json'), 'utf8')).toBe('untouched')
+    expect(await readFile(path.join(root, 'question-bank.json.user-copy.json'), 'utf8')).toBe('untouched')
+  })
   it('原子替换前写入失败保留旧库，之后可重试同一队列', async () => {
     const { file } = await fixture()
     let fail = false

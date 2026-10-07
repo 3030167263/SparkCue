@@ -5,6 +5,9 @@ import { createDefaultState } from '../../shared/defaults'
 import { createDataBackup, DataBackupCredentialError, parseDataBackup, serializeDataBackup } from '../../shared/dataBackup'
 import { createPromptWorkspaceFromState, sanitizePromptWorkspace, validatePromptWorkspace } from '../../shared/promptWorkspace'
 import type { DataOperationResult, PersistedState, PromptWorkspace } from '../../shared/types'
+import { createQuestionBank, type QuestionBankWorkspace } from '../../shared/questionBank'
+import { localQuestionBank } from './questionBankStorage'
+import { localQuestionGeneration } from './questionGenerationStorage'
 import {
   clearStateBackups,
   clearStateRecoveryCopies,
@@ -36,29 +39,33 @@ function validateImportedPromptWorkspace(raw: PromptWorkspace): PromptWorkspace 
   return workspace
 }
 
-async function replaceBusinessData(state: PersistedState, workspace: PromptWorkspace): Promise<void> {
+async function replaceBusinessData(state: PersistedState, workspace: PromptWorkspace, bank?: QuestionBankWorkspace): Promise<void> {
   let previousState: PersistedState | undefined
   let previousWorkspace: PromptWorkspace | undefined
+  let previousBank: QuestionBankWorkspace | undefined
   try { previousState = await loadState() } catch { /* Recovery import may intentionally replace a corrupt state. */ }
   try { previousWorkspace = await loadPromptWorkspace() } catch { /* Invalid prompt data is handled by its own preserved copy. */ }
+  if (bank) try { previousBank = await localQuestionBank().load() } catch { /* Explicit restore preserves the corrupt file's diagnostic copy. */ }
 
   await replaceStateForRecovery(state)
   try {
     await savePromptWorkspace(workspace)
+    if (bank) await localQuestionBank().replaceForRecovery(bank)
   } catch (error) {
     if (previousState) await replaceStateForRecovery(previousState).catch(() => undefined)
     if (previousWorkspace) await savePromptWorkspace(previousWorkspace).catch(() => undefined)
+    if (previousBank) await localQuestionBank().replaceForRecovery(previousBank).catch(() => undefined)
     throw error
   }
 }
 
 export async function exportFullDataBackup(window: BrowserWindow): Promise<DataOperationResult> {
-  const [state, promptWorkspace] = await Promise.all([loadState(), loadPromptWorkspace()])
+  const [state, promptWorkspace, bank] = await Promise.all([loadState(), loadPromptWorkspace(), localQuestionBank().load()])
   // Do not silently redact a restore archive: that would invalidate source
   // hashes and anchors. Refuse unsafe plaintext export without altering data.
   let serialized: string
   try {
-    serialized = serializeDataBackup(createDataBackup(state, promptWorkspace, app.getVersion()))
+    serialized = serializeDataBackup(createDataBackup(state, promptWorkspace, app.getVersion(), Date.now(), bank))
   } catch (error) {
     if (!(error instanceof DataBackupCredentialError)) throw error
     return result(false, '资料中含疑似明文凭据，未导出完整备份。请先检查原资料及历史记录中的凭据；本地数据没有改变。')
@@ -84,13 +91,13 @@ export async function importFullDataBackup(window: BrowserWindow): Promise<DataO
   const parsed = parseDataBackup(JSON.parse(await readFile(filePath, 'utf8')) as unknown)
   const state = migratePersistedState(parsed.state).state
   const workspace = validateImportedPromptWorkspace(parsed.promptWorkspace)
-  await replaceBusinessData(state, workspace)
-  return result(true, '备份已通过校验并完整恢复；应用将重新载入。', filePath)
+  await localQuestionGeneration().withMaintenance(() => replaceBusinessData(state, workspace, parsed.questionBank))
+  return result(true, parsed.questionBank ? '备份已通过校验并完整恢复（含共享题库）；应用将重新载入。' : '旧备份已恢复；该备份不包含题库，现有共享题库保持不变。应用将重新载入。', filePath)
 }
 
 export async function restoreLatestBackup(): Promise<DataOperationResult> {
-  await restoreLatestStateBackup()
-  return result(true, '最近一份完整主状态备份已恢复；AI Prompt 方案保持不变。')
+  await localQuestionGeneration().withMaintenance(() => restoreLatestStateBackup())
+  return result(true, '最近一份完整主状态备份已恢复；AI Prompt 方案和共享题库保持不变。')
 }
 
 export async function exportCorruptData(window: BrowserWindow): Promise<DataOperationResult> {
@@ -105,10 +112,12 @@ export async function exportCorruptData(window: BrowserWindow): Promise<DataOper
 }
 
 export async function deleteAllBusinessData(): Promise<DataOperationResult> {
-  const state = createDefaultState()
-  const workspace = createPromptWorkspaceFromState(state)
-  await replaceBusinessData(state, workspace)
-  await clearStateBackups()
-  await Promise.all([clearStateRecoveryCopies(), clearPromptRecoveryCopies()])
-  return result(true, '本地业务数据已删除；API Key、离线模型、应用程序和资料原文件未删除。')
+  await localQuestionGeneration().withMaintenance(async () => {
+    const state = createDefaultState()
+    const workspace = createPromptWorkspaceFromState(state)
+    await replaceBusinessData(state, workspace, createQuestionBank())
+    await clearStateBackups()
+    await Promise.all([clearStateRecoveryCopies(), clearPromptRecoveryCopies(), localQuestionBank().clearRecoveryCopies()])
+  })
+  return result(true, '本地业务数据（含共享题库及恢复副本）已删除；API Key、离线模型、应用程序和资料原文件未删除。')
 }
