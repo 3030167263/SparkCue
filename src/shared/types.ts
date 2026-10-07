@@ -664,6 +664,7 @@ export interface PreparationAnalysisProgress {
   total: number
   message: string
   cards?: CapabilityCard[]
+  operation?: 'capability-extraction' | 'job-analysis'
 }
 
 export interface CapabilityExtractionResult {

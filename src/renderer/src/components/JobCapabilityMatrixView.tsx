@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { generateJobCapabilityMatrix, GENERAL_JOB_CAPABILITIES } from '../../../shared/jobCapabilityMatrix'
+import { providerErrorMessage } from '../../../shared/providerPrivacy'
 import type {
   CapabilityCard,
   EvidenceStrength,
@@ -79,7 +80,14 @@ export function JobCapabilityMatrixView({
   const [proposal, setProposal] = useState<JobCapability[]>([])
   const [busy, setBusy] = useState(false)
   const requestRef = useRef('')
-  useEffect(() => () => { if (requestRef.current) void window.interviewApi.capabilities.cancel(requestRef.current); requestRef.current = '' }, [project.id])
+  const cancelRequestedRef = useRef(false)
+  useEffect(() => {
+    setProposal([]); setBusy(false); setMessage('')
+    return () => { if (requestRef.current) void window.interviewApi.capabilities.cancel(requestRef.current); requestRef.current = '' }
+  }, [project.id, project.currentSnapshotId])
+  useEffect(() => window.interviewApi.capabilities.onProgress((progress) => {
+    if (!cancelRequestedRef.current && progress.requestId === requestRef.current && progress.projectId === project.id && progress.operation === 'job-analysis') setMessage(progress.message)
+  }), [project.id])
   const filtered = capabilities.filter((item) => (showGeneral || source === 'general-framework' || item.sourceLevel !== 'general-framework') && (source === 'all' || item.sourceLevel === source) && (evidence === 'all' || item.evidenceStrength === evidence))
   const selected = filtered.find((item) => item.id === selectedId) ?? filtered[0]
   const cardsById = useMemo(() => new Map(cards.map((card) => [card.id, card])), [cards])
@@ -89,14 +97,23 @@ export function JobCapabilityMatrixView({
   const analyze = async (): Promise<void> => {
     if (!window.confirm('将本项目固定 JD 和已确认的经历事实发送给当前模型，用于提出岗位需求与证据关联。会消耗配额，其他项目与密钥不发送。继续吗？')) return
     const requestId = crypto.randomUUID()
-    requestRef.current = requestId; setBusy(true); setMessage('正在分析本场 JD 与已确认事实；本地结果保留，可取消。')
+    requestRef.current = requestId; cancelRequestedRef.current = false; setBusy(true); setProposal([]); setMessage('正在保存本场资料，随后分析 JD 与已确认事实；本地结果保留，可取消。')
     try {
       await useAppStore.getState().persist(true)
+      if (requestRef.current !== requestId || cancelRequestedRef.current) throw new Error('岗位分析已取消。')
       const result = await window.interviewApi.capabilities.analyzeJob({ projectId: project.id, requestId })
       if (requestRef.current !== requestId) return
+      if (cancelRequestedRef.current) throw new Error('岗位分析已取消。')
       setProposal(result.capabilities); setMessage(result.warnings.join(' '))
-    } catch (error) { if (requestRef.current === requestId) setMessage(error instanceof Error ? error.message : '分析失败，现有结果未改变。') }
+    } catch (error) { if (requestRef.current === requestId) setMessage(`${providerErrorMessage(error, {}, '分析失败').replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/u, '')} 现有本地结果未改变。`) }
     finally { if (requestRef.current === requestId) { requestRef.current = ''; setBusy(false) } }
+  }
+
+  const cancelAnalysis = async (): Promise<void> => {
+    cancelRequestedRef.current = true
+    setMessage('正在取消分析；本地结果保留。')
+    try { await window.interviewApi.capabilities.cancel(requestRef.current) }
+    catch (error) { setMessage(`${providerErrorMessage(error, {}, '取消请求未完成')} 本次结果不会采用。`) }
   }
 
   const generate = (): void => {
@@ -116,7 +133,7 @@ export function JobCapabilityMatrixView({
   return <section className="job-matrix-workbench" data-testid="job-capability-matrix">
     <header className="job-matrix-toolbar">
       <div><span className="eyebrow">岗位要求层 · 当前项目独立</span><h2>岗位匹配矩阵</h2><p>严格区分 JD 明确要求、根据职责推断和八类通用能力。只显示证据状态，不给出无法解释的匹配百分比。</p></div>
-      <div className="preparation-action-row"><button className="primary-button" disabled={busy || project.status !== 'ready'} onClick={generate}>{capabilities.length ? <RefreshCw size={15} /> : <Sparkles size={15} />}{capabilities.length ? '重新分析当前快照' : '生成岗位匹配矩阵'}</button><button className="secondary-button" disabled={busy || project.status !== 'ready'} onClick={() => void analyze()}>AI 深度分析（可选）</button>{busy && <button className="secondary-button" onClick={() => void window.interviewApi.capabilities.cancel(requestRef.current)}>取消分析</button>}</div>
+      <div className="preparation-action-row"><button className="primary-button" disabled={busy || project.status !== 'ready'} onClick={generate}>{capabilities.length ? <RefreshCw size={15} /> : <Sparkles size={15} />}{capabilities.length ? '重新分析当前快照' : '生成岗位匹配矩阵'}</button><button className="secondary-button" disabled={busy || project.status !== 'ready'} onClick={() => void analyze()}>AI 深度分析（可选）</button>{busy && <button className="secondary-button" onClick={() => void cancelAnalysis()}>取消分析</button>}</div>
     </header>
     <SourceQualityReview project={project} />
     {message && <div className="notice job-matrix-message" role="status">{message}</div>}

@@ -132,7 +132,7 @@ function registerIpc(): void {
   ipcMain.handle('llm:test', (_event, provider) => testProvider(provider))
   ipcMain.handle('capabilities:extract', (event, input) => extractCapabilityCandidates(input, (progress) => { if (!event.sender.isDestroyed()) event.sender.send('capabilities:progress', progress) }))
   ipcMain.handle('capabilities:cancel', (_event, requestId: string) => cancelPreparationAnalysis(requestId))
-  ipcMain.handle('capabilities:analyzeJob', (_event, input) => analyzeProjectJob(input))
+  ipcMain.handle('capabilities:analyzeJob', (event, input) => analyzeProjectJob(input, (progress) => { if (!event.sender.isDestroyed()) event.sender.send('capabilities:progress', progress) }))
   ipcMain.handle('practice:coach', (_event, input) => coachPracticeQuestion(input))
   ipcMain.handle('simulation:evaluate', (_event, input) => evaluateSimulationAnswer(input))
   ipcMain.handle('media:selectSystemSource', async () => {
