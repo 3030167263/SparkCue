@@ -21,7 +21,7 @@ let voiceStartEvidence
 const answerTimingTest = process.argv.includes('--answer-timing')
 const draftRecoveryTest = process.argv.includes('--draft-recovery')
 if (draftRecoveryTest && process.env.E2E_EXECUTABLE?.trim()) throw new Error('草稿专项目前只验证当前源码，不使用旧展开版。')
-const artifactDir = path.join(projectDir, 'work', 'p0', comparisonTest || draftRecoveryTest ? 'phase-9' : 'phase-6')
+const artifactDir = process.env.SPARKCUE_E2E_ARTIFACT_DIR?.trim() ? path.resolve(process.env.SPARKCUE_E2E_ARTIFACT_DIR) : path.join(projectDir, 'work', 'p0', comparisonTest || draftRecoveryTest ? 'phase-9' : 'phase-6')
 let application
 const voiceTimeoutTest = process.argv.includes('--voice-timeout')
 const historyDirectionTest = process.argv.includes('--history-direction')
@@ -143,6 +143,7 @@ try {
   await setup.getByRole('button', { name: '约 30 秒' }).click()
   await setup.getByRole('button', { name: '生成并预览题目计划' }).click()
   const plan = page.getByTestId('directed-practice-plan')
+  await plan.waitFor()
   assert(await plan.locator('.practice-plan-question').count() === 3, '选择 3 题后没有生成严格 3 道主问题')
   assert(await plan.getByText('主方向', { exact: true }).count() === 3, '结构化计划没有逐题展示主方向')
   assert(await plan.getByText(/JD 原句|证据缺口|能力卡片|限定通用意图/).count() > 0, '结构化计划没有展示题目来源')

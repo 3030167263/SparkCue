@@ -27,6 +27,7 @@ import type {
 import { useAppStore } from '../store/appStore'
 import { SimulationComparisonView } from './SimulationComparisonView'
 import { ObservationStandards } from './ObservationStandards'
+import { QuestionGenerationSummary } from './QuestionGenerationControls'
 
 const COVERAGE_LABELS: Record<SimulationCoverageLevel, string> = {
   sufficient: '充分',
@@ -96,6 +97,7 @@ export function StructuredReviewView({
       <div><label>历史模拟<select aria-label="选择模拟复盘记录" value={session.id} onChange={(event) => onSelectSession(event.target.value)}>{projectSessions.map((item, index) => <option key={item.id} value={item.id}>{index === 0 ? '最新 · ' : ''}{new Date(item.endedAt ?? item.updatedAt).toLocaleString()} · {item.state === 'COMPLETED' ? '已完成' : '已取消'}</option>)}</select></label><button className="primary-button" onClick={onNew}><RotateCcw size={14} />再次模拟</button></div>
     </header>
     <div className="structured-review-disclaimer" role="note"><ShieldCheck size={17} /><div><strong>不提供不可解释的综合分数</strong><span>{review.disclaimer}</span></div></div>
+    <QuestionGenerationSummary metadata={session.planSnapshot.questionGeneration} />
     {message && <div className="simulation-runtime-message"><CheckCircle2 size={14} />{message}</div>}
 
     <div className="structured-review-list">

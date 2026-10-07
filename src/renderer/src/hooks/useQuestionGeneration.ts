@@ -1,0 +1,46 @@
+import { useEffect, useRef, useState } from 'react'
+import type { InterviewProject } from '../../../shared/types'
+import type { QuestionGenerationInput, QuestionGenerationSelection } from '../../../shared/questionGeneration'
+import { QuestionGenerationTask, type QuestionGenerationUiState } from '../services/questionGenerationTask'
+import { useAppStore } from '../store/appStore'
+
+export function useQuestionGeneration(project: InterviewProject, selection: QuestionGenerationSelection) {
+  const provider = useAppStore((state) => state.providers.find((item) => item.id === state.settings.activeProviderId))
+  const cards = useAppStore((state) => state.capabilityCards)
+  const capabilities = useAppStore((state) => state.jobCapabilities)
+  const [method, setMethodState] = useState<QuestionGenerationInput['method']>('model')
+  const [forceRegenerate, setForceRegenerateState] = useState(false)
+  const [state, setState] = useState<QuestionGenerationUiState>({ busy: false, message: '' })
+  const scope = JSON.stringify([project.id, project.currentSnapshotId, selection, method, forceRegenerate, provider,
+    cards.filter((item) => item.projectId === project.id).map((item) => [item.id, item.updatedAt]),
+    capabilities.filter((item) => item.projectId === project.id).map((item) => [item.id, item.updatedAt])])
+  const scopeRef = useRef(scope)
+  scopeRef.current = scope
+  const mounted = useRef(true)
+  const taskRef = useRef<QuestionGenerationTask>()
+  if (!taskRef.current) taskRef.current = new QuestionGenerationTask({
+    api: window.interviewApi.questions,
+    persist: () => useAppStore.getState().persist(true),
+    scope: () => scopeRef.current,
+    changed: (next) => { if (mounted.current) setState(next) }
+  })
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false; taskRef.current?.cancel(false) }
+  }, [])
+  useEffect(() => {
+    taskRef.current?.cancel()
+    setState({ busy: false, message: '' })
+  }, [scope])
+  const run = (previewOnly = false) => taskRef.current!.run({
+    requestId: crypto.randomUUID(), projectId: project.id, snapshotId: project.currentSnapshotId ?? '',
+    method, selection, forceRegenerate
+  }, previewOnly)
+  return {
+    ...state, method, forceRegenerate, provider,
+    generate: () => run(), preview: () => run(true), cancel: () => taskRef.current!.cancel(),
+    setMethod: (value: QuestionGenerationInput['method']) => { taskRef.current!.cancel(); setMethodState(value) },
+    setForceRegenerate: (value: boolean) => { taskRef.current!.cancel(); setForceRegenerateState(value) },
+    scope, isCurrent: (captured: string) => mounted.current && scopeRef.current === captured
+  }
+}

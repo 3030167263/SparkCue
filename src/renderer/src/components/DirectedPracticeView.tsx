@@ -17,7 +17,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   cancelPracticeSession,
   completePracticeSession,
-  createPracticePlan,
   createPracticeSession,
   previousPracticeSummary,
   recommendPracticeCards,
@@ -40,6 +39,8 @@ import { answerDraftScope, saveAnswerDraft } from '../../../shared/answerDraft'
 import { useAnswerDraftPersistence } from '../hooks/useAnswerDraftPersistence'
 import { AnswerDraftNotice } from './AnswerDraftNotice'
 import { PreparationStepGuide } from './PreparationStepGuide'
+import { useQuestionGeneration } from '../hooks/useQuestionGeneration'
+import { QuestionGenerationControls, QuestionGenerationSummary } from './QuestionGenerationControls'
 
 const LENGTH_LABELS: Record<AnswerLength, string> = { brief: '简短提示', standard: '约 30 秒', detailed: '约 60 秒' }
 const SOURCE_LABELS = {
@@ -69,6 +70,7 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
   const [questionCount, setQuestionCount] = useState<PracticeQuestionCount>(3)
   const [answerLength, setAnswerLength] = useState<AnswerLength>('standard')
   const [usePreviousWeakQuestions, setUsePreviousWeakQuestions] = useState(true)
+  const generation = useQuestionGeneration(project, { kind: 'directed', primaryDirection, primaryJobCapabilityId: primaryJobCapabilityId || undefined, confirmedCardIds, questionCount, answerLength, usePreviousWeakQuestions })
   const [selectedSessionId, setSelectedSessionId] = useState('')
   const [creatingNew, setCreatingNew] = useState(false)
   const active = creatingNew ? undefined : projectSessions.find((item) => item.id === selectedSessionId) ?? recoverable ?? projectSessions[0]
@@ -166,20 +168,12 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
 
   const generatePlan = async (): Promise<void> => {
     await withSaveLock(async () => { try {
-      const plan = createPracticePlan({
-        project,
-        primaryDirection,
-        primaryJobCapabilityId: primaryJobCapabilityId || undefined,
-        cards,
-        capabilities,
-        confirmedCardIds,
-        questionCount,
-        answerLength,
-        usePreviousWeakQuestions,
-        previousSessions: projectSessions
-      })
-      const session = createPracticeSession(plan)
+      const scope = generation.scope
+      const result = await generation.generate()
+      if (!result || result.generated.kind !== 'directed' || !generation.isCurrent(scope)) return
+      const session = createPracticeSession(result.generated.plan)
       await saveSession(session)
+      if (!generation.isCurrent(scope)) return
       setSelectedSessionId(session.id)
       setCreatingNew(false)
       setMessage('题目计划已生成。请确认每题来源与方向后再开始。')
@@ -435,6 +429,7 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
       <PreparationStepGuide step={2} kind="练习" />
       <header className="practice-workbench-header"><div><span className="eyebrow">开始前确认</span><h2>结构化题目计划</h2><p>{active.plan.questionCount} 道主问题 · {LENGTH_LABELS[active.plan.answerLength]} · 不会写入正式面试记录</p></div><div><button className="secondary-button" disabled={saving} onClick={newPractice}><RotateCcw size={14} />重新配置</button><button className="primary-button" disabled={saving} onClick={() => void begin()}><ChevronRight size={14} />{saving ? '正在保存…' : '确认并开始'}</button></div></header>
       {message && <div className="notice project-notice">{message}</div>}
+      <QuestionGenerationSummary metadata={active.plan.questionGeneration} />
       <div className="practice-plan-list">{active.plan.questions.map((question) => <article key={question.id} className="practice-plan-question"><span>{String(question.order).padStart(2, '0')}</span><div><h3>{question.text}</h3><p><b>主方向</b>{question.mainDirection}{question.auxiliaryDirection && <> · <b>辅助方向</b>{question.auxiliaryDirection}</>}</p><details className="preparation-plan-details"><summary>查看本题依据与评价方向</summary><div>{question.sources.map((source) => <em key={source.sourceId}>{SOURCE_LABELS[source.type]} · {source.detail}</em>)}</div><small>关联卡片：{question.capabilityCardIds.map((id) => cards.find((card) => card.id === id)?.name).filter(Boolean).join('、') || '无'} · 评价：{question.evaluationDimensions.join('、')}</small></details></div></article>)}</div>
     </div>
   }
@@ -448,8 +443,9 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
       <section className="practice-config-card"><header><span>02</span><div><h3>确认关联卡片</h3><p>系统先推荐；你可以逐张确认，不会把未选卡片偷偷带入题目。</p></div></header><div className="practice-card-choices">{cards.length ? cards.map((card) => <label key={card.id} className={confirmedCardIds.includes(card.id) ? 'selected' : ''}><input type="checkbox" checked={confirmedCardIds.includes(card.id)} onChange={() => setConfirmedCardIds((current) => current.includes(card.id) ? current.filter((id) => id !== card.id) : [...current, card.id])} /><span><strong>{card.name}</strong><small>{recommended.includes(card.id) ? '系统推荐' : '可选'} · 完整度 {card.completeness}%</small></span></label>) : <p>当前项目还没有可用能力卡片，仍可用 JD、证据缺口和限定通用意图练习。</p>}</div></section>
       <section className="practice-config-card practice-config-span"><header><span>03</span><div><h3>练习参数</h3><p>题数只允许 3、4、5；回答长度影响目标表达时长，不改变事实边界。</p></div></header><div className="practice-option-row"><fieldset><legend>主问题数量</legend>{([3, 4, 5] as const).map((count) => <button key={count} className={questionCount === count ? 'active' : ''} onClick={() => setQuestionCount(count)}>{count} 题</button>)}</fieldset><fieldset><legend>回答长度</legend>{(['brief', 'standard', 'detailed'] as const).map((length) => <button key={length} className={answerLength === length ? 'active' : ''} onClick={() => setAnswerLength(length)}>{LENGTH_LABELS[length]}</button>)}</fieldset><label className="practice-toggle"><input type="checkbox" checked={usePreviousWeakQuestions} onChange={(event) => setUsePreviousWeakQuestions(event.target.checked)} /><span><strong>使用上次薄弱问题</strong><small>仅使用本项目同一主方向、已有实际回答的上次逐题复盘。</small></span></label></div></section>
     </div>
+    <QuestionGenerationControls generation={generation} />
     {message && <div className="practice-inline-message"><AlertTriangle size={14} />{message}</div>}
-    <footer className="practice-setup-footer"><div><Clock3 size={15} /><span>预计 {questionCount * (answerLength === 'brief' ? 1 : answerLength === 'standard' ? 2 : 3)}～{questionCount * (answerLength === 'brief' ? 2 : answerLength === 'standard' ? 4 : 6)} 分钟</span></div><button className="primary-button" disabled={saving || !primaryDirection.trim()} onClick={() => void generatePlan()}><FileText size={14} />{saving ? '正在保存…' : '生成并预览题目计划'}</button></footer>
+    <footer className="practice-setup-footer"><div><Clock3 size={15} /><span>预计 {questionCount * (answerLength === 'brief' ? 1 : answerLength === 'standard' ? 2 : 3)}～{questionCount * (answerLength === 'brief' ? 2 : answerLength === 'standard' ? 4 : 6)} 分钟</span></div><button className="primary-button" disabled={saving || generation.busy || !primaryDirection.trim()} onClick={() => void generatePlan()}><FileText size={14} />{saving ? generation.busy ? '正在生成…' : '正在保存…' : '生成并预览题目计划'}</button></footer>
   </div>
 }
 
@@ -485,6 +481,7 @@ function PracticeReview({ session, sessions, cards, message, onSelect, onNew }: 
     <header className="practice-workbench-header"><div><span className="eyebrow">逐题复盘</span><h2>{session.status === 'completed' ? '定向练习已完成' : '练习已取消'}</h2><p>保留 {session.responses.length}/{session.plan.questionCount} 道真实回答；未回答题目不会生成复盘。</p></div><div className="practice-review-actions">{sessions.length > 1 && <label>查看历史练习<select value={session.id} onChange={(event) => onSelect(event.target.value)}>{sessions.map((item) => <option key={item.id} value={item.id}>{new Date(item.createdAt).toLocaleString()} · {item.plan.primaryDirection} · {item.status === 'completed' ? '已完成' : '已取消'}</option>)}</select></label>}<button className="primary-button" onClick={onNew}><RotateCcw size={14} />再次练习</button></div></header>
     {message && <div className="notice project-notice"><CheckCircle2 size={15} />{message}</div>}
     {coachError && <div className="practice-inline-message" role="alert"><AlertTriangle size={14} />{coachError}</div>}
+    <QuestionGenerationSummary metadata={session.plan.questionGeneration} />
     <div className="practice-review-list">{comparison && <SimulationComparisonView comparison={comparison} kind="directed" />}{session.reviews.map((review, index) => { const question = session.plan.questions.find((item) => item.id === review.questionId); return <article key={review.id}><header><span>{index + 1}</span><div><h3>{review.question}</h3><p>{question?.mainDirection}{question?.auxiliaryDirection ? ` · 辅助：${question.auxiliaryDirection}` : ''}</p></div></header><section><h4>我的实际回答</h4><p>{review.actualAnswer}</p></section><div className="practice-review-columns"><section><h4>做得较好</h4>{review.strengths.length ? review.strengths.map((item) => <p key={item}><CheckCircle2 size={13} />{item}</p>) : <p>本题暂无可确认的充分项。</p>}</section><section><h4>需要补充</h4>{review.improvements.length ? review.improvements.map((item) => <p key={item}><AlertTriangle size={13} />{item}</p>) : <p>计划维度已覆盖。</p>}</section></div><section className="practice-ai-coach"><div className="practice-ai-coach-header"><div><h4>AI 补充建议</h4><p>点击后会将本题问题、你的实际回答和已确认的关联卡片片段发送给当前模型；不会改变系统的维度判断或准备任务。</p></div><button className="secondary-button" disabled={Boolean(loadingReviewId) || !provider || provider.kind === 'mock'} onClick={() => void coach(review.questionId)}><Sparkles size={14} />{loadingReviewId === review.questionId ? '正在生成…' : review.aiCoach ? '重新生成' : '生成建议'}</button></div>{(!provider || provider.kind === 'mock') && <small>当前为演示模型；请先在设置中选择并配置真实模型。</small>}{review.aiCoach && <div className="practice-ai-coach-result"><small>{review.aiCoach.model} · {new Date(review.aiCoach.createdAt).toLocaleString()}</small><div className="practice-review-columns"><section><h4>有原句依据的优点</h4>{review.aiCoach.strengths.length ? review.aiCoach.strengths.map((item) => <p key={`${item.point}-${item.evidenceQuote}`}>{item.point}<q>{item.evidenceQuote}</q></p>) : <p>本题没有可逐字核对的新增优点。</p>}</section><section><h4>可尝试的改进</h4>{review.aiCoach.improvements.length ? review.aiCoach.improvements.map((item) => <p key={`${item.point}-${item.evidenceQuote ?? ''}`}>{item.point}{item.evidenceQuote && <q>{item.evidenceQuote}</q>}</p>) : <p>没有额外建议。</p>}</section></div></div>}</section><footer><span>关联卡片：{question?.capabilityCardIds.map((id) => cards.find((card) => card.id === id)?.name).filter(Boolean).join('、') || '无'}</span><span>准备任务：{review.preparationTaskIds.length} 个</span></footer></article> })}</div>
   </div>
 }

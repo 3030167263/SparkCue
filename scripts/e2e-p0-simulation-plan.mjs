@@ -9,7 +9,7 @@ const projectDir = path.resolve(import.meta.dirname, '..')
 const require = createRequire(import.meta.url)
 const executable = process.env.E2E_EXECUTABLE?.trim() || require('electron')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-simulation-plan-e2e-'))
-const artifactDir = path.join(projectDir, 'work', 'p0', 'phase-7')
+const artifactDir = process.env.SPARKCUE_E2E_ARTIFACT_DIR?.trim() ? path.resolve(process.env.SPARKCUE_E2E_ARTIFACT_DIR) : path.join(projectDir, 'work', 'p0', 'phase-7')
 let application
 
 function assert(condition, message) { if (!condition) throw new Error(message) }
@@ -173,12 +173,14 @@ try {
   assert(!restartOverflow, '1920×1080 重启后的模拟设置产生根页面横向溢出')
   await restarted.screenshot({ path: path.join(artifactDir, 'simulation-restored-1920x1080.png') })
 
-  process.stdout.write(JSON.stringify({ passed: true, checked: [
+  const result = { passed: true, checked: [
     '项目真实资料生成能力卡片与岗位矩阵', '四类轮次/四档难度入口', '30 分钟深入模拟', '用户取消方向后完全移除',
     '用户自定义方向与高级设置', '每题一个主方向且最多两个辅助方向', '每题三至五个评价维度', '方向权重严格等于 100%',
     'JD/卡片/历史来源计数与逐题原句可见', '确认后独立保存且不污染正式面试', '计划回写项目聚合根',
     '应用重启恢复最新确认计划', '20px/14px 圆角与深色文字一致', '1366×768 和 1920×1080 无根页面横向溢出'
-  ] }, null, 2))
+  ] }
+  await writeFile(path.join(artifactDir, 'result.json'), JSON.stringify(result, null, 2), 'utf8')
+  process.stdout.write(JSON.stringify(result, null, 2))
 } finally {
   if (application) await application.close().catch(() => undefined)
   await rm(profile, { recursive: true, force: true })

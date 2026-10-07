@@ -166,8 +166,8 @@ function planWithQuestions(resolved: ResolvedGeneration, entries: QuestionBankEn
   return generated
 }
 
-/** Not activated by merely importing. Both practice entries will use this one
- * process-wide service after the next UI/IPC gate, not two independent banks. */
+/** Lazy process-wide service shared by both practice entries and data
+ * maintenance. Importing the module alone does not mutate the local bank. */
 export class QuestionGenerationService {
   private readonly controllers = new Map<string, AbortController>()
   private readonly contexts = new Set<string>()

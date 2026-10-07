@@ -11,6 +11,7 @@ import { cancelPreparationAnalysis, extractCapabilityCandidates } from './servic
 import { analyzeProjectJob } from './services/jobAnalysis'
 import { coachPracticeQuestion } from './services/practiceCoach'
 import { evaluateSimulationAnswer } from './services/simulationEvaluation'
+import { registerQuestionGenerationIpc } from './services/questionGenerationIpc'
 import { CompactWindowController } from './services/compactWindow'
 import { exportSession } from './services/sessionExport'
 import {
@@ -92,6 +93,7 @@ async function configureDisplayCapture(): Promise<void> {
 }
 
 function registerIpc(): void {
+  registerQuestionGenerationIpc(ipcMain)
   ipcMain.handle('state:load', () => loadState())
   ipcMain.handle('state:save', (_event, state: PersistedState) => saveState(state))
   ipcMain.handle('state:recoveryStatus', () => getDataRecoveryState())

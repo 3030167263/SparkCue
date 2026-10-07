@@ -1,4 +1,4 @@
-import type { QuestionGenerationMetadata } from './questionGeneration'
+import type { QuestionGenerationInput, QuestionGenerationMetadata, QuestionGenerationProgress, QuestionGenerationResult, QuestionGenerationTrace } from './questionGeneration'
 import type { QuestionBankWorkspace } from './questionBank'
 
 /** `mixed` is a single physical microphone source such as a phone on speaker.
@@ -1731,6 +1731,12 @@ export interface AppApi {
   }
   practice: {
     coach(input: PracticeAiCoachInput): Promise<PracticeAiCoachResult>
+  }
+  questions: {
+    preview(input: QuestionGenerationInput): Promise<QuestionGenerationTrace>
+    generate(input: QuestionGenerationInput): Promise<QuestionGenerationResult>
+    cancel(requestId: string): Promise<void>
+    onProgress(callback: (progress: QuestionGenerationProgress) => void): () => void
   }
   simulation: {
     evaluate(input: SimulationEvaluationInput): Promise<SimulationEvaluationResult>

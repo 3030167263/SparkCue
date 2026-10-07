@@ -422,7 +422,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
     void get().persist()
   },
 
-  savePracticeSession(session, tasks) {
+  async savePracticeSession(session, tasks) {
+    const isNewPlan = session.status === 'planned' && !tasks && !get().practiceSessions.some((item) => item.id === session.id)
     set((state) => ({
       practiceSessions: [session, ...state.practiceSessions.filter((item) => item.id !== session.id)],
       ...(tasks ? { preparationTasks: tasks } : {}),
@@ -438,7 +439,17 @@ export const useAppStore = create<AppStore>((set, get) => ({
           }
         : project)
     }))
-    return get().persist(true)
+    try {
+      await get().persist(true)
+    } catch (error) {
+      // A failed first plan save must not expose an unsaved plan as recoverable.
+      // Only roll back this insertion, not concurrent edits or an actual answer.
+      if (isNewPlan && get().practiceSessions.find((item) => item.id === session.id) === session) set((state) => ({
+        practiceSessions: state.practiceSessions.filter((item) => item.id !== session.id),
+        projects: state.projects.map((project) => project.id === session.projectId ? { ...project, links: { ...project.links, practiceSessionIds: project.links.practiceSessionIds.filter((id) => id !== session.id) } } : project)
+      }))
+      throw error
+    }
   },
 
   async saveSimulationPlan(plan) {

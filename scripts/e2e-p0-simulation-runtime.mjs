@@ -15,7 +15,7 @@ const executable = process.env.E2E_EXECUTABLE?.trim() || require('electron')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-simulation-runtime-e2e-'))
 const realProvider = process.env.SPARKCUE_REAL_PROVIDER === 'deepseek' || process.argv.includes('--real-deepseek')
 const sourceProfile = path.resolve(process.env.SPARKCUE_REAL_PROFILE_DIR?.trim() || path.join(process.env.APPDATA || '', 'interview-copilot-mvp'))
-const artifactDir = path.join(projectDir, 'work', 'p0', 'phase-8')
+const artifactDir = process.env.SPARKCUE_E2E_ARTIFACT_DIR?.trim() ? path.resolve(process.env.SPARKCUE_E2E_ARTIFACT_DIR) : path.join(projectDir, 'work', 'p0', 'phase-8')
 let application
 const voiceTimeoutTest = process.argv.includes('--voice-timeout')
 const answerTimingTest = process.argv.includes('--answer-timing')

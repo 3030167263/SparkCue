@@ -73,6 +73,16 @@ const api: AppApi = {
   practice: {
     coach: (input) => ipcRenderer.invoke('practice:coach', input)
   },
+  questions: {
+    preview: (input) => ipcRenderer.invoke('questions:preview', input),
+    generate: (input) => ipcRenderer.invoke('questions:generate', input),
+    cancel: (requestId) => ipcRenderer.invoke('questions:cancel', requestId),
+    onProgress: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, payload: Parameters<typeof callback>[0]): void => callback(payload)
+      ipcRenderer.on('questions:progress', listener)
+      return () => ipcRenderer.removeListener('questions:progress', listener)
+    }
+  },
   simulation: {
     evaluate: (input) => ipcRenderer.invoke('simulation:evaluate', input)
   },

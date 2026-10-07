@@ -6502,6 +6502,32 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid='structur
 .preparation-guide-details[open] summary::before { transform: rotate(90deg); }
 .preparation-guide-details summary strong { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .preparation-guide-details summary > span { margin-left: 8px; color: var(--sc-purple); font-size: 13px; white-space: nowrap; }
+
+/* Shared question generation uses the existing glass vocabulary in both
+   workbenches. It scrolls inside the workspace, never the document root. */
+.question-generation-controls, .question-generation-summary { flex: 0 0 auto; min-width: 0; padding: 15px; border: 1px solid var(--sc-line); border-radius: 20px; background: rgba(255,255,255,.78); color: var(--sc-ink); }
+.question-generation-controls header, .question-generation-summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.question-generation-controls h3 { margin: 0; font-size: 15px; }
+.question-generation-controls p, .question-generation-controls small, .question-generation-summary small, .question-direction-explanation, .question-trace-context p { color: var(--sc-copy); font-size: 13px; line-height: 1.6; }
+.question-generation-controls p { margin: 5px 0 0; }
+.question-generation-options { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 14px; margin-top: 12px; }
+.question-generation-options > label { display: grid; min-width: 0; gap: 7px; font-size: 13px; }
+.question-generation-options > label > select { width: 100%; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--sc-line); border-radius: 12px; background: rgba(255,255,255,.94); color: var(--sc-ink); font: inherit; }
+.question-generation-options .question-regenerate { display: flex; align-items: flex-start; gap: 9px; padding: 11px; border: 1px solid var(--sc-line); border-radius: 14px; }
+.question-regenerate input { flex: 0 0 auto; width: 17px; margin-top: 3px; }
+.question-regenerate span, .question-generation-summary > div { display: grid; gap: 5px; min-width: 0; }
+.question-generation-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding: 12px; border: 1px solid var(--sc-line); border-radius: 14px; background: rgba(246,242,255,.8); font-size: 13px; }
+.question-generation-status > div { display: grid; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+.question-generation-summary > div { flex: 1 1 240px; }
+.question-direction-explanation { flex-basis: 100%; min-width: 0; margin-top: 8px; }
+.question-direction-explanation summary { color: var(--sc-purple); cursor: pointer; }
+.question-direction-explanation blockquote { margin: 8px 0 0; padding: 10px; border-left: 3px solid var(--sc-purple); overflow-wrap: anywhere; }
+.simulation-direction-list > article:has(.question-direction-explanation) { flex-wrap: wrap; }
+.question-trace-context { padding: 12px; border: 1px solid var(--sc-line); border-radius: 14px; font-size: 13px; }
+.question-trace-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.question-trace-dialog .prompt-trace-tabs { flex-wrap: wrap; }
+.question-trace-dialog .prompt-trace-tabs label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+@media (max-width: 1100px) { .question-generation-options { grid-template-columns: minmax(0,1fr); } }
 .project-detail-panel:has([data-testid='simulation-runtime'],[data-testid='directed-practice-running']) > .preparation-page-guide { max-height: 90px; overflow: auto; }
 [data-testid='directed-practice-running'] > .practice-workbench-header { gap: 8px; padding: 10px 12px; }
 [data-testid='directed-practice-running'] > .practice-workbench-header > div:first-child { min-width: 0; }

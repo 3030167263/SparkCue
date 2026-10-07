@@ -13,7 +13,7 @@ import {
   Target,
   X
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { generateJobCapabilityMatrix } from '../../../shared/jobCapabilityMatrix'
 import {
   DEFAULT_SIMULATION_ADVANCED_SETTINGS,
@@ -21,7 +21,6 @@ import {
   SIMULATION_ROUND_LABELS,
   confirmSimulationPlan,
   createDefaultSimulationDirections,
-  createSimulationPlan,
   createUserSimulationDirection
 } from '../../../shared/simulationPlanner'
 import type {
@@ -35,6 +34,8 @@ import type {
 } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
 import { PreparationStepGuide } from './PreparationStepGuide'
+import { useQuestionGeneration } from '../hooks/useQuestionGeneration'
+import { QuestionGenerationControls, QuestionGenerationSummary } from './QuestionGenerationControls'
 
 const DURATION_PRESETS = [10, 20, 30, 45, 60] as const
 const IMPORTANCE_LABELS: Record<SimulationDirectionImportance, string> = { high: '高', medium: '中', low: '低' }
@@ -75,6 +76,15 @@ export function SimulationSetupView({ project, onStart }: { project: InterviewPr
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [customDirection, setCustomDirection] = useState('')
   const [message, setMessage] = useState('')
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
+  const generation = useQuestionGeneration(project, { kind: 'simulation', settings })
+
+  useEffect(() => {
+    setSettings(createSettings(project, defaults))
+    setPreview(undefined)
+    setMessage('')
+  }, [project.id, project.currentSnapshotId])
 
   useEffect(() => {
     if (capabilities.length || !project.currentSnapshotId) return
@@ -84,8 +94,11 @@ export function SimulationSetupView({ project, onStart }: { project: InterviewPr
 
   useEffect(() => {
     setSettings((current) => {
-      if (current.directions.length || !defaults.length) return current
-      return { ...current, directions: defaults }
+      const directions = [...defaults.map((direction) => {
+        const selected = current.directions.find((item) => item.id === direction.id)
+        return selected ? { ...direction, enabled: selected.enabled, importance: selected.importance } : direction
+      }), ...current.directions.filter((item) => item.sourceType === 'user-added')]
+      return JSON.stringify(directions) === JSON.stringify(current.directions) ? current : { ...current, directions }
     })
   }, [defaults])
 
@@ -114,9 +127,12 @@ export function SimulationSetupView({ project, onStart }: { project: InterviewPr
     }
   }
 
-  const generatePreview = (): void => {
+  const generatePreview = async (): Promise<void> => {
     try {
-      const plan = createSimulationPlan({ project, capabilities, cards, previousSessions, settings })
+      const scope = generation.scope
+      const result = await generation.generate()
+      if (!result || result.generated.kind !== 'simulation' || !generation.isCurrent(scope)) return
+      const plan = result.generated.plan
       setPreview(plan)
       setMessage(plan.preview.blockingIssues.length ? '计划已生成，但有高重要方向尚未覆盖，暂时不能确认。' : '计划已生成。请先核对来源、方向、时间与追问上限。')
     } catch (error) {
@@ -126,14 +142,21 @@ export function SimulationSetupView({ project, onStart }: { project: InterviewPr
   }
 
   const confirm = async (): Promise<void> => {
-    if (!preview) return
+    if (!preview || savingRef.current) return
+    savingRef.current = true
+    setSaving(true)
+    const scope = generation.scope
     try {
       const confirmed = confirmSimulationPlan(preview)
       await savePlan(confirmed)
+      if (!generation.isCurrent(scope)) return
       setPreview(confirmed)
       setMessage('模拟计划已确认并保存到当前项目。后续运行只会使用这份已确认计划。')
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '计划确认失败。')
+      if (generation.isCurrent(scope)) setMessage(error instanceof Error ? error.message : '计划确认失败。')
+    } finally {
+      savingRef.current = false
+      setSaving(false)
     }
   }
 
@@ -145,7 +168,7 @@ export function SimulationSetupView({ project, onStart }: { project: InterviewPr
   }
 
   if (preview) {
-    return <SimulationPlanPreview plan={preview} cards={cards} message={message} onBack={() => setPreview(undefined)} onReset={reset} onConfirm={confirm} onStart={onStart} />
+    return <SimulationPlanPreview plan={preview} cards={cards} message={message} saving={saving} onBack={() => setPreview(undefined)} onReset={reset} onConfirm={() => void confirm()} onStart={onStart} />
   }
 
   const selectedCount = settings.directions.filter((item) => item.enabled).length
@@ -156,7 +179,7 @@ export function SimulationSetupView({ project, onStart }: { project: InterviewPr
       <Sparkles size={26} />
     </header>
 
-    {latestConfirmed && <section className="simulation-latest-card"><CheckCircle2 size={18} /><div><strong>已保存一份确认计划</strong><p>{SIMULATION_ROUND_LABELS[latestConfirmed.settings.round]} · {latestConfirmed.settings.durationMinutes} 分钟 · {SIMULATION_DIFFICULTY_LABELS[latestConfirmed.settings.difficulty]} · {latestConfirmed.questions.length} 道主问题</p><small>确认于 {new Date(latestConfirmed.confirmedAt ?? latestConfirmed.updatedAt).toLocaleString()}；重新配置不会覆盖旧计划。</small></div></section>}
+    {latestConfirmed && <section className="simulation-latest-card"><CheckCircle2 size={18} /><div><strong>已保存一份确认计划</strong><p>{SIMULATION_ROUND_LABELS[latestConfirmed.settings.round]} · {latestConfirmed.settings.durationMinutes} 分钟 · {SIMULATION_DIFFICULTY_LABELS[latestConfirmed.settings.difficulty]} · {latestConfirmed.questions.length} 道主问题</p><small>确认于 {new Date(latestConfirmed.confirmedAt ?? latestConfirmed.updatedAt).toLocaleString()}；重新配置不会覆盖旧计划。</small><button className="secondary-button" onClick={() => { setPreview(latestConfirmed); setMessage('正在查看已保存计划，未重新出题。') }}>查看已保存计划</button></div></section>}
 
     <div className="simulation-config-grid">
       <section className="simulation-config-card"><header><span>01</span><div><h3>面试场景</h3><p>轮次只调整题型比例；难度控制深度、追问上限和单题预算。</p></div></header>
@@ -177,6 +200,7 @@ export function SimulationSetupView({ project, onStart }: { project: InterviewPr
           <label className="simulation-direction-toggle"><input type="checkbox" checked={direction.enabled} onChange={(event) => updateDirection(direction.id, { enabled: event.target.checked })} /><span><strong>{direction.name}</strong><small>{direction.sourceLabel}{direction.historicalWeaknesses.length ? ` · ${direction.historicalWeaknesses.length} 个历史薄弱项` : ''}</small></span></label>
           <label className="simulation-importance">重要程度<select aria-label={`${direction.name}重要程度`} value={direction.importance} onChange={(event) => updateDirection(direction.id, { importance: event.target.value as SimulationDirectionImportance })}>{(['high', 'medium', 'low'] as const).map((importance) => <option key={importance} value={importance}>{IMPORTANCE_LABELS[importance]}</option>)}</select></label>
           {direction.sourceType === 'user-added' && <button className="icon-button" aria-label={`移除${direction.name}`} onClick={() => updateSettings({ directions: settings.directions.filter((item) => item.id !== direction.id) })}><X size={13} /></button>}
+          {direction.sourceType === 'jd-inferred' && <details className="question-direction-explanation"><summary>为什么推断这个方向？</summary><p>这是 SparkCue 根据职责提出的准备方向，不是公司公布的评价标准。是否考察由你决定，可取消上方勾选。</p>{direction.sourceQuote && <blockquote>{direction.sourceQuote}</blockquote>}</details>}
         </article>)}</div>}
         <div className="simulation-add-direction"><input value={customDirection} onChange={(event) => setCustomDirection(event.target.value)} placeholder="添加本场方向，例如：商业敏感度" /><button className="secondary-button" onClick={addDirection} disabled={!customDirection.trim()}><Plus size={13} />添加方向</button></div>
       </section>
@@ -197,8 +221,9 @@ export function SimulationSetupView({ project, onStart }: { project: InterviewPr
       </div>}
     </section>
 
+    <QuestionGenerationControls generation={generation} />
     {message && <div className="simulation-message"><AlertTriangle size={14} />{message}</div>}
-    <footer className="simulation-setup-footer"><div><ShieldCheck size={16} /><span>当前：{SIMULATION_ROUND_LABELS[settings.round]} · {settings.durationMinutes} 分钟 · {SIMULATION_DIFFICULTY_LABELS[settings.difficulty]} · {selectedCount} 个方向</span></div><button className="primary-button" onClick={generatePreview} disabled={!selectedCount}><FileText size={14} />生成并预览模拟计划</button></footer>
+    <footer className="simulation-setup-footer"><div><ShieldCheck size={16} /><span>当前：{SIMULATION_ROUND_LABELS[settings.round]} · {settings.durationMinutes} 分钟 · {SIMULATION_DIFFICULTY_LABELS[settings.difficulty]} · {selectedCount} 个方向</span></div><button className="primary-button" onClick={() => void generatePreview()} disabled={!selectedCount || generation.busy}><FileText size={14} />{generation.busy ? '正在生成…' : '生成并预览模拟计划'}</button></footer>
   </div>
 }
 
@@ -206,10 +231,11 @@ function AdvancedToggle({ label, detail, checked, onChange }: { label: string; d
   return <label className={checked ? 'selected' : ''}><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} /><span><strong>{label}</strong><small>{detail}</small></span></label>
 }
 
-function SimulationPlanPreview({ plan, cards, message, onBack, onReset, onConfirm, onStart }: {
+function SimulationPlanPreview({ plan, cards, message, saving, onBack, onReset, onConfirm, onStart }: {
   plan: SimulationPlan
   cards: ReturnType<typeof useAppStore.getState>['capabilityCards']
   message: string
+  saving: boolean
   onBack(): void
   onReset(): void
   onConfirm(): void
@@ -218,7 +244,8 @@ function SimulationPlanPreview({ plan, cards, message, onBack, onReset, onConfir
   const confirmed = Boolean(plan.confirmedAt)
   return <div className="simulation-workbench simulation-preview" data-testid="simulation-plan-preview">
     <PreparationStepGuide step={confirmed ? 3 : 2} kind="模拟" />
-    <header className="simulation-workbench-header"><div><span className="eyebrow">开始前确认</span><h2>{confirmed ? '模拟计划已确认' : '结构化模拟计划'}</h2><p>{SIMULATION_ROUND_LABELS[plan.settings.round]} · {plan.preview.durationMinutes} 分钟 · {SIMULATION_DIFFICULTY_LABELS[plan.settings.difficulty]} · {plan.questions.length} 道主问题</p></div><div><button className="secondary-button" onClick={confirmed ? onReset : onBack}><RotateCcw size={14} />{confirmed ? '新建计划' : '返回修改'}</button>{!confirmed && <button className="primary-button" onClick={onConfirm} disabled={plan.preview.blockingIssues.length > 0}><CheckCircle2 size={14} />确认并保存计划</button>}</div></header>
+    <header className="simulation-workbench-header"><div><span className="eyebrow">开始前确认</span><h2>{confirmed ? '模拟计划已确认' : '结构化模拟计划'}</h2><p>{SIMULATION_ROUND_LABELS[plan.settings.round]} · {plan.preview.durationMinutes} 分钟 · {SIMULATION_DIFFICULTY_LABELS[plan.settings.difficulty]} · {plan.questions.length} 道主问题</p></div><div><button className="secondary-button" disabled={saving} onClick={confirmed ? onReset : onBack}><RotateCcw size={14} />{confirmed ? '新建计划' : '返回修改'}</button>{!confirmed && <button className="primary-button" onClick={onConfirm} disabled={saving || plan.preview.blockingIssues.length > 0}><CheckCircle2 size={14} />{saving ? '正在保存…' : '确认并保存计划'}</button>}</div></header>
+    <QuestionGenerationSummary metadata={plan.questionGeneration} />
     {message && <div className={`simulation-message ${confirmed ? 'success' : ''}`}>{confirmed ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}{message}</div>}
     <details className="preparation-plan-details"><summary>查看时间预算与来源统计</summary><section className="simulation-preview-summary">
       <article><Clock3 size={17} /><span>开场/收尾预留</span><strong>{Math.round((plan.preview.openingReserveMs + plan.preview.closingReserveMs) / 60_000)} 分钟</strong></article>
