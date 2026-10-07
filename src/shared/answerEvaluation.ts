@@ -125,6 +125,48 @@ export function validateAnswerDimensionRubric(rubric: AnswerDimensionRubric): st
 
 export type RecordedAnswerEvidence = Pick<SimulationAnswerTurn, 'id' | 'questionId' | 'kind' | 'actualAnswer' | 'inputMode' | 'voiceRecorded'>
 
+/** Semantic observations can invalidate an earlier claimed coverage; never pick the historical maximum. */
+export function cumulativeAnswerCoverage(assessment: AnswerDimensionAssessment | undefined): {
+  coverage: 'sufficient' | 'partial' | 'missing'; evidenceQuote: string; answerTurnId?: string; missingContent: string
+} | undefined {
+  if (!assessment || assessment.source !== 'model') return undefined
+  const core = assessment.criteria.filter((item) => assessment.rubric.criteria.find((criterion) => criterion.id === item.criterionId)?.tier === 'core')
+  const disputed = assessment.criteria.find((item) => item.status === 'requires-review')
+  const covered = core.filter((item) => ['fulfilled', 'partial'].includes(item.status) && item.quoteValid && item.evidence.length)
+  const coverage = disputed || !covered.length ? 'missing' : core.every((item) => item.status === 'fulfilled') ? 'sufficient' : 'partial'
+  const evidence = (disputed ?? covered[0])?.evidence[0]
+  const missing = disputed ? [disputed] : core.filter((item) => item.status !== 'fulfilled')
+  return { coverage, evidenceQuote: evidence?.quote ?? '', ...(evidence ? { answerTurnId: evidence.answerTurnId } : {}),
+    missingContent: coverage === 'sufficient' ? '' : missing.map((item) => item.improvement || item.reason).join('；') }
+}
+
+/** Validate saved grades against the standard captured with the plan, not today's template. */
+export function validateAnswerAssessmentSnapshot(value: unknown, questionId: string, rubric: AnswerDimensionRubric, turns: RecordedAnswerEvidence[]): string[] {
+  const fail = ['已保存等级的标准、实际回答引用或等级依据不一致。']
+  try {
+    const item = value as AnswerDimensionAssessment
+    if (!item || item.dimensionId !== rubric.dimensionId || JSON.stringify(item.rubric) !== JSON.stringify(rubric)
+      || !['model', 'local-unassessed'].includes(item.source) || !Object.hasOwn(ANSWER_LEVEL_LABELS, item.level)
+      || typeof item.reason !== 'string' || !item.reason.trim() || !Number.isFinite(item.createdAt) || item.createdAt < 0
+      || !Array.isArray(item.improvements) || !item.improvements.every((entry) => typeof entry === 'string')
+      || !Array.isArray(item.answerTurnIds) || !Array.isArray(item.criteria) || item.criteria.length !== rubric.criteria.length) return fail
+    const eligible = turns.filter((turn) => turn.actualAnswer.trim() && (turn.inputMode === 'manual' || (turn.inputMode === 'voice' && turn.voiceRecorded)))
+    if (item.answerTurnIds.length > eligible.length || item.answerTurnIds.some((id, index) => id !== eligible[index].id)) return fail
+    const evidenceTurns = eligible.slice(0, item.answerTurnIds.length)
+    for (let index = 0; index < item.criteria.length; index++) {
+      const criterion = item.criteria[index]
+      if (!criterion || criterion.criterionId !== rubric.criteria[index].id || typeof criterion.quoteValid !== 'boolean'
+        || (criterion.validationNote !== undefined && typeof criterion.validationNote !== 'string')
+        || (!criterion.quoteValid && (criterion.status !== 'not-observed' || criterion.evidence?.length))) return fail
+      if (item.source === 'local-unassessed' && (criterion.status !== 'not-observed' || criterion.evidence?.length)) return fail
+    }
+    const verified = assessAnswerDimension({ questionId, rubric, turns: evidenceTurns, candidates: item.criteria, source: item.source, now: item.createdAt })
+    if (verified.level !== item.level || JSON.stringify(verified.improvements) !== JSON.stringify(item.improvements)
+      || verified.criteria.some((criterion, index) => criterion.status !== item.criteria[index].status || !criterion.quoteValid)) return fail
+    return []
+  } catch { return fail }
+}
+
 /** A quote must locate within one submitted turn, never in a card or across turn boundaries. */
 export function assessAnswerDimension(input: {
   questionId: string; rubric: AnswerDimensionRubric; turns: RecordedAnswerEvidence[]

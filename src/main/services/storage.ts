@@ -12,6 +12,7 @@ import { validatePreparationTask } from '../../shared/preparationTasks'
 import { validatePracticePlan } from '../../shared/practice'
 import { validatePracticeAnswerTiming, validatePracticeResponseTiming } from '../../shared/practiceTiming'
 import { validateAnswerDraft } from '../../shared/answerDraft'
+import { validatePracticeAnswerEvaluation } from '../../shared/answerEvaluationContext'
 import { validateSimulationPlan } from '../../shared/simulationPlanner'
 import { validateSimulationSession } from '../../shared/simulationRuntime'
 import { validateStructuredSimulationReview } from '../../shared/simulationReview'
@@ -141,6 +142,7 @@ function migratePracticeSessions(stored: unknown[] | undefined, projects: Interv
     }
     if (validatePracticeAnswerTiming(session).length) throw new Error(`第 ${index + 1} 个定向练习计时无效。`)
     if (validateAnswerDraft(session).length) throw new Error(`第 ${index + 1} 个定向练习未提交草稿无效。`)
+    if (validatePracticeAnswerEvaluation(session).length) throw new Error(`第 ${index + 1} 个定向练习的等级或请求记录无效。`)
     if (Array.isArray(session.responses) && session.responses.some((response) => validatePracticeResponseTiming(response).length)) {
       throw new Error(`第 ${index + 1} 个定向练习回答计时来源无效。`)
     }

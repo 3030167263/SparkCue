@@ -862,13 +862,18 @@ export interface PracticeQuestionReview {
   createdAt: number
 }
 
-/** Optional model wording, never used to determine coverage or task state. */
+/** Model suggestions plus separately validated quality observations of submitted answers.
+ * Legacy coverage remains distinct from quality grades; no generated personal facts are confirmed here. */
 export interface PracticeAiCoachResult {
   providerId: string
   model: string
   strengths: Array<{ point: string; evidenceQuote: string }>
   improvements: Array<{ point: string; evidenceQuote?: string }>
   sourceCardIds: string[]
+  qualityAssessments?: AnswerDimensionAssessment[]
+  evaluationTrace?: AnswerEvaluationTrace
+  /** Reject a delayed response if the question, answer or locked standards changed. */
+  answerContextKey?: string
   createdAt: number
 }
 
@@ -1012,6 +1017,36 @@ export interface AnswerDimensionAssessment {
   createdAt: number
 }
 
+export interface AnswerDimensionObservation {
+  dimensionId: string
+  criteria: AnswerCriterionCandidate[]
+}
+
+export interface StructuredModelRequestTrace {
+  purpose: string
+  messages: PromptMessage[]
+  providerRequest: {
+    providerId: string
+    providerKind: ProviderProfile['kind']
+    model: string
+    endpoint: string
+    body: Record<string, unknown>
+  }
+  preparedAt: number
+}
+
+export interface AnswerEvaluationTrace {
+  version: 'sparkcue-answer-evaluation-v1'
+  kind: 'directed' | 'simulation'
+  questionId: string
+  answerTurnIds: string[]
+  answerContextKey: string
+  /** Empty for local/Mock; preview is not evidence of a model call. */
+  requests: StructuredModelRequestTrace[]
+  preview: StructuredModelRequestTrace
+  status: 'model' | 'local-unassessed'
+}
+
 export interface SimulationQuestionSource {
   type: SimulationQuestionSourceType
   sourceId: string
@@ -1149,6 +1184,9 @@ export interface SimulationCoverageCandidate {
   source: 'mock' | 'model'
   dimensions: SimulationDimensionCandidate[]
   newFacts: SimulationNewFactCandidate[]
+  qualityObservations?: AnswerDimensionObservation[]
+  evaluationTrace?: AnswerEvaluationTrace
+  answerContextKey?: string
   createdAt: number
 }
 
@@ -1226,6 +1264,8 @@ export interface SimulationQuestionRun {
   followUpCount: number
   availableUnusedCardFactIds: string[]
   pendingFactIds: string[]
+  /** Latest cumulative assessment, not the highest grade picked from old turns. */
+  qualityAssessments?: AnswerDimensionAssessment[]
   startedAt?: number
   completedAt?: number
   elapsedMs: number

@@ -1,6 +1,8 @@
 import { reallocateSimulationPlanAfterOverrun, simulationEndDecision } from './simulationPlanner'
 import { validatePracticeCardSnapshot } from './practiceCardSnapshot'
 import { validateAnswerDraft } from './answerDraft'
+import { assessAnswerDimension, cumulativeAnswerCoverage, validateAnswerAssessmentSnapshot } from './answerEvaluation'
+import { answerEvaluationContextKey, parseAnswerQualityObservations, validateAnswerEvaluationTrace } from './answerEvaluationContext'
 import type {
   PlannedSimulationQuestion,
   SimulationAnswerTurn,
@@ -309,6 +311,12 @@ export function validateSimulationCoverageCandidate(
 }
 
 function bestCoverage(run: SimulationQuestionRun, dimensionId: string, additions: SimulationDimensionEvaluation[] = []): SimulationDimensionEvaluation | undefined {
+  const cumulative = cumulativeAnswerCoverage(run.qualityAssessments?.find((item) => item.dimensionId === dimensionId))
+  if (cumulative) {
+    const candidate = run.modelCandidates.at(-1)
+    return { ...cumulative, dimensionId, candidateId: candidate?.id ?? '', answerTurnId: cumulative.answerTurnId ?? candidate?.answerTurnId ?? '',
+      quoteValid: true, followUpSuggestion: '', followUpIntent: '依据本题主答与追答合并后的核心观察标准补足说明。' }
+  }
   return [...run.evaluations, ...additions]
     .filter((item) => item.dimensionId === dimensionId)
     .sort((left, right) => COVERAGE_SCORE[right.coverage] - COVERAGE_SCORE[left.coverage] || right.candidateId.localeCompare(left.candidateId))[0]
@@ -386,6 +394,16 @@ export function applySimulationEvaluation(session: SimulationSession, candidate:
   if (!question || !run || !turn) throw new Error('当前回答记录不存在。')
   if (candidate.sessionId !== session.id || candidate.questionId !== question.id || candidate.answerTurnId !== turn.id) throw new Error('覆盖判断与当前回答不一致。')
   const validated = validateSimulationCoverageCandidate(candidate, turn.actualAnswer, question.evaluationDimensions)
+  const rubrics = question.evaluationDimensions.flatMap((dimension) => dimension.evaluationRubric ? [dimension.evaluationRubric] : [])
+  const contextKey = answerEvaluationContextKey(question.question, run.answerTurns, rubrics)
+  if ((candidate.answerContextKey && candidate.answerContextKey !== contextKey)
+    || (candidate.qualityObservations && !candidate.answerContextKey)) throw new Error('质量评价与本题实际回答或锁定标准不一致。')
+  if (candidate.evaluationTrace && (validateAnswerEvaluationTrace(candidate.evaluationTrace, 'simulation', question.id, question.question, run.answerTurns, rubrics).length
+    || candidate.evaluationTrace.answerContextKey !== contextKey)) throw new Error('质量评价请求记录与当前回答不一致。')
+  const observations = candidate.qualityObservations ? parseAnswerQualityObservations(candidate.qualityObservations, rubrics) : undefined
+  const qualityAssessments = rubrics.map((rubric) => assessAnswerDimension({ questionId: question.id, rubric, turns: run.answerTurns,
+    candidates: observations?.find((item) => item.dimensionId === rubric.dimensionId)?.criteria ?? [],
+    source: candidate.source === 'model' && observations ? 'model' : 'local-unassessed', now }))
   const pendingFacts: SimulationPendingFact[] = validated.pendingFacts.map((fact, index) => ({
     id: makeId('simulation-pending-fact', [candidate.id, index, fact.statement]),
     questionId: question.id,
@@ -397,7 +415,8 @@ export function applySimulationEvaluation(session: SimulationSession, candidate:
     createdAt: now
   }))
   const pendingFactIds = [...new Set([...run.pendingFactIds, ...pendingFacts.map((item) => item.id)])]
-  const candidateRun = { ...run, modelCandidates: [...run.modelCandidates, candidate], pendingFactIds }
+  const candidateRun = { ...run, modelCandidates: [...run.modelCandidates, candidate], pendingFactIds,
+    ...(rubrics.length ? { qualityAssessments } : {}) }
   const requiredComplete = question.evaluationDimensions.filter((item) => item.required).every((item) => bestCoverage(candidateRun, item.id, validated.evaluations)?.coverage === 'sufficient')
   const target = selectFollowUp(question, candidateRun, validated.evaluations)
   const endDecision = simulationEndDecision({
@@ -650,6 +669,19 @@ export function validateSimulationSession(session: SimulationSession): string[] 
   for (const run of session.questionRuns) {
     const question = session.planSnapshot.questions.find((item) => item.id === run.questionId)
     if (!question) errors.push(`题目运行记录 ${run.questionId} 没有计划来源。`)
+    if (question) {
+      const rubrics = question.evaluationDimensions.flatMap((dimension) => dimension.evaluationRubric ? [dimension.evaluationRubric] : [])
+      if (run.qualityAssessments !== undefined) {
+        if (!Array.isArray(run.qualityAssessments) || run.qualityAssessments.length !== rubrics.length) errors.push('模拟等级维度不完整。')
+        else for (let index = 0; index < rubrics.length; index++) errors.push(...validateAnswerAssessmentSnapshot(run.qualityAssessments[index], question.id, rubrics[index], run.answerTurns))
+      }
+      for (const candidate of run.modelCandidates) if (candidate.evaluationTrace) {
+        errors.push(...validateAnswerEvaluationTrace(candidate.evaluationTrace, 'simulation', question.id, question.question, run.answerTurns, rubrics))
+        if (candidate.answerContextKey !== candidate.evaluationTrace.answerContextKey
+          || candidate.answerTurnId !== candidate.evaluationTrace.answerTurnIds.at(-1)
+          || (candidate.source === 'model') !== (candidate.evaluationTrace.status === 'model')) errors.push('模拟评价请求失去候选或实际回答来源。')
+      }
+    }
     if (question && run.followUpCount > question.followUpRule.maxRounds) errors.push(`题目 ${question.order} 超过追问上限。`)
     if (run.followUpDecisions.some((decision) => decision.decision === 'ask' && (!decision.trigger || !decision.targetDimensionId || !decision.prompt))) errors.push(`题目 ${question?.order ?? run.questionId} 的追问决策缺少追溯信息。`)
     for (const turn of run.answerTurns) {

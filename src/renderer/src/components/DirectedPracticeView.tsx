@@ -41,6 +41,7 @@ import { AnswerDraftNotice } from './AnswerDraftNotice'
 import { PreparationStepGuide } from './PreparationStepGuide'
 import { useQuestionGeneration } from '../hooks/useQuestionGeneration'
 import { QuestionGenerationControls, QuestionGenerationSummary } from './QuestionGenerationControls'
+import { answerEvaluationContextKey, practiceAnswerEvidence } from '../../../shared/answerEvaluationContext'
 
 const LENGTH_LABELS: Record<AnswerLength, string> = { brief: '简短提示', standard: '约 30 秒', detailed: '约 60 秒' }
 const SOURCE_LABELS = {
@@ -465,6 +466,10 @@ function PracticeReview({ session, sessions, cards, message, onSelect, onNew }: 
       const result = await window.interviewApi.practice.coach({ sessionId: session.id, questionId })
       const latest = useAppStore.getState().practiceSessions.find((item) => item.id === session.id)
       if (!latest || !latest.reviews.some((item) => item.questionId === questionId)) throw new Error('练习记录已变化，未写入过期的 AI 建议。')
+      const latestQuestion = latest.plan.questions.find((item) => item.id === questionId)
+      const latestResponse = latest.responses.find((item) => item.questionId === questionId)
+      if (!latestQuestion || !latestResponse || (result.answerContextKey
+        && answerEvaluationContextKey(latestQuestion.text, practiceAnswerEvidence(latestQuestion, latestResponse), latestQuestion.evaluationRubrics ?? []) !== result.answerContextKey)) throw new Error('回答或本题标准已变化，未写入过期评价。')
       const updated = {
         ...latest,
         reviews: latest.reviews.map((item) => item.questionId === questionId ? { ...item, aiCoach: result } : item),
