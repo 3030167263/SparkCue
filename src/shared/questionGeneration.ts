@@ -19,6 +19,8 @@ export interface QuestionGenerationInput {
   method: 'model' | 'local-explicit'
   selection: QuestionGenerationSelection
   forceRegenerate?: boolean
+  /** Selected questions are untrusted adaptation seeds, never personal facts. */
+  bankSelections?: Array<{ slotId: string; entryId: string }>
 }
 
 export interface QuestionGenerationProgress {
@@ -45,6 +47,8 @@ export interface QuestionGenerationTrace {
   batchId?: string
   preview: QuestionModelRequestTrace
   requests: QuestionModelRequestTrace[]
+  slots?: Array<{ id: string; direction: string }>
+  sourceBankEntryIds?: string[]
 }
 
 export interface QuestionGenerationMetadata {

@@ -6568,3 +6568,39 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid='structur
   .simulation-runtime-answer-card > .answer-card-actions { gap: 4px; margin-top: 6px; padding-top: 6px; }
   .project-detail-panel:has([data-testid='simulation-runtime'],[data-testid='directed-practice-running']) > .preparation-page-guide button { min-height: 32px; padding: 6px 8px; white-space: nowrap; }
 }
+
+/* Shared bank: same 20/14px glass surfaces, fixed actions, internal scrolling. */
+.question-bank-entry { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.question-bank-entry small { flex: 1 1 220px; font-size: 13px; color: var(--sc-muted); line-height: 1.6; }
+.question-bank-dialog { width: min(1100px, calc(100vw - 40px)); height: min(900px, calc(100dvh - 48px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; color: var(--sc-text); }
+.question-bank-dialog > header { flex-shrink: 0; padding: 16px 20px; }
+.question-bank-toolbar { padding: 8px 20px; flex-shrink: 1; min-height: 0; max-height: 52%; overflow: auto; display: grid; gap: 8px; border-bottom: 1px solid var(--sc-line); }
+.question-bank-toolbar p { margin: 0; font-size: 13px; line-height: 1.6; }
+.question-bank-toolbar .prompt-trace-tabs { margin: 0; flex-wrap: wrap; }
+.question-bank-search { display: flex; align-items: center; gap: 8px; }
+.question-bank-search input { width: 100%; min-width: 0; }
+.question-bank-filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+.question-bank-filters > label { display: grid; gap: 4px; flex: 1 1 150px; font-size: 13px; }
+.question-bank-dialog select, .question-bank-dialog input:not([type='checkbox']) { min-height: 38px; padding: 7px 10px; border: 1px solid var(--sc-line); border-radius: 12px; background: rgba(255,255,255,.86); color: var(--sc-text); font: inherit; font-size: 13px; }
+.question-bank-dialog select option { background: #f7f4ff; color: #30234d; }
+.question-bank-filters > .question-bank-favorite-filter { display: flex; flex: 0 1 120px; align-items: center; min-height: 38px; }
+.question-bank-selection { border: 1px solid var(--sc-line); border-radius: 14px; padding: 10px; background: rgba(246,242,255,.7); display: grid; gap: 6px; }
+.question-bank-selection > label { display: flex; gap: 10px; align-items: center; font-size: 13px; }
+.question-bank-selection select { flex: 1; min-width: 0; }
+.question-bank-selection > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.question-bank-selection span { display: flex; align-items: center; gap: 4px; color: var(--sc-purple); font-size: 13px; }
+.question-bank-selection span button { display: flex; border: 0; background: transparent; color: inherit; cursor: pointer; padding: 5px; }
+.question-bank-list { min-height: 90px; flex: 1 1 0; overflow: auto; padding: 12px 20px; display: flex; flex-direction: column; gap: 10px; }
+.question-bank-list article { flex-shrink: 0; border: 1px solid var(--sc-line); border-radius: 14px; background: rgba(255,255,255,.65); padding: 12px; font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.question-bank-list article > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.question-bank-list article p { margin: 8px 0; font-size: 14px; line-height: 1.7; }
+.question-bank-list article small { color: var(--sc-muted); line-height: 1.6; font-size: 13px; }
+.question-bank-list article summary { cursor: pointer; color: var(--sc-purple); margin: 8px 0; }
+.question-bank-list article details p { font-size: 13px; }
+.question-bank-list article > footer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.question-bank-list .is-favorite { color: var(--sc-purple); }
+.question-bank-history-choice { display: flex; gap: 10px; align-items: start; font-size: 14px; line-height: 1.7; }
+.question-bank-footer { flex-shrink: 0; padding: 12px 20px; display: flex; align-items: center; gap: 10px; justify-content: space-between; border-top: 1px solid var(--sc-line); background: rgba(250,247,255,.9); }
+.question-bank-footer small, .question-bank-empty { font-size: 13px; color: var(--sc-muted); }
+.question-bank-error { color: #9d3449; }
+@media (max-height: 700px) { .question-bank-dialog > header { padding: 10px 16px; } .question-bank-dialog h2 { margin: 3px 0; font-size: 19px; } .question-bank-toolbar { padding: 6px 16px; gap: 5px; } .question-bank-selection { padding: 6px 8px; } }

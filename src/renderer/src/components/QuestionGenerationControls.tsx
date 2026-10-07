@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { QuestionGenerationMetadata, QuestionGenerationTrace } from '../../../shared/questionGeneration'
 import type { useQuestionGeneration } from '../hooks/useQuestionGeneration'
+import { QuestionBankDialog } from './QuestionBankDialog'
 
 export function QuestionTraceButton({ trace }: { trace?: QuestionGenerationTrace }): JSX.Element {
   const [open, setOpen] = useState(false)
@@ -19,8 +20,10 @@ export function QuestionGenerationSummary({ metadata }: { metadata?: QuestionGen
 
 export function QuestionGenerationControls({ generation }: { generation: ReturnType<typeof useQuestionGeneration> }): JSX.Element {
   const [open, setOpen] = useState(false)
+  const [bankOpen, setBankOpen] = useState(false)
+  const bankButton = useRef<HTMLButtonElement>(null)
   const previewButton = useRef<HTMLButtonElement>(null)
-  useEffect(() => setOpen(false), [generation.scope])
+  useEffect(() => { setOpen(false); setBankOpen(false) }, [generation.scope])
   const preview = async (): Promise<void> => {
     const scope = generation.scope
     await generation.preview()
@@ -32,8 +35,10 @@ export function QuestionGenerationControls({ generation }: { generation: ReturnT
       <label>出题来源<select value={generation.method} onChange={(event) => generation.setMethod(event.target.value as typeof generation.method)} aria-describedby="question-method-help"><option value="model">当前模型{generation.provider?.kind === 'mock' ? '（演示，不调用云端）' : `（${generation.provider?.name ?? '未配置'}）`}</option><option value="local-explicit">本地题目（不调用模型）</option></select><small id="question-method-help">模型失败不会自动替换为本地题目；如需离线使用，请明确选择本地题目。</small></label>
       <label className="question-regenerate"><input type="checkbox" checked={generation.forceRegenerate} onChange={(event) => generation.setForceRegenerate(event.target.checked)} /><span><strong>重新生成，不复用本次配置的缓存</strong><small>默认复用相同资料和配置的题目，减少等待与模型调用；勾选后才请求新一批。</small></span></label>
     </div>
+    <div className="question-bank-entry"><button ref={bankButton} className="secondary-button" disabled={generation.busy} onClick={() => void (async () => { const scope = generation.scope; await generation.preview(); if (generation.isCurrent(scope)) setBankOpen(true) })()}>从共享题库选题 / 管理</button><small>已选 {generation.bankSelections?.length ?? 0} 道旧题。按本场资料重新适配；改变方向或题目数量会清除选题，避免错配。</small>{Boolean(generation.bankSelections?.length) && <button className="text-button" disabled={generation.busy} onClick={() => generation.setBankSelections([])}>清除选题</button>}</div>
     {(generation.message || generation.error) && <div className="question-generation-status" role="status" aria-live="polite"><div><strong>{generation.message}</strong>{generation.progress && <small>流程阶段 {generation.progress.completed}/{generation.progress.total} · 不代表模型完成百分比</small>}{generation.error && <p role="alert">{generation.error}</p>}</div>{generation.busy && <button className="secondary-button" onClick={generation.cancel}><Square size={14} />取消出题</button>}</div>}
     {open && generation.trace && <QuestionTraceDialog trace={generation.trace} returnFocus={previewButton.current ?? undefined} onClose={() => setOpen(false)} />}
+    {bankOpen && generation.trace?.slots && <QuestionBankDialog returnFocus={bankButton.current ?? undefined} picker={{ slots: generation.trace.slots, choices: generation.bankSelections ?? [], onApply: generation.setBankSelections }} onClose={() => setBankOpen(false)} />}
   </section>
 }
 

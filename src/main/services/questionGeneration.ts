@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createPracticePlan, validatePracticePlan } from '../../shared/practice'
 import { createDefaultSimulationDirections, createSimulationPlan, createUserSimulationDirection, validateSimulationPlan } from '../../shared/simulationPlanner'
-import { cachedBankQuestions, questionBankKey, type QuestionBankEntry, type QuestionGenerationBatch } from '../../shared/questionBank'
+import { bankAdaptationSeed, cachedBankQuestions, questionBankKey, type QuestionBankEntry, type QuestionBankWorkspace, type QuestionGenerationBatch } from '../../shared/questionBank'
 import { QUESTION_GENERATION_PROMPT_VERSION, QUESTION_GENERATION_RULES } from '../../shared/questionGenerationDefaults'
 import type { GeneratedQuestionPlan, GeneratedQuestionRow, QuestionGenerationInput, QuestionGenerationProgress, QuestionGenerationResult, QuestionGenerationSlot, QuestionGenerationTrace } from '../../shared/questionGeneration'
 import { containsCredentialText, sourceAnalysisText } from '../../shared/sourceQuality'
@@ -55,7 +55,8 @@ export function parseGeneratedQuestions(text: string, slots: QuestionGenerationS
 }
 
 function validateInput(input: QuestionGenerationInput): void {
-  if (!record(input) || !exact(input, ['requestId', 'projectId', 'snapshotId', 'method', 'selection', 'forceRegenerate']) || !['requestId', 'projectId', 'snapshotId'].every((key) => nonempty(input[key])) || !['model', 'local-explicit'].includes(input.method) || (input.forceRegenerate !== undefined && typeof input.forceRegenerate !== 'boolean') || !record(input.selection) || containsCredentialText(JSON.stringify(input))) throw new Error('出题参数无效，请重新选择本场项目与方向。')
+  if (!record(input) || !exact(input, ['requestId', 'projectId', 'snapshotId', 'method', 'selection', 'forceRegenerate', 'bankSelections']) || !['requestId', 'projectId', 'snapshotId'].every((key) => nonempty(input[key])) || !['model', 'local-explicit'].includes(input.method) || (input.forceRegenerate !== undefined && typeof input.forceRegenerate !== 'boolean') || !record(input.selection) || containsCredentialText(JSON.stringify(input))) throw new Error('出题参数无效，请重新选择本场项目与方向。')
+  if (input.bankSelections !== undefined && (!Array.isArray(input.bankSelections) || input.bankSelections.length > 60 || input.bankSelections.some((choice) => !record(choice) || !exact(choice, ['slotId', 'entryId']) || !nonempty(choice.slotId) || !nonempty(choice.entryId)) || new Set(input.bankSelections.map((choice) => choice.slotId)).size !== input.bankSelections.length || new Set(input.bankSelections.map((choice) => choice.entryId)).size !== input.bankSelections.length)) throw new Error('题库选择无效，同一道旧题不能填入多个槽位。')
   const selection = input.selection
   if (selection.kind === 'directed') {
     if (!exact(selection, ['kind', 'primaryDirection', 'primaryJobCapabilityId', 'confirmedCardIds', 'questionCount', 'answerLength', 'usePreviousWeakQuestions']) || !nonempty(selection.primaryDirection) || (selection.primaryJobCapabilityId !== undefined && !nonempty(selection.primaryJobCapabilityId)) || !Array.isArray(selection.confirmedCardIds) || selection.confirmedCardIds.length > 20 || !selection.confirmedCardIds.every((id) => nonempty(id)) || new Set(selection.confirmedCardIds).size !== selection.confirmedCardIds.length || ![3, 4, 5].includes(selection.questionCount) || !['brief', 'standard', 'detailed'].includes(selection.answerLength) || typeof selection.usePreviousWeakQuestions !== 'boolean') throw new Error('定向练习设置无效。')
@@ -105,7 +106,7 @@ function localRows(slots: QuestionGenerationSlot[]): GeneratedQuestionRow[] {
   })
 }
 
-function resolveGeneration(state: PersistedState, input: QuestionGenerationInput, now: number): ResolvedGeneration {
+function resolveGeneration(state: PersistedState, input: QuestionGenerationInput, now: number, bank?: QuestionBankWorkspace): ResolvedGeneration {
   const project = state.projects.find((item) => item.id === input.projectId)
   const snapshot = project?.snapshots.find((item) => item.id === input.snapshotId)
   if (!project || project.status !== 'ready' || project.currentSnapshotId !== input.snapshotId || !snapshot) throw new Error('本场资料已改变或未就绪，请重新绑定并生成题目。')
@@ -144,10 +145,17 @@ function resolveGeneration(state: PersistedState, input: QuestionGenerationInput
   const provider = input.method === 'local-explicit' ? { id: 'local', name: '本地模板', kind: 'mock' as const, endpoint: '', model: 'local-question-template-v1', enabled: true, temperature: 0, maxOutputTokens: 900 } : normalizeProviderProfile(configured!).provider
   if (!nonempty(provider.id) || !nonempty(provider.model) || !Number.isFinite(provider.temperature) || provider.temperature < 0 || provider.temperature > 2 || !Number.isFinite(provider.maxOutputTokens) || provider.maxOutputTokens < 64 || provider.maxOutputTokens > 8192) throw new Error('出题模型参数无效，请检查温度和输出上限。')
   const context = { company: project.companyName, role: project.targetRole, kind: generated.kind, selection: generated.kind === 'simulation' ? generated.plan.settings : input.selection, jd, confirmedFacts: facts, slots: slots.map(({ localQuestion, localQuestionType, ...slot }) => slot), requirements: capabilities.filter((capability) => slots.some((slot) => [capability.name, ...capability.questionDirections].includes(slot.direction))).map((capability) => ({ name: capability.name, source: capability.sourceLabel, definition: capability.definition, observationCriteria: capability.observationCriteria })), ...(generated.kind === 'simulation' ? { slotObservationStandards: generated.plan.questions.map((question, index) => ({ slotId: slots[index].id, dimensions: question.evaluationDimensions })) } : {}), ...(generated.kind === 'directed' && generated.plan.usePreviousWeakQuestions ? { previousWeakDimensions: generated.plan.previousWeakDimensions } : {}) }
-  const serialized = canonical(context)
+  const bankSeeds = (input.bankSelections ?? []).map((choice) => {
+    const entry = bank?.entries.find((item) => item.id === choice.entryId)
+    if (!entry || !slots.some((slot) => slot.id === choice.slotId)) throw new Error('所选题目已移除或题目安排已改变，请重新从题库选择。')
+    slots.find((slot) => slot.id === choice.slotId)!.localQuestionType = entry.questionType
+    return { slotId: choice.slotId, ...bankAdaptationSeed(entry) }
+  }).sort((a, b) => a.slotId.localeCompare(b.slotId))
+  const promptContext = { ...context, ...(bankSeeds.length ? { bankSeeds } : {}) }
+  const serialized = canonical(promptContext)
   if (serialized.length > 60_000 || jd.length > 24_000) throw new Error('本场出题资料过长，请缩小选中的素材或 JD 范围；未静默截断。')
   const boundDocuments = { primaryResume: snapshot.primaryResume, supplementaryResumes: snapshot.supplementaryResumes, workMaterials: snapshot.workMaterials }
-  const contextKey = createHash('sha256').update(canonical({ projectId: project.id, snapshotId: snapshot.id, documentFingerprint: createHash('sha256').update(canonical(boundDocuments)).digest('hex'), context, provider: { id: provider.id, kind: provider.kind, endpoint: sanitizeEndpoint(provider.endpoint), model: provider.model, temperature: provider.temperature, maxOutputTokens: provider.maxOutputTokens }, promptVersion: QUESTION_GENERATION_PROMPT_VERSION, method: input.method, ...(input.method === 'local-explicit' ? { localQuestions: slots.map((slot) => slot.localQuestion) } : {}) })).digest('hex')
+  const contextKey = createHash('sha256').update(canonical({ projectId: project.id, snapshotId: snapshot.id, documentFingerprint: createHash('sha256').update(canonical(boundDocuments)).digest('hex'), context: promptContext, provider: { id: provider.id, kind: provider.kind, endpoint: sanitizeEndpoint(provider.endpoint), model: provider.model, temperature: provider.temperature, maxOutputTokens: provider.maxOutputTokens }, promptVersion: QUESTION_GENERATION_PROMPT_VERSION, method: input.method, ...(input.method === 'local-explicit' ? { localQuestions: slots.map((slot) => slot.localQuestion) } : {}) })).digest('hex')
   const prepared = prepareQuestionRequest(provider, [{ role: 'system', content: QUESTION_GENERATION_RULES }, { role: 'user', content: serialized }], 'generate', now)
   return { generated, slots, facts, jd, company: project.companyName, role: project.targetRole, provider, contextKey, prepared }
 }
@@ -186,8 +194,10 @@ export class QuestionGenerationService {
   async preview(input: QuestionGenerationInput): Promise<QuestionGenerationTrace> {
     this.assertAvailable()
     validateInput(input)
-    const resolved = resolveGeneration(await this.deps.loadState(), input, this.deps.now?.() ?? Date.now())
-    return { promptVersion: QUESTION_GENERATION_PROMPT_VERSION, contextKey: resolved.contextKey, status: 'preview', preview: resolved.prepared.trace, requests: [] }
+    const detached = structuredClone(input)
+    const bank = detached.bankSelections?.length ? await this.deps.repository.load() : undefined
+    const resolved = resolveGeneration(await this.deps.loadState(), detached, this.deps.now?.() ?? Date.now(), bank)
+    return { promptVersion: QUESTION_GENERATION_PROMPT_VERSION, contextKey: resolved.contextKey, status: 'preview', preview: resolved.prepared.trace, requests: [], slots: resolved.slots.map(({ id, direction }) => ({ id, direction })), sourceBankEntryIds: detached.bankSelections?.map((choice) => choice.entryId) }
   }
   async generate(input: QuestionGenerationInput, progress?: (value: QuestionGenerationProgress) => void): Promise<QuestionGenerationResult> {
     this.assertAvailable()
@@ -208,16 +218,18 @@ export class QuestionGenerationService {
     const emit = (completed: number, message: string) => { signal.throwIfAborted(); notify(completed, message) }
     try {
       emit(0, '正在核对本场资料、方向、已确认事实与题库缓存。')
-      const resolved = resolveGeneration(await this.deps.loadState(), input, now()); signal.throwIfAborted()
+      const bank = await this.deps.repository.load(); signal.throwIfAborted()
+      const resolved = resolveGeneration(await this.deps.loadState(), input, now(), bank); signal.throwIfAborted()
       if (this.contexts.has(resolved.contextKey)) throw new Error('相同资料与设置的出题正在进行，请等待；未重复调用模型。')
       contextKey = resolved.contextKey; this.contexts.add(contextKey)
       const batchContext = { contextKey, projectId: input.projectId, snapshotId: input.snapshotId, kind: input.method, providerId: resolved.provider.id, model: resolved.provider.model, promptVersion: QUESTION_GENERATION_PROMPT_VERSION }
-      const trace: QuestionGenerationTrace = { promptVersion: QUESTION_GENERATION_PROMPT_VERSION, contextKey, status: 'preview', preview: resolved.prepared.trace, requests: [] }
-      const bank = await this.deps.repository.load(); signal.throwIfAborted()
+      const trace: QuestionGenerationTrace = { promptVersion: QUESTION_GENERATION_PROMPT_VERSION, contextKey, status: 'preview', preview: resolved.prepared.trace, requests: [], slots: resolved.slots.map(({ id, direction }) => ({ id, direction })), sourceBankEntryIds: input.bankSelections?.map((choice) => choice.entryId) }
       const cached = !input.forceRegenerate ? cachedBankQuestions(bank, batchContext) : undefined
-      const checkCurrent = async () => {
+      const checkCurrent = async (transactionBank?: QuestionBankWorkspace) => {
         signal.throwIfAborted()
-        const current = resolveGeneration(await this.deps.loadState(), input, now()); signal.throwIfAborted()
+        // Within a write, use its current bank, never wait for our own queue.
+        const latestBank = transactionBank ?? (input.bankSelections?.length ? await this.deps.repository.load() : bank)
+        const current = resolveGeneration(await this.deps.loadState(), input, now(), latestBank); signal.throwIfAborted()
         if (current.contextKey !== contextKey) throw new Error('出题期间资料、事实、方向或模型设置已改变，结果未收录；请重新生成。')
       }
       if (cached) {

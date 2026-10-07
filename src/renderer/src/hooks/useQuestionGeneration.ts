@@ -10,8 +10,11 @@ export function useQuestionGeneration(project: InterviewProject, selection: Ques
   const capabilities = useAppStore((state) => state.jobCapabilities)
   const [method, setMethodState] = useState<QuestionGenerationInput['method']>('model')
   const [forceRegenerate, setForceRegenerateState] = useState(false)
+  const [bankSelections, setBankSelections] = useState<QuestionGenerationInput['bankSelections']>([])
   const [state, setState] = useState<QuestionGenerationUiState>({ busy: false, message: '' })
-  const scope = JSON.stringify([project.id, project.currentSnapshotId, selection, method, forceRegenerate, provider,
+  const selectionScope = JSON.stringify([project.id, project.currentSnapshotId, selection])
+  const previousSelection = useRef(selectionScope)
+  const scope = JSON.stringify([project.id, project.currentSnapshotId, selection, method, forceRegenerate, bankSelections, provider,
     cards.filter((item) => item.projectId === project.id).map((item) => [item.id, item.updatedAt]),
     capabilities.filter((item) => item.projectId === project.id).map((item) => [item.id, item.updatedAt])])
   const scopeRef = useRef(scope)
@@ -32,12 +35,16 @@ export function useQuestionGeneration(project: InterviewProject, selection: Ques
     taskRef.current?.cancel()
     setState({ busy: false, message: '' })
   }, [scope])
+  useEffect(() => {
+    if (previousSelection.current !== selectionScope) { previousSelection.current = selectionScope; setBankSelections([]) }
+  }, [selectionScope])
   const run = (previewOnly = false) => taskRef.current!.run({
     requestId: crypto.randomUUID(), projectId: project.id, snapshotId: project.currentSnapshotId ?? '',
-    method, selection, forceRegenerate
+    method, selection, forceRegenerate, bankSelections
   }, previewOnly)
   return {
-    ...state, method, forceRegenerate, provider,
+    ...state, method, forceRegenerate, provider, bankSelections,
+    setBankSelections: (choices: NonNullable<QuestionGenerationInput['bankSelections']>) => { taskRef.current!.cancel(); setBankSelections(choices) },
     generate: () => run(), preview: () => run(true), cancel: () => taskRef.current!.cancel(),
     setMethod: (value: QuestionGenerationInput['method']) => { taskRef.current!.cancel(); setMethodState(value) },
     setForceRegenerate: (value: boolean) => { taskRef.current!.cancel(); setForceRegenerateState(value) },

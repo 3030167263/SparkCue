@@ -6,6 +6,7 @@ import { inferJobDescriptionMetadata, JD_SECTION_LABELS, RESUME_SECTION_LABELS, 
 import { reviewSession } from '../../../shared/sessionReview'
 import type { DocumentImportFeedback, DocumentOpenResult, DocumentSectionKind, DocumentSourceStatus, DocumentStructuredBlock, InterviewSession, KnowledgeDocument, OcrProgress, OcrStatus, ProfileRevisionSnapshot, UserProfile } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
+import { QuestionBankDialog } from './QuestionBankDialog'
 
 const TYPE_LABELS: Record<KnowledgeDocument['type'], string> = {
   resume: '简历',
@@ -100,6 +101,8 @@ export function DocumentsView({ previewRequest, onPreviewRequestHandled }: { pre
   const [previewRequestState, setPreviewRequestState] = useState<DocumentPreviewRequest | null>(null)
   const [deleteCandidate, setDeleteCandidate] = useState<KnowledgeDocument | null>(null)
   const [librarySection, setLibrarySection] = useState<'library' | 'profile' | 'ocr'>('library')
+  const [bankOpen, setBankOpen] = useState(false)
+  const bankButton = useRef<HTMLButtonElement>(null)
   const previewDocument = documents.find((item) => item.id === previewRequestState?.documentId)
   const recentFeedback = importFeedback.slice(0, 6)
   const resumes = useMemo(() => documents.filter((item) => item.type === 'resume'), [documents])
@@ -172,6 +175,7 @@ export function DocumentsView({ previewRequest, onPreviewRequestHandled }: { pre
             <button role="tab" aria-selected={librarySection === 'library'} className={librarySection === 'library' ? 'active' : ''} onClick={() => setLibrarySection('library')}>资料库</button>
             <button role="tab" aria-selected={librarySection === 'profile'} className={librarySection === 'profile' ? 'active' : ''} onClick={() => setLibrarySection('profile')}>能力卡片与画像</button>
             <button role="tab" aria-selected={librarySection === 'ocr'} className={librarySection === 'ocr' ? 'active' : ''} onClick={() => setLibrarySection('ocr')}>导入与 OCR</button>
+            <button ref={bankButton} onClick={() => setBankOpen(true)}>共享题库</button>
           </div>
         </div>
         <button className="primary-button" onClick={() => void ingest()} disabled={loading}>
@@ -179,6 +183,7 @@ export function DocumentsView({ previewRequest, onPreviewRequestHandled }: { pre
         </button>
       </header>
       {message && <div className="notice">{message}</div>}
+      {bankOpen && <QuestionBankDialog returnFocus={bankButton.current ?? undefined} onClose={() => setBankOpen(false)} />}
       {librarySection === 'ocr' && <section className="panel ocr-runtime-card">
         <div className="ocr-runtime-copy"><ScanText size={20} /><div><strong>扫描 PDF 与图片 OCR</strong><span>首次准备会在本机安装并缓存 PP-OCRv5；完成后会跨启动复用，已识别的同一文件也会直接复用本地结果。</span></div></div>
         <div className={`runtime-status ${ocrStatus?.state ?? 'not-ready'}`}><span className="live-dot on" /><div><strong>{ocrStatus?.state === 'ready' ? '已准备' : ocrStatus?.state === 'preparing' ? '准备中' : ocrStatus?.state === 'error' ? '异常' : '未准备'}</strong><small>{ocrStatus?.message ?? '正在检查本地 OCR 状态…'}</small></div></div>

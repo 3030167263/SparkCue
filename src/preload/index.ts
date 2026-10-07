@@ -73,6 +73,13 @@ const api: AppApi = {
   practice: {
     coach: (input) => ipcRenderer.invoke('practice:coach', input)
   },
+  questionBank: {
+    load: () => ipcRenderer.invoke('question-bank:load'),
+    favorite: (id, favorite) => ipcRenderer.invoke('question-bank:favorite', id, favorite),
+    remove: (id) => ipcRenderer.invoke('question-bank:remove', id),
+    history: () => ipcRenderer.invoke('question-bank:history'),
+    enroll: (refs) => ipcRenderer.invoke('question-bank:enroll', refs)
+  },
   questions: {
     preview: (input) => ipcRenderer.invoke('questions:preview', input),
     generate: (input) => ipcRenderer.invoke('questions:generate', input),

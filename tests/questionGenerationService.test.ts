@@ -3,12 +3,16 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createDefaultState } from '../src/shared/defaults'
+import { QuestionBankService } from '../src/main/services/questionBankService'
+import { createPracticeSession } from '../src/shared/practice'
+import { historyBankQuestions } from '../src/shared/questionBankHistory'
+import { createSimulationSession, prepareSimulationSession, startSimulationSession } from '../src/shared/simulationRuntime'
 import { createInterviewProject } from '../src/shared/interviewProjects'
 import { parseDocumentStructure } from '../src/shared/documentStructure'
 import { fingerprintContent } from '../src/shared/documentIdentity'
 import { confirmCapabilityCard, extractLocalCapabilityCards } from '../src/shared/capabilityCards'
 import { generateJobCapabilityMatrix } from '../src/shared/jobCapabilityMatrix'
-import { createDefaultSimulationDirections, DEFAULT_SIMULATION_ADVANCED_SETTINGS } from '../src/shared/simulationPlanner'
+import { confirmSimulationPlan, createDefaultSimulationDirections, DEFAULT_SIMULATION_ADVANCED_SETTINGS } from '../src/shared/simulationPlanner'
 import type { KnowledgeDocument, PersistedState, ProviderProfile } from '../src/shared/types'
 import type { QuestionGenerationInput, QuestionGenerationProgress, QuestionGenerationSlot } from '../src/shared/questionGeneration'
 import { QuestionGenerationService, parseGeneratedQuestions, QuestionGenerationFormatError } from '../src/main/services/questionGeneration'
@@ -54,6 +58,120 @@ afterEach(async () => {
 })
 
 describe('共享出题、上下文缓存与来源隔离', () => {
+  it('题库选择只传问题种子、每槽一题；按目标上下文适配并缓存，收藏不使缓存失效', async () => {
+    const f = await fixture()
+    const base = await f.service.generate({ ...f.input, method: 'local-explicit' })
+    const selected = { ...f.input, requestId: 'adaptation', bankSelections: [{ slotId: 'slot-2', entryId: base.entries[0].id }] }
+    const preview = await f.service.preview(selected)
+    expect(preview.slots).toHaveLength(3)
+    const context = JSON.parse(preview.preview.messages[1].content)
+    expect(Object.keys(context.bankSeeds[0]).sort()).toEqual(['bankEntryId', 'direction', 'question', 'questionType', 'slotId'])
+    expect(context.bankSeeds[0].question).toBe(base.entries[0].text)
+    expect(preview.sourceBankEntryIds).toEqual([base.entries[0].id])
+    vi.mocked(fetch).mockResolvedValueOnce(response(rows(3, '按当前岗位适配')))
+    const adapted = await f.service.generate(selected)
+    expect(adapted.entries[1].text).not.toBe(base.entries[0].text)
+    expect(adapted.metadata.trace.requests[0].providerRequest).toEqual(preview.preview.providerRequest)
+    await f.repository.favorite(base.entries[0].id, true)
+    expect((await f.service.generate({ ...selected, requestId: 'cached-adaptation' })).fromCache).toBe(true)
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('移除源题后选择失效；不接受伪造正文、无效槽位或重复题目', async () => {
+    const f = await fixture(), base = await f.service.generate({ ...f.input, method: 'local-explicit' })
+    for (const bankSelections of [[{ slotId: 'unknown', entryId: base.entries[0].id }], [{ slotId: 'slot-1', entryId: 'missing' }], [{ slotId: 'slot-1', entryId: base.entries[0].id, text: '伪造文本' }], [{ slotId: 'slot-1', entryId: base.entries[0].id }, { slotId: 'slot-2', entryId: base.entries[0].id }]]) {
+      await expect(f.service.preview({ ...f.input, bankSelections })).rejects.toThrow()
+    }
+    await f.repository.remove(base.entries[0].id)
+    await expect(f.service.generate({ ...f.input, bankSelections: [{ slotId: 'slot-1', entryId: base.entries[0].id }] })).rejects.toThrow('移除')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('模型期间移除源题，不会在提交时重新收录被移除的题目或适配结果', async () => {
+    const f = await fixture(), base = await f.service.generate({ ...f.input, method: 'local-explicit' })
+    vi.mocked(fetch).mockImplementation(async () => { await f.repository.remove(base.entries[0].id); return response(rows()) })
+    await expect(f.service.generate({ ...f.input, bankSelections: [{ slotId: 'slot-1', entryId: base.entries[0].id }] })).rejects.toThrow('移除')
+    expect((await f.repository.load()).entries.map((item) => item.text)).toEqual(base.entries.slice(1).map((item) => item.text))
+  })
+
+  it('跨项目只发送当前事实和旧问题，不发送旧答案、评价、原来源事实', async () => {
+    const f = await fixture(), base = await f.service.generate({ ...f.input, method: 'local-explicit' })
+    const target = createInterviewProject(f.state.documents, { companyName: '新公司', targetRole: '新岗位', round: '初试', primaryResumeId: 'cv', jobDescriptionId: 'jd', supplementaryResumeIds: [], workMaterialIds: [] }, 2)
+    f.state.projects.push(target)
+    const input = { ...f.input, projectId: target.id, snapshotId: target.currentSnapshotId, bankSelections: [{ slotId: 'slot-1', entryId: base.entries[0].id }], selection: { ...f.input.selection, primaryJobCapabilityId: undefined, confirmedCardIds: [] } } as QuestionGenerationInput
+    const context = JSON.parse((await f.service.preview(input)).preview.messages[1].content)
+    expect(context.company).toBe('新公司'); expect(context.confirmedFacts).toEqual([])
+    expect(JSON.stringify(context.bankSeeds)).not.toContain('projectId')
+    vi.mocked(fetch).mockResolvedValueOnce(response(rows()))
+    const adapted = await f.service.generate(input)
+    expect(adapted.entries.every((entry) => entry.company === '新公司' && entry.origins.every((origin) => origin.projectId === target.id))).toBe(true)
+  })
+
+  it('历史只列出已开始并有回答的题；自选收录去重且不复制回答或评价', async () => {
+    const f = await fixture(), generated = await f.service.generate({ ...f.input, method: 'local-explicit' })
+    if (generated.generated.kind !== 'directed') throw new Error('fixture')
+    const session = createPracticeSession(generated.generated.plan, 3)
+    f.state.practiceSessions = [session]
+    expect(historyBankQuestions(f.state)).toEqual([])
+    session.startedAt = 4
+    session.responses = [{ questionId: session.plan.questions[0].id, actualAnswer: '旧答案不可复制进题库', inputMode: 'manual', voiceRecorded: false, completedAt: 5 }]
+    const service = new QuestionBankService({ repository: f.repository, loadState: f.loadState, assertAvailable: () => f.service.assertAvailable() })
+    const list = await service.history()
+    expect(list).toHaveLength(1); expect(JSON.stringify(list)).not.toContain('旧答案')
+    f.project.companyName = '后来改名'; f.project.targetRole = '后来改岗'
+    expect((await service.history())[0]).toMatchObject({ company: '合成公司', role: '客户服务' })
+    const refs = list.map(({ kind, sessionId, questionId }) => ({ kind, sessionId, questionId }))
+    const ids = await service.enroll(refs)
+    expect(await service.enroll(refs)).toEqual(ids)
+    const stored = await service.load()
+    expect(stored.entries).toHaveLength(3)
+    expect(stored.entries.find((entry) => entry.id === ids[0])!.origins.some((origin) => origin.kind === 'history')).toBe(true)
+    expect(JSON.stringify(stored)).not.toContain('旧答案')
+    session.plan.questions[0].followUp = '请进一步说明当时怎样核对事实并选择行动？'
+    session.responses[0].followUpAsked = true; session.responses[0].followUpAnswer = '追答不能复制到题库'
+    const followUp = (await service.history()).find((item) => item.questionId.endsWith(':follow-up'))!
+    expect(followUp.text).toBe(session.plan.questions[0].followUp)
+    await service.enroll([{ kind: followUp.kind, sessionId: followUp.sessionId, questionId: followUp.questionId }])
+    expect(JSON.stringify(await service.load())).not.toContain('追答不能复制')
+    await expect(service.enroll([{ ...refs[0], text: '不能提交正文' } as typeof refs[0]])).rejects.toThrow('正文')
+    f.state.practiceSessions = []
+    await expect(service.enroll(refs)).rejects.toThrow('改变')
+  })
+
+  it('历史收录前复核可阻止来源改变；数据维护时拒绝题库操作', async () => {
+    const f = await fixture(), generated = await f.service.generate({ ...f.input, method: 'local-explicit' })
+    if (generated.generated.kind !== 'directed') throw new Error('fixture')
+    const session = createPracticeSession(generated.generated.plan, 3)
+    session.startedAt = 4; session.responses = [{ questionId: session.plan.questions[0].id, actualAnswer: '回答', inputMode: 'manual', voiceRecorded: false, completedAt: 5 }]
+    f.state.practiceSessions = [session]
+    const list = historyBankQuestions(f.state)
+    const loadState = vi.fn().mockResolvedValueOnce(structuredClone(f.state)).mockResolvedValueOnce({ ...f.state, practiceSessions: [] })
+    const service = new QuestionBankService({ repository: f.repository, loadState, assertAvailable: () => f.service.assertAvailable() })
+    await expect(service.enroll(list.map(({ kind, sessionId, questionId }) => ({ kind, sessionId, questionId })))).rejects.toThrow('期间改变')
+    expect((await f.repository.load()).entries.every((entry) => entry.origins.every((origin) => origin.kind !== 'history'))).toBe(true)
+    await f.service.withMaintenance(async () => { await expect(service.load()).rejects.toThrow('正在'); await expect(service.favorite('anything', true)).rejects.toThrow('正在') })
+  })
+
+  it('模拟历史排除未问槽位，正式历史排除聊天、未确认转写与无绑定旧记录，短问题可收录', async () => {
+    const f = await fixture()
+    const directions = createDefaultSimulationDirections(f.project, f.state.jobCapabilities, [])
+    const input: QuestionGenerationInput = { ...f.input, method: 'local-explicit', selection: { kind: 'simulation', settings: { projectId: f.project.id, round: 'professional', durationMinutes: 10, durationPreset: 10, difficulty: 'standard', directions, advanced: { ...DEFAULT_SIMULATION_ADVANCED_SETTINGS } } } }
+    const generated = await f.service.generate(input)
+    if (generated.generated.kind !== 'simulation') throw new Error('fixture')
+    const simulation = startSimulationSession(prepareSimulationSession(createSimulationSession(confirmSimulationPlan(generated.generated.plan, 3)), 4), 5)
+    f.state.simulationSessions = [simulation]
+    expect(historyBankQuestions(f.state).filter((item) => item.kind === 'simulation')).toHaveLength(1)
+    const run = simulation.questionRuns.find((item) => item.startedAt)!
+    run.followUpDecisions = [{ id: 'asked-follow-up', questionId: run.questionId, round: 1, decision: 'ask', trigger: 'role-unclear', targetDimensionId: 'role-clarity', reason: '核实分工', prompt: '请进一步说明你本人和团队的分工是什么？', candidateId: 'candidate', createdAt: 6 }, { id: 'stop-follow-up', questionId: run.questionId, round: 1, decision: 'stop', reason: '已充分', candidateId: 'candidate', createdAt: 7 }]
+    expect(historyBankQuestions(f.state).filter((item) => item.kind === 'simulation')).toHaveLength(2)
+    const baseAnswer = { id: 'answer-one', question: '自我介绍？', outline: '', answer: 'AI_SUGGESTION_MUST_NOT_ENTER_BANK', answerLength: 'standard' as const, evidence: [], evidenceScore: 0, confidenceScore: 0, basis: 'general' as const, createdAt: 5 }
+    f.state.sessions = [{ id: 'formal-one', title: '合成正式面试', targetRole: f.project.targetRole, documentIds: [], startedAt: 4, transcripts: [], answers: [baseAnswer, { ...baseAnswer, id: 'chat', interactionMode: 'chat' }, { ...baseAnswer, id: 'unconfirmed', asrConfirmation: 'unconfirmed' }], projectSnapshot: { projectId: f.project.id, projectName: f.project.name, companyName: f.project.companyName, targetRole: f.project.targetRole, round: f.project.round, documentSnapshot: f.project.snapshots[0], capturedAt: 4 } } as PersistedState['sessions'][number]]
+    const list = historyBankQuestions(f.state)
+    expect(list.filter((item) => item.kind === 'formal')).toHaveLength(1)
+    expect(JSON.stringify(list)).not.toContain('AI_SUGGESTION')
+    delete f.state.sessions[0].projectSnapshot
+    expect(historyBankQuestions(f.state).some((item) => item.kind === 'formal')).toBe(false)
+  })
   it('预览不读密钥、不写库、不联网；首次调用正文与预览完全一致', async () => {
     const f = await fixture(), preview = await f.service.preview(f.input)
     expect(preview.status).toBe('preview'); expect(preview.promptVersion).toBe(QUESTION_GENERATION_PROMPT_VERSION)

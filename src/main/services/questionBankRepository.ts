@@ -34,12 +34,12 @@ export class QuestionBankRepository {
     return this.readCurrent()
   }
 
-  private mutate<T>(operation: (current: QuestionBankWorkspace, now: number) => { bank: QuestionBankWorkspace; result: T }, beforeCommit?: () => Promise<void>): Promise<T> {
+  private mutate<T>(operation: (current: QuestionBankWorkspace, now: number) => { bank: QuestionBankWorkspace; result: T }, beforeCommit?: (current: QuestionBankWorkspace) => Promise<void>): Promise<T> {
     const task = this.mutations.then(async () => {
       const current = await this.readCurrent()
       const next = operation(current, this.options.now?.() ?? Date.now())
       validateQuestionBank(next.bank)
-      await beforeCommit?.()
+      await beforeCommit?.(current)
       await this.store.save(next.bank)
       return next.result
     })
@@ -47,11 +47,11 @@ export class QuestionBankRepository {
     return task
   }
 
-  async add(candidates: QuestionBankEntry[]): Promise<string[]> {
+  async add(candidates: QuestionBankEntry[], beforeCommit?: () => Promise<void>): Promise<string[]> {
     return this.mutate((current, now) => {
       const next = addBankQuestions(current, candidates, now)
       return { bank: next.bank, result: next.entryIds }
-    })
+    }, beforeCommit)
   }
 
   /** New batch and deduplicated entries commit together, never an orphan cache. */
@@ -61,7 +61,7 @@ export class QuestionBankRepository {
 
   /** Return the actual deduplicated entries from this transaction, including
    * concurrent favorites and provenance; never rebuild them from a stale read. */
-  async recordGenerationEntries(candidates: QuestionBankEntry[], batch: Omit<QuestionGenerationBatch, 'entryIds'>, beforeCommit?: () => Promise<void>): Promise<QuestionBankEntry[]> {
+  async recordGenerationEntries(candidates: QuestionBankEntry[], batch: Omit<QuestionGenerationBatch, 'entryIds'>, beforeCommit?: (current: QuestionBankWorkspace) => Promise<void>): Promise<QuestionBankEntry[]> {
     return this.mutate((current, now) => {
       const next = addBankQuestions(current, candidates, now)
       return { bank: saveBankBatch(next.bank, { ...batch, entryIds: next.entryIds }, now), result: next.entryIds.map((id) => structuredClone(next.bank.entries.find((entry) => entry.id === id)!)) }

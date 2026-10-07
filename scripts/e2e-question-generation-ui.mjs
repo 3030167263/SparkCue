@@ -10,7 +10,7 @@ const root = path.resolve(import.meta.dirname, '..')
 const require = createRequire(import.meta.url)
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-question-ui-'))
 const artifacts = path.join(root, 'work/p0/phase-4D-ui', String(Date.now()))
-const requests = [], errors = [], timers = new Set(), checks = []
+const requests = [], errors = [], pendingResponses = [], checks = []
 let mode = 'success', application, page
 function assert(value, message) { if (!value) throw new Error(message) }
 function check(name) { checks.push(name) }
@@ -25,7 +25,9 @@ const server = createServer(async (req, res) => {
     text: `如果在${slot.direction}中遇到${['资源冲突', '结果争议', '需求变更', '证据不足', '协作障碍', '交付风险', '信息变化', '目标调整', '用户反馈', '技术限制', '时间不足', '团队分歧'][index]}，你会怎样核对事实、选择行动并验证效果？`,
     questionType: 'business-case', sourceFactIds: [] }))
   const respond = () => { if (!res.destroyed) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ questions: rows }) } }] })) } }
-  if (mode === 'delay') { const timer = setTimeout(() => { timers.delete(timer); respond() }, 1200); timers.add(timer) }
+  // Hold until the test performs cancellation/configuration change; elapsed
+  // animation/scroll time must not accidentally complete the request first.
+  if (mode === 'delay') pendingResponses.push(respond)
   else respond()
 })
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -110,6 +112,39 @@ try {
   await plan().getByText('已复用保存题目 · 本次未调用模型', { exact: true }).waitFor()
   assert((await bank()).entries.length === 3 && requests.length === 0, '缓存重复入库或联网')
   check('相同配置复用缓存且题库不重复')
+  await reconfigure()
+  await controls().getByRole('button', { name: '从共享题库选题 / 管理' }).click()
+  let bankDialog = page.getByRole('dialog', { name: '共享本地题库' })
+  await bankDialog.getByTestId('bank-question').first().waitFor()
+  await bankDialog.locator('.question-bank-filters select').nth(0).selectOption('leadership')
+  await bankDialog.getByText('没有匹配的问题，试试减少筛选条件。').waitFor()
+  await bankDialog.locator('.question-bank-filters select').nth(0).selectOption('')
+  await bankDialog.locator('.question-bank-filters select').nth(1).selectOption({ label: '星云智研' })
+  await bankDialog.locator('.question-bank-filters select').nth(2).selectOption({ label: 'AI 产品经理' })
+  for (const zoom of [1.25, 1.5]) {
+    await application.evaluate(({ BrowserWindow }, value) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(value), zoom)
+    const layout = await bankDialog.evaluate((element) => ({ listHeight: element.querySelector('.question-bank-list').getBoundingClientRect().height, footerBottom: element.querySelector('.question-bank-footer').getBoundingClientRect().bottom, height: innerHeight, overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth }))
+    assert(layout.listHeight >= 80 && layout.footerBottom <= layout.height && !layout.overflow, `选题弹窗缩放后不可用：${JSON.stringify(layout)}`)
+  }
+  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1))
+  await bankDialog.getByTestId('bank-question').first().getByRole('button', { name: '收藏问题', exact: true }).click()
+  await bankDialog.getByRole('checkbox', { name: '只看收藏' }).check()
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="bank-question"]').length === 1)
+  const favoriteId = (await bank()).entries.find((entry) => entry.favorite).id
+  await bankDialog.getByRole('textbox', { name: '搜索题库问题' }).fill('完全不存在的题库关键词')
+  await bankDialog.getByText('没有匹配的问题，试试减少筛选条件。').waitFor()
+  await bankDialog.getByRole('textbox', { name: '搜索题库问题' }).fill('')
+  await bankDialog.getByTestId('bank-question').first().getByRole('button', { name: '用于第 1 题' }).click()
+  await bankDialog.getByText('第 1 题已选', { exact: false }).waitFor()
+  await bankDialog.getByRole('button', { name: '应用选题' }).click()
+  await controls().getByText('已选 1 道旧题。', { exact: false }).waitFor()
+  const selectedPreview = await inspectPreview()
+  assert(JSON.parse(selectedPreview.messages[1].content).bankSeeds[0].bankEntryId === favoriteId, '所选题目未进入可见出题上下文')
+  await setup().getByRole('button', { name: '4 题', exact: true }).click()
+  await controls().getByText('已选 0 道旧题。', { exact: false }).waitFor()
+  await setup().getByRole('button', { name: '3 题', exact: true }).click()
+  await generate(); await plan().waitFor()
+  check('题库搜索/收藏/按槽选题，预览含种子且配置改变清除错配选择')
 
   // Switch only this isolated fixture to a localhost model and synthetic key.
   await page.evaluate(async (endpoint) => {
@@ -129,11 +164,25 @@ try {
   assert(saved && requests.length === 1 && JSON.stringify(requests[0]) === JSON.stringify(previewBody), '预览与真实 localhost 请求不同，或批量出题多次调用')
   assert(JSON.stringify(saved.plan.questionGeneration.trace.requests[0].providerRequest.body) === JSON.stringify(requests[0]), '计划 Trace 与实际传输不一致')
   check('localhost 一次批量出题，预览/传输/保存 Trace 一致')
+  await reconfigure()
+  await controls().getByRole('button', { name: '从共享题库选题 / 管理' }).click()
+  bankDialog = page.getByRole('dialog', { name: '共享本地题库' })
+  await bankDialog.getByTestId('bank-question').first().waitFor()
+  await bankDialog.getByRole('checkbox', { name: '只看收藏' }).check()
+  await bankDialog.getByTestId('bank-question').first().getByRole('button', { name: '用于第 1 题' }).click()
+  await bankDialog.getByRole('button', { name: '应用选题' }).click()
+  const adaptationPreview = await inspectPreview()
+  await generate(); await plan().waitFor()
+  assert(requests.length === 2 && JSON.stringify(requests.at(-1)) === JSON.stringify(adaptationPreview), '题库适配预览与真实请求不一致或重复调用')
+  const adaptContext = JSON.parse(requests.at(-1).messages[1].content)
+  assert(adaptContext.bankSeeds.length === 1 && Object.keys(adaptContext.bankSeeds[0]).sort().join(',') === 'bankEntryId,direction,question,questionType,slotId', '旧答案/来源事实混入选题种子')
+  check('选题经一次 localhost 适配生成，旧题与当前事实分离且 Trace 一致')
   await reconfigure(); await controls().locator('input[type="checkbox"]').check()
   mode = 'delay'; const beforeCancel = await bank(); const beforePlans = (await state()).practiceSessions.length
   await generate(); await controls().getByRole('button', { name: '取消出题' }).waitFor()
   await page.waitForFunction(() => document.querySelector('.question-generation-status')?.textContent.includes('正在请求当前模型'))
   await controls().getByRole('button', { name: '取消出题' }).click()
+  for (const respond of pendingResponses.splice(0)) respond()
   await controls().getByText('已取消本次出题；已有题目和练习不变。', { exact: true }).waitFor()
   await page.waitForTimeout(1500)
   assert((await bank()).batches.length === beforeCancel.batches.length && (await state()).practiceSessions.length === beforePlans && await setup().isVisible(), '取消后旧结果仍入库或显示')
@@ -141,6 +190,7 @@ try {
   await generate()
   await page.waitForFunction(() => document.querySelector('.question-generation-status')?.textContent.includes('正在请求当前模型'))
   await setup().getByRole('button', { name: '4 题', exact: true }).click()
+  for (const respond of pendingResponses.splice(0)) respond()
   await page.waitForTimeout(1500)
   assert((await bank()).batches.length === beforeCancel.batches.length && (await state()).practiceSessions.length === beforePlans && await setup().isVisible(), '改配置后迟到结果仍被采用')
   await setup().getByRole('button', { name: '3 题', exact: true }).click()
@@ -155,16 +205,61 @@ try {
   await section('模拟面试')
   const simulation = page.getByTestId('simulation-plan-setup')
   await simulation.getByTestId('question-generation-controls').locator('select').selectOption('local-explicit')
+  await simulation.getByRole('button', { name: '从共享题库选题 / 管理' }).click()
+  bankDialog = page.getByRole('dialog', { name: '共享本地题库' })
+  await bankDialog.getByTestId('bank-question').first().waitFor()
+  await bankDialog.getByTestId('bank-question').first().getByRole('button', { name: '用于第 1 题' }).click()
+  await bankDialog.getByRole('button', { name: '应用选题' }).click()
+  await simulation.getByTestId('question-generation-controls').getByText('已选 1 道旧题。', { exact: false }).waitFor()
   await simulation.getByRole('button', { name: '生成并预览模拟计划' }).click()
   const simPreview = page.getByTestId('simulation-plan-preview')
   await simPreview.waitFor(); await simPreview.getByRole('button', { name: '确认并保存计划' }).click()
   await simPreview.getByRole('heading', { name: '模拟计划已确认' }).waitFor()
-  assert((await state()).simulationPlans[0].questionGeneration?.entryIds.length > 0, '模拟计划未使用共享题库')
+  assert((await state()).simulationPlans[0].questionGeneration?.entryIds.length > 0 && (await state()).simulationPlans[0].questionGeneration.trace.sourceBankEntryIds.length === 1, '模拟计划未使用共享题库或遗漏选题来源')
   await application.close(); await launch(); await section('模拟面试')
   await page.getByRole('button', { name: '查看已保存计划', exact: true }).click()
   await page.getByTestId('simulation-plan-preview').getByRole('button', { name: '查看出题内容与来源' }).click()
   await page.getByRole('dialog', { name: '出题请求详情' }).waitFor(); await page.keyboard.press('Escape')
   check('模拟入口共用引擎，重启后计划与 Trace 可查看')
+  // Explicit synthetic historical record, not a claim of real speech capture.
+  await page.evaluate(async () => {
+    const value = await window.interviewApi.state.load()
+    const session = value.practiceSessions.at(-1)
+    session.status = 'completed'; session.startedAt = Date.now() - 1000; session.endedAt = Date.now()
+    session.responses = [{ questionId: session.plan.questions[0].id, actualAnswer: 'HISTORY_ANSWER_MUST_NOT_ENTER_BANK', inputMode: 'manual', voiceRecorded: false, completedAt: Date.now() }]
+    await window.interviewApi.state.save(value)
+  })
+  await page.reload(); await page.getByTestId('window-chrome').waitFor()
+  await page.locator('.sidebar nav button').filter({ hasText: '资料库' }).click()
+  await page.getByRole('button', { name: '共享题库', exact: true }).click()
+  bankDialog = page.getByRole('dialog', { name: '共享本地题库' })
+  await bankDialog.getByTestId('bank-question').first().waitFor()
+  assert((await bank()).entries.some((entry) => entry.favorite), '重启丢失收藏')
+  await bankDialog.getByRole('button', { name: '自选历史问题收录' }).click()
+  await bankDialog.getByTestId('bank-history-question').first().waitFor()
+  assert(!(await bankDialog.textContent()).includes('HISTORY_ANSWER_MUST_NOT_ENTER_BANK'), '历史选择界面泄露或携带旧答案')
+  await bankDialog.getByTestId('bank-history-question').first().getByRole('checkbox').check()
+  await bankDialog.getByRole('button', { name: '收录选中的历史问题' }).click()
+  await bankDialog.getByText(/已收录所选 1 道问题/).waitFor()
+  const enrolled = await bank()
+  assert(enrolled.entries.some((entry) => entry.origins.some((origin) => origin.kind === 'history')) && !JSON.stringify(enrolled).includes('HISTORY_ANSWER_MUST_NOT_ENTER_BANK'), '历史收录没有来源或复制了回答')
+  const beforeRemoval = await state(), beforeRemovalBank = await bank()
+  await bankDialog.getByTestId('bank-question').first().getByRole('button', { name: '移除', exact: true }).click()
+  await bankDialog.getByRole('button', { name: '确认移除', exact: true }).click()
+  await bankDialog.getByText('题库条目已移除，历史记录保持不变。相关缓存已失效。').waitFor()
+  assert((await bank()).entries.length === beforeRemovalBank.entries.length - 1 && JSON.stringify((await state()).practiceSessions) === JSON.stringify(beforeRemoval.practiceSessions), '移除题库误改历史会话')
+  check('共享管理入口、重启收藏、历史自选收录仅存问题及移除不改变历史')
+  for (const [width, height] of [[1366, 768], [1920, 1080]]) {
+    await application.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width, height])
+    const geometry = await bankDialog.evaluate((element) => { const card = element.querySelector('[data-testid="bank-question"]'), footer = element.querySelector('.question-bank-footer').getBoundingClientRect(); return { radius: getComputedStyle(element.querySelector('.question-bank-dialog')).borderRadius, cardRadius: getComputedStyle(card).borderRadius, smallFont: getComputedStyle(card.querySelector('small')).fontSize, visibleList: element.querySelector('.question-bank-list').getBoundingClientRect().height, footerBottom: footer.bottom, height: window.innerHeight, overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth } })
+    assert(geometry.radius === '20px' && geometry.cardRadius === '14px' && parseFloat(geometry.smallFont) >= 13 && geometry.visibleList > 100 && geometry.footerBottom <= geometry.height && !geometry.overflow, `题库视觉与固定操作异常：${JSON.stringify(geometry)}`)
+    await page.screenshot({ path: path.join(artifacts, `question-bank-${width}x${height}.png`) })
+  }
+  await page.keyboard.press('Escape')
+  await bankDialog.waitFor({ state: 'detached' })
+  assert(await page.getByRole('button', { name: '共享题库', exact: true }).evaluate((element) => document.activeElement === element), '管理题库关闭焦点未恢复')
+  check('题库两尺寸统一圆角/字体/内部滚动/固定操作及 Escape 焦点')
+  await page.locator('.sidebar nav button').filter({ hasText: '面试准备' }).click()
   await section('定向练习'); await reconfigure()
   for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     await application.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width, height])
@@ -187,7 +282,7 @@ try {
   throw error
 } finally {
   await application?.close().catch(() => undefined)
-  for (const timer of timers) clearTimeout(timer)
+  pendingResponses.length = 0
   server.closeAllConnections(); await new Promise((resolve) => server.close(resolve))
   if (path.dirname(profile) === path.resolve(tmpdir()) && path.basename(profile).startsWith('sparkcue-question-ui-')) await rm(profile, { recursive: true, force: true })
 }
