@@ -1,3 +1,5 @@
+import type { QuestionGenerationMetadata } from './questionGeneration'
+
 /** `mixed` is a single physical microphone source such as a phone on speaker.
  * Its speakers are intentionally not guessed. */
 export type Speaker = 'interviewer' | 'candidate' | 'mixed'
@@ -806,6 +808,8 @@ export interface PracticeQuestion {
   capabilityCardIds: string[]
   evaluationDimensions: string[]
   followUp?: string
+  questionType?: SimulationQuestionType
+  bankEntryId?: string
 }
 
 /** Immutable, locally generated question plan shown before directed practice starts. */
@@ -823,6 +827,7 @@ export interface PracticePlan {
   previousWeakDimensions: Array<{ dimension: string; sourceSessionId: string; sourceQuestionId: string }>
   questions: PracticeQuestion[]
   cardSnapshot?: PracticeCardSnapshot
+  questionGeneration?: QuestionGenerationMetadata
   createdAt: number
 }
 
@@ -997,6 +1002,7 @@ export interface PlannedSimulationQuestion {
   uncoveredDimensionIds: string[]
   status: 'planned' | 'cancelled'
   cancellationReason?: 'time-insufficient' | 'low-priority'
+  bankEntryId?: string
 }
 
 export interface SimulationPlanPreview {
@@ -1021,6 +1027,7 @@ export interface SimulationPlan {
   settings: SimulationPlanSettings
   questions: PlannedSimulationQuestion[]
   cardSnapshot?: PracticeCardSnapshot
+  questionGeneration?: QuestionGenerationMetadata
   preview: SimulationPlanPreview
   confirmedAt?: number
   createdAt: number

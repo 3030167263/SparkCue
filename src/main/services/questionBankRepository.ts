@@ -33,11 +33,12 @@ export class QuestionBankRepository {
     return this.readCurrent()
   }
 
-  private mutate<T>(operation: (current: QuestionBankWorkspace, now: number) => { bank: QuestionBankWorkspace; result: T }): Promise<T> {
+  private mutate<T>(operation: (current: QuestionBankWorkspace, now: number) => { bank: QuestionBankWorkspace; result: T }, beforeCommit?: () => Promise<void>): Promise<T> {
     const task = this.mutations.then(async () => {
       const current = await this.readCurrent()
       const next = operation(current, this.options.now?.() ?? Date.now())
       validateQuestionBank(next.bank)
+      await beforeCommit?.()
       await this.store.save(next.bank)
       return next.result
     })
@@ -53,11 +54,17 @@ export class QuestionBankRepository {
   }
 
   /** New batch and deduplicated entries commit together, never an orphan cache. */
-  async recordGeneration(candidates: QuestionBankEntry[], batch: Omit<QuestionGenerationBatch, 'entryIds'>): Promise<string[]> {
+  async recordGeneration(candidates: QuestionBankEntry[], batch: Omit<QuestionGenerationBatch, 'entryIds'>, beforeCommit?: () => Promise<void>): Promise<string[]> {
+    return (await this.recordGenerationEntries(candidates, batch, beforeCommit)).map((entry) => entry.id)
+  }
+
+  /** Return the actual deduplicated entries from this transaction, including
+   * concurrent favorites and provenance; never rebuild them from a stale read. */
+  async recordGenerationEntries(candidates: QuestionBankEntry[], batch: Omit<QuestionGenerationBatch, 'entryIds'>, beforeCommit?: () => Promise<void>): Promise<QuestionBankEntry[]> {
     return this.mutate((current, now) => {
       const next = addBankQuestions(current, candidates, now)
-      return { bank: saveBankBatch(next.bank, { ...batch, entryIds: next.entryIds }, now), result: next.entryIds }
-    })
+      return { bank: saveBankBatch(next.bank, { ...batch, entryIds: next.entryIds }, now), result: next.entryIds.map((id) => structuredClone(next.bank.entries.find((entry) => entry.id === id)!)) }
+    }, beforeCommit)
   }
 
   async favorite(id: string, favorite: boolean): Promise<void> {

@@ -45,6 +45,15 @@ describe('独立本地题库存储', () => {
     expect(cachedBankQuestions(saved, batch)?.[0].favorite).toBe(true)
     expect(() => validateQuestionBank(saved)).not.toThrow()
   })
+  it('提交前取消或资料改变不会写入孤立题目，实际返回项保留去重后的收藏', async () => {
+    const { repo } = await fixture()
+    await repo.add([entry()]); await repo.favorite('question-one', true)
+    const before = await repo.load()
+    await expect(repo.recordGenerationEntries([entry('candidate')], batch, async () => { throw new Error('synthetic-cancel-before-commit') })).rejects.toThrow('synthetic-cancel-before-commit')
+    expect(await repo.load()).toEqual(before)
+    const saved = await repo.recordGenerationEntries([entry('candidate')], batch)
+    expect(saved[0].id).toBe('question-one'); expect(saved[0].favorite).toBe(true)
+  })
   it('同时添加和收藏在同一队列串行，不丢更新', async () => {
     const { repo } = await fixture()
     await Promise.all([repo.add([entry()]), repo.add([entry('question-two', '如何组织跨团队协作？')]), repo.favorite('question-one', true)])
