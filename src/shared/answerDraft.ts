@@ -46,5 +46,5 @@ export function restoreAnswerDraft(draft: AnswerDraft | undefined): AnswerDraftC
   // Audio was not resumed. Neither a provisional transcript nor a recovered voice draft is a new recording.
   return { text: `${draft.text}${draft.partialText ? `${draft.text ? ' ' : ''}${draft.partialText}` : ''}`,
     partialText: '', inputMode: 'manual', voiceRecorded: false,
-    requiresReview: draft.requiresReview || draft.inputMode === 'voice' || Boolean(draft.partialText) }
+    requiresReview: draft.requiresReview || (Boolean(draft.text.trim() || draft.partialText.trim()) && (draft.inputMode === 'voice' || Boolean(draft.partialText))) }
 }

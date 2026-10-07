@@ -5,7 +5,7 @@ import { confirmCapabilityCard, extractLocalCapabilityCards, rejectCapabilityCar
 import { fingerprintContent } from '../src/shared/documentIdentity'
 import { parseDocumentStructure } from '../src/shared/documentStructure'
 import { createInterviewProject } from '../src/shared/interviewProjects'
-import { generateJobCapabilityMatrix, GENERAL_JOB_CAPABILITIES, recalculateJobCapabilityMatrix } from '../src/shared/jobCapabilityMatrix'
+import { evidenceFor, explainJobEvidence, generateJobCapabilityMatrix, GENERAL_JOB_CAPABILITIES, recalculateJobCapabilityMatrix } from '../src/shared/jobCapabilityMatrix'
 import type { CapabilityCard, InterviewProject, KnowledgeDocument } from '../src/shared/types'
 
 const FIXTURE_DIR = resolve(process.cwd(), 'docs/p0/fixtures')
@@ -40,6 +40,34 @@ function fixture(): { project: InterviewProject; cards: CapabilityCard[] } {
 }
 
 describe('deterministic project job-capability matrix', () => {
+  it('explains absent, unlinked and related-unconfirmed material independently per requirement', () => {
+    const { project, cards } = fixture()
+    const matrix = generateJobCapabilityMatrix(project, cards)
+    const linked = matrix.find((row) => row.links.length)!
+    expect(explainJobEvidence({ ...linked, links: [] }, [], project.currentSnapshotId).state).toBe('unorganized')
+    expect(explainJobEvidence({ ...linked, links: [] }, cards, project.currentSnapshotId).state).toBe('unlinked')
+    const unrelatedConfirmed = { ...confirmCapabilityCard(cards[0], {}), id: 'unrelated-confirmed-card' }
+    expect(explainJobEvidence(linked, [...cards, unrelatedConfirmed], project.currentSnapshotId).state).toBe('unconfirmed')
+  })
+
+  it('does not use outdated, rejected or foreign-project linked facts as current evidence', () => {
+    const { project, cards } = fixture()
+    const linked = generateJobCapabilityMatrix(project, cards).find((row) => row.links.length)!
+    expect(explainJobEvidence(linked, cards, 'new-snapshot').state).toBe('unavailable')
+    expect(explainJobEvidence(linked, cards.map((card) => ({ ...card, status: 'source-stale' })), project.currentSnapshotId).state).toBe('unavailable')
+    expect(explainJobEvidence(linked, cards.map((card) => ({ ...card, status: 'rejected' })), project.currentSnapshotId).state).toBe('unavailable')
+    expect(explainJobEvidence(linked, cards.map((card) => ({ ...card, projectId: 'other-project' })), project.currentSnapshotId).state).toBe('unavailable')
+  })
+
+  it('describes a confirmed role-only link as weak, not unconfirmed, without borrowing unrelated achievements', () => {
+    const { project, cards } = fixture()
+    const confirmed = cards.map((card) => confirmCapabilityCard(card, {}))
+    const card = confirmed.find((item) => item.confirmedRoles.length)!
+    expect(card).toBeDefined()
+    const row = { ...generateJobCapabilityMatrix(project, confirmed)[0], links: [{ cardId: card.id, factIds: [card.confirmedRoles[0].id], reason: '仅岗位角色' }] }
+    expect(evidenceFor(row.links, confirmed).strength).toBe('weak')
+    expect(explainJobEvidence(row, confirmed, project.currentSnapshotId).state).toBe('weak')
+  })
   it('keeps JD explicit, JD inferred and the exact eight general directions separate and traceable', () => {
     const { project, cards } = fixture()
     const matrix = generateJobCapabilityMatrix(project, cards, NOW + 2_000)

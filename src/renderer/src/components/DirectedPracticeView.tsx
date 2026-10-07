@@ -82,6 +82,10 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const runtimeRef = useRef<AsrRuntime>()
+  const voiceStartGenerationRef = useRef(0)
+  const voiceStartingRef = useRef(false)
+  const voiceMountedRef = useRef(true)
+  const pendingVoiceStreamRef = useRef<MediaStream>()
   const recordingScopeRef = useRef<string>()
   const stoppingVoiceRef = useRef<Promise<boolean>>()
   const voiceReviewRef = useRef('')
@@ -124,13 +128,18 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
   }
 
   useEffect(() => {
+    voiceMountedRef.current = true
     const sessionId = active?.id
     const timer = setInterval(() => {
       if (!savingRef.current) void saveTiming(false, true, sessionId).catch(() => setMessage('回答计时检查点保存失败，文字仍在输入框内；请重试保存。'))
     }, 5_000)
     return () => {
       clearInterval(timer)
+      voiceMountedRef.current = false
+      voiceStartGenerationRef.current += 1
       recordingScopeRef.current = undefined
+      pendingVoiceStreamRef.current?.getTracks().forEach((track) => track.stop())
+      pendingVoiceStreamRef.current = undefined
       void saveTiming(false, false, sessionId).catch(() => useAppStore.setState({ storageError: '练习计时保存失败，请重试保存。' }))
       void runtimeRef.current?.stop()
     }
@@ -192,6 +201,11 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
   }
 
   const stopVoice = (): Promise<boolean> => {
+    voiceStartGenerationRef.current += 1
+    voiceStartingRef.current = false
+    pendingVoiceStreamRef.current?.getTracks().forEach((track) => track.stop())
+    pendingVoiceStreamRef.current = undefined
+    if (!runtimeRef.current && !stoppingVoiceRef.current) recordingScopeRef.current = undefined
     if (stoppingVoiceRef.current) return stoppingVoiceRef.current
     const runtime = runtimeRef.current
     runtimeRef.current = undefined
@@ -234,12 +248,25 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
   }
 
   const startVoice = async (): Promise<void> => {
+    if (voiceStartingRef.current || runtimeRef.current) return
+    voiceStartingRef.current = true
+    const expectedScope = answerDraftScope(useAppStore.getState().practiceSessions.find((item) => item.id === activeIdRef.current))
+    let generation = -1
     let acquiredStream: MediaStream | undefined
     try {
       if (settings.asr.mode === 'demo') throw new Error('演示模式不会伪造语音记录。请在设置中选择本地 FunASR 或云端识别后再录音。')
       if (!await stopVoice()) return
+      if (!voiceMountedRef.current) return
+      generation = ++voiceStartGenerationRef.current
+      voiceStartingRef.current = true
+      setMessage('正在连接麦克风与识别服务；切换键盘或离开页面会取消启动。')
       const stream = await captureMicrophone()
       acquiredStream = stream
+      if (generation !== voiceStartGenerationRef.current || expectedScope !== answerDraftScope(useAppStore.getState().practiceSessions.find((item) => item.id === activeIdRef.current))) {
+        stream.getTracks().forEach((track) => track.stop())
+        return
+      }
+      pendingVoiceStreamRef.current = stream
       const recordingScope = answerDraftScope(useAppStore.getState().practiceSessions.find((item) => item.id === activeIdRef.current))
       if (!recordingScope) throw new Error('当前题目已变化，请重新开始录音。')
       recordingScopeRef.current = recordingScope
@@ -260,15 +287,17 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
           setVoiceRecorded(true)
         } else setVoicePartial(item.text)
       }
-      const onError = (error: Error): void => setMessage(error.message)
+      const onError = (error: Error): void => { if (recordingScopeRef.current === recordingScope) setMessage(error.message) }
+      let startedRuntime: AsrRuntime
       if (settings.asr.mode === 'local-funasr') {
-        runtimeRef.current = await startFunAsr(stream, settings.asr.localEndpoint, 'candidate', onMessage, onError, settings.asr.languageMode,
+        startedRuntime = await startFunAsr(stream, settings.asr.localEndpoint, 'candidate', onMessage, onError, settings.asr.languageMode,
           undefined, undefined, undefined, [], (event) => {
+            if (recordingScopeRef.current !== recordingScope) return
             if (event.state !== 'connected') setVoicePartial('')
             setMessage(event.message)
           })
       } else if (settings.asr.mode === 'cloud-realtime') {
-        runtimeRef.current = await startRealtimeCloudAsr(stream, 'candidate', {
+        startedRuntime = await startRealtimeCloudAsr(stream, 'candidate', {
           providerId: settings.asr.cloudProviderId,
           endpoint: settings.asr.realtimeEndpoint,
           model: settings.asr.realtimeModel,
@@ -278,17 +307,28 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
           languages: settings.asr.languageMode === 'auto' ? ['zh', 'en'] : [settings.asr.languageMode]
         }, onMessage, onError)
       } else {
-        runtimeRef.current = await startCloudAsr(stream, 'candidate', {
+        startedRuntime = await startCloudAsr(stream, 'candidate', {
           providerId: settings.asr.cloudProviderId,
           endpoint: settings.asr.cloudEndpoint,
           model: settings.asr.cloudModel,
           languageMode: settings.asr.languageMode
         }, onMessage, onError)
       }
+      if (pendingVoiceStreamRef.current === stream) pendingVoiceStreamRef.current = undefined
+      if (generation !== voiceStartGenerationRef.current || expectedScope !== answerDraftScope(useAppStore.getState().practiceSessions.find((item) => item.id === activeIdRef.current))) {
+        await startedRuntime.stop()
+        return
+      }
+      runtimeRef.current = startedRuntime
     } catch (error) {
       acquiredStream?.getTracks().forEach((track) => track.stop())
-      setVoiceRunning(false)
-      setMessage(error instanceof Error ? error.message : '麦克风启动失败。')
+      if (generation === -1 || generation === voiceStartGenerationRef.current) {
+        setVoiceRunning(false)
+        setMessage(error instanceof Error ? error.message : '麦克风启动失败。')
+      }
+    } finally {
+      if (generation === -1 || generation === voiceStartGenerationRef.current) voiceStartingRef.current = false
+      if (pendingVoiceStreamRef.current === acquiredStream) pendingVoiceStreamRef.current = undefined
     }
   }
 
@@ -376,13 +416,15 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
           <div className="practice-dimensions"><b>本题评价维度</b>{question.evaluationDimensions.map((dimension) => <span key={dimension}>{dimension}</span>)}</div>
         </section>
         <section className="practice-answer-card">
+          <div className="answer-card-scroll">
           <header><div><span className="eyebrow">你的实际回答</span><h3>{inputMode === 'voice' ? '麦克风转写' : '手动输入'}</h3></div><div className="practice-input-switch"><button className={inputMode === 'manual' ? 'active' : ''} onClick={() => { void stopVoice(); setInputMode('manual') }}>键盘</button><button className={inputMode === 'voice' ? 'active' : ''} onClick={() => setInputMode('voice')}>语音</button></div></header>
           {inputMode === 'voice' && <div className={`practice-voice-status ${voiceRunning ? 'recording' : ''}`}><Mic size={17} /><div><strong>{voiceRunning ? '正在录音与识别' : voiceRecorded ? '已保存真实语音转写' : '尚未开始录音'}</strong><span>{settings.asr.mode === 'local-funasr' ? '本地 FunASR' : settings.asr.mode === 'cloud-realtime' ? '云端实时流' : settings.asr.mode === 'cloud' ? '云端分片识别' : '演示模式不可录音'}</span></div>{voiceRunning ? <button onClick={() => void stopVoice()}><Square size={13} />停止</button> : <button onClick={() => void startVoice()}><Mic size={13} />开始录音</button>}</div>}
           {voiceReview && <div className="practice-voice-status" role="alert"><AlertTriangle size={17} /><div><strong>回答文字需要你核对</strong><span>{voiceReview}</span></div><button onClick={() => { voiceReviewRef.current = ''; setVoiceReview(''); setMessage('已确认手动核对后的文字，可提交回答。') }}>已核对文字，允许提交</button></div>}
-          <textarea value={`${answer}${voicePartial ? `${answer ? ' ' : ''}${voicePartial}` : ''}`} onBlur={() => { void draftPersistence.flush(); if (!voiceRunning) void saveTiming(false).catch(() => setMessage('回答计时保存失败，请重试。')) }} onChange={(event) => { answerDraftRef.current = { ...answerDraftRef.current, answer: event.target.value }; setAnswer(event.target.value); setVoicePartial(''); if (inputMode === 'voice' && !voiceRunning) setInputMode('manual'); void saveTiming(true).catch(() => setMessage('回答计时保存失败，文字仍在输入框内。')) }} placeholder="请完整回答当前问题；手动输入会原样保存，语音模式只保存本次真实麦克风转写。" />
+          <textarea aria-label="本轮实际回答" aria-describedby="practice-submit-help" value={`${answer}${voicePartial ? `${answer ? ' ' : ''}${voicePartial}` : ''}`} onKeyDown={(event) => { if (event.ctrlKey && event.key === 'Enter' && !event.nativeEvent.isComposing && !saving && !voiceReview && answer.trim() && (inputMode === 'manual' || voiceRecorded)) { event.preventDefault(); void submit() } }} onBlur={() => { void draftPersistence.flush(); if (!voiceRunning) void saveTiming(false).catch(() => setMessage('回答计时保存失败，请重试。')) }} onChange={(event) => { answerDraftRef.current = { ...answerDraftRef.current, answer: event.target.value }; setAnswer(event.target.value); setVoicePartial(''); if (inputMode === 'voice' && !voiceRunning) setInputMode('manual'); void saveTiming(true).catch(() => setMessage('回答计时保存失败，文字仍在输入框内。')) }} placeholder="请完整回答当前问题；手动输入会原样保存，语音模式只保存本次真实麦克风转写。" />
           <AnswerDraftNotice status={draftPersistence.status} failed={draftPersistence.failed} retry={() => { void draftPersistence.flush() }} />
           {message && <div className="practice-inline-message">{message}</div>}
-          <footer><span>{answer.trim().length} 字{voiceRecorded ? ' · 已记录真实语音' : ''}</span><button className="primary-button" onClick={() => void submit()} disabled={saving || Boolean(voiceReview) || !answer.trim() || (inputMode === 'voice' && !voiceRecorded)}><Send size={14} />{saving ? '正在保存…' : '保存并进入下一题'}</button></footer>
+          </div>
+          <footer className="answer-card-actions"><span id="practice-submit-help">{answer.trim().length} 字 · Ctrl+Enter 提交{voiceRecorded ? ' · 已记录真实语音' : ''}</span><button className="primary-button" onClick={() => void submit()} disabled={saving || Boolean(voiceReview) || !answer.trim() || (inputMode === 'voice' && !voiceRecorded)}><Send size={14} />{saving ? '正在保存…' : '保存并进入下一题'}</button></footer>
         </section>
       </div>}
     </div>

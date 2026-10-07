@@ -21,10 +21,12 @@ import type {
   InterviewProject,
   SimulationCoverageLevel,
   SimulationQuestionReview,
+  SimulationEvaluationDimension,
   SimulationSession
 } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
 import { SimulationComparisonView } from './SimulationComparisonView'
+import { ObservationStandards } from './ObservationStandards'
 
 const COVERAGE_LABELS: Record<SimulationCoverageLevel, string> = {
   sufficient: '充分',
@@ -98,12 +100,12 @@ export function StructuredReviewView({
 
     <div className="structured-review-list">
       {comparison && <SimulationComparisonView comparison={comparison} />}
-      {review.questions.map((question) => <QuestionReviewCard key={question.id} question={question} tasks={tasks} />)}
+      {review.questions.map((question) => <QuestionReviewCard key={question.id} question={question} dimensions={session.planSnapshot.questions.find((item) => item.id === question.questionId)?.evaluationDimensions ?? []} tasks={tasks} />)}
     </div>
   </div>
 }
 
-function QuestionReviewCard({ question, tasks }: { question: SimulationQuestionReview; tasks: ReturnType<typeof useAppStore.getState>['preparationTasks'] }): JSX.Element {
+function QuestionReviewCard({ question, dimensions, tasks }: { question: SimulationQuestionReview; dimensions: SimulationEvaluationDimension[]; tasks: ReturnType<typeof useAppStore.getState>['preparationTasks'] }): JSX.Element {
   const [open, setOpen] = useState(question.order === 1)
   return <article className={`structured-review-question ${question.status}`}>
     <button className="structured-review-question-head" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
@@ -112,6 +114,7 @@ function QuestionReviewCard({ question, tasks }: { question: SimulationQuestionR
       <div><em>{question.answerTurns.length} 段真实回答</em><em>{question.followUpCount} 次追问</em><strong>{open ? '收起' : '查看详情'}</strong></div>
     </button>
     {open && <div className="structured-review-question-body">
+      <ObservationStandards dimensions={dimensions} />
       <section className="structured-review-sources"><header><FileSearch size={14} /><h4>题目方向与来源</h4></header><div>{question.sources.map((source) => <article key={`${source.type}-${source.sourceId}`}><strong>{source.label}</strong><span>{source.detail}</span>{source.quote && <blockquote><Quote size={12} />{source.quote}</blockquote>}</article>)}</div></section>
 
       <section className="structured-review-dialogue"><header><Sparkles size={14} /><h4>完整问答环节</h4></header>{question.answerTurns.length ? <div>{question.answerTurns.map((turn, index) => <article key={turn.id}><div><span>{turn.kind === 'main' ? '主问题' : `追问 ${index}`}</span><p>{turn.prompt}</p></div><div><span>我的实际回答 · {turn.inputMode === 'voice' ? '语音转写' : '键盘输入'} · {formatDuration(turn.durationMs)}</span><p>{turn.actualAnswer}</p></div></article>)}</div> : <div className="structured-review-empty"><AlertTriangle size={18} /><p>本题没有候选人真实转写，因此不评价表达质量或实际作答，也不会生成虚构回答。</p></div>}</section>

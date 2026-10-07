@@ -5,12 +5,19 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { WebSocketServer } from 'ws'
+import { checkPendingVoiceCancellation, checkLongAnswerScroll } from './answer-workbench-checks.mjs'
+import { checkAnswerFullscreen, captureAnswerWindow } from './answer-fullscreen-check.mjs'
 
 const projectDir = path.resolve(import.meta.dirname, '..')
 const require = createRequire(import.meta.url)
 const executable = process.env.E2E_EXECUTABLE?.trim() || require('electron')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-directed-practice-e2e-'))
 const comparisonTest = process.argv.includes('--comparison')
+const uiChecks = process.argv.includes('--ui-checks')
+const uiEvidence = []
+let fullscreenEvidence
+const voiceStartCancelTest = process.argv.includes('--voice-start-cancel')
+let voiceStartEvidence
 const answerTimingTest = process.argv.includes('--answer-timing')
 const draftRecoveryTest = process.argv.includes('--draft-recovery')
 if (draftRecoveryTest && process.env.E2E_EXECUTABLE?.trim()) throw new Error('草稿专项目前只验证当前源码，不使用旧展开版。')
@@ -18,7 +25,7 @@ const artifactDir = path.join(projectDir, 'work', 'p0', comparisonTest || draftR
 let application
 const voiceTimeoutTest = process.argv.includes('--voice-timeout')
 const historyDirectionTest = process.argv.includes('--history-direction')
-const voiceFlushTest = process.argv.includes('--voice-flush') || voiceTimeoutTest
+const voiceFlushTest = process.argv.includes('--voice-flush') || voiceTimeoutTest || voiceStartCancelTest
 const voiceServer = voiceFlushTest ? new WebSocketServer({ host: '127.0.0.1', port: 0 }) : undefined
 if (voiceServer) await new Promise((resolve) => voiceServer.once('listening', resolve))
 let voiceAnswer = ''
@@ -67,6 +74,27 @@ async function createProject(page) {
   await wizard.getByRole('button', { name: '下一步' }).click()
   await wizard.getByRole('button', { name: '确认创建项目' }).click()
   await wizard.waitFor({ state: 'detached' })
+}
+
+async function submitWithLayoutChecks(page, running) {
+  if (!uiChecks) return running.getByRole('button', { name: '保存并进入下一题' }).click()
+  if (!fullscreenEvidence) fullscreenEvidence = await checkAnswerFullscreen(application,page,running,'保存并进入下一题')
+  for (const [width,height,zoom] of [[1366,768,1],[1920,1080,1],[1366,768,1.25],[1366,768,1.5]]) {
+    await application.evaluate(({ BrowserWindow }, size) => { const window = BrowserWindow.getAllWindows()[0]; window.webContents.setZoomFactor(size.zoom); window.setContentSize(size.width,size.height) }, {width,height,zoom})
+    await page.waitForTimeout(200)
+    const geometry = await running.getByRole('button', { name: '保存并进入下一题' }).evaluate((button) => {
+      const rect = button.getBoundingClientRect(); const hit = document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)
+      const scroll = button.closest('section').querySelector('.answer-card-scroll')
+      return { visible: rect.top >= 0 && rect.left >= 0 && rect.bottom <= innerHeight && rect.right <= innerWidth && (hit === button || button.contains(hit)), inputHeight: scroll.clientHeight, rootOverflow: document.documentElement.scrollHeight > innerHeight || document.documentElement.scrollWidth > innerWidth }
+    })
+    if (!geometry.visible || geometry.inputHeight < 50 || geometry.rootOverflow) await captureAnswerWindow(application,path.join(artifactDir,'practice-layout-failure.png'))
+    assert(geometry.visible && geometry.inputHeight >= 50 && !geometry.rootOverflow, `练习操作不可达：${JSON.stringify({width,height,zoom,geometry})}`)
+    const scrolling = await checkLongAnswerScroll(running)
+    uiEvidence.push({width,height,zoom,...geometry,...scrolling})
+    if (uiEvidence.length <= 4) await captureAnswerWindow(application,path.join(artifactDir,`practice-fixed-${width}-${zoom}.png`))
+  }
+  await application.evaluate(({ BrowserWindow }) => { const window = BrowserWindow.getAllWindows()[0]; window.webContents.setZoomFactor(1); window.setContentSize(1366,768) })
+  await running.locator('textarea').press('Control+Enter')
 }
 
 try {
@@ -170,7 +198,7 @@ try {
       assert(await running.getByRole('button', { name: '保存并进入下一题' }).isDisabled(), '恢复语音未经核对就可提交')
       await running.getByRole('button', { name: '已核对文字，允许提交' }).click()
     }
-    await running.getByRole('button', { name: '保存并进入下一题' }).click()
+    await submitWithLayoutChecks(page, running)
     await running.locator('.practice-workbench-header p').filter({ hasText: '第 2/3 题' }).waitFor()
     assert(await running.locator('textarea').inputValue() === '', '上一题草稿串入下一题')
     const submitted = (await page.evaluate(() => window.interviewApi.state.load())).practiceSessions[0]
@@ -189,6 +217,7 @@ try {
   } else {
   for (let index = 0; index < 3; index += 1) {
     const running = page.getByTestId('directed-practice-running')
+    if (voiceStartCancelTest && !voiceStartEvidence) voiceStartEvidence = await checkPendingVoiceCancellation(page, running, '定向练习')
     await running.locator('.practice-workbench-header p').filter({ hasText: `第 ${index + 1}/3 题` }).waitFor()
     await running.getByRole('button', { name: '保存并进入下一题' }).waitFor({ state: 'visible' })
     voiceAnswer = comparisonTest ? `第 ${index + 1} 题：暂时没有更多信息。` : `第 ${index + 1} 题：我负责梳理问题、推动团队执行，并通过指标验证结果提升 20%。`
@@ -197,7 +226,7 @@ try {
       await running.getByRole('button', { name: '开始录音', exact: true }).click()
       await page.waitForFunction(() => document.querySelector('[data-testid="directed-practice-running"] textarea')?.value.includes('尚未完成的临时文字'))
     } else await running.locator('textarea').fill(voiceAnswer)
-    await running.getByRole('button', { name: '保存并进入下一题' }).click()
+    await submitWithLayoutChecks(page, running)
     if (voiceTimeoutTest) {
       await running.getByRole('alert').filter({ hasText: '回答文字需要你核对' }).waitFor()
       if (index === 0) await running.screenshot({ path: path.join(artifactDir, `practice-voice-timeout-${process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source'}-1366x768.png`) })
@@ -419,6 +448,8 @@ try {
     result.checked.push('实际作答活动计时', ...(voiceFlushTest && !voiceTimeoutTest ? ['语音收尾等待排除'] : []), '重启保留原始用时与原文')
     await writeFile(path.join(artifactDir, `directed-answer-timing-${voiceFlushTest ? 'voice' : 'manual'}-${result.build}.json`), JSON.stringify(result, null, 2), 'utf8')
   }
+  if (voiceStartCancelTest) result.voiceStartCancellation = voiceStartEvidence
+  if (uiChecks) { assert(uiEvidence.length >= 4, '未执行实际作答布局检查'); result.uiEvidence = uiEvidence; result.fullscreenEvidence = fullscreenEvidence; result.physicalVoiceValidated = false; await writeFile(path.join(artifactDir, `fixed-practice-${voiceFlushTest ? 'voice' : 'keyboard'}-${result.build}.json`), JSON.stringify(result,null,2),'utf8') }
   if (comparisonTest) await writeFile(path.join(artifactDir, `directed-comparison-${result.build}.json`), JSON.stringify(result, null, 2), 'utf8')
   if (historyDirectionTest) {
     result.checked.push('两次不同方向真实手动练习隔离', '摘要与历史题使用相同记录/问题ID', '切换方向与去除首尾空白', '历史选择不修改原记录', '1366/1920长ID无横向溢出', '摘要/方向标签/预计时长按浅深表面检查文字对比度与字号', '重启计划来源与正式记录隔离')

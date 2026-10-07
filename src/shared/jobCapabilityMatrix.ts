@@ -158,6 +158,7 @@ export function evidenceFor(links: JobCapabilityLink[], cards: CapabilityCard[])
     if (!card || ['rejected', 'source-stale', 'pending'].includes(card.status)) return []
     const ids = new Set(link.factIds)
     return [{
+      confirmed: allFacts(card).filter((fact) => ids.has(fact.id) && fact.status === 'confirmed'),
       actions: card.confirmedActions.filter((fact) => ids.has(fact.id) && fact.status === 'confirmed'),
       results: card.confirmedResults.filter((fact) => ids.has(fact.id) && fact.status === 'confirmed'),
       tools: card.toolsAndMethods.filter((fact) => ids.has(fact.id) && fact.status === 'confirmed')
@@ -172,8 +173,28 @@ export function evidenceFor(links: JobCapabilityLink[], cards: CapabilityCard[])
     const hasResult = usable.some((item) => item.results.length > 0)
     return { strength: 'medium', missing: [...(!hasAction ? ['本人行动'] : []), ...(!hasResult ? ['可确认结果'] : [])] }
   }
-  const hasTools = usable.some((item) => item.tools.length > 0)
-  return hasTools ? { strength: 'weak', missing: ['具体场景', '本人行动', '可确认结果'] } : { strength: 'pending', missing: ['关联事实仍待确认'] }
+  const hasFacts = usable.some((item) => item.confirmed.length > 0)
+  return hasFacts ? { strength: 'weak', missing: ['具体场景', '本人行动', '可确认结果'] } : { strength: 'pending', missing: ['关联事实仍待确认'] }
+}
+
+/** Explain this requirement's own links; unrelated confirmed cards prove nothing. */
+export function explainJobEvidence(capability: JobCapability, cards: CapabilityCard[], currentSnapshotId: string): {
+  state: 'unorganized' | 'unlinked' | 'unconfirmed' | 'unavailable' | 'strong' | 'medium' | 'weak'
+  label: string; description: string; strength: EvidenceStrength; missing: string[]
+} {
+  const current = cards.filter((card) => card.projectId === capability.projectId && card.projectSnapshotId === capability.projectSnapshotId)
+  const related = capability.links.map((link) => current.find((card) => card.id === link.cardId)).filter((card): card is CapabilityCard => Boolean(card))
+  if (capability.projectSnapshotId !== currentSnapshotId || (capability.links.length > 0 && !related.some((card) => !['rejected', 'source-stale'].includes(card.status)))) {
+    return { state: 'unavailable', label: '来源待重新核对', description: '本项的关联素材已变更、被拒绝或不存在。请重新整理当前资料；旧证据不再当作有效依据。', strength: 'pending', missing: ['当前可核对来源'] }
+  }
+  if (!capability.links.length) {
+    const organized = current.some((card) => !['rejected', 'source-stale'].includes(card.status))
+    return { state: organized ? 'unlinked' : 'unorganized', label: organized ? '暂无关联证据' : '先整理经历', description: organized ? '当前没有找到与这一项关联的事实。其他方向已有卡片不代表本项已确认，也不能据此判定你没有能力。' : '本场尚无可用经历卡片。先整理素材，再逐项核对；现在不作能力缺口判断。', strength: 'gap', missing: ['相关经历', '本人行动', '可确认结果'] }
+  }
+  const result = evidenceFor(capability.links, current)
+  const labels = { strong: '强依据', medium: '中等依据', weak: '弱依据', pending: '相关素材待确认', gap: '暂无关联证据' }
+  const descriptions = { strong: '本项关联的已确认事实包含同一经历的本人行动与可核对结果；不等于已经满足招聘方的全部标准。', medium: '本项已有关联事实，但本人行动或结果仍不完整。请按下方具体字段补齐。', weak: '本项仅有已确认的角色、工具或其他局部事实，尚不能支撑完整经历说明。', pending: '本项已有相关候选素材，但卡片或关联字段未确认。先核对这些原句，不要把待确认误当成没有经历。', gap: '本项暂无可用事实依据；这不是不胜任的结论。' }
+  return { state: result.strength === 'pending' ? 'unconfirmed' : result.strength === 'gap' ? 'unlinked' : result.strength, label: labels[result.strength], description: descriptions[result.strength], strength: result.strength, missing: result.missing }
 }
 
 function questionDirections(seed: CapabilitySeed): string[] {

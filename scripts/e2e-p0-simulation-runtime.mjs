@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { WebSocketServer } from 'ws'
+import { checkPendingVoiceCancellation, checkLongAnswerScroll } from './answer-workbench-checks.mjs'
+import { checkAnswerFullscreen, captureAnswerWindow } from './answer-fullscreen-check.mjs'
 
 const projectDir = path.resolve(import.meta.dirname, '..')
 const require = createRequire(import.meta.url)
@@ -18,11 +20,18 @@ let application
 const voiceTimeoutTest = process.argv.includes('--voice-timeout')
 const answerTimingTest = process.argv.includes('--answer-timing')
 const draftRecoveryTest = process.argv.includes('--draft-recovery')
+const uiChecks = process.argv.includes('--ui-checks')
+const errorRecoveryTest = process.argv.includes('--error-recovery')
+let errorRecoveryEvidence
+const uiEvidence = []
+let fullscreenEvidence
+const voiceStartCancelTest = process.argv.includes('--voice-start-cancel')
+let voiceStartEvidence
 if (draftRecoveryTest && process.env.E2E_EXECUTABLE?.trim()) throw new Error('草稿专项目前只验证当前源码，不使用旧展开版。')
 const diagnosticTest = process.argv.includes('--diagnostic')
 const checkpoint = (message) => { if (diagnosticTest) process.stderr.write(`[simulation checkpoint] ${message}\n`) }
-if ((answerTimingTest || draftRecoveryTest) && realProvider) throw new Error('专项只使用受控本地识别与 Mock，不调用云端模型。')
-const voiceFlushTest = process.argv.includes('--voice-flush') || voiceTimeoutTest || answerTimingTest
+if ((answerTimingTest || draftRecoveryTest || errorRecoveryTest) && realProvider) throw new Error('专项只使用受控本地识别与 Mock，不调用云端模型。')
+const voiceFlushTest = process.argv.includes('--voice-flush') || voiceTimeoutTest || answerTimingTest || voiceStartCancelTest
 const answerTimingEvidence = []
 let answerPauseChecked = false
 const voiceServer = voiceFlushTest ? new WebSocketServer({ host: '127.0.0.1', port: 0 }) : undefined
@@ -90,6 +99,7 @@ async function answerCurrent(page, text) {
     return { count: run.answerTurns.length, questionId: run.questionId }
   })
   await runtime.getByRole('button', { name: '开始回答' }).click()
+  if (voiceStartCancelTest && !voiceStartEvidence) voiceStartEvidence = await checkPendingVoiceCancellation(page, runtime, '模拟面试')
   let pausedMs = 0
   if (answerTimingTest && !answerPauseChecked) {
     await runtime.getByRole('button', { name: '暂停' }).click()
@@ -114,7 +124,32 @@ async function answerCurrent(page, text) {
     checkpoint('voice capture started')
     await page.waitForFunction(() => document.querySelector('.simulation-runtime-answer-card textarea')?.value.includes('尚未完成的临时文字'))
   } else await runtime.locator('.simulation-runtime-answer-card textarea').fill(text)
-  await runtime.getByRole('button', { name: '提交并判断覆盖' }).click()
+  if (uiChecks) {
+    if (!fullscreenEvidence) fullscreenEvidence = await checkAnswerFullscreen(application,page,runtime,'提交并判断覆盖')
+    for (const [width, height, zoom] of [[1366,768,1],[1920,1080,1],[1366,768,1.25],[1366,768,1.5]]) {
+      await application.evaluate(({ BrowserWindow }, { width, height, zoom }) => {
+        const window = BrowserWindow.getAllWindows()[0]
+        window.webContents.setZoomFactor(zoom); window.setContentSize(width, height)
+      }, { width, height, zoom })
+      await page.waitForTimeout(200)
+      const geometry = await runtime.getByRole('button', { name: '提交并判断覆盖' }).evaluate((button) => {
+        const rect = button.getBoundingClientRect()
+        const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+        const ancestors = []; let parent = button.parentElement
+        while (parent && ancestors.length < 8) { ancestors.push({ name: parent.className, rect: parent.getBoundingClientRect().toJSON(), height: parent.clientHeight, overflow: getComputedStyle(parent).overflowY }); parent = parent.parentElement }
+        const scroll = button.closest('section').querySelector('.answer-card-scroll')
+        const chrome = ['.project-detail-header','.project-section-tabs','.preparation-page-guide','.simulation-runtime-header','.simulation-runtime-actions'].map((selector) => { const element = document.querySelector(selector); const style = getComputedStyle(element); return { selector, height: element.clientHeight, minHeight: style.minHeight, margin: style.margin, padding: style.padding, gap: style.gap } })
+        return { visible: rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth && (hit === button || button.contains(hit)), inputHeight: scroll.clientHeight, rect: rect.toJSON(), width: innerWidth, height: innerHeight, rootOverflow: document.documentElement.scrollHeight > innerHeight || document.documentElement.scrollWidth > innerWidth, ancestors, chrome }
+      })
+      if (!geometry.visible || geometry.inputHeight < 50 || geometry.rootOverflow) await captureAnswerWindow(application, path.join(artifactDir, 'answer-layout-failure.png'))
+      assert(geometry.visible && geometry.inputHeight >= 50 && !geometry.rootOverflow, `提交操作不可达：${JSON.stringify({ width, height, zoom, geometry })}`)
+      const scrolling = await checkLongAnswerScroll(runtime)
+      uiEvidence.push({ width, height, zoom, input: voiceFlushTest ? 'controlled-voice' : 'keyboard', ...geometry, ...scrolling })
+      if (uiEvidence.length <= 4) await captureAnswerWindow(application, path.join(artifactDir, `answer-fixed-${width}-${zoom}.png`))
+    }
+    await application.evaluate(({ BrowserWindow }) => { const window = BrowserWindow.getAllWindows()[0]; window.webContents.setZoomFactor(1); window.setContentSize(1366,768) })
+    await runtime.locator('textarea').press('Control+Enter')
+  } else await runtime.getByRole('button', { name: '提交并判断覆盖' }).click()
   checkpoint('answer submit clicked')
   if (voiceTimeoutTest) {
     await runtime.getByRole('alert').filter({ hasText: '回答文字需要你核对' }).waitFor()
@@ -227,6 +262,17 @@ try {
 
   let runtime = page.getByTestId('simulation-runtime')
   await runtime.getByRole('heading', { name: '面试官提问' }).waitFor({ timeout: 15_000 })
+  if (uiChecks) {
+    const question = (await page.evaluate(() => window.interviewApi.state.load())).simulationSessions[0].planSnapshot.questions[0]
+    const standards = runtime.getByTestId('observation-standards')
+    await standards.locator('summary').click()
+    for (const dimension of question.evaluationDimensions) {
+      assert(dimension.definition && dimension.observationCriteria?.length, '当前计划缺少定义或观察标准')
+      assert((await standards.innerText()).includes(dimension.definition), '界面未展示锁定的观察维度定义')
+      for (const criterion of dimension.observationCriteria) assert((await standards.innerText()).includes(criterion), '界面未展示锁定的观察细则')
+    }
+    await standards.locator('summary').click()
+  }
   const geometry = await runtime.evaluate((root) => {
     const outer = root.querySelector('.simulation-runtime-question-card')
     const nested = root.querySelector('.simulation-runtime-source-note')
@@ -296,6 +342,40 @@ try {
   await runtime.getByRole('heading', { name: '面试官提问' }).waitFor()
   await answerCurrent(page, '我们一起做了这个项目，整体效果还不错。')
   await runtime.getByRole('heading', { name: '进入追问' }).waitFor({ timeout: 15_000 })
+  if (errorRecoveryTest) {
+    const original = (await page.evaluate(() => window.interviewApi.state.load())).simulationSessions[0]
+    await page.evaluate(async () => {
+      const state = await window.interviewApi.state.load()
+      const session = state.simulationSessions[0]
+      session.state = 'ERROR'
+      session.error = { code: 'model-failed', message: '受控测试：等待重新评估已保存回答', retryState: 'EVALUATING', occurredAt: Date.now() }
+      session.questionRuns[0].modelCandidates = []
+      session.questionRuns[0].followUpDecisions = []
+      session.questionRuns[0].followUpCount = 0
+      state.settings.activeProviderId = 'deepseek'
+      await window.interviewApi.state.save(state)
+    })
+    await page.reload(); await openProjects(page)
+    await page.locator('.project-section-tabs button').filter({ hasText: '模拟面试' }).click()
+    runtime = page.getByTestId('simulation-runtime')
+    await runtime.getByRole('button', { name: '重新评估' }).click()
+    await runtime.getByText('尚未配置 API Key', { exact: false }).first().waitFor()
+    const failed = (await page.evaluate(() => window.interviewApi.state.load())).simulationSessions[0]
+    assert(failed.state === 'ERROR' && failed.questionRuns[0].answerTurns[0].actualAnswer === original.questionRuns[0].answerTurns[0].actualAnswer && failed.questionRuns[0].status === 'active', '评估失败丢失原文或误标完成')
+    await page.evaluate(async () => {
+      const state = await window.interviewApi.state.load()
+      state.settings.activeProviderId = state.providers.find((provider) => provider.kind === 'mock').id
+      await window.interviewApi.state.save(state)
+    })
+    await page.reload(); await openProjects(page)
+    await page.locator('.project-section-tabs button').filter({ hasText: '模拟面试' }).click()
+    runtime = page.getByTestId('simulation-runtime')
+    await runtime.getByRole('button', { name: '重新评估' }).click()
+    await runtime.getByRole('heading', { name: '进入追问' }).waitFor({ timeout: 15_000 })
+    const recovered = (await page.evaluate(() => window.interviewApi.state.load())).simulationSessions[0]
+    assert(recovered.questionRuns[0].answerTurns.length === 1 && recovered.questionRuns[0].modelCandidates.length === 1 && recovered.questionRuns[0].followUpCount === 1, '重新评估重复保存回答或追问')
+    errorRecoveryEvidence = { missingKeyRejectedBeforeNetwork: true, originalAnswerPreserved: true, retryWithMock: true, noDuplicateAnswer: true }
+  }
   await runtime.getByText('角色不清').waitFor()
   const beforeRestart = await page.evaluate(() => window.interviewApi.state.load())
   const activeBeforeRestart = beforeRestart.simulationSessions[0]
@@ -387,6 +467,19 @@ try {
     const evidence = path.join(projectDir, 'work', 'p0', 'phase-10', `simulation-voice-${voiceTimeoutTest ? 'timeout' : 'flush'}-${result.build}.json`)
     await mkdir(path.dirname(evidence), { recursive: true })
     await writeFile(evidence, JSON.stringify(result, null, 2), 'utf8')
+  }
+  if (uiChecks) {
+    assert(uiEvidence.length >= 4, '未执行实际作答布局检查')
+    result.uiEvidence = uiEvidence
+    result.fullscreenEvidence = fullscreenEvidence
+    if (voiceStartCancelTest) result.voiceStartCancellation = voiceStartEvidence
+    result.physicalVoiceValidated = false
+    await writeFile(path.join(artifactDir, `fixed-answer-${voiceFlushTest ? 'voice' : 'keyboard'}-${result.build}.json`), JSON.stringify(result, null, 2), 'utf8')
+  }
+  if (errorRecoveryTest) {
+    assert(errorRecoveryEvidence, '未执行错误恢复检查')
+    result.errorRecoveryEvidence = errorRecoveryEvidence
+    await writeFile(path.join(artifactDir, `evaluation-error-recovery-${result.build}.json`), JSON.stringify(result, null, 2), 'utf8')
   }
   if (answerTimingTest) {
     result.answerTimingEvidence = answerTimingEvidence

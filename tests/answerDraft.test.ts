@@ -81,6 +81,13 @@ describe('unsubmitted answer drafts', () => {
     const cleared = saveAnswerDraft(saved, answerDraftScope(saved)!, { ...content, text: '' }, NOW + 60)
     expect(restoreAnswerDraft(cleared.answerDraft).text).toBe('')
   })
+  it('does not demand transcript review for cancelled startup with no captured text', () => {
+    const session = directed()
+    const saved = saveAnswerDraft(session, answerDraftScope(session)!, { ...content, text: '', inputMode: 'voice' }, NOW + 50)
+    expect(restoreAnswerDraft(saved.answerDraft).requiresReview).toBe(false)
+    expect(restoreAnswerDraft({ ...saved.answerDraft!, requiresReview: true }).requiresReview).toBe(true)
+    expect(restoreAnswerDraft({ ...saved.answerDraft!, text: '真实语音文字' }).requiresReview).toBe(true)
+  })
   it('round-trips both kinds of draft in the full backup without completing them', () => {
     const state = createDefaultState()
     const p = directed()
