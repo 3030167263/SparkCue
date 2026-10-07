@@ -6,6 +6,7 @@ import { getSecret, loadState } from './storage'
 import { ModelRequestTimeoutError } from './modelRequestErrors'
 import { latencyTuning, openAiTokenLimit } from './providerOptions'
 import { providerErrorMessage } from '../../shared/providerPrivacy'
+import { containsCredentialText, redactCredentialText } from '../../shared/sourceQuality'
 
 export type ModelCapabilityField = { text: string; quote: string }
 export type ModelCapabilityCandidate = {
@@ -111,7 +112,7 @@ function recoverValidModelFields(text: string, block: string): { candidate: Mode
 }
 
 export async function callPreparationModel(provider: ProviderProfile, apiKey: string, prompt: string, signal?: AbortSignal): Promise<string> {
-  const request = providerBody(provider, prompt)
+  const request = providerBody(provider, redactCredentialText(prompt))
   if (provider.kind === 'anthropic') request.headers['x-api-key'] = apiKey
   else if (provider.kind === 'gemini') request.headers['x-goog-api-key'] = apiKey
   else request.headers.Authorization = `Bearer ${apiKey}`
@@ -125,7 +126,7 @@ export async function callPreparationModel(provider: ProviderProfile, apiKey: st
   try {
     const response = await fetch(request.endpoint, { method: 'POST', headers: request.headers, body: JSON.stringify(request.body), signal: controller.signal })
     if (!response.ok) throw new Error(`模型提取失败：${response.status} ${providerErrorMessage(await response.text(), { apiKey, endpoint: request.endpoint }, '', 240)}`)
-    return responseText(provider, await response.json())
+    return redactCredentialText(responseText(provider, await response.json()))
   } catch (error) {
     const safeError = new Error(providerErrorMessage(error, { apiKey, endpoint: request.endpoint }))
     if (signal?.aborted) throw new Error('分析已取消，已保留本地结果。')
@@ -180,7 +181,7 @@ export function cardFromModelCandidate(project: InterviewProject, document: Docu
   const base = candidateFromSegment(project, document, block, Date.now())
   const fields = (items: ModelCapabilityField[], kind: CapabilityFact['kind']): CapabilityFact[] => items.flatMap((item, index) => {
     const anchor = exactSourceAnchor(document, item.quote, block.start)
-    if (!anchor || !block.text.includes(item.quote) || !item.quote.includes(item.text)) return []
+    if (!anchor || !block.text.includes(item.quote) || !item.quote.includes(item.text) || containsCredentialText(`${item.text}\n${item.quote}`)) return []
     return [{ id: `ai-fact-${kind}-${anchor.range.start}-${index}`, kind, originalText: item.text, status: 'pending' as const, source: anchor }]
   })
   const roles = fields(candidate.roles, 'role'), actions = fields(candidate.actions, 'action'), results = fields(candidate.results, 'result')

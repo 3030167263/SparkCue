@@ -31,6 +31,15 @@ afterEach(async () => {
 })
 
 describe('session export service', () => {
+  it.each(['markdown', 'text'] as const)('masks credentials in %s exports without rewriting history', async (format) => {
+    const synthetic = `sk-${'synthetic_only_'.repeat(3)}`
+    const original = { ...session, title: `测试面试 ${synthetic}` }
+    mocks.showSaveDialog.mockResolvedValue({ canceled: false, filePath: outputPath })
+    await exportSession({} as BrowserWindow, original, format)
+    expect(await readFile(outputPath, 'utf8')).not.toContain(synthetic)
+    expect(mocks.showSaveDialog.mock.calls[0][1].defaultPath).not.toContain(synthetic)
+    expect(original.title).toContain(synthetic)
+  })
   it('writes the selected Markdown file as UTF-8', async () => {
     mocks.showSaveDialog.mockResolvedValue({ canceled: false, filePath: outputPath })
     const result = await exportSession({} as BrowserWindow, session, 'markdown')

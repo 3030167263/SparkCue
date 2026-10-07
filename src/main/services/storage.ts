@@ -17,6 +17,7 @@ import { validateSimulationSession } from '../../shared/simulationRuntime'
 import { validateStructuredSimulationReview } from '../../shared/simulationReview'
 import type { DataRecoveryState, InterviewProject, KnowledgeDocument, PersistedState, PracticeSession, PreparationTask, ProviderProfile, SimulationPlan, SimulationSession, StateMigrationResult } from '../../shared/types'
 import { DurableJsonStore, DurableStoreError, type DurableNormalized } from './durableJsonStore'
+import { redactCredentialText } from '../../shared/sourceQuality'
 
 const statePath = (): string => path.join(app.getPath('userData'), 'interview-state.json')
 const secretPath = (): string => path.join(app.getPath('userData'), 'provider-secrets.json')
@@ -369,7 +370,7 @@ export async function getDataRecoveryState(): Promise<DataRecoveryState> {
 }
 
 export async function exportCorruptState(destination: string): Promise<void> {
-  await store().copyCorruptFile(destination)
+  await store().copyCorruptFile(destination, redactCredentialText)
 }
 
 export async function clearStateBackups(): Promise<void> {

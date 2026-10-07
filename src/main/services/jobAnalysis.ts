@@ -1,6 +1,7 @@
 import { fingerprintContent } from '../../shared/documentIdentity'
 import { generateJobCapabilityMatrix, recalculateJobCapabilityMatrix } from '../../shared/jobCapabilityMatrix'
 import { exactSourceAnchor } from '../../shared/preparationAnalysis'
+import { containsCredentialText, isUsableSourceStatement, sourceAnalysisText } from '../../shared/sourceQuality'
 import type { CapabilityCard, InterviewProject, JobAnalysisInput, JobAnalysisResult, JobCapability, JobCapabilityLink } from '../../shared/types'
 import { callPreparationModel, withPreparationAnalysis } from './capabilityExtraction'
 import { getSecret, loadState } from './storage'
@@ -25,6 +26,7 @@ export function parseJobAnalysis(text: string, project: InterviewProject, cards:
     if (typeof row.name !== 'string' || !row.name.trim() || row.name.length > 80 || typeof row.definition !== 'string' || !row.definition.trim() || row.definition.length > 1_200 || typeof row.quote !== 'string' || !['jd-explicit', 'jd-inferred'].includes(String(row.sourceLevel)) || !['high', 'medium', 'low'].includes(String(row.importance))) throw new Error('岗位分析缺少名称、定义、来源或重要度。')
     const sourceAnchor = exactSourceAnchor(jd, row.quote)
     if (!sourceAnchor) throw new Error('岗位分析包含无法定位到本场 JD 的要求，未采用。')
+    if (!isUsableSourceStatement(row.quote) || containsCredentialText(JSON.stringify(row))) throw new Error('岗位分析包含凭据或页面残留，未采用。请核对原资料。')
     const observationCriteria = strings('observationCriteria')
     if (!observationCriteria.length) throw new Error('岗位分析缺少观察标准。')
     if (!Array.isArray(row.links)) throw new Error('岗位分析缺少证据关联列表。')
@@ -59,7 +61,7 @@ export async function analyzeProjectJob(input: JobAnalysisInput): Promise<JobAna
     '根据这份 JD 独立拆解需求，不套固定八类模板、不因候选人没有经历而删除要求。每项包含 name、definition、observationCriteria(字符串数组)、quote(JD逐字原句)、sourceLevel(jd-explicit 或 jd-inferred)、importance(high/medium/low)、questionDirections(字符串数组)、links({cardId,factIds,reason}数组)。',
     '明确要求标 jd-explicit；从职责提出的准备方向标 jd-inferred。定义解释考察什么，观察标准给具体达标表现，不声称是公司的官方评分标准。优先保留原句的学历、经验、工具及业务条件，不虚构门槛。',
     '只能关联给定事实编号；缺少关联用空数组，不能虚构个人经历或返回匹配分数。证据强弱由本地核验。',
-    `目标岗位：${project.targetRole}\nJD：\n${snapshot.jobDescription.content}\n已确认真实素材：\n${JSON.stringify(confirmed)}`
+    `目标岗位：${project.targetRole}\nJD：\n${sourceAnalysisText(snapshot.jobDescription.content)}\n已确认真实素材：\n${JSON.stringify(confirmed)}`
   ].join('\n\n')
   return withPreparationAnalysis(input.requestId, async (signal) => {
     const text = await callPreparationModel(provider, key, prompt, signal)

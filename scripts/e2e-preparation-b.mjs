@@ -120,7 +120,7 @@ try {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1920, 1080))
   await capture('08-plan-1920')
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setFullScreen(true))
-  await page.waitForFunction(() => window.innerWidth >= 1920)
+  assert(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen()), '窗口未进入全屏')
   await capture('09-plan-fullscreen')
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setFullScreen(false))
   await nav('准备任务')

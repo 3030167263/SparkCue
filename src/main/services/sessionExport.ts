@@ -2,10 +2,11 @@ import { app, dialog, type BrowserWindow } from 'electron'
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { formatSessionMarkdown, formatSessionText } from '../../shared/sessionReview'
+import { redactCredentialText } from '../../shared/sourceQuality'
 import type { InterviewSession, SessionExportResult } from '../../shared/types'
 
 export function safeSessionFileName(title: string): string {
-  const normalized = title
+  const normalized = redactCredentialText(title)
     .replace(/[<>:"/\\|?*\u0000-\u001F]/gu, ' ')
     .replace(/\s+/gu, ' ')
     .trim()
@@ -32,6 +33,6 @@ export async function exportSession(
   })
   if (result.canceled || !result.filePath) return { canceled: true }
   const content = format === 'markdown' ? formatSessionMarkdown(session) : formatSessionText(session)
-  await writeFile(result.filePath, content, 'utf8')
+  await writeFile(result.filePath, redactCredentialText(content), 'utf8')
   return { canceled: false, path: result.filePath }
 }

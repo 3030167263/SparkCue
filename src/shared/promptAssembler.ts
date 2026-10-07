@@ -1,3 +1,4 @@
+import { redactCredentialText } from './sourceQuality'
 import type {
   GenerateAnswerRequest,
   GroundingLevel,
@@ -296,5 +297,11 @@ export function assemblePrompt(
   ))
 
   modules.sort((a, b) => a.order - b.order)
+  for (const module of modules) {
+    const safeContent = redactCredentialText(module.content)
+    if (safeContent !== module.content) module.inclusionReason += ' 疑似凭据已隐藏，不发送原值。'
+    module.content = safeContent
+    module.label = redactCredentialText(module.label)
+  }
   return { source: resolved, modules, messages: buildMessages(modules) }
 }

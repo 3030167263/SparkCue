@@ -1,4 +1,5 @@
 import { recalculateJobCapabilityMatrix } from './jobCapabilityMatrix'
+import { containsCredentialText } from './sourceQuality'
 import type {
   AnswerLength,
   CapabilityCard,
@@ -163,7 +164,9 @@ export function generatePreparationTasks(
   existing: PreparationTask[],
   now = Date.now()
 ): PreparationTask[] {
-  const generated = [...jobCapabilityTasks(project, matrix, cards, now), ...cardTasks(project, cards, now)]
+  const safeMatrix = matrix.filter((item) => !containsCredentialText(JSON.stringify(item)))
+  const safeCards = cards.filter((item) => !containsCredentialText(JSON.stringify(item)))
+  const generated = [...jobCapabilityTasks(project, safeMatrix, safeCards, now), ...cardTasks(project, safeCards, now)]
   const generatedKeys = new Set(generated.map((task) => task.dedupeKey))
   const existingProject = existing.filter((task) => task.projectId === project.id)
   const existingByKey = new Map(existingProject.map((task) => [task.dedupeKey, task]))
@@ -399,5 +402,6 @@ export function createPreparationArtifact(input: Omit<PreparationTaskArtifact, '
 export function confirmedPreparationFacts(project: InterviewProject | undefined, tasks: PreparationTask[]): string[] {
   if (!project) return []
   return tasks.filter((task) => task.projectId === project.id && task.projectSnapshotId === project.currentSnapshotId && task.status === 'completed' && task.type === 'fact-completion' && task.artifact?.type === 'fact-confirmation' && task.artifact.useAsPersonalFact === true)
+    .filter((task) => !containsCredentialText(`${task.title}\n${task.artifact!.content}`))
     .map((task) => `用户核实补充［准备任务：${task.title}；${task.id}］：${task.artifact!.content.trim()}`)
 }

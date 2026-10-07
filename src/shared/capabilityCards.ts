@@ -1,5 +1,6 @@
 import { fingerprintContent } from './documentIdentity'
 import { structureForDocument } from './documentStructure'
+import { containsCredentialText, isUsableSourceStatement } from './sourceQuality'
 import type {
   CapabilityCard,
   CapabilityFact,
@@ -111,7 +112,12 @@ function questionTypesFor(cardText: string): string[] {
 }
 
 export function candidateFromSegment(project: InterviewProject, document: DocumentSessionSnapshot, segment: CapabilitySegment, now: number): CapabilityCard | undefined {
-  const lines = segment.text.split(/\r?\n/gu).map(clean).filter((line) => line && !line.startsWith('#') && !line.startsWith('>'))
+  // Negative baselines must not suppress later positive actions. Preserve
+  // verbatim clause anchors instead of rewriting the original document.
+  const lines = segment.text.split(/\r?\n/gu).flatMap((line) =>
+    /没有|未记录|未明确|未负责|未参与|不得/u.test(line) || containsCredentialText(line)
+      ? line.split(/[，,。；;]|(?=(?:但是|但|随后|后来|此后|之后)(?:我|我们|由我|主导|负责|搭建|建立|推动))/gu) : [line]
+  ).map(clean).filter((line) => isUsableSourceStatement(line) && !line.startsWith('#') && !line.startsWith('>'))
   if (!lines.length) return undefined
   const allFacts: CapabilityFact[] = []
   const roles: CapabilityFact[] = []
@@ -127,7 +133,8 @@ export function candidateFromSegment(project: InterviewProject, document: Docume
   for (const line of lines) {
     const anchor = source(document, line, segment.start)
     if (!anchor) continue
-    if (/没有|未记录|未明确|不得由模型补写/u.test(line) && !/仅用于.*验收/u.test(line)) unknowns.push(line)
+    const unknown = /没有|未记录|未明确|未负责|未参与|不得由模型补写/u.test(line) && !/仅用于.*验收/u.test(line)
+    if (unknown) { unknowns.push(line); continue }
     const roleMatch = line.match(ROLE)
     if (roleMatch && !/没有|未明确/u.test(line)) roles.push(fact('role', clean(roleMatch[1]), anchor))
     else if (/负责|参与/u.test(line) && !/没有|未明确/u.test(line)) pendingRoles.push(fact('role', line, anchor))
@@ -196,9 +203,11 @@ export function extractLocalCapabilityCards(project: InterviewProject, now = Dat
 
 export function validateCapabilityCard(card: CapabilityCard, documents: Array<DocumentSessionSnapshot | KnowledgeDocument>): string[] {
   const errors: string[] = []
+  if (containsCredentialText(JSON.stringify(card))) errors.push('能力卡片含疑似凭据，不能作为事实依据。')
   const byId = new Map(documents.map((document) => [document.id, document]))
   const facts = [...card.confirmedRoles, ...card.pendingRoles, ...card.confirmedActions, ...card.confirmedResults, ...card.confirmedMetrics, ...card.toolsAndMethods, ...(card.timeInfo ? [card.timeInfo] : []), ...(card.teamInfo ? [card.teamInfo] : [])]
   for (const item of facts) {
+    if (containsCredentialText(`${item.originalText}\n${item.confirmedText ?? ''}\n${item.source.quote}`)) errors.push(`${item.id} 含疑似凭据，不可用于事实。`)
     const document = byId.get(item.source.documentId)
     if (!document) { errors.push(`${item.id} 的来源文档不存在。`); continue }
     const quote = document.content.slice(item.source.range.start, item.source.range.end)
@@ -268,7 +277,7 @@ export function compactCapabilityPayload(card: CapabilityCard): string {
 
 export function selectCapabilityCards(cards: CapabilityCard[], projectId: string, question: string, limit = 4): CapabilityCard[] {
   const tokens = [...new Set(question.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? [])]
-  return cards.filter((card) => card.projectId === projectId && ['confirmed', 'partial'].includes(card.status)).map((card) => {
+  return cards.filter((card) => card.projectId === projectId && ['confirmed', 'partial'].includes(card.status) && !containsCredentialText(JSON.stringify(card))).map((card) => {
     const content = `${card.name} ${card.capabilityDirections.join(' ')} ${card.questionTypes.join(' ')} ${compactCapabilityPayload(card)}`.toLowerCase()
     return { card, score: tokens.reduce((score, token) => score + (content.includes(token) ? 2 : 0), 0) + card.completeness / 100 }
   }).sort((left, right) => right.score - left.score || left.card.id.localeCompare(right.card.id)).slice(0, Math.max(2, Math.min(4, limit))).map((item) => item.card)

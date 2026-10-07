@@ -29,6 +29,33 @@ vi.mock('electron', () => ({
 }))
 
 describe('full local backup lifecycle', () => {
+  it('allows an already-redacted endpoint without exporting its credential', async () => {
+    const storage = await import('../src/main/services/storage')
+    const management = await import('../src/main/services/dataManagement')
+    const state = createDefaultState()
+    const synthetic = `sk-${'synthetic_only_'.repeat(3)}`
+    state.providers[0].endpoint = `https://example.invalid/v1?api_key=${synthetic}&region=cn`
+    await storage.saveState(state)
+    const exported = await management.exportFullDataBackup({} as never)
+    expect(exported.ok).toBe(true)
+    const text = await readFile(runtime.savePath, 'utf8')
+    expect(text).not.toContain(synthetic)
+    expect(text).toContain('region=cn')
+    expect((await storage.loadState()).providers[0].endpoint).toContain(synthetic)
+  })
+  it('refuses a plaintext credential-bearing restore archive instead of silently breaking source hashes', async () => {
+    const storage = await import('../src/main/services/storage')
+    const management = await import('../src/main/services/dataManagement')
+    const state = createDefaultState()
+    const synthetic = `sk-${'synthetic_only_'.repeat(3)}`
+    state.documents.push({ id: 'synthetic-source', name: '合成资料', type: 'resume', content: synthetic, createdAt: 10 })
+    await storage.saveState(state)
+    const result = await management.exportFullDataBackup({} as never)
+    expect(result.ok).toBe(false)
+    expect(result.message).toContain('凭据')
+    await expect(readFile(runtime.savePath, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    expect((await storage.loadState()).documents[0].content).toBe(synthetic)
+  })
   beforeEach(async () => {
     runtime.userData = await mkdtemp(path.join(tmpdir(), 'sparkcue-data-management-'))
     runtime.savePath = path.join(runtime.userData, 'export.sparkcue.json')

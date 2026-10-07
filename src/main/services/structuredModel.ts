@@ -2,6 +2,7 @@ import type { ProviderProfile } from '../../shared/types'
 import { ModelRequestTimeoutError } from './modelRequestErrors'
 import { latencyTuning, openAiTokenLimit } from './providerOptions'
 import { providerErrorMessage } from '../../shared/providerPrivacy'
+import { redactCredentialText } from '../../shared/sourceQuality'
 
 /** Small JSON-only model call shared by evaluators; credentials never enter the returned value. */
 export async function requestStructuredModel(
@@ -11,6 +12,7 @@ export async function requestStructuredModel(
   purpose: string,
   maxOutputTokens = 1_400
 ): Promise<string> {
+  prompt = redactCredentialText(prompt)
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   let endpoint = provider.endpoint
   let body: unknown
@@ -36,9 +38,10 @@ export async function requestStructuredModel(
       content?: Array<{ text?: string }>
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
     }
-    if (provider.kind === 'anthropic') return payload.content?.map((item) => item.text ?? '').join('') ?? ''
-    if (provider.kind === 'gemini') return payload.candidates?.[0]?.content?.parts?.map((item) => item.text ?? '').join('') ?? ''
-    return payload.choices?.[0]?.message?.content ?? ''
+    const text = provider.kind === 'anthropic' ? payload.content?.map((item) => item.text ?? '').join('') ?? ''
+      : provider.kind === 'gemini' ? payload.candidates?.[0]?.content?.parts?.map((item) => item.text ?? '').join('') ?? ''
+        : payload.choices?.[0]?.message?.content ?? ''
+    return redactCredentialText(text)
   } catch (error) {
     const safeError = new Error(providerErrorMessage(error, { apiKey, endpoint }))
     if (controller.signal.aborted) throw new ModelRequestTimeoutError(`${purpose}超过 90 秒，请检查服务状态后重试。`, { cause: safeError })

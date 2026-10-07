@@ -6141,6 +6141,13 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='simulat
 .simulation-workspace-shell { position: relative; display: flex; height: 100%; min-height: 0; flex-direction: column; overflow: hidden; }
 .simulation-workspace-shell > .simulation-workbench { flex: 1 1 auto; }
 .simulation-runtime-global-error { position: absolute; z-index: 20; top: 10px; left: 50%; display: flex; max-width: min(620px,calc(100% - 32px)); align-items: center; gap: 8px; padding: 10px 13px; color: #9d344c; border: 1px solid rgba(228,91,125,.45); border-radius: 14px; background: rgba(79,20,43,.88); box-shadow: 0 14px 34px rgba(255,255,255,.92); transform: translateX(-50%); backdrop-filter: blur(18px); }
+.source-quality-review { flex: 0 0 auto; padding: 12px 15px; border: 1px solid rgba(137, 113, 221, .25); border-radius: 20px; color: var(--sc-copy); background: rgba(255,255,255,.92); font-size: 14px; }
+.source-quality-review summary { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--sc-ink); font-weight: 700; }
+.source-quality-review p { margin: 10px 0; line-height: 1.6; }
+.source-quality-review ul { max-height: 180px; overflow: auto; margin: 10px 0; padding-left: 22px; }
+.source-quality-review li { margin-bottom: 9px; overflow-wrap: anywhere; }
+.source-quality-review li strong, .source-quality-review li span, .source-quality-review li code { display: block; }
+.source-quality-review code { color: var(--sc-purple); font: inherit; }
 .simulation-runtime { gap: 12px; }
 .simulation-runtime-header { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 18px; padding: 15px 18px; border: 1px solid rgba(151,165,222,.19); border-radius: 20px; background: linear-gradient(145deg,rgba(255,255,255,.92),rgba(255,255,255,.92)); box-shadow: inset 0 1px rgba(255,255,255,.035); }
 .simulation-runtime-header h2 { margin: 3px 0 0; color: var(--sc-ink); font-size: 20px; }

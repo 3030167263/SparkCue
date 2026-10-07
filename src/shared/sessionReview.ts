@@ -1,4 +1,5 @@
 import type { AnswerRecord, InterviewSession, SessionReview, SessionRoundReview, TranscriptSegment } from './types'
+import { redactCredentialText } from './sourceQuality'
 
 const clampScore = (value: number): number => Math.round(Math.min(100, Math.max(0, value)))
 
@@ -360,7 +361,7 @@ export function formatSessionMarkdown(session: InterviewSession): string {
       lines.push(`- ${new Date(segment.timestamp).toLocaleTimeString('zh-CN')} ${speaker}：${segment.text}`)
     }
   }
-  return lines.join('\n').trim() + '\n'
+  return redactCredentialText(lines.join('\n').trim() + '\n')
 }
 
 export function formatSessionText(session: InterviewSession): string {

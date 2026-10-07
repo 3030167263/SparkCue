@@ -1,4 +1,5 @@
 import type { GenerateAnswerRequest, RuntimeLatencySeed, RuntimeLatencyTrace } from './types'
+import { redactCredentialText } from './sourceQuality'
 
 export const RUNTIME_LATENCY_STAGE_LABELS = {
   audioStartedAt: '音频开始',
@@ -24,7 +25,7 @@ export function sanitizeLatencySeed(seed: RuntimeLatencySeed | undefined): Runti
   for (const key of ['audioStartedAt', 'asrPartialAt', 'asrStableAt', 'questionFinalizedAt', 'contextReadyAt'] as const) {
     if (validTimestamp(seed?.[key])) safe[key] = seed[key]
   }
-  if (seed?.contextPreparationIssue?.trim()) safe.contextPreparationIssue = seed.contextPreparationIssue.trim().slice(0, 280)
+  if (seed?.contextPreparationIssue?.trim()) safe.contextPreparationIssue = redactCredentialText(seed.contextPreparationIssue.trim()).slice(0, 280)
   return safe
 }
 

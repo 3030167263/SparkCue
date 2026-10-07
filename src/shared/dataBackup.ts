@@ -1,7 +1,15 @@
 import type { BackupManifest, PersistedState, PromptWorkspace, SparkCueDataBackup } from './types'
 import { redactProviderEndpoint } from './providerPrivacy'
+import { containsCredentialText } from './sourceQuality'
 
 export const DATA_BACKUP_FORMAT_VERSION = 1 as const
+
+export class DataBackupCredentialError extends Error {
+  constructor(location: string) {
+    super(`${location} 中检测到不允许导出的凭据，已停止导出。`)
+    this.name = 'DataBackupCredentialError'
+  }
+}
 
 function redactSensitiveEndpoint(endpoint: string): string {
   // Preserve legacy vendor-specific query matching as well as standard URL credentials.
@@ -31,8 +39,8 @@ export function sanitizeStateForBackup(state: PersistedState): PersistedState {
 
 function assertNoSecretMaterial(value: unknown, location = 'backup'): void {
   if (typeof value === 'string') {
-    if (/\bBearer\s+[A-Za-z0-9._~-]{16,}/u.test(value) || /\bsk-[A-Za-z0-9_-]{16,}/u.test(value)) {
-      throw new Error(`${location} 中检测到疑似密钥，已停止导出。`)
+    if (containsCredentialText(value)) {
+      throw new DataBackupCredentialError(location)
     }
     return
   }
@@ -43,7 +51,7 @@ function assertNoSecretMaterial(value: unknown, location = 'backup'): void {
   if (!value || typeof value !== 'object') return
   for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
     if (/^(?:api[-_]?key|authorization|password|secret|ciphertext)$/iu.test(key)) {
-      throw new Error(`${location}.${key} 不允许进入备份。`)
+      throw new DataBackupCredentialError(`${location}.${key}`)
     }
     assertNoSecretMaterial(item, `${location}.${key}`)
   }

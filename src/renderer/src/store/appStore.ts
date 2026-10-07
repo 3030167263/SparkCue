@@ -7,6 +7,7 @@ import { preparePromptSchemeActivation } from '../../../shared/promptSchemes'
 import { createEmptyUserProfile, refreshUserProfile, restoreUserProfileRevision, setUserProfileManualNotes } from '../../../shared/userProfile'
 import { reconcileCardsWithDocumentRevision } from '../../../shared/capabilityCards'
 import { recalculateJobCapabilityMatrix } from '../../../shared/jobCapabilityMatrix'
+import { rebuildQualityFilteredPreparation } from '../../../shared/preparationQuality'
 import { recoverSimulationSession } from '../../../shared/simulationRuntime'
 import { recoverPracticeAnswerTiming } from '../../../shared/practiceTiming'
 import {
@@ -80,6 +81,7 @@ interface AppStore extends PersistedState {
   upsertCapabilityCards(projectId: string, cards: CapabilityCard[]): void
   updateCapabilityCard(card: CapabilityCard): void
   upsertJobCapabilities(projectId: string, capabilities: JobCapability[]): void
+  rebuildQualityFilteredPreparation(projectId: string): Promise<void>
   regeneratePreparationTasks(projectId: string): PreparationTask[]
   addPreparationTask(task: PreparationTask): void
   completePreparationTask(taskId: string, artifact: PreparationTaskArtifact): void
@@ -334,6 +336,19 @@ export const useAppStore = create<AppStore>((set, get) => ({
       }
     })
     get().regeneratePreparationTasks(card.projectId)
+  },
+
+  async rebuildQualityFilteredPreparation(projectId) {
+    const state = get()
+    const project = state.projects.find((item) => item.id === projectId)
+    if (!project) throw new Error('面试项目不存在。')
+    const result = rebuildQualityFilteredPreparation(project, state.capabilityCards, state.preparationTasks)
+    set({ capabilityCards: result.capabilityCards,
+      jobCapabilities: [...state.jobCapabilities.filter((item) => item.projectId !== projectId), ...result.jobCapabilities],
+      preparationTasks: [...state.preparationTasks.filter((item) => item.projectId !== projectId), ...result.preparationTasks],
+      projects: state.projects.map((item) => item.id === projectId ? { ...item, links: { ...item.links, jobMatrixIds: result.jobCapabilities.map((row) => row.id), preparationTaskIds: result.preparationTasks.map((task) => task.id) }, updatedAt: Date.now() } : item)
+    })
+    await get().persist(true)
   },
 
   upsertJobCapabilities(projectId, capabilities) {

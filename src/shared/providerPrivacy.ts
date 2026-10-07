@@ -1,3 +1,5 @@
+import { redactCredentialText } from './sourceQuality'
+
 const REDACTED = '[REDACTED]'
 
 export function isCredentialField(key: string): boolean {
@@ -52,5 +54,6 @@ export function providerErrorMessage(error: unknown, context: ErrorPrivacyContex
     .replace(/((?:["'])(?:authorization|proxy-authorization|api[-_]?key|x-api-key|x-goog-api-key|password|passwd|secret|client[-_]?secret|access[-_]?token|refresh[-_]?token|credential|cookie)(?:["'])\s*:\s*")(?:\\.|[^"\\])*"/giu, `$1${REDACTED}"`)
     .replace(/([?&](?:api[-_]?key|key|token|secret|client[-_]?secret|password|authorization|access[-_]?token|refresh[-_]?token|signature)=)[^&#\s"']*/giu, `$1${REDACTED}`)
     .replace(/(\/\/)[^/@\s]+@/gu, `$1${REDACTED}@`)
+  message = redactCredentialText(message)
   return message.length > maxLength ? `${message.slice(0, maxLength)}…` : message
 }

@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createDefaultState } from '../../shared/defaults'
-import { createDataBackup, parseDataBackup, serializeDataBackup } from '../../shared/dataBackup'
+import { createDataBackup, DataBackupCredentialError, parseDataBackup, serializeDataBackup } from '../../shared/dataBackup'
 import { createPromptWorkspaceFromState, sanitizePromptWorkspace, validatePromptWorkspace } from '../../shared/promptWorkspace'
 import type { DataOperationResult, PersistedState, PromptWorkspace } from '../../shared/types'
 import {
@@ -54,14 +54,22 @@ async function replaceBusinessData(state: PersistedState, workspace: PromptWorks
 
 export async function exportFullDataBackup(window: BrowserWindow): Promise<DataOperationResult> {
   const [state, promptWorkspace] = await Promise.all([loadState(), loadPromptWorkspace()])
-  const backup = createDataBackup(state, promptWorkspace, app.getVersion())
+  // Do not silently redact a restore archive: that would invalidate source
+  // hashes and anchors. Refuse unsafe plaintext export without altering data.
+  let serialized: string
+  try {
+    serialized = serializeDataBackup(createDataBackup(state, promptWorkspace, app.getVersion()))
+  } catch (error) {
+    if (!(error instanceof DataBackupCredentialError)) throw error
+    return result(false, '资料中含疑似明文凭据，未导出完整备份。请先检查原资料及历史记录中的凭据；本地数据没有改变。')
+  }
   const chosen = await dialog.showSaveDialog(window, {
     title: '导出 SparkCue 完整本地备份',
     defaultPath: path.join(app.getPath('documents'), `SparkCue-完整备份-${dateLabel()}.json`),
     filters: [{ name: 'SparkCue 完整备份', extensions: ['json'] }]
   })
   if (chosen.canceled || !chosen.filePath) return result(false, '已取消导出。', undefined, true)
-  await writeFile(chosen.filePath, serializeDataBackup(backup), 'utf8')
+  await writeFile(chosen.filePath, serialized, 'utf8')
   return result(true, '完整本地备份已导出。', chosen.filePath)
 }
 

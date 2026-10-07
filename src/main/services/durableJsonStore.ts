@@ -1,4 +1,4 @@
-import { copyFile, mkdir, open, readdir, readFile, rename, rm, stat } from 'node:fs/promises'
+import { copyFile, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 
@@ -179,11 +179,12 @@ export class DurableJsonStore<T> {
     })
   }
 
-  async copyCorruptFile(destination: string): Promise<void> {
+  async copyCorruptFile(destination: string, transform?: (content: string) => string): Promise<void> {
     await this.waitForIdle()
     const source = this.lastFailure?.corruptPath
     if (!source) throw new Error('当前没有可导出的损坏数据副本。')
-    await copyFile(source, destination)
+    if (transform) await writeFile(destination, transform(await readFile(source, 'utf8')), 'utf8')
+    else await copyFile(source, destination)
   }
 
   private enqueue<R>(work: () => Promise<R>): Promise<R> {

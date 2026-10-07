@@ -2,6 +2,7 @@ import { assemblePrompt } from '../../shared/promptAssembler'
 import { normalizeProviderProfile } from '../../shared/providerNormalization'
 import { latencyTuning, openAiTokenLimit } from './providerOptions'
 import { isCredentialField, redactProviderEndpoint } from '../../shared/providerPrivacy'
+import { redactCredentialText } from '../../shared/sourceQuality'
 import type {
   GenerateAnswerRequest,
   PersistedState,
@@ -99,6 +100,7 @@ export function sanitizeEndpoint(endpoint: string): string {
 
 export function sanitizeRequestBody(value: unknown, key = ''): unknown {
   if (isSecretKey(key)) return '[REDACTED]'
+  if (typeof value === 'string') return redactCredentialText(value)
   if (Array.isArray(value)) return value.map((item) => sanitizeRequestBody(item))
   if (value && typeof value === 'object') {
     return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([entryKey, entryValue]) => [
@@ -147,7 +149,7 @@ export function preparePromptExecution(
   }
   const trace: PromptExecutionTrace = {
     schemeId: assembly.source.scheme.id,
-    schemeName: assembly.source.scheme.name,
+    schemeName: redactCredentialText(assembly.source.scheme.name),
     versionId: assembly.source.versionId,
     version: assembly.source.version,
     versionSource: assembly.source.versionSource,
