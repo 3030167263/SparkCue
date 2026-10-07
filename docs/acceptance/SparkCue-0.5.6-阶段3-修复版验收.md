@@ -29,7 +29,17 @@
 
 ## 打包交付
 
-源码检查已通过；EXE 构建、展开版回归、便携启动及文件/哈希/构建来源对应验证待完成。本节只在验证后补入最终交付信息。
+应用源码构建提交：`9b34cadce8afba9ca2a7dd54bd15921a851f6bd2`。打包后补充修改只涉及启动检测脚本与交付记录，不修改应用代码。
+
+- 文件：`SparkCue-Windows-x64-0.5.6-修复版.exe`，117,108,443 字节。
+- EXE SHA-256：`344E602D31DEEF2200167D4DB9E2317A57ADBE9202E47ACE31D43A1AABEF0FA5`。
+- 内部 app.asar SHA-256：`D59624F919F8E242118FD90F909670E79E58D54F67F93A8E8CC4E157CD327D9D`。
+- 包版本 0.5.6；应用标识 `com.interviewcopilot.mvp`，图标与资源编辑保留，不配置商业代码签名。
+- 展开版两入口语音/缩放/全屏/取消回归、评估失败恢复、资料质量、AI 岗位分析及准备页回归通过。完整桌面冒烟通过，覆盖既有 Prompt 方案、编辑/版本/预览/测试/实际请求追溯、演示面试、复盘、设置、背景与页面切换。
+- `verify-candidate-payload.mjs` 已证明当前 out 的全部 7 个构建文件与 app.asar 逐字节一致；输出目录 EXE 与 dist 便携包逐字节一致，哈希文件和本记录对应验证通过。
+- 便携包在临时隔离资料/引擎目录中启动，通过原生窗口句柄与 SparkCue 窗口标题检查。隐藏启动方式下 Windows MainWindowTitle 为空，检测脚本改为枚举本次进程的原生窗口；这项只证明窗口创建，不替代展开版的可见交互验证。脚本不再固定读取 0.5.5，也不访问真实用户目录。
+
+本阶段修复版验收通过。机器证据为 `work/p0/final/candidate-payload-source.json`、`work/p0/final/candidate-portable-startup.json`，以及两入口对应 `*-win-unpacked.json`。未签名可能提示未知发布者；文件对应检查不是安全认证。
 
 ## 验收边界与后续
 

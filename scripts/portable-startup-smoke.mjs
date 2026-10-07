@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
@@ -7,18 +7,45 @@ import { promisify } from 'node:util'
 
 const execFileAsync = promisify(execFile)
 const projectDir = path.resolve(import.meta.dirname, '..')
-const executable = path.resolve(process.env.PORTABLE_EXECUTABLE?.trim() || path.join(projectDir, 'dist', 'SparkCue 0.5.5.exe'))
+const version = JSON.parse(await readFile(path.join(projectDir, 'package.json'), 'utf8')).version
+const executable = path.resolve(process.env.PORTABLE_EXECUTABLE?.trim() || path.join(projectDir, 'dist', `SparkCue ${version}.exe`))
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-portable-smoke-'))
 const escapedProfile = profile.replaceAll("'", "''")
 const launcher = spawn(executable, [`--user-data-dir=${profile}`], {
   cwd: projectDir,
   detached: true,
   windowsHide: true,
+  // The application deliberately ignores --user-data-dir to keep its identity
+  // stable. Use its explicit test override and isolate engine/cache paths too.
+  env: { ...process.env, APPDATA: profile, LOCALAPPDATA: profile, INTERVIEW_COPILOT_USER_DATA: profile },
   stdio: 'ignore'
 })
 launcher.unref()
 
-const query = `$OutputEncoding = [System.Text.UTF8Encoding]::new(); [Console]::OutputEncoding = $OutputEncoding; $items = @(Get-CimInstance Win32_Process -Filter "Name = 'SparkCue.exe'" | Where-Object { $_.CommandLine -like '*${escapedProfile}*' }); $result = @($items | ForEach-Object { $p = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; [pscustomobject]@{ processId = $_.ProcessId; title = $p.MainWindowTitle; commandLine = $_.CommandLine } }); $result | ConvertTo-Json -Compress`
+// MainWindowTitle ignores hidden top-level windows. The hidden background
+// launcher must be checked by actual native HWND/title, not visible-window heuristics.
+const query = `$OutputEncoding = [System.Text.UTF8Encoding]::new(); [Console]::OutputEncoding = $OutputEncoding;
+Add-Type -TypeDefinition @'
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class SparkCueWindowProbe {
+  public delegate bool Callback(IntPtr window, IntPtr parameter);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Callback callback, IntPtr parameter);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int length);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+  public static string Title(int processId) {
+    string result = "";
+    EnumWindows((window, parameter) => {
+      uint owner; GetWindowThreadProcessId(window, out owner);
+      if (owner == processId) { var text = new StringBuilder(512); GetWindowText(window, text, text.Capacity);
+        if (text.ToString().Contains("SparkCue")) result = text.ToString(); }
+      return true;
+    }, IntPtr.Zero); return result;
+  }
+}
+'@;
+$items = @(Get-CimInstance Win32_Process -Filter "Name = 'SparkCue.exe'" | Where-Object { $_.CommandLine -like '*${escapedProfile}*' });
+$result = @($items | ForEach-Object { [pscustomobject]@{ processId = $_.ProcessId; title = [SparkCueWindowProbe]::Title($_.ProcessId); commandLine = $_.CommandLine } }); $result | ConvertTo-Json -Compress`
 const deadline = Date.now() + 120_000
 let processes = []
 
@@ -33,15 +60,18 @@ try {
     if (processes.some((item) => item.title?.includes('SparkCue'))) break
   }
 
-  const windows = processes.filter((item) => item.title)
+  const windows = processes.filter((item) => item.title?.includes('SparkCue'))
   if (!processes.length || !windows.length) throw new Error(`便携版未在 120 秒内创建 SparkCue 主窗口：${JSON.stringify(processes)}`)
   const result = {
     passed: true,
     generatedAt: new Date().toISOString(),
     executable,
+    isolatedProfile: true,
+    nativeWindowValidated: true,
+    windowVisibilityValidated: false,
     processCount: processes.length,
     windowTitles: windows.map((item) => item.title),
-    scope: 'Isolated portable main-window startup only; not cloud, physical ASR or full business acceptance.'
+    scope: 'Isolated hidden-launch native HWND/title startup only; visible interaction covered by unpacked desktop checks, not cloud or physical ASR acceptance.'
   }
   const report = path.join(projectDir, 'work', 'p0', 'final', 'candidate-portable-startup.json')
   await mkdir(path.dirname(report), { recursive: true })
