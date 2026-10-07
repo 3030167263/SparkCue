@@ -60,6 +60,20 @@ function planFixture(count: PracticeQuestionCount, previousSessions: PracticeSes
 }
 
 describe('directed practice plan', () => {
+  it('locks one complete rubric per dimension and preserves older ungraded plans', () => {
+    const { plan } = planFixture(3)
+    expect(plan.questions.every((question) => question.evaluationRubrics?.length === question.evaluationDimensions.length)).toBe(true)
+    const restored = JSON.parse(JSON.stringify(plan)) as typeof plan
+    expect(restored.questions[0].evaluationRubrics).toEqual(plan.questions[0].evaluationRubrics)
+    restored.questions.forEach((question) => { delete question.evaluationRubrics })
+    expect(validatePracticePlan(restored)).toEqual([])
+    expect(restored.questions[0].evaluationRubrics).toBeUndefined()
+  })
+  it('rejects grading standards swapped between dimensions', () => {
+    const { plan } = planFixture(3)
+    plan.questions[0].evaluationRubrics![0].dimensionId = '别的维度'
+    expect(validatePracticePlan(plan)).toContain('逐维度等级标准与本题计划不一致。')
+  })
   it.each([3, 4, 5] as const)('creates exactly %i traceable main questions', (count) => {
     const { plan } = planFixture(count)
     expect(plan.questions).toHaveLength(count)

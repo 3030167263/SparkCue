@@ -79,6 +79,20 @@ function plan(difficulty: SimulationDifficulty = 'standard', round: SimulationRo
 }
 
 describe('structured simulation planning', () => {
+  it('locks grading standards per dimension, while leaving old plans ungraded', () => {
+    const result = plan()
+    expect(result.plan.questions.flatMap((question) => question.evaluationDimensions).every((dimension) => dimension.evaluationRubric?.dimensionId === dimension.id && dimension.evaluationRubric?.label === dimension.label)).toBe(true)
+    const restored = JSON.parse(JSON.stringify(result.plan)) as typeof result.plan
+    expect(restored.questions[0].evaluationDimensions[0].evaluationRubric).toEqual(result.plan.questions[0].evaluationDimensions[0].evaluationRubric)
+    restored.questions.forEach((question) => question.evaluationDimensions.forEach((dimension) => { delete dimension.evaluationRubric }))
+    expect(validateSimulationPlan(restored)).toEqual([])
+    expect(restored.questions[0].evaluationDimensions[0].evaluationRubric).toBeUndefined()
+  })
+  it('rejects a grading standard belonging to a different dimension', () => {
+    const result = plan()
+    result.plan.questions[0].evaluationDimensions[0].evaluationRubric!.dimensionId = 'foreign'
+    expect(validateSimulationPlan(result.plan).some((error) => error.includes('等级标准与维度不一致'))).toBe(true)
+  })
   it('derives enabled directions, importance and historical weakness from the project matrix', () => {
     const { project, capabilities } = fixture()
     const directions = createDefaultSimulationDirections(project, capabilities, [previousWeakSession(project.id)])

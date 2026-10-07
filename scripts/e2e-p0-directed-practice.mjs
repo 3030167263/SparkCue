@@ -266,6 +266,7 @@ try {
   assert(savedState.practiceSessions.length === 1 && savedState.practiceSessions[0].status === 'completed', '定向练习没有独立持久化')
   assert(savedState.sessions.length === 0, '定向练习错误写入正式面试记录')
   assert(savedState.practiceSessions[0].responses.length === 3 && savedState.practiceSessions[0].reviews.length === 3, '定向练习回答或逐题复盘不完整')
+  assert(savedState.practiceSessions[0].plan.questions.every((question) => question.evaluationRubrics?.length === question.evaluationDimensions.length && question.evaluationRubrics.every((rubric, index) => rubric.dimensionId === question.evaluationDimensions[index] && rubric.levels.length === 5)), '新定向计划没有逐维度锁定等级标准')
   if (answerTimingTest) {
     for (const response of savedState.practiceSessions[0].responses) {
       assert(Number.isFinite(response.durationMs) && response.durationMs >= 0 && response.timing?.source === 'active-answer-clock', '手动/语音实际作答计时未保存')
@@ -290,6 +291,8 @@ try {
   await restoredReview.getByRole('button', { name: '再次练习' }).click()
   const restarted = page.getByTestId('directed-practice-setup')
   await restarted.getByText('上次薄弱方向').waitFor()
+  const restoredPractice = (await page.evaluate(() => window.interviewApi.state.load())).practiceSessions[0]
+  assert(JSON.stringify(restoredPractice.plan.questions.map((question) => question.evaluationRubrics)) === JSON.stringify(savedState.practiceSessions[0].plan.questions.map((question) => question.evaluationRubrics)), '重启改变了定向计划锁定的等级标准')
   assert(await restarted.getByText(/来源：/).isVisible(), '再次练习没有展示上次薄弱项来源')
 
   let historyEvidence

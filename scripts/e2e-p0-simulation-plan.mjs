@@ -150,6 +150,7 @@ try {
   assert(savedState.simulationPlans.length === 1 && Number.isFinite(savedState.simulationPlans[0].confirmedAt), '确认计划没有独立持久化')
   assert(savedState.sessions.length === 0, '结构化模拟计划错误写入正式面试记录')
   const savedPlan = savedState.simulationPlans[0]
+  assert(savedPlan.questions.every((question) => question.evaluationDimensions.every((dimension) => dimension.evaluationRubric?.dimensionId === dimension.id && dimension.evaluationRubric.levels.length === 5)), '新模拟计划没有逐维度锁定等级标准')
   assert(savedPlan.settings.round === 'professional' && savedPlan.settings.difficulty === 'deep' && savedPlan.settings.durationMinutes === 30, '轮次、难度或时长没有按本场设置保存')
   assert(savedPlan.questions.length === questionCount, '计划预览与保存问题数量不一致')
   assert(savedPlan.questions.every((question) => question.mainDirectionId && question.auxiliaryDirectionIds.length <= 2), '问题主方向或辅助方向上限不正确')
@@ -168,6 +169,8 @@ try {
   await page.locator('.project-section-tabs button').filter({ hasText: '模拟面试' }).click()
   const restarted = page.getByTestId('simulation-plan-setup')
   await restarted.getByText('已保存一份确认计划').waitFor()
+  const restoredPlan = (await page.evaluate(() => window.interviewApi.state.load())).simulationPlans[0]
+  assert(JSON.stringify(restoredPlan.questions.map((question) => question.evaluationDimensions)) === JSON.stringify(savedPlan.questions.map((question) => question.evaluationDimensions)), '重启改变了模拟维度或锁定等级标准')
   assert(await restarted.getByText(/专业面 · 30 分钟 · 深入 · \d+ 道主问题/).isVisible(), '重启后没有恢复最新确认计划摘要')
   const restartOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
   assert(!restartOverflow, '1920×1080 重启后的模拟设置产生根页面横向溢出')
@@ -177,7 +180,7 @@ try {
     '项目真实资料生成能力卡片与岗位矩阵', '四类轮次/四档难度入口', '30 分钟深入模拟', '用户取消方向后完全移除',
     '用户自定义方向与高级设置', '每题一个主方向且最多两个辅助方向', '每题三至五个评价维度', '方向权重严格等于 100%',
     'JD/卡片/历史来源计数与逐题原句可见', '确认后独立保存且不污染正式面试', '计划回写项目聚合根',
-    '应用重启恢复最新确认计划', '20px/14px 圆角与深色文字一致', '1366×768 和 1920×1080 无根页面横向溢出'
+    '应用重启恢复最新确认计划与锁定等级标准', '20px/14px 圆角与深色文字一致', '1366×768 和 1920×1080 无根页面横向溢出'
   ] }
   await writeFile(path.join(artifactDir, 'result.json'), JSON.stringify(result, null, 2), 'utf8')
   process.stdout.write(JSON.stringify(result, null, 2))

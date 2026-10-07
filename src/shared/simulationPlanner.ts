@@ -1,4 +1,5 @@
 import { capturePracticeCards, validatePracticeCardSnapshot } from './practiceCardSnapshot'
+import { createAnswerDimensionRubric, validateAnswerDimensionRubric } from './answerEvaluation'
 import type {
   CapabilityCard,
   InterviewProject,
@@ -284,7 +285,11 @@ function evaluationDimensions(
     const fallback: SimulationGeneralDimension = general.some((item) => item.id === 'relevance') ? 'role-clarity' : 'relevance'
     general.push({ id: fallback, label: SIMULATION_GENERAL_DIMENSIONS[fallback], definition: SIMULATION_DIMENSION_GUIDANCE[fallback], observationCriteria: [SIMULATION_DIMENSION_GUIDANCE[fallback]], type: 'general', required: true })
   }
-  return weightedDimensions(general.slice(0, 5))
+  return weightedDimensions(general.slice(0, 5)).map((dimension) => ({
+    ...dimension,
+    evaluationRubric: createAnswerDimensionRubric({ dimensionId: dimension.id, label: dimension.label,
+      definition: dimension.definition, observationCriteria: dimension.observationCriteria })
+  }))
 }
 
 function questionSources(
@@ -491,6 +496,10 @@ export function validateSimulationPlan(plan: SimulationPlan, capabilities: JobCa
     if (question.followUpRule.maxRounds !== expectedMaxFollowUps) errors.push(`题目 ${question.order} 的追问上限与难度不一致。`)
     if (question.timeBudget.totalMs !== question.timeBudget.mainQuestionMs + question.timeBudget.answerMs + question.timeBudget.followUpMs) errors.push(`题目 ${question.order} 的时间预算不闭合。`)
     for (const dimension of question.evaluationDimensions) {
+      if (dimension.evaluationRubric !== undefined) {
+        if (dimension.evaluationRubric?.dimensionId !== dimension.id || dimension.evaluationRubric?.label !== dimension.label) errors.push(`题目 ${question.order} 的等级标准与维度不一致。`)
+        errors.push(...validateAnswerDimensionRubric(dimension.evaluationRubric))
+      }
       if (dimension.type === 'general' && !(dimension.id in SIMULATION_GENERAL_DIMENSIONS)) errors.push(`题目 ${question.order} 使用了未允许的通用评价维度。`)
       if (dimension.type === 'professional') {
         const capability = capabilityById.get(dimension.sourceId ?? '')

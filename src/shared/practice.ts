@@ -2,6 +2,7 @@ import { createReviewPreparationTask, upsertReviewPreparationTask } from './prep
 import { capturePracticeCards, validatePracticeCardSnapshot } from './practiceCardSnapshot'
 import { snapshotPracticeAnswerTiming, validatePracticeAnswerTiming } from './practiceTiming'
 import { validateAnswerDraft } from './answerDraft'
+import { createAnswerDimensionRubric, validateAnswerDimensionRubric } from './answerEvaluation'
 import type {
   AnswerLength,
   CapabilityCard,
@@ -268,6 +269,7 @@ export function createPracticePlan(input: {
     sources: [candidate.source],
     capabilityCardIds: candidate.capabilityCardIds,
     evaluationDimensions: unique(candidate.dimensions).slice(0, 4),
+    evaluationRubrics: unique(candidate.dimensions).slice(0, 4).map((label) => createAnswerDimensionRubric({ dimensionId: label, label })),
     ...(candidate.followUp ? { followUp: candidate.followUp } : {})
   }))
   const plan: PracticePlan = {
@@ -302,6 +304,15 @@ export function validatePracticePlan(plan: PracticePlan): string[] {
   if (plan.questions.some((question) => !question.mainDirection.trim() || question.mainDirection !== plan.primaryDirection)) errors.push('每题必须且只能有一个统一主方向。')
   if (plan.questions.some((question) => question.sources.length === 0 || !question.sources.every((source) => source.sourceId && source.detail))) errors.push('每题必须保留可解释来源。')
   if (plan.questions.some((question) => question.evaluationDimensions.length === 0)) errors.push('每题必须定义评价维度。')
+  for (const question of plan.questions) {
+    if (question.evaluationRubrics === undefined) continue // No retroactive defaults for older plans.
+    if (!Array.isArray(question.evaluationRubrics) || question.evaluationRubrics.length !== question.evaluationDimensions.length
+      || question.evaluationRubrics.some((rubric, index) => rubric?.dimensionId !== question.evaluationDimensions[index] || rubric?.label !== question.evaluationDimensions[index])) {
+      errors.push('逐维度等级标准与本题计划不一致。')
+      continue
+    }
+    errors.push(...question.evaluationRubrics.flatMap(validateAnswerDimensionRubric))
+  }
   if (new Set(plan.questions.map((question) => question.id)).size !== plan.questions.length) errors.push('题目 ID 不唯一。')
   return errors
 }

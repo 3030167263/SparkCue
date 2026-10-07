@@ -809,6 +809,8 @@ export interface PracticeQuestion {
   sources: PracticeQuestionSource[]
   capabilityCardIds: string[]
   evaluationDimensions: string[]
+  /** Locked at planning time. Older plans have no grading standard, not a retroactive grade. */
+  evaluationRubrics?: AnswerDimensionRubric[]
   followUp?: string
   questionType?: SimulationQuestionType
   bankEntryId?: string
@@ -962,6 +964,52 @@ export interface SimulationEvaluationDimension {
   sourceLabel?: string
   definition?: string
   observationCriteria?: string[]
+  evaluationRubric?: AnswerDimensionRubric
+}
+
+export type AnswerQualitativeLevel = 'insufficient' | 'emerging' | 'basic' | 'proficient' | 'strong'
+export type AnswerCriterionStatus = 'fulfilled' | 'partial' | 'not-observed' | 'requires-review'
+
+/** A versioned practice reference, never a company's hiring standard. */
+export interface AnswerDimensionRubric {
+  version: 'sparkcue-answer-rubric-v1'
+  dimensionId: string
+  label: string
+  definition: string
+  source: 'practice-reference'
+  criteria: Array<{ id: string; description: string; tier: 'core' | 'advanced' }>
+  levels: Array<{ level: AnswerQualitativeLevel; label: string; description: string }>
+}
+
+export interface AnswerEvidenceQuote {
+  answerTurnId: string
+  quote: string
+}
+
+/** Untrusted semantic observations. The model does not directly award a grade. */
+export interface AnswerCriterionCandidate {
+  criterionId: string
+  status: AnswerCriterionStatus
+  evidence: AnswerEvidenceQuote[]
+  reason: string
+  improvement: string
+}
+
+export interface AnswerCriterionAssessment extends AnswerCriterionCandidate {
+  quoteValid: boolean
+  validationNote?: string
+}
+
+export interface AnswerDimensionAssessment {
+  dimensionId: string
+  rubric: AnswerDimensionRubric
+  level: AnswerQualitativeLevel
+  reason: string
+  criteria: AnswerCriterionAssessment[]
+  improvements: string[]
+  source: 'model' | 'local-unassessed'
+  answerTurnIds: string[]
+  createdAt: number
 }
 
 export interface SimulationQuestionSource {
