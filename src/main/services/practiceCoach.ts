@@ -4,6 +4,7 @@ import { assessAnswerDimension, type RecordedAnswerEvidence } from '../../shared
 import { ANSWER_QUALITY_RULES, answerEvaluationContextKey, confirmedEvaluationCardContext, parseAnswerQualityObservations, practiceAnswerEvidence } from '../../shared/answerEvaluationContext'
 import { getSecret, loadState } from './storage'
 import { prepareStructuredModelRequest, requestStructuredModel } from './structuredModel'
+import { AnswerEvaluationRequestError } from '../../shared/answerEvaluationFailure'
 
 type CoachPayload = Pick<PracticeAiCoachResult, 'strengths' | 'improvements'> & { quality?: AnswerDimensionObservation[] }
 
@@ -74,8 +75,6 @@ export async function coachPracticeQuestion(input: PracticeAiCoachInput): Promis
     || (response.inputMode === 'voice' && !response.voiceRecorded)) throw new Error('本题没有可核对的已提交实际回答，不能生成 AI 建议。')
   const provider = state.providers.find((item) => item.id === state.settings.activeProviderId)
   if (!provider || !provider.enabled || provider.kind === 'mock') throw new Error('请先在设置中选择已启用且配置密钥的真实回答模型；演示模型不会伪造 AI 点评。')
-  const apiKey = await getSecret(provider.id)
-  if (!apiKey) throw new Error(`${provider.name} 尚未配置 API Key；原有练习复盘已保留，配置后可重试。`)
   const snapshot = session.plan.cardSnapshot
   const snapshotCardIds = snapshot?.cards.filter((card) => question.capabilityCardIds.includes(card.id) && ['confirmed', 'partial'].includes(card.status)).map((card) => card.id)
   const answerTurns = practiceAnswerEvidence(question, response)
@@ -95,6 +94,10 @@ export async function coachPracticeQuestion(input: PracticeAiCoachInput): Promis
   const trace: AnswerEvaluationTrace = { version: 'sparkcue-answer-evaluation-v1', kind: 'directed', questionId: question.id,
     answerTurnIds: answerTurns.map((turn) => turn.id), answerContextKey, status: 'model', requests: [],
     preview: prepareStructuredModelRequest(provider, prompt, '练习补充点评', outputLimit).trace }
+  let apiKey: string | undefined
+  try {
+  apiKey = await getSecret(provider.id)
+  if (!apiKey) throw new Error(`${provider.name} 尚未配置 API Key；原有练习复盘已保留，配置后可重试。`)
   const options = { signal: AbortSignal.timeout(90_000), onPrepared: (request: AnswerEvaluationTrace['requests'][number]) => {
     if (!trace.requests.length) trace.preview = request
     trace.requests.push(request)
@@ -126,4 +129,5 @@ export async function coachPracticeQuestion(input: PracticeAiCoachInput): Promis
     sourceCardIds: snapshotCardIds ?? [],
     createdAt: Date.now()
   }
+  } catch (error) { throw new AnswerEvaluationRequestError(error, trace, { apiKey, endpoint: provider.endpoint }) }
 }

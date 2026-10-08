@@ -23,7 +23,7 @@ import {
   recordPracticeResponse,
   startPracticeSession
 } from '../../../shared/practice'
-import type { AnswerLength, InterviewProject, PracticeInputMode, PracticeQuestionCount, PracticeSession } from '../../../shared/types'
+import type { AnswerEvaluationFailure, AnswerLength, InterviewProject, PracticeInputMode, PracticeQuestionCount, PracticeSession } from '../../../shared/types'
 import {
   captureMicrophone,
   startCloudAsr,
@@ -32,6 +32,8 @@ import {
   type AsrRuntime
 } from '../services/audio'
 import { useAppStore } from '../store/appStore'
+import { answerEvaluationFailureFromError, recordPracticeEvaluationFailure, unwrapAnswerEvaluationReply } from '../../../shared/answerEvaluationFailure'
+import { AnswerEvaluationFailures } from './AnswerEvaluationDetails'
 import { selectPreviousDirectedComparison } from '../../../shared/practiceComparison'
 import { SimulationComparisonView } from './SimulationComparisonView'
 import { beginPracticeAnswerTiming, snapshotPracticeAnswerTiming } from '../../../shared/practiceTiming'
@@ -460,12 +462,25 @@ function PracticeReview({ session, sessions, cards, message, onSelect, onNew }: 
   const provider = useAppStore((state) => state.providers.find((item) => item.id === activeProviderId))
   const [loadingReviewId, setLoadingReviewId] = useState('')
   const [coachError, setCoachError] = useState('')
+  const [pendingFailure, setPendingFailure] = useState<{ sessionId: string; questionId: string; failure: AnswerEvaluationFailure }>()
+  const retryFailureSave = async (): Promise<void> => {
+    if (!pendingFailure || pendingFailure.sessionId !== session.id || loadingReviewId) return
+    setLoadingReviewId(pendingFailure.questionId)
+    try {
+      const latest = useAppStore.getState().practiceSessions.find((item) => item.id === session.id)
+      if (!latest) throw new Error('练习记录已变化。')
+      await saveSession(recordPracticeEvaluationFailure(latest, pendingFailure.questionId, pendingFailure.failure))
+      setPendingFailure(undefined)
+      setCoachError('失败详情已保存；可查看请求或重新评价，不需要重复作答。')
+    } catch { setCoachError('失败详情仍未保存；实际回答和已有评价保留，可再次重试保存。') }
+    finally { setLoadingReviewId('') }
+  }
   const coach = async (questionId: string): Promise<void> => {
     if (loadingReviewId) return
     setLoadingReviewId(questionId)
     setCoachError('')
     try {
-      const result = await window.interviewApi.practice.coach({ sessionId: session.id, questionId })
+      const result = unwrapAnswerEvaluationReply(await window.interviewApi.practice.coachAttempt({ sessionId: session.id, questionId }))
       const latest = useAppStore.getState().practiceSessions.find((item) => item.id === session.id)
       if (!latest || !latest.reviews.some((item) => item.questionId === questionId)) throw new Error('练习记录已变化，未写入过期的 AI 建议。')
       const latestQuestion = latest.plan.questions.find((item) => item.id === questionId)
@@ -479,6 +494,15 @@ function PracticeReview({ session, sessions, cards, message, onSelect, onNew }: 
       await saveSession(updated.session, updated.tasks)
     } catch (error) {
       setCoachError(error instanceof Error ? error.message : 'AI 补充建议生成失败；原有复盘未受影响。')
+      const failure = answerEvaluationFailureFromError(error)
+      const latest = useAppStore.getState().practiceSessions.find((item) => item.id === session.id)
+      if (failure && latest) {
+        try { await saveSession(recordPracticeEvaluationFailure(latest, questionId, failure)); setPendingFailure(undefined) }
+        catch {
+          setPendingFailure({ sessionId: session.id, questionId, failure })
+          setCoachError('评价未完成，且失败详情未保存；实际回答和已有评价仍保留。请点击重试保存失败详情。')
+        }
+      }
     } finally {
       setLoadingReviewId('')
     }
@@ -489,6 +513,7 @@ function PracticeReview({ session, sessions, cards, message, onSelect, onNew }: 
       <p className="answer-review-session-info">保留 {session.responses.length}/{session.plan.questionCount} 道真实回答；未回答题目不会生成复盘。</p>
       {message && <div className="notice project-notice"><CheckCircle2 size={15} />{message}</div>}
       {coachError && <div className="practice-inline-message" role="alert"><AlertTriangle size={14} />{coachError}</div>}
+      {pendingFailure?.sessionId === session.id && <button className="secondary-button" disabled={Boolean(loadingReviewId)} onClick={() => void retryFailureSave()}>重试保存失败详情</button>}
       <QuestionGenerationSummary metadata={session.plan.questionGeneration} />
       {comparison && <SimulationComparisonView comparison={comparison} kind="directed" />}
       {session.reviews.map((review, index) => {
@@ -503,6 +528,7 @@ function PracticeReview({ session, sessions, cards, message, onSelect, onNew }: 
           <AnswerQualityDetails assessments={assessments} rubrics={rubrics} turns={turns} />
           <div className="practice-review-columns"><section><h4>{review.qualityApplied ? '有依据的充分项' : '本地初步提示 · 非等级'}</h4>{review.strengths.length ? review.strengths.map((item) => <p key={item}><CheckCircle2 size={13} />{item}</p>) : <p>本题暂无可确认的充分项。</p>}</section><section><h4>{review.qualityApplied ? '本题改进重点' : '本地待核对项 · 非能力结论'}</h4>{review.improvements.length ? review.improvements.map((item) => <p key={item}><AlertTriangle size={13} />{item}</p>) : <p>{review.qualityApplied ? '本次观察没有新增改进项。' : '本地提示不能证明回答已经达标。'}</p>}</section></div>
           <section className="practice-ai-coach">
+            <AnswerEvaluationFailures failures={review.evaluationFailures} />
             <div className="practice-ai-coach-header"><div><h4>AI 累计回答评价</h4><p>将本题全部已提交主答、追答、锁定标准及已确认资料片段发送给当前模型。核验原句后更新本题复盘与改进任务，不确认新增个人事实。</p></div><button className="secondary-button" disabled={Boolean(loadingReviewId) || !provider || provider.kind === 'mock'} onClick={() => void coach(review.questionId)}><Sparkles size={14} />{loadingReviewId === review.questionId ? '正在评价…' : review.aiCoach ? '重新评价' : '评价本题回答'}</button></div>
             {(!provider || provider.kind === 'mock') && <small>当前为演示模型，不生成语义等级；如需质量评价，请配置模型后再点击。</small>}
             {review.aiCoach && <div className="practice-ai-coach-result">

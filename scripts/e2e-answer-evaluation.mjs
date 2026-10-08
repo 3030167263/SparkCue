@@ -51,6 +51,7 @@ const server = createServer(async (req, res) => {
         newFacts: [{ statement: '成果归因需要本人核实', evidenceQuote: turn.actualAnswer }], quality
       } : { strengths: [{ point: '说清团队贡献边界', evidenceQuote: FOLLOW }], improvements: [], quality }
       if (mode === 'repair' && !repairSent) { repairSent = true; payload = { malformed: true } }
+      if (mode === 'format-fail') payload = { malformed: true }
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(payload) } }] }))
     }
     if (mode === 'hold') pendingReply = respond
@@ -68,6 +69,15 @@ async function launch() {
 }
 async function state() { return page.evaluate(() => window.interviewApi.state.load()) }
 async function save(value) { return page.evaluate((input) => window.interviewApi.state.save(input), value) }
+async function waitForState(predicate, message) {
+  const deadline = Date.now() + 15000
+  while (Date.now() < deadline) {
+    const value = await state()
+    if (predicate(value)) return value
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+  throw new Error(`等待真实落盘超时：${message}`)
+}
 try {
   await mkdir(artifacts, { recursive: true })
   const initial = structuredClone(shared.createDefaultState()), now = Date.now()
@@ -174,7 +184,7 @@ try {
     await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
     const directedReview = page.getByTestId('directed-practice-review')
     await directedReview.getByRole('button', { name: '评价本题回答', exact: true }).click()
-    await page.waitForFunction(async () => (await window.interviewApi.state.load()).practiceSessions[0]?.reviews[0]?.qualityApplied)
+    await waitForState((value) => value.practiceSessions[0]?.reviews[0]?.qualityApplied, '定向质量评价')
     const savedReview = (await state()).practiceSessions[0].reviews[0]
     assert(savedReview.preparationTaskIds.length > 0, '实际界面评价未关联具体观察任务')
     assert((await directedReview.locator('.answer-review-turns').innerText()).includes(FOLLOW), '定向复盘未展示追答')
@@ -188,7 +198,69 @@ try {
     await page.keyboard.press('Escape')
     assert(await directedReview.getByRole('button', { name: '查看 AI 评价请求', exact: true }).evaluate((button) => document.activeElement === button), '关闭评价详情没有恢复焦点')
     mark('实际定向评价按钮：累计等级、精确任务、追答展示、请求详情和 Escape 焦点')
+    const beforeFailure = await state()
+    mode = 'http'
+    await application.evaluate(({ ipcMain }) => {
+      globalThis.failureSaveHandler = ipcMain._invokeHandlers.get('state:save')
+      ipcMain.removeHandler('state:save')
+      ipcMain.handle('state:save', () => { throw new Error('合成失败详情保存故障') })
+    })
+    await directedReview.getByRole('button', { name: '重新评价', exact: true }).click()
+    await directedReview.getByRole('button', { name: '重试保存失败详情', exact: true }).waitFor()
+    assert(!(await state()).practiceSessions[0].reviews[0].evaluationFailures?.length, '失败详情保存失败仍落盘')
+    const attemptsBeforeRetrySave = requests.length
+    await application.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('state:save'); ipcMain.handle('state:save', globalThis.failureSaveHandler); delete globalThis.failureSaveHandler
+    })
+    await directedReview.getByRole('button', { name: '重试保存失败详情', exact: true }).click()
+    await waitForState((value) => value.practiceSessions[0]?.reviews[0]?.evaluationFailures?.length === 1, '定向调用失败')
+    assert(requests.length === attemptsBeforeRetrySave, '重试保存失败详情重新调用模型')
+    mark('定向失败详情保存故障：原答/旧评价保留，显式重试仅保存而不再次调用模型')
+    let failedValue = await state()
+    assert(JSON.stringify(failedValue.practiceSessions[0].reviews[0].aiCoach) === JSON.stringify(beforeFailure.practiceSessions[0].reviews[0].aiCoach), '失败重评覆盖旧等级')
+    assert(JSON.stringify(failedValue.preparationTasks) === JSON.stringify(beforeFailure.preparationTasks), '失败重评产生或修改任务')
+    await directedReview.getByRole('button', { name: '查看失败请求与发送状态', exact: true }).click()
+    dialog = page.getByRole('dialog', { name: '回答评价请求详情' })
+    assert((await dialog.innerText()).includes('评价失败 · 已尝试调用模型'), '失败调用被冒充成功或未调用')
+    await dialog.evaluate(async (element) => {
+      await Promise.all(element.getAnimations({ subtree: true }).filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => undefined)))
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    })
+    assert(await dialog.evaluate((element) => Number(getComputedStyle(element).opacity) >= .95), '截图前失败请求弹层尚未完成进入动效')
+    await captureAnswerWindow(application, path.join(artifacts, 'failed-request-dialog.png'))
+    await page.keyboard.press('Escape')
+    const requestCountBeforeMissingKey = requests.length
+    await page.evaluate(() => window.interviewApi.secrets.remove('custom-openai'))
+    await directedReview.getByRole('button', { name: '重新评价', exact: true }).click()
+    await waitForState((value) => value.practiceSessions[0]?.reviews[0]?.evaluationFailures?.length === 2, '定向缺密钥失败')
+    assert(requests.length === requestCountBeforeMissingKey, '缺少密钥仍调用模型')
+    await directedReview.getByRole('button', { name: '查看失败请求与发送状态', exact: true }).first().click()
+    dialog = page.getByRole('dialog', { name: '回答评价请求详情' })
+    assert((await dialog.innerText()).includes('评价失败 · 未调用模型'), '调用前失败没有明确发送状态')
+    await page.keyboard.press('Escape')
+    await page.evaluate(() => window.interviewApi.secrets.set('custom-openai', 'synthetic-evaluation-only-key'))
+    mark('实际定向失败重评：已尝试/未调用区分，旧等级/回答/任务保留，失败请求详情可查看')
     const geometry = []
+    async function checkFailureCards(kind) {
+      await application.evaluate(({ BrowserWindow }) => {
+        const window = BrowserWindow.getAllWindows()[0]; window.webContents.setZoomFactor(1.5); window.setContentSize(1366,768)
+      })
+      const failures = page.getByRole('region', { name: '失败评价记录' }).first()
+      await failures.locator('article').first().getByRole('button').scrollIntoViewIfNeeded()
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      const metric = await failures.evaluate((element) => {
+        const button = element.querySelector('article button').getBoundingClientRect()
+        const viewport = element.closest('.practice-review-list,.structured-review-list,.simulation-runtime-state-panel').getBoundingClientRect()
+        return { kind: 'failure', rootOverflow: document.documentElement.scrollHeight > innerHeight + 2 || document.documentElement.scrollWidth > innerWidth + 2,
+          internalOverflow: element.scrollWidth > element.clientWidth + 2,
+          rounded: [...element.querySelectorAll('article')].every((card) => parseFloat(getComputedStyle(card).borderRadius) >= 14),
+          readable: [...element.querySelectorAll('p,strong')].every((text) => parseFloat(getComputedStyle(text).fontSize) >= 13),
+          buttonVisible: button.top >= Math.max(0,viewport.top) - 2 && button.bottom <= Math.min(innerHeight,viewport.bottom) + 2 }
+      })
+      assert(!metric.rootOverflow && !metric.internalOverflow && metric.rounded && metric.readable && metric.buttonVisible, `${kind} 失败详情布局不可用：${JSON.stringify(metric)}`)
+      geometry.push({ kind, zoom: 1.5, ...metric })
+      await captureAnswerWindow(application, path.join(artifacts, `${kind}-failure-150.png`))
+    }
     async function checkView(kind) {
       for (const [width, height, zoom] of [[1366,768,1],[1920,1080,1],[1366,768,1.25],[1366,768,1.5]]) {
         await application.evaluate(({ BrowserWindow }, size) => { const w = BrowserWindow.getAllWindows()[0]; w.webContents.setZoomFactor(size.zoom); w.setContentSize(size.width,size.height) }, { width,height,zoom })
@@ -216,6 +288,52 @@ try {
       await application.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.webContents.setZoomFactor(1); w.setContentSize(1366,768) })
     }
     await checkView('directed')
+    await checkFailureCards('directed')
+    // Exercise the actual runtime error/retry, not just a direct service call.
+    value = await state(); value.simulationSessions = [shared.failSimulationEvaluation(simulation, '合成恢复状态，实际回答保留')]; await save(value)
+    await page.reload()
+    await page.locator('.sidebar nav button').filter({ hasText: '面试准备' }).click()
+    mode = 'http'
+    await page.locator('.project-section-tabs button').filter({ hasText: '模拟面试' }).click()
+    await page.getByRole('heading', { name: '覆盖判断未完成', exact: true }).waitFor()
+    await application.evaluate(({ ipcMain }) => {
+      globalThis.failureSaveHandler = ipcMain._invokeHandlers.get('state:save'); globalThis.failureSaveCounter = 0
+      ipcMain.removeHandler('state:save')
+      ipcMain.handle('state:save', (event, input) => {
+        if (++globalThis.failureSaveCounter > 1) throw new Error('合成失败状态保存故障')
+        return globalThis.failureSaveHandler(event, input)
+      })
+    })
+    await page.getByRole('button', { name: '重新评估', exact: true }).click()
+    await page.getByRole('button', { name: '重试保存失败状态', exact: true }).waitFor()
+    const simulatedRequestsBeforeSave = requests.length
+    assert((await state()).simulationSessions[0].state === 'EVALUATING' && !(await state()).simulationSessions[0].questionRuns[0].evaluationFailures?.length, '失败状态保存故障改变已保存回答/状态')
+    await application.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('state:save'); ipcMain.handle('state:save', globalThis.failureSaveHandler); delete globalThis.failureSaveHandler
+    })
+    await page.getByRole('button', { name: '重试保存失败状态', exact: true }).click()
+    await waitForState((value) => value.simulationSessions[0]?.questionRuns[0]?.evaluationFailures?.length === 1, '模拟调用失败')
+    assert(requests.length === simulatedRequestsBeforeSave, '模拟重试保存失败状态重新调用模型')
+    mark('模拟失败状态保存故障：明确重试入口，仅保存失败详情而不重复评价')
+    failedValue = await state()
+    assert(failedValue.simulationSessions[0].questionRuns[0].evaluationFailures?.length === 1, '模拟失败请求未保存')
+    assert(JSON.stringify(failedValue.simulationSessions[0].questionRuns[0].answerTurns) === JSON.stringify(simulation.questionRuns[0].answerTurns), '模拟失败丢失实际回答')
+    await page.getByRole('button', { name: '查看失败请求与发送状态', exact: true }).click()
+    dialog = page.getByRole('dialog', { name: '回答评价请求详情' }); await dialog.waitFor()
+    assert((await dialog.innerText()).includes('已尝试调用模型'), '模拟失败查看状态错误')
+    await page.keyboard.press('Escape')
+    mode = 'format-fail'
+    await page.getByRole('button', { name: '重新评估', exact: true }).click()
+    failedValue = await waitForState((value) => value.simulationSessions[0]?.questionRuns[0]?.evaluationFailures?.length === 2, '模拟格式修正失败')
+    assert(failedValue.simulationSessions[0].questionRuns[0].evaluationFailures[1].trace.requests.length === 2, '格式修正失败未记录两次尝试')
+    mode = 'partial'
+    await page.getByRole('button', { name: '重新评估', exact: true }).click()
+    await waitForState((value) => value.simulationSessions[0]?.state === 'NEXT_QUESTION', '模拟重试成功')
+    value = await state(); value.simulationSessions[0] = shared.cancelSimulationSession(value.simulationSessions[0]); await save(value)
+    await page.reload()
+    await page.locator('.sidebar nav button').filter({ hasText: '面试准备' }).click()
+    await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
+    mark('实际模拟失败与重试：真实回答保留，两次格式失败请求保存，显式重试成功不重复作答')
     const beforeReviewSave = await state()
     await application.evaluate(({ ipcMain }) => {
       // Test-only IPC fault injection in the isolated profile. Retain the real
@@ -241,13 +359,14 @@ try {
       delete globalThis.reviewSaveHandler
     })
     await simulationReview.getByRole('button', { name: '重试保存复盘', exact: true }).click()
-    await page.waitForFunction(async () => Boolean((await window.interviewApi.state.load()).simulationSessions[0]?.review))
+    await waitForState((value) => Boolean(value.simulationSessions[0]?.review), '模拟复盘保存')
     await simulationReview.getByRole('status').filter({ hasText: '逐题复盘已保存' }).waitFor()
     assert(await simulationReview.getByRole('button', { name: '重试保存复盘', exact: true }).count() === 0, '保存成功后仍显示失败重试')
     mark('复盘保存失败不循环重试、不改变实际回答；明确重试后保存成功')
     assert((await simulationReview.getByTestId('answer-quality-details').first().innerText()).includes('清晰完整'), '模拟累计等级未展示')
     assert((await simulationReview.locator('.structured-review-tasks').first().innerText()).includes('改进'), '模拟具体观察任务缺失')
     await checkView('simulation')
+    await checkFailureCards('simulation')
     await simulationReview.getByRole('button', { name: /查看第 .* 次评价请求/ }).first().click()
     dialog = page.getByRole('dialog', { name: '回答评价请求详情' })
     await dialog.waitFor(); assert((await dialog.innerText()).includes(FOLLOW), '模拟请求详情没有保存追答')
@@ -262,6 +381,7 @@ try {
     await application.close(); application = undefined; await launch()
     assert(JSON.stringify((await state()).preparationTasks) === JSON.stringify(beforeRestart.preparationTasks), '质量任务重启后改变')
     assert((await state()).practiceSessions[0].reviews[0].qualityApplied, '质量复盘重启后丢失')
+    assert((await state()).practiceSessions[0].reviews[0].evaluationFailures?.length === 2 && (await state()).simulationSessions[0].questionRuns[0].evaluationFailures?.length === 2, '失败请求重启后丢失')
     await page.locator('.sidebar nav button').filter({ hasText: '面试准备' }).click()
     await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
     assert((await page.getByTestId('answer-quality-details').innerText()).includes('清晰完整'), '重启后等级不可查看')

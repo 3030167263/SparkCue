@@ -867,6 +867,7 @@ export interface PracticeQuestionReview {
   preparationTaskIds: string[]
   sourceIds: string[]
   aiCoach?: PracticeAiCoachResult
+  evaluationFailures?: AnswerEvaluationFailure[]
   /** Review summaries/tasks were derived from cumulative quality observations, not legacy keyword coverage. */
   qualityApplied?: true
   createdAt: number
@@ -1054,8 +1055,17 @@ export interface AnswerEvaluationTrace {
   /** Empty for local/Mock; preview is not evidence of a model call. */
   requests: StructuredModelRequestTrace[]
   preview: StructuredModelRequestTrace
-  status: 'model' | 'local-unassessed'
+  status: 'model' | 'local-unassessed' | 'failed'
 }
+
+/** Failed attempts are not evaluations or grades; retain at most five per question. */
+export interface AnswerEvaluationFailure {
+  message: string
+  createdAt: number
+  trace?: AnswerEvaluationTrace
+}
+
+export type AnswerEvaluationReply<T> = { ok: true; result: T } | { ok: false; failure: AnswerEvaluationFailure }
 
 export interface SimulationQuestionSource {
   type: SimulationQuestionSourceType
@@ -1277,6 +1287,7 @@ export interface SimulationQuestionRun {
   /** Latest cumulative assessment, not the highest grade picked from old turns. */
   qualityAssessments?: AnswerDimensionAssessment[]
   startedAt?: number
+  evaluationFailures?: AnswerEvaluationFailure[]
   completedAt?: number
   elapsedMs: number
 }
@@ -1832,6 +1843,7 @@ export interface AppApi {
   }
   practice: {
     coach(input: PracticeAiCoachInput): Promise<PracticeAiCoachResult>
+    coachAttempt(input: PracticeAiCoachInput): Promise<AnswerEvaluationReply<PracticeAiCoachResult>>
   }
   questionBank: {
     load(): Promise<QuestionBankWorkspace>
@@ -1848,6 +1860,7 @@ export interface AppApi {
   }
   simulation: {
     evaluate(input: SimulationEvaluationInput): Promise<SimulationEvaluationResult>
+    evaluateAttempt(input: SimulationEvaluationInput): Promise<AnswerEvaluationReply<SimulationEvaluationResult>>
   }
   sessions: {
     export(session: InterviewSession, format: 'markdown' | 'text'): Promise<SessionExportResult>

@@ -65,6 +65,29 @@ describe('quality review persistence', () => {
   const original = { ...plan, status: 'completed', reviews: [{ questionId: 'q' }], responses: [{ actualAnswer: '必须保留的真实回答' }] } as unknown as PracticeSession
   const updated = { ...original, reviews: [{ questionId: 'q', qualityApplied: true }] } as unknown as PracticeSession
   const newTask = { id: 'quality-task', projectId: 'p' } as PreparationTask
+  it('rolls back a failed attempt save without tasks, allowing exactly one explicit retry', async () => {
+    useAppStore.setState({ practiceSessions: [original] })
+    const attempted = { ...original, reviews: [{ questionId: 'q', evaluationFailures: [{ message: '模型请求失败', createdAt: 1 }] }] } as PracticeSession
+    const save = vi.fn().mockRejectedValueOnce(new Error('disk failure')).mockResolvedValue(undefined)
+    vi.stubGlobal('window', { interviewApi: { state: { save } } })
+    await expect(useAppStore.getState().savePracticeSession(attempted)).rejects.toThrow('disk failure')
+    expect(useAppStore.getState().practiceSessions[0]).toBe(original)
+    await useAppStore.getState().savePracticeSession(attempted)
+    expect(useAppStore.getState().practiceSessions[0].reviews[0].evaluationFailures).toHaveLength(1)
+    expect(save).toHaveBeenCalledTimes(2)
+  })
+  it('failed attempt rollback retains unrelated concurrent records and tasks', async () => {
+    useAppStore.setState({ practiceSessions: [original] })
+    const attempted = { ...original, reviews: [{ questionId: 'q', evaluationFailures: [{ message: '模型请求失败', createdAt: 1 }] }] } as PracticeSession
+    let reject!: (error: Error) => void
+    vi.stubGlobal('window', { interviewApi: { state: { save: () => new Promise<void>((_yes, no) => { reject = no }) } } })
+    const work = useAppStore.getState().savePracticeSession(attempted)
+    const other = { ...original, id: 'other-practice' }
+    useAppStore.setState((state) => ({ practiceSessions: [...state.practiceSessions, other], preparationTasks: [newTask] }))
+    reject(new Error('disk failure')); await expect(work).rejects.toThrow()
+    expect(useAppStore.getState().practiceSessions).toEqual([original, other])
+    expect(useAppStore.getState().preparationTasks).toEqual([newTask])
+  })
   it('rolls back unsaved grade and tasks without losing actual answers', async () => {
     useAppStore.setState({ practiceSessions: [original] })
     vi.stubGlobal('window', { interviewApi: { state: { save: vi.fn().mockRejectedValue(new Error('disk failure')) } } })

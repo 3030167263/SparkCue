@@ -1,5 +1,5 @@
 import { fingerprintContent } from './documentIdentity'
-import type { AnswerDimensionObservation, AnswerDimensionRubric, AnswerEvaluationTrace, PracticeQuestion, PracticeResponse, PracticeSession, PracticeCardSnapshot } from './types'
+import type { AnswerEvaluationFailure, AnswerDimensionObservation, AnswerDimensionRubric, AnswerEvaluationTrace, PracticeQuestion, PracticeResponse, PracticeSession, PracticeCardSnapshot } from './types'
 import { answerAssessmentSummary, validateAnswerAssessmentSnapshot, type RecordedAnswerEvidence } from './answerEvaluation'
 import { compactPracticeCardSnapshot } from './practiceCardSnapshot'
 import { containsCredentialText } from './sourceQuality'
@@ -14,7 +14,7 @@ export function confirmedEvaluationCardContext(snapshot: PracticeCardSnapshot | 
 }
 
 export function validateAnswerEvaluationTrace(value: unknown, kind: AnswerEvaluationTrace['kind'], questionId: string,
-  question: string, turns: RecordedAnswerEvidence[], rubrics: AnswerDimensionRubric[]): string[] {
+  question: string, turns: RecordedAnswerEvidence[], rubrics: AnswerDimensionRubric[], allowFailure = false): string[] {
   const fail = ['回答评价请求记录的来源、回答快照或脱敏字段无效。']
   const safeObject = (entry: unknown): boolean => {
     if (typeof entry === 'string') return !containsCredentialText(entry)
@@ -25,11 +25,12 @@ export function validateAnswerEvaluationTrace(value: unknown, kind: AnswerEvalua
   try {
     const trace = value as AnswerEvaluationTrace
     if (!trace || trace.version !== 'sparkcue-answer-evaluation-v1' || trace.kind !== kind || trace.questionId !== questionId
+      || Object.keys(trace).some((key) => !['version', 'kind', 'questionId', 'answerTurnIds', 'answerContextKey', 'requests', 'preview', 'status'].includes(key))
       || !Array.isArray(trace.answerTurnIds) || !trace.answerTurnIds.length || trace.answerTurnIds.length > turns.length
       || trace.answerTurnIds.some((id, index) => id !== turns[index].id)
       || trace.answerContextKey !== answerEvaluationContextKey(question, turns.slice(0, trace.answerTurnIds.length), rubrics)
-      || !Array.isArray(trace.requests) || trace.requests.length > 2 || !['model', 'local-unassessed'].includes(trace.status)
-      || (trace.status === 'model' ? !trace.requests.length : trace.requests.length !== 0)) return fail
+      || !Array.isArray(trace.requests) || trace.requests.length > 2 || !(allowFailure ? ['failed'] : ['model', 'local-unassessed']).includes(trace.status)
+      || (trace.status === 'model' ? !trace.requests.length : trace.status === 'local-unassessed' && trace.requests.length !== 0)) return fail
     for (const request of [trace.preview, ...trace.requests]) {
       if (!request || typeof request.purpose !== 'string' || !request.purpose.trim() || !Number.isFinite(request.preparedAt)
         || !Array.isArray(request.messages) || !request.messages.length
@@ -44,9 +45,35 @@ export function validateAnswerEvaluationTrace(value: unknown, kind: AnswerEvalua
   } catch { return fail }
 }
 
+export function validateAnswerEvaluationFailures(failures: AnswerEvaluationFailure[] | undefined, kind: AnswerEvaluationTrace['kind'],
+  questionId: string, question: string, turns: RecordedAnswerEvidence[], rubrics: AnswerDimensionRubric[]): string[] {
+  if (failures === undefined) return []
+  if (!Array.isArray(failures) || failures.length > 5) return ['失败评价记录数量或结构无效。']
+  return failures.flatMap((failure) => {
+    if (!failure || typeof failure.message !== 'string' || !failure.message.trim() || failure.message.length > 2_000
+      || Object.keys(failure).some((key) => !['message', 'createdAt', 'trace'].includes(key))
+      || containsCredentialText(failure.message) || !Number.isFinite(failure.createdAt) || failure.createdAt < 0) return ['失败评价说明或脱敏字段无效。']
+    return failure.trace ? validateAnswerEvaluationTrace(failure.trace, kind, questionId, question, turns, rubrics, true) : []
+  })
+}
+
+/** Retrying persistence of one attempt must not create a second attempt. */
+export function appendAnswerEvaluationFailure(failures: AnswerEvaluationFailure[] | undefined, failure: AnswerEvaluationFailure): AnswerEvaluationFailure[] {
+  const previous = failures ?? []
+  if (previous.some((item) => JSON.stringify(item) === JSON.stringify(failure))) return previous
+  return [...previous, failure].slice(-5)
+}
+
 export function validatePracticeAnswerEvaluation(session: PracticeSession): string[] {
   const errors: string[] = []
   for (const review of session.reviews ?? []) {
+    if (review.evaluationFailures !== undefined) {
+      const question = session.plan.questions.find((item) => item.id === review.questionId)
+      const response = session.responses.find((item) => item.questionId === review.questionId)
+      if (!question || !response) errors.push('失败评价失去实际回答来源。')
+      else errors.push(...validateAnswerEvaluationFailures(review.evaluationFailures, 'directed', question.id, question.text,
+        practiceAnswerEvidence(question, response), question.evaluationRubrics ?? []))
+    }
     const coach = review.aiCoach
     if (review.qualityApplied !== undefined && (review.qualityApplied !== true || !coach?.qualityAssessments?.length)) errors.push('质量复盘缺少累计观察依据。')
     if (!coach || (coach.qualityAssessments === undefined && coach.evaluationTrace === undefined && coach.answerContextKey === undefined)) continue

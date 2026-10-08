@@ -32,6 +32,7 @@ import {
   prepareSimulationSession,
   resumeSimulationSession,
   retrySimulationEvaluation,
+  retrySimulationFailureSave,
   simulationTimerView,
   skipSimulationQuestion,
   snapshotSimulationTiming,
@@ -42,6 +43,8 @@ import {
 import type { CapabilityCard, InterviewProject, SimulationInputMode, SimulationPlan, SimulationSession } from '../../../shared/types'
 import { captureMicrophone, startCloudAsr, startFunAsr, startRealtimeCloudAsr, type AsrRuntime } from '../services/audio'
 import { useAppStore } from '../store/appStore'
+import { answerEvaluationFailureFromError, unwrapAnswerEvaluationReply } from '../../../shared/answerEvaluationFailure'
+import { AnswerEvaluationFailures } from './AnswerEvaluationDetails'
 import { SimulationSetupView } from './SimulationSetupView'
 import { StructuredReviewView } from './StructuredReviewView'
 import { answerDraftScope, saveAnswerDraft } from '../../../shared/answerDraft'
@@ -122,6 +125,7 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
   answerDraftRef.current = { answer, voiceRecorded }
   const [voiceRunning, setVoiceRunning] = useState(false)
   const [message, setMessage] = useState('')
+  const [pendingFailureSave, setPendingFailureSave] = useState<SimulationSession>()
   const [cancelConfirm, setCancelConfirm] = useState(false)
   const runtimeRef = useRef<AsrRuntime>()
   const voiceStartGenerationRef = useRef(0)
@@ -257,7 +261,7 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
     evaluatingTurnRef.current = turn.id
     let disposed = false
     setMessage('正在核对回答中的角色、行动、结果与资料一致性……')
-    void window.interviewApi.simulation.evaluate({ sessionId: session.id, answerTurnId: turn.id }).then(async (result) => {
+    void window.interviewApi.simulation.evaluateAttempt({ sessionId: session.id, answerTurnId: turn.id }).then(unwrapAnswerEvaluationReply).then(async (result) => {
       if (disposed) return
       const latest = useAppStore.getState().simulationSessions.find((item) => item.id === session.id)
       if (!latest || latest.state !== 'EVALUATING') return
@@ -270,8 +274,16 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
       if (!latest || latest.state !== 'EVALUATING') return
       const text = cause instanceof Error ? cause.message : '回答覆盖判断失败。'
       const code = /JSON|字段|维度|引用/u.test(text) ? 'invalid-model-output' : 'model-failed'
-      await saveSession(failSimulationEvaluation(latest, text, code)).catch(() => undefined)
-      setMessage(text)
+      let failed: SimulationSession | undefined
+      try {
+        failed = failSimulationEvaluation(latest, text, code, Date.now(), answerEvaluationFailureFromError(cause))
+        await saveSession(failed)
+        setPendingFailureSave(undefined)
+        setMessage(text)
+      } catch {
+        if (failed) setPendingFailureSave(failed)
+        setMessage('评价未完成，失败状态尚未保存；实际回答仍保留，请点击重试保存失败状态。')
+      }
     })
     return () => { disposed = true }
   }, [run?.answerTurns.length, saveSession, session.id, session.state])
@@ -424,6 +436,19 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
     await update(retrySimulationEvaluation, '正在重新进行覆盖判断……')
   }
 
+  const retryFailureSave = async (): Promise<void> => {
+    if (!pendingFailureSave || pendingFailureSave.id !== session.id || busy) return
+    setBusy(true)
+    try {
+      const latest = useAppStore.getState().simulationSessions.find((item) => item.id === session.id)
+      if (!latest) throw new Error('会话已变化，未写入旧失败状态。')
+      await saveSession(retrySimulationFailureSave(latest, pendingFailureSave))
+      setPendingFailureSave(undefined)
+      setMessage('失败状态已保存；可查看请求或重新评估，不需要重复作答。')
+    } catch { setMessage('失败状态仍未保存；实际回答保留，可再次重试保存。') }
+    finally { setBusy(false) }
+  }
+
   if (session.state === 'PLANNED' || session.state === 'READY') {
     const continueStart = async (): Promise<void> => {
       let next = session
@@ -466,8 +491,8 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
       <section className="simulation-runtime-answer-card">
         <div className="answer-card-scroll">
         {session.state === 'PAUSED' ? <div className="simulation-runtime-state-panel"><Pause size={30} /><h3>模拟已暂停</h3><p>题目、回答草稿、计时和追问状态都已保存。暂停期间不会累计用时。</p><button className="primary-button" disabled={busy} onClick={() => void update(resumeSimulationSession, '已从原状态继续。')}><Play size={14} />继续模拟</button></div>
-          : session.state === 'ERROR' ? <div className="simulation-runtime-state-panel error"><AlertTriangle size={30} /><h3>覆盖判断未完成</h3><p>{session.error?.message}</p><small>你的回答已保存，本题没有被误标为完成。</small><button className="primary-button" onClick={() => void retry()}><RefreshCcw size={14} />重新评估</button></div>
-            : session.state === 'EVALUATING' ? <div className="simulation-runtime-state-panel evaluating"><Sparkles size={30} /><h3>正在核对回答覆盖</h3><p>模型只返回候选判断；本地规则仍会核验证据原句、追问原因与上限。</p><span className="simulation-runtime-spinner" /></div>
+          : session.state === 'ERROR' ? <div className="simulation-runtime-state-panel error"><AlertTriangle size={30} /><h3>覆盖判断未完成</h3><p>{session.error?.message}</p><small>你的回答已保存，本题没有被误标为完成。</small><AnswerEvaluationFailures failures={run?.evaluationFailures} /><button className="primary-button" onClick={() => void retry()}><RefreshCcw size={14} />重新评估</button></div>
+            : session.state === 'EVALUATING' ? <div className="simulation-runtime-state-panel evaluating">{pendingFailureSave?.id === session.id ? <><AlertTriangle size={30} /><h3>失败状态尚未保存</h3><p>实际回答已保留，评价没有完成。重试保存只记录失败详情，不再次调用模型。</p><button className="primary-button" disabled={busy} onClick={() => void retryFailureSave()}>重试保存失败状态</button></> : <><Sparkles size={30} /><h3>正在核对回答覆盖</h3><p>模型只返回候选判断；本地规则仍会核验证据原句、追问原因与上限。</p><span className="simulation-runtime-spinner" /></>}</div>
               : session.state === 'NEXT_QUESTION' ? <div className="simulation-runtime-state-panel"><CheckCircle2 size={30} /><h3>本题已结束</h3><p>已保存真实回答、覆盖判断、追问理由和模型候选。超时后的未开始题已按重要程度重新安排。</p><button className="primary-button" onClick={() => void update(advanceSimulationQuestion)}><ChevronRight size={14} />进入下一题</button></div>
                 : session.state === 'ASKING' || session.state === 'FOLLOW_UP' ? <div className="simulation-runtime-state-panel ready"><Mic size={30} /><h3>{session.state === 'FOLLOW_UP' ? '请回答本轮追问' : '准备好后开始回答'}</h3><p>计时已经开始；点击后可用键盘或真实麦克风转写作答。</p><button className="primary-button" onClick={() => void startAnswer()}><Play size={14} />开始回答</button></div>
                   : <>

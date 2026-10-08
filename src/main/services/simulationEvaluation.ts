@@ -13,6 +13,7 @@ import type {
 } from '../../shared/types'
 import { getSecret, loadState } from './storage'
 import { prepareStructuredModelRequest, requestStructuredModel } from './structuredModel'
+import { AnswerEvaluationRequestError } from '../../shared/answerEvaluationFailure'
 
 type ModelEvaluationPayload = {
   dimensions: SimulationDimensionCandidate[]
@@ -112,7 +113,9 @@ export async function evaluateSimulationAnswer(input: SimulationEvaluationInput)
     return { candidate: { ...createMockSimulationCandidate({ session, providerId: provider.id, model: provider.model, cardTerms: cardTerms(cardPayloads) }),
       answerContextKey, evaluationTrace: trace } }
   }
-  const apiKey = await getSecret(provider.id)
+  let apiKey: string | undefined
+  try {
+  apiKey = await getSecret(provider.id)
   if (!apiKey) throw new Error(`${provider.name} 尚未配置 API Key，回答已保留，可配置后重新评估。`)
   const signal = AbortSignal.timeout(90_000)
   const options = { signal, onPrepared: (request: AnswerEvaluationTrace['requests'][number]) => {
@@ -155,4 +158,5 @@ export async function evaluateSimulationAnswer(input: SimulationEvaluationInput)
     createdAt: now
   }
   return { candidate }
+  } catch (error) { throw new AnswerEvaluationRequestError(error, trace, { apiKey, endpoint: provider.endpoint }) }
 }

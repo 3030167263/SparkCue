@@ -2,8 +2,9 @@ import { reallocateSimulationPlanAfterOverrun, simulationEndDecision } from './s
 import { validatePracticeCardSnapshot } from './practiceCardSnapshot'
 import { validateAnswerDraft } from './answerDraft'
 import { assessAnswerDimension, cumulativeAnswerCoverage, validateAnswerAssessmentSnapshot } from './answerEvaluation'
-import { answerEvaluationContextKey, parseAnswerQualityObservations, validateAnswerEvaluationTrace } from './answerEvaluationContext'
+import { answerEvaluationContextKey, appendAnswerEvaluationFailure, parseAnswerQualityObservations, validateAnswerEvaluationTrace, validateAnswerEvaluationFailures } from './answerEvaluationContext'
 import type {
+  AnswerEvaluationFailure,
   PlannedSimulationQuestion,
   SimulationAnswerTurn,
   SimulationAnswerTiming,
@@ -564,9 +565,32 @@ export function cancelSimulationSession(session: SimulationSession, now = Date.n
   }
 }
 
-export function failSimulationEvaluation(session: SimulationSession, message: string, code: 'model-failed' | 'invalid-model-output' = 'model-failed', now = Date.now()): SimulationSession {
+export function failSimulationEvaluation(session: SimulationSession, message: string, code: 'model-failed' | 'invalid-model-output' = 'model-failed', now = Date.now(), failure?: AnswerEvaluationFailure): SimulationSession {
   if (session.state !== 'EVALUATING') throw new Error('只有评估失败可以进入可恢复错误状态。')
-  return { ...session, state: 'ERROR', error: { code, message, retryState: 'EVALUATING', occurredAt: now }, updatedAt: now }
+  const question = currentQuestion(session), run = currentRun(session)
+  if (!question || !run) throw new Error('失败评价没有当前题目来源。')
+  if (failure && validateAnswerEvaluationFailures([failure], 'simulation', question.id, question.question, run.answerTurns,
+    question.evaluationDimensions.flatMap((item) => item.evaluationRubric ? [item.evaluationRubric] : [])).length) throw new Error('失败请求与本题实际回答不一致，未写入。')
+  if (failure?.trace && failure.trace.answerContextKey !== answerEvaluationContextKey(question.question, run.answerTurns,
+    question.evaluationDimensions.flatMap((item) => item.evaluationRubric ? [item.evaluationRubric] : []))) throw new Error('失败请求不是本轮累计回答，未写入过期记录。')
+  return { ...session, state: 'ERROR', error: { code, message, retryState: 'EVALUATING', occurredAt: now },
+    questionRuns: failure ? session.questionRuns.map((item) => item.questionId === question.id
+      ? { ...item, evaluationFailures: appendAnswerEvaluationFailure(item.evaluationFailures, failure) } : item) : session.questionRuns,
+    updatedAt: now }
+}
+
+/** Merge a pending failure into the latest record; never replay an old session snapshot. */
+export function retrySimulationFailureSave(session: SimulationSession, pending: SimulationSession, now = Date.now()): SimulationSession {
+  const question = currentQuestion(session), previousQuestion = currentQuestion(pending)
+  const run = currentRun(session), previousRun = currentRun(pending)
+  if (session.id !== pending.id || session.state !== 'EVALUATING' || pending.state !== 'ERROR'
+    || !pending.error || !['model-failed', 'invalid-model-output'].includes(pending.error.code)
+    || !question || !previousQuestion || question.id !== previousQuestion.id || !run || !previousRun
+    || JSON.stringify(session.planSnapshot) !== JSON.stringify(pending.planSnapshot)
+    || JSON.stringify(run.answerTurns) !== JSON.stringify(previousRun.answerTurns)) throw new Error('会话或回答已变化，未写入旧失败状态。')
+  const failure = previousRun.evaluationFailures?.at(-1)
+  const alreadyRecorded = failure && run.evaluationFailures?.some((item) => JSON.stringify(item) === JSON.stringify(failure))
+  return failSimulationEvaluation(session, pending.error.message, pending.error.code as 'model-failed' | 'invalid-model-output', now, alreadyRecorded ? undefined : failure)
 }
 
 export function retrySimulationEvaluation(session: SimulationSession, now = Date.now()): SimulationSession {
@@ -671,6 +695,7 @@ export function validateSimulationSession(session: SimulationSession): string[] 
     if (!question) errors.push(`题目运行记录 ${run.questionId} 没有计划来源。`)
     if (question) {
       const rubrics = question.evaluationDimensions.flatMap((dimension) => dimension.evaluationRubric ? [dimension.evaluationRubric] : [])
+      errors.push(...validateAnswerEvaluationFailures(run.evaluationFailures, 'simulation', question.id, question.question, run.answerTurns, rubrics))
       if (run.qualityAssessments !== undefined) {
         if (!Array.isArray(run.qualityAssessments) || run.qualityAssessments.length !== rubrics.length) errors.push('模拟等级维度不完整。')
         else for (let index = 0; index < rubrics.length; index++) errors.push(...validateAnswerAssessmentSnapshot(run.qualityAssessments[index], question.id, rubrics[index], run.answerTurns))

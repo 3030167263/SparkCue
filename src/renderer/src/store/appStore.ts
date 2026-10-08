@@ -426,6 +426,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const previousSession = get().practiceSessions.find((item) => item.id === session.id)
     const previousTasks = get().preparationTasks
     const isQualityUpdate = Boolean(previousSession && tasks && session.reviews.some((item) => item.qualityApplied))
+    const isFailureUpdate = Boolean(previousSession && JSON.stringify((session.reviews ?? []).map((item) => item.evaluationFailures))
+      !== JSON.stringify((previousSession.reviews ?? []).map((item) => item.evaluationFailures)))
     const isNewPlan = session.status === 'planned' && !tasks && !get().practiceSessions.some((item) => item.id === session.id)
     set((state) => ({
       practiceSessions: [session, ...state.practiceSessions.filter((item) => item.id !== session.id)],
@@ -447,8 +449,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
     } catch (error) {
       // Failed quality + task commits must not display an unsaved grade as saved.
       // Preserve original actual answers and unrelated concurrent edits.
-      if (isQualityUpdate && get().practiceSessions.find((item) => item.id === session.id) === session) set((state) => {
-        const rollbackTasks = state.preparationTasks === tasks
+      if ((isQualityUpdate || isFailureUpdate) && get().practiceSessions.find((item) => item.id === session.id) === session) set((state) => {
+        const rollbackTasks = Boolean(tasks && state.preparationTasks === tasks)
         return {
           practiceSessions: state.practiceSessions.map((item) => item.id === session.id ? previousSession! : item),
           ...(rollbackTasks ? { preparationTasks: previousTasks,

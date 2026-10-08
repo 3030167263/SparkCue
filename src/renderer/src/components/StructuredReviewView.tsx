@@ -12,6 +12,7 @@ import {
   Target
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { AnswerEvaluationFailures } from './AnswerEvaluationDetails'
 import {
   buildStructuredSimulationReview,
   selectPreviousSimulationComparison
@@ -135,6 +136,7 @@ function QuestionReviewCard({ question, dimensions, run, tasks }: { question: Si
       {question.followUps.length > 0 && <section className="structured-review-followups"><header><Target size={14} /><h4>追问依据</h4></header>{question.followUps.map((item) => <article key={item.decisionId}><span>第 {item.round} 轮 · {item.targetDimensionId ?? '目标维度'}</span><strong>{item.prompt}</strong><p>{item.reason}</p>{item.evidenceQuote && <blockquote>依据原句：{item.evidenceQuote}</blockquote>}</article>)}</section>}
 
       <AnswerQualityDetails assessments={question.qualityAssessments} rubrics={dimensions.flatMap((dimension) => dimension.evaluationRubric ? [dimension.evaluationRubric] : [])} turns={question.answerTurns} />
+      <AnswerEvaluationFailures failures={run?.evaluationFailures} />
       <section className="answer-review-traces"><h4>本题 AI 评价请求</h4>{run?.modelCandidates.some((candidate) => candidate.evaluationTrace) ? run.modelCandidates.filter((candidate) => candidate.evaluationTrace).map((candidate, index) => <AnswerEvaluationTraceButton key={candidate.id} trace={candidate.evaluationTrace} label={`查看第 ${index + 1} 次评价请求`} />) : <p>本条记录没有模型评价请求；不补造历史调用。</p>}</section>
       {!question.qualityAssessments?.length && <section className="structured-review-dimensions"><header><Target size={14} /><h4>旧版覆盖提示 · 非质量等级</h4></header>{question.dimensions.length ? <div>{question.dimensions.map((dimension) => <article key={dimension.dimensionId} className={dimension.coverage}><div><strong>{dimension.label}</strong><span>{dimension.required ? '必考' : '辅助'}</span><em>{COVERAGE_LABELS[dimension.coverage]}</em></div>{dimension.evidenceQuote ? <blockquote><Quote size={12} />{dimension.evidenceQuote}</blockquote> : <p>{dimension.missingContent || '本次回答没有可定位的支撑原句。'}</p>}</article>)}</div> : <div className="structured-review-empty"><p>没有真实回答，不生成任何维度评价。</p></div>}</section>}
 

@@ -6620,6 +6620,10 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .answer-review-tasks article span { color: var(--sc-copy); }
 .answer-review-traces { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .answer-review-traces h4 { flex-basis: 100%; }
+.answer-evaluation-failures { display: grid; width: 100%; min-width: 0; gap: 10px; text-align: left; }
+.answer-evaluation-failures > article { min-width: 0; border: 1px solid var(--sc-line); border-radius: 14px; padding: 12px; background: rgba(255,255,255,.72); }
+.answer-evaluation-failures p { margin: 5px 0; color: var(--sc-copy); font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
+.answer-evaluation-failures strong { font-size: 13px; color: var(--sc-ink); }
 .question-bank-entry { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
 .question-bank-entry small { flex: 1 1 220px; font-size: 13px; color: var(--sc-muted); line-height: 1.6; }
 .question-bank-dialog { width: min(1100px, calc(100vw - 40px)); height: min(900px, calc(100dvh - 48px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; color: var(--sc-text); }

@@ -10,6 +10,7 @@ import { cancelAnswer, generateAnswer, generatePromptTest, previewPrompt, testPr
 import { cancelPreparationAnalysis, extractCapabilityCandidates } from './services/capabilityExtraction'
 import { analyzeProjectJob } from './services/jobAnalysis'
 import { coachPracticeQuestion } from './services/practiceCoach'
+import { answerEvaluationReply } from '../shared/answerEvaluationFailure'
 import { evaluateSimulationAnswer } from './services/simulationEvaluation'
 import { registerQuestionGenerationIpc } from './services/questionGenerationIpc'
 import { registerQuestionBankIpc } from './services/questionBankIpc'
@@ -138,8 +139,8 @@ function registerIpc(): void {
   ipcMain.handle('capabilities:extract', (event, input) => extractCapabilityCandidates(input, (progress) => { if (!event.sender.isDestroyed()) event.sender.send('capabilities:progress', progress) }))
   ipcMain.handle('capabilities:cancel', (_event, requestId: string) => cancelPreparationAnalysis(requestId))
   ipcMain.handle('capabilities:analyzeJob', (event, input) => analyzeProjectJob(input, (progress) => { if (!event.sender.isDestroyed()) event.sender.send('capabilities:progress', progress) }))
-  ipcMain.handle('practice:coach', (_event, input) => coachPracticeQuestion(input))
-  ipcMain.handle('simulation:evaluate', (_event, input) => evaluateSimulationAnswer(input))
+  ipcMain.handle('practice:coach', (_event, input) => answerEvaluationReply(() => coachPracticeQuestion(input)))
+  ipcMain.handle('simulation:evaluate', (_event, input) => answerEvaluationReply(() => evaluateSimulationAnswer(input)))
   ipcMain.handle('media:selectSystemSource', async () => {
     const sources = await desktopCapturer.getSources({ types: ['screen'] })
     const source = sources[0]

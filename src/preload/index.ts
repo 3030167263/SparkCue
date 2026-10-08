@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import { unwrapAnswerEvaluationReply } from '../shared/answerEvaluationFailure'
 import type {
   AppApi,
   GenerateAnswerRequest,
@@ -71,7 +72,8 @@ const api: AppApi = {
     }
   },
   practice: {
-    coach: (input) => ipcRenderer.invoke('practice:coach', input)
+    coach: async (input) => unwrapAnswerEvaluationReply(await ipcRenderer.invoke('practice:coach', input)),
+    coachAttempt: (input) => ipcRenderer.invoke('practice:coach', input)
   },
   questionBank: {
     load: () => ipcRenderer.invoke('question-bank:load'),
@@ -91,7 +93,8 @@ const api: AppApi = {
     }
   },
   simulation: {
-    evaluate: (input) => ipcRenderer.invoke('simulation:evaluate', input)
+    evaluate: async (input) => unwrapAnswerEvaluationReply(await ipcRenderer.invoke('simulation:evaluate', input)),
+    evaluateAttempt: (input) => ipcRenderer.invoke('simulation:evaluate', input)
   },
   sessions: {
     export: (session, format) => ipcRenderer.invoke('sessions:export', session, format)

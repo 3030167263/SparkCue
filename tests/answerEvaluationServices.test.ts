@@ -3,12 +3,13 @@ import { createDefaultState } from '../src/shared/defaults'
 import { createAnswerDimensionRubric } from '../src/shared/answerEvaluation'
 import { answerEvaluationContextKey, confirmedEvaluationCardContext, parseAnswerQualityObservations, practiceAnswerEvidence, validateAnswerEvaluationTrace, validatePracticeAnswerEvaluation } from '../src/shared/answerEvaluationContext'
 import { createPracticePlan, createPracticeSession, recordPracticeResponse, startPracticeSession, cancelPracticeSession } from '../src/shared/practice'
-import { applySimulationEvaluation, beginSimulationAnswer, createSimulationSession, prepareSimulationSession, startSimulationSession, submitSimulationAnswer, validateSimulationSession } from '../src/shared/simulationRuntime'
+import { applySimulationEvaluation, beginSimulationAnswer, createSimulationSession, prepareSimulationSession, startSimulationSession, submitSimulationAnswer, validateSimulationSession, failSimulationEvaluation, retrySimulationEvaluation, retrySimulationFailureSave } from '../src/shared/simulationRuntime'
+import { answerEvaluationReply, recordPracticeEvaluationFailure, unwrapAnswerEvaluationReply, answerEvaluationFailureFromError } from '../src/shared/answerEvaluationFailure'
 import { coverageCandidate, runtimePlan, RUNTIME_NOW as NOW } from './fixtures/simulationRuntime'
 import type { AnswerDimensionRubric, InterviewProject, PersistedState, PracticeCardSnapshot, ProviderProfile, SimulationSession, StructuredModelRequestTrace } from '../src/shared/types'
 
-const runtime = vi.hoisted(() => ({ state: undefined as PersistedState | undefined }))
-vi.mock('../src/main/services/storage', () => ({ loadState: async () => structuredClone(runtime.state), getSecret: async () => 'unit-fixture-only-key' }))
+const runtime = vi.hoisted(() => ({ state: undefined as PersistedState | undefined, secret: undefined as string | undefined }))
+vi.mock('../src/main/services/storage', () => ({ loadState: async () => structuredClone(runtime.state), getSecret: async () => runtime.secret }))
 import { evaluateSimulationAnswer, parseSimulationEvaluationPayload } from '../src/main/services/simulationEvaluation'
 import { coachPracticeQuestion, parsePracticeAiCoachPayload } from '../src/main/services/practiceCoach'
 import { prepareStructuredModelRequest, requestStructuredModel } from '../src/main/services/structuredModel'
@@ -57,11 +58,122 @@ function directedPayload() {
   return { strengths: [{ point: '说明了团队与本人工作的边界', evidenceQuote: FOLLOW }], improvements: [], quality: quality(question.evaluationRubrics!, turns.at(-1)!.id, FOLLOW) }
 }
 beforeEach(() => {
+  runtime.secret = 'unit-fixture-only-key'
   runtime.state = structuredClone(createDefaultState())
   runtime.state.providers.push({ ...provider }); runtime.state.settings.activeProviderId = provider.id
   runtime.state.simulationSessions = [evaluating()]
 })
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+describe('failed evaluation transparency and immutable recovery', () => {
+  const attempt = () => {
+    const session = runtime.state!.simulationSessions[0]
+    return answerEvaluationReply(() => evaluateSimulationAnswer({ sessionId: session.id, answerTurnId: session.questionRuns[0].answerTurns.at(-1)!.id }))
+  }
+  it('missing key preserves a prepared preview without claiming a model call', async () => {
+    runtime.secret = undefined
+    const fetchMock = vi.fn(); vi.stubGlobal('fetch', fetchMock)
+    const reply = await attempt()
+    expect(reply.ok).toBe(false)
+    if (reply.ok) throw new Error('expected failure')
+    expect(reply.failure.trace?.status).toBe('failed')
+    expect(reply.failure.trace?.requests).toEqual([])
+    expect(reply.failure.trace?.preview.messages[0].content).toContain(FOLLOW)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+  it.each(['http', 'network', 'format'] as const)('retains attempted %s requests without a successful candidate or leaked key', async (kind) => {
+    const before = JSON.stringify(runtime.state)
+    const fetchMock = vi.fn(async () => { if (kind === 'network') throw new Error('network unit-fixture-only-key')
+      return kind === 'http' ? new Response('unit-fixture-only-key rejected', { status: 401 }) : envelope('not-json') })
+    vi.stubGlobal('fetch', fetchMock)
+    const reply = await attempt()
+    if (reply.ok) throw new Error('expected failure')
+    expect(reply.failure.trace?.requests).toHaveLength(kind === 'format' ? 2 : 1)
+    expect(reply.failure.trace?.preview).toEqual(reply.failure.trace?.requests[0])
+    expect(JSON.stringify(reply)).not.toContain('unit-fixture-only-key')
+    expect(JSON.stringify(runtime.state)).toBe(before)
+  })
+  it('plain validation failure has no invented request and round-trips through the envelope', async () => {
+    const reply = await answerEvaluationReply(() => evaluateSimulationAnswer({ sessionId: 'missing', answerTurnId: 'missing' }))
+    if (reply.ok) throw new Error('expected failure')
+    expect(reply.failure.trace).toBeUndefined()
+    try { unwrapAnswerEvaluationReply(JSON.parse(JSON.stringify(reply))) } catch (error) {
+      expect(answerEvaluationFailureFromError(error)).toEqual(reply.failure)
+    }
+  })
+  it('simulation failure/retry preserves answers and successful observations; history validates after JSON restart', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('fixture', { status: 503 })))
+    const reply = await attempt(); if (reply.ok) throw new Error('expected failure')
+    const session = runtime.state!.simulationSessions[0], beforeRun = structuredClone(session.questionRuns[0])
+    const failed = failSimulationEvaluation(session, reply.failure.message, 'model-failed', Date.now(), reply.failure)
+    expect(failed.state).toBe('ERROR')
+    expect(failed.questionRuns[0].answerTurns).toEqual(beforeRun.answerTurns)
+    expect(failed.questionRuns[0].modelCandidates).toEqual(beforeRun.modelCandidates)
+    expect(failed.questionRuns[0].qualityAssessments).toEqual(beforeRun.qualityAssessments)
+    const restored = JSON.parse(JSON.stringify(failed))
+    expect(validateSimulationSession(restored)).toEqual([])
+    expect(retrySimulationEvaluation(restored).questionRuns[0].evaluationFailures).toEqual([reply.failure])
+    const retried = retrySimulationEvaluation(restored)
+    expect(failSimulationEvaluation(retried, reply.failure.message, 'model-failed', Date.now(), reply.failure).questionRuns[0].evaluationFailures).toHaveLength(1)
+  })
+  it('retrying simulation failure persistence merges current metadata and rejects changed answers or snapshots', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('fixture', { status: 503 })))
+    const reply = await attempt(); if (reply.ok) throw new Error('expected failure')
+    const session = runtime.state!.simulationSessions[0]
+    const pending = failSimulationEvaluation(session, reply.failure.message, 'model-failed', NOW + 30, reply.failure)
+    const latest = { ...session, updatedAt: NOW + 40, elapsedMs: 77 }
+    const saved = retrySimulationFailureSave(latest, pending, NOW + 50)
+    expect(saved.elapsedMs).toBe(77)
+    expect(saved.questionRuns[0].evaluationFailures).toEqual([reply.failure])
+    expect(saved.questionRuns[0].answerTurns).toEqual(session.questionRuns[0].answerTurns)
+    for (const mutate of [
+      (changed: SimulationSession) => { changed.questionRuns[0].answerTurns[0].actualAnswer += '更正' },
+      (changed: SimulationSession) => { changed.planSnapshot.questions[0].question += '更正' },
+      (changed: SimulationSession) => { changed.id = 'another-session' }
+    ]) {
+      const changed = structuredClone(latest); mutate(changed)
+      expect(() => retrySimulationFailureSave(changed, pending)).toThrow(/变化/u)
+    }
+  })
+  it('directed failure preserves an existing coach and caps history at five', async () => {
+    const session = directed(), question = session.plan.questions[0]
+    vi.stubGlobal('fetch', vi.fn(async () => envelope(directedPayload())))
+    session.reviews[0].aiCoach = await coachPracticeQuestion({ sessionId: session.id, questionId: question.id })
+    runtime.state!.practiceSessions = [structuredClone(session)]
+    const oldCoach = structuredClone(session.reviews[0].aiCoach), oldResponses = structuredClone(session.responses)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('fixture', { status: 429 })))
+    const reply = await answerEvaluationReply(() => coachPracticeQuestion({ sessionId: session.id, questionId: question.id }))
+    if (reply.ok) throw new Error('expected failure')
+    let failed = session
+    for (let index = 0; index < 7; index++) failed = recordPracticeEvaluationFailure(failed, question.id, { ...reply.failure, createdAt: index })
+    expect(failed.reviews[0].evaluationFailures).toHaveLength(5)
+    expect(failed.reviews[0].evaluationFailures![0].createdAt).toBe(2)
+    expect(failed.reviews[0].aiCoach).toEqual(oldCoach)
+    expect(failed.responses).toEqual(oldResponses)
+    const duplicate = recordPracticeEvaluationFailure(failed, question.id, failed.reviews[0].evaluationFailures!.at(-1)!)
+    expect(duplicate.reviews[0].evaluationFailures).toEqual(failed.reviews[0].evaluationFailures)
+    expect(validatePracticeAnswerEvaluation(JSON.parse(JSON.stringify(failed)))).toEqual([])
+    const changed = structuredClone(failed); changed.responses[0].actualAnswer += '更正'
+    expect(() => recordPracticeEvaluationFailure(changed, question.id, reply.failure)).toThrow(/过期/u)
+  })
+  it('rejects secret/extra fields, forged sources and failed traces attached to successful evaluations', async () => {
+    const session = directed(), question = session.plan.questions[0]
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('fixture', { status: 500 })))
+    const reply = await answerEvaluationReply(() => coachPracticeQuestion({ sessionId: session.id, questionId: question.id }))
+    if (reply.ok) throw new Error('expected failure')
+    for (const mutate of [
+      (failure: typeof reply.failure) => { Object.assign(failure, { Authorization: 'fixture' }) },
+      (failure: typeof reply.failure) => { failure.trace!.preview.providerRequest.body.password = 'fixture' },
+      (failure: typeof reply.failure) => { failure.trace!.questionId = 'other' },
+      (failure: typeof reply.failure) => { failure.trace!.status = 'model' }
+    ]) {
+      const failure = structuredClone(reply.failure); mutate(failure)
+      expect(() => recordPracticeEvaluationFailure(session, question.id, failure)).toThrow()
+    }
+    expect(validateAnswerEvaluationTrace(reply.failure.trace, 'directed', question.id, question.text,
+      practiceAnswerEvidence(question, session.responses[0]), question.evaluationRubrics!)).not.toEqual([])
+  })
+})
 
 describe('cumulative grading service and transparent model transport', () => {
   it.each(['openai-compatible', 'anthropic', 'gemini'] as const)('sends the same %s body saved in the trace; evidence includes both turns', async (kind) => {
