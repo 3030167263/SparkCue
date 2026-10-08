@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDefaultState } from '../src/shared/defaults'
 import { useAppStore } from '../src/renderer/src/store/appStore'
-import type { InterviewProject, PracticeSession } from '../src/shared/types'
+import type { InterviewProject, PracticeSession, PreparationTask, SimulationSession } from '../src/shared/types'
 
 const plan = { id: 'session-new', projectId: 'p', status: 'planned' } as PracticeSession
-const project = { id: 'p', links: { practiceSessionIds: ['older'], preparationTaskIds: [] }, updatedAt: 1 } as unknown as InterviewProject
+const project = { id: 'p', links: { practiceSessionIds: ['older'], simulationSessionIds: [], preparationTaskIds: [] }, updatedAt: 1 } as unknown as InterviewProject
 beforeEach(() => useAppStore.setState({ ...structuredClone(createDefaultState()), projects: [structuredClone(project)] }))
 afterEach(() => vi.unstubAllGlobals())
 describe('new directed plan persistence', () => {
@@ -30,5 +30,59 @@ describe('new directed plan persistence', () => {
     reject(new Error('disk failure')); await expect(work).rejects.toThrow()
     expect(useAppStore.getState().practiceSessions).toEqual([other]); expect(useAppStore.getState().projects[0].targetRole).toBe('并发更新')
     expect(useAppStore.getState().projects[0].links.practiceSessionIds).toEqual(['older', 'other'])
+  })
+})
+
+describe('simulation review persistence', () => {
+  const original = { id: 'simulation', projectId: 'p', state: 'COMPLETED', questionRuns: [{ answerTurns: [{ actualAnswer: '真实主答与追答' }] }] } as unknown as SimulationSession
+  const reviewed = { ...original, review: { id: 'derived-review' } } as unknown as SimulationSession
+  const newTask = { id: 'quality-task', projectId: 'p' } as PreparationTask
+  it('rolls back an unsaved derived review while retaining submitted answers', async () => {
+    useAppStore.setState({ simulationSessions: [original] })
+    vi.stubGlobal('window', { interviewApi: { state: { save: vi.fn().mockRejectedValue(new Error('disk failure')) } } })
+    await expect(useAppStore.getState().saveSimulationSession(reviewed, [newTask])).rejects.toThrow('disk failure')
+    expect(useAppStore.getState().simulationSessions[0]).toBe(original)
+    expect(useAppStore.getState().simulationSessions[0].questionRuns[0].answerTurns[0].actualAnswer).toBe('真实主答与追答')
+    expect(useAppStore.getState().preparationTasks).toEqual([])
+  })
+  it('does not roll back unrelated sessions, project edits or concurrently edited tasks', async () => {
+    useAppStore.setState({ simulationSessions: [original] })
+    let reject!: (error: Error) => void
+    vi.stubGlobal('window', { interviewApi: { state: { save: () => new Promise<void>((_yes, no) => { reject = no }) } } })
+    const work = useAppStore.getState().saveSimulationSession(reviewed, [newTask])
+    const other = { ...original, id: 'other-simulation' }
+    const concurrentTasks = [newTask, { id: 'other-task', projectId: 'p' } as PreparationTask]
+    useAppStore.setState((state) => ({ simulationSessions: [...state.simulationSessions, other], preparationTasks: concurrentTasks,
+      projects: state.projects.map((item) => ({ ...item, targetRole: '并发编辑' })) }))
+    reject(new Error('disk failure')); await expect(work).rejects.toThrow()
+    expect(useAppStore.getState().simulationSessions).toEqual([original, other])
+    expect(useAppStore.getState().projects[0].targetRole).toBe('并发编辑')
+    expect(useAppStore.getState().preparationTasks).toBe(concurrentTasks)
+  })
+})
+
+describe('quality review persistence', () => {
+  const original = { ...plan, status: 'completed', reviews: [{ questionId: 'q' }], responses: [{ actualAnswer: '必须保留的真实回答' }] } as unknown as PracticeSession
+  const updated = { ...original, reviews: [{ questionId: 'q', qualityApplied: true }] } as unknown as PracticeSession
+  const newTask = { id: 'quality-task', projectId: 'p' } as PreparationTask
+  it('rolls back unsaved grade and tasks without losing actual answers', async () => {
+    useAppStore.setState({ practiceSessions: [original] })
+    vi.stubGlobal('window', { interviewApi: { state: { save: vi.fn().mockRejectedValue(new Error('disk failure')) } } })
+    await expect(useAppStore.getState().savePracticeSession(updated, [newTask])).rejects.toThrow('disk failure')
+    expect(useAppStore.getState().practiceSessions[0]).toBe(original)
+    expect(useAppStore.getState().practiceSessions[0].responses[0].actualAnswer).toBe('必须保留的真实回答')
+    expect(useAppStore.getState().preparationTasks).toEqual([])
+    expect(useAppStore.getState().projects[0].links.preparationTaskIds).toEqual([])
+  })
+  it('does not overwrite tasks changed concurrently while saving the review', async () => {
+    useAppStore.setState({ practiceSessions: [original] })
+    let reject!: (error: Error) => void
+    vi.stubGlobal('window', { interviewApi: { state: { save: () => new Promise<void>((_yes, no) => { reject = no }) } } })
+    const work = useAppStore.getState().savePracticeSession(updated, [newTask])
+    const concurrent = [newTask, { id: 'other-task', projectId: 'p' } as PreparationTask]
+    useAppStore.setState({ preparationTasks: concurrent })
+    reject(new Error('disk failure')); await expect(work).rejects.toThrow()
+    expect(useAppStore.getState().practiceSessions[0]).toBe(original)
+    expect(useAppStore.getState().preparationTasks).toBe(concurrent)
   })
 })

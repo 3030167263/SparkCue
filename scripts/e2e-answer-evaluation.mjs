@@ -6,6 +6,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { captureAnswerWindow } from './answer-fullscreen-check.mjs'
 
 // Actual Electron IPC / encrypted fixture secret / localhost transport / restart.
 // Deliberately never read a real profile or invoke a cloud provider.
@@ -14,6 +15,7 @@ const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-evaluation-ipc-'))
 const artifacts = process.env.SPARKCUE_E2E_ARTIFACT_DIR?.trim()
   ? path.resolve(process.env.SPARKCUE_E2E_ARTIFACT_DIR) : path.join(root, 'work/p0/phase-5B', String(Date.now()))
 const fixtureModule = path.join(profile, 'fixture.mjs')
+const uiChecks = process.argv.includes('--ui-checks')
 await build({ stdin: { contents: [
   "export * from './src/shared/defaults'", "export * from './src/shared/interviewProjects'",
   "export * from './src/shared/practice'", "export * from './src/shared/simulationPlanner'",
@@ -40,8 +42,8 @@ const server = createServer(async (req, res) => {
       const turnText = prompt.split(prompt.includes('本题主答与追答 answerTurns') ? '本题主答与追答 answerTurns：\n' : '本题全部已提交回答（仅用于累计质量观察；dimensions 和 newFacts 仍只引用当前回答）：\n')[1].split('\n\n')[0]
       const rubrics = JSON.parse(rubricText), turns = JSON.parse(turnText), turn = turns.at(-1)
       const quality = rubrics.map((rubric) => ({ dimensionId: rubric.dimensionId, criteria: rubric.criteria.map((criterion) => ({
-        criterionId: criterion.id, status: 'fulfilled', evidence: [{ answerTurnId: turn.id, quote: turn.actualAnswer }],
-        reason: '本机合成协议观察，仅验证代码路径，不证明真实模型评价质量。', improvement: ''
+        criterionId: criterion.id, status: mode === 'partial' && criterion.tier === 'advanced' ? 'partial' : 'fulfilled', evidence: [{ answerTurnId: turn.id, quote: turn.actualAnswer }],
+        reason: '本机合成协议观察，仅验证代码路径，不证明真实模型评价质量。', improvement: mode === 'partial' && criterion.tier === 'advanced' ? '补充真实职责边界与验证条件。' : ''
       })) }))
       let payload = prompt.includes('回答覆盖判断器') ? {
         dimensions: rubrics.map((rubric) => ({ dimensionId: rubric.dimensionId, coverage: 'sufficient', evidenceQuote: turn.actualAnswer,
@@ -161,8 +163,117 @@ try {
   const before = requests.length, mock = await evaluate()
   assert(requests.length === before && mock.candidate.evaluationTrace.requests.length === 0 && mock.candidate.evaluationTrace.status === 'local-unassessed', 'Mock 冒充真实评价')
   mark('Mock 不联网、不伪造质量等级或实际请求')
+  if (uiChecks) {
+    mode = 'partial'
+    value = await state(); value.settings.activeProviderId = fixtureProvider.id
+    value.practiceSessions = [practice]; value.simulationSessions = [simulation]; await save(value)
+    const candidate = (await evaluate()).candidate
+    value = await state(); value.simulationSessions = [shared.cancelSimulationSession(shared.applySimulationEvaluation(simulation, candidate, now + 50), now + 51)]; await save(value)
+    await page.reload()
+    await page.locator('.sidebar nav button').filter({ hasText: '面试准备' }).click()
+    await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
+    const directedReview = page.getByTestId('directed-practice-review')
+    await directedReview.getByRole('button', { name: '评价本题回答', exact: true }).click()
+    await page.waitForFunction(async () => (await window.interviewApi.state.load()).practiceSessions[0]?.reviews[0]?.qualityApplied)
+    const savedReview = (await state()).practiceSessions[0].reviews[0]
+    assert(savedReview.preparationTaskIds.length > 0, '实际界面评价未关联具体观察任务')
+    assert((await directedReview.locator('.answer-review-turns').innerText()).includes(FOLLOW), '定向复盘未展示追答')
+    assert((await directedReview.getByTestId('answer-quality-details').innerText()).includes('清晰完整'), '定向等级未展示')
+    assert((await directedReview.locator('.answer-review-tasks').innerText()).includes('完成标准'), '具体任务完成标准不可见')
+    await directedReview.getByRole('button', { name: '查看 AI 评价请求', exact: true }).click()
+    let dialog = page.getByRole('dialog', { name: '回答评价请求详情' })
+    await dialog.getByRole('button', { name: '脱敏原始请求' }).click()
+    assert((await dialog.locator('pre').innerText()).includes(FOLLOW) && !(await dialog.innerText()).includes('synthetic-evaluation-only-key'), '请求详情未记录追答或泄露合成密钥')
+    await captureAnswerWindow(application, path.join(artifacts, 'quality-request-dialog.png'))
+    await page.keyboard.press('Escape')
+    assert(await directedReview.getByRole('button', { name: '查看 AI 评价请求', exact: true }).evaluate((button) => document.activeElement === button), '关闭评价详情没有恢复焦点')
+    mark('实际定向评价按钮：累计等级、精确任务、追答展示、请求详情和 Escape 焦点')
+    const geometry = []
+    async function checkView(kind) {
+      for (const [width, height, zoom] of [[1366,768,1],[1920,1080,1],[1366,768,1.25],[1366,768,1.5]]) {
+        await application.evaluate(({ BrowserWindow }, size) => { const w = BrowserWindow.getAllWindows()[0]; w.webContents.setZoomFactor(size.zoom); w.setContentSize(size.width,size.height) }, { width,height,zoom })
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+        await page.getByTestId('answer-quality-details').first().evaluate((element) => {
+          const list = element.closest('.practice-review-list,.structured-review-list')
+          list.scrollTo({ top: list.scrollTop + element.getBoundingClientRect().top - list.getBoundingClientRect().top, behavior: 'instant' })
+        })
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+        const metric = await page.getByTestId('answer-quality-details').first().evaluate((element) => {
+          const list = element.closest('.practice-review-list,.structured-review-list')
+          const cards = [...element.querySelectorAll('.answer-quality-dimension,.answer-quality-criterion')]
+          const rect = list.getBoundingClientRect(), title = element.querySelector('h4').getBoundingClientRect()
+          return { rootOverflow: document.documentElement.scrollHeight > innerHeight + 2 || document.documentElement.scrollWidth > innerWidth + 2,
+            listHeight: list.clientHeight, requiredListHeight: Math.min(180, innerHeight * .3),
+            gradeVisible: title.top >= rect.top - 2 && title.bottom <= rect.bottom && title.top >= 0 && title.bottom <= innerHeight,
+            rounded: cards.every((card) => parseFloat(getComputedStyle(card).borderRadius) >= 14),
+            readable: [...element.querySelectorAll('p,summary,blockquote,header span')].every((item) => parseFloat(getComputedStyle(item).fontSize) >= 13),
+            contentOverflow: cards.some((card) => card.scrollWidth > card.clientWidth + 2) }
+        })
+        await captureAnswerWindow(application, path.join(artifacts, `quality-${kind}-${width}-${zoom}.png`))
+        assert(!metric.rootOverflow && metric.rounded && metric.readable && !metric.contentOverflow && metric.gradeVisible && metric.listHeight >= metric.requiredListHeight, `${kind} 评价卡片布局不符：${JSON.stringify({width,height,zoom,...metric})}`)
+        geometry.push({kind,width,height,zoom,...metric})
+      }
+      await application.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.webContents.setZoomFactor(1); w.setContentSize(1366,768) })
+    }
+    await checkView('directed')
+    const beforeReviewSave = await state()
+    await application.evaluate(({ ipcMain }) => {
+      // Test-only IPC fault injection in the isolated profile. Retain the real
+      // handler so explicit retry verifies the normal persistence path.
+      globalThis.reviewSaveHandler = ipcMain._invokeHandlers.get('state:save')
+      globalThis.reviewSaveAttempts = 0
+      if (!globalThis.reviewSaveHandler) throw new Error('Missing state save handler')
+      ipcMain.removeHandler('state:save')
+      ipcMain.handle('state:save', () => { globalThis.reviewSaveAttempts++; throw new Error('合成复盘保存失败') })
+    })
+    await page.locator('.project-section-tabs button').filter({ hasText: '模拟面试' }).click()
+    const simulationReview = page.getByTestId('structured-simulation-review')
+    await simulationReview.waitFor()
+    await simulationReview.getByRole('alert').filter({ hasText: '逐题复盘尚未保存' }).waitFor()
+    assert(await simulationReview.getByRole('button', { name: '重试保存复盘', exact: true }).isVisible(), '保存失败没有明确重试入口')
+    const failedReviewSave = await state()
+    assert(JSON.stringify(failedReviewSave.simulationSessions) === JSON.stringify(beforeReviewSave.simulationSessions), '复盘保存失败改变已提交实际回答')
+    assert(JSON.stringify(failedReviewSave.preparationTasks) === JSON.stringify(beforeReviewSave.preparationTasks), '保存失败仍将新任务落盘')
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 400)))
+    assert(await application.evaluate(() => globalThis.reviewSaveAttempts) === 1, '保存失败出现自动重试循环')
+    await application.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('state:save'); ipcMain.handle('state:save', globalThis.reviewSaveHandler)
+      delete globalThis.reviewSaveHandler
+    })
+    await simulationReview.getByRole('button', { name: '重试保存复盘', exact: true }).click()
+    await page.waitForFunction(async () => Boolean((await window.interviewApi.state.load()).simulationSessions[0]?.review))
+    await simulationReview.getByRole('status').filter({ hasText: '逐题复盘已保存' }).waitFor()
+    assert(await simulationReview.getByRole('button', { name: '重试保存复盘', exact: true }).count() === 0, '保存成功后仍显示失败重试')
+    mark('复盘保存失败不循环重试、不改变实际回答；明确重试后保存成功')
+    assert((await simulationReview.getByTestId('answer-quality-details').first().innerText()).includes('清晰完整'), '模拟累计等级未展示')
+    assert((await simulationReview.locator('.structured-review-tasks').first().innerText()).includes('改进'), '模拟具体观察任务缺失')
+    await checkView('simulation')
+    await simulationReview.getByRole('button', { name: /查看第 .* 次评价请求/ }).first().click()
+    dialog = page.getByRole('dialog', { name: '回答评价请求详情' })
+    await dialog.waitFor(); assert((await dialog.innerText()).includes(FOLLOW), '模拟请求详情没有保存追答')
+    await page.keyboard.press('Escape')
+    mark('模拟累计复盘与请求入口；两种复盘四组尺寸/缩放、13px 说明及统一圆角')
+    await page.locator('.project-section-tabs button').filter({ hasText: '准备任务' }).click()
+    const tasksPanel = page.getByTestId('preparation-tasks-workbench')
+    await tasksPanel.waitFor()
+    await tasksPanel.locator('.preparation-list button').filter({ hasText: '改进' }).first().click()
+    assert((await tasksPanel.getByTestId('preparation-task-detail').innerText()).includes('本题观察标准'), '任务详情未展示锁定观察标准')
+    const beforeRestart = await state()
+    await application.close(); application = undefined; await launch()
+    assert(JSON.stringify((await state()).preparationTasks) === JSON.stringify(beforeRestart.preparationTasks), '质量任务重启后改变')
+    assert((await state()).practiceSessions[0].reviews[0].qualityApplied, '质量复盘重启后丢失')
+    await page.locator('.sidebar nav button').filter({ hasText: '面试准备' }).click()
+    await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
+    assert((await page.getByTestId('answer-quality-details').innerText()).includes('清晰完整'), '重启后等级不可查看')
+    mark('具体观察任务可查看，实际关闭重启后等级、任务和请求保留')
+    await writeFile(path.join(artifacts, 'geometry.json'), JSON.stringify(geometry, null, 2))
+  }
   assert(pageErrors.length === 0, `页面错误：${pageErrors.join('；')}`)
+  await application.close(); application = undefined
+  assert(!/Object has been destroyed|UnhandledPromiseRejectionWarning/.test(processErrors.join('')), '关闭桌面时出现后台窗口发送异常')
+  mark('真实关闭后后台状态不访问已销毁窗口')
   await writeFile(path.join(artifacts, 'result.json'), JSON.stringify({ ok: true, checks, requestCount: requests.length, pageErrors,
+    shutdownErrors: [],
     boundary: 'localhost 合成协议与实际 IPC、存储、重启验证，不证明真实云端语义或物理语音质量。' }, null, 2))
   console.log(JSON.stringify({ ok: true, checks, artifacts }, null, 2))
 } catch (error) {

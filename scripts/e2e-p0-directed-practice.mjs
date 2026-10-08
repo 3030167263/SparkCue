@@ -244,7 +244,13 @@ try {
   const review = page.getByTestId('directed-practice-review')
   await review.getByRole('heading', { name: '定向练习已完成' }).waitFor()
   assert(await review.locator('.practice-review-list > article').count() === 3, '练习结束没有生成严格 3 份逐题复盘')
-  assert(await review.getByText('我的实际回答', { exact: true }).count() === 3, '逐题复盘缺少用户实际回答')
+  assert(await review.locator('.answer-review-turns').count() === 3, '逐题复盘缺少用户实际回答区')
+  const submittedState = await page.evaluate(() => window.interviewApi.state.load())
+  for (const [index, response] of submittedState.practiceSessions[0].responses.entries()) {
+    const answerSection = review.locator('.practice-review-list > article').nth(index).locator('.answer-review-turns')
+    assert(await answerSection.getByText(response.actualAnswer, { exact: true }).count() === 1, `第 ${index + 1} 题实际主答没有原样展示`)
+    if (response.followUpAnswer) assert(await answerSection.getByText(response.followUpAnswer, { exact: true }).count() === 1, `第 ${index + 1} 题实际追答没有原样展示`)
+  }
   const geometry = await page.evaluate(() => {
     const primary = document.querySelector('.practice-review-list > article')
     const nested = document.querySelector('.practice-review-list > article > section')
@@ -253,7 +259,7 @@ try {
       nested: nested ? getComputedStyle(nested).borderRadius : '',
       headingColor: primary?.querySelector('h3') ? getComputedStyle(primary.querySelector('h3')).color : '',
       answerColor: primary?.querySelector('section p') ? getComputedStyle(primary.querySelector('section p')).color : '',
-      headerCopyColor: document.querySelector('.practice-workbench-header p') ? getComputedStyle(document.querySelector('.practice-workbench-header p')).color : '',
+      headerCopyColor: document.querySelector('.answer-review-session-info') ? getComputedStyle(document.querySelector('.answer-review-session-info')).color : '',
       rootOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth
     }
   })

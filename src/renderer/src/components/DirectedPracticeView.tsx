@@ -42,6 +42,8 @@ import { PreparationStepGuide } from './PreparationStepGuide'
 import { useQuestionGeneration } from '../hooks/useQuestionGeneration'
 import { QuestionGenerationControls, QuestionGenerationSummary } from './QuestionGenerationControls'
 import { answerEvaluationContextKey, practiceAnswerEvidence } from '../../../shared/answerEvaluationContext'
+import { applyPracticeQualityReview, currentAnswerAssessments } from '../../../shared/answerEvaluationReview'
+import { AnswerEvaluationTraceButton, AnswerQualityDetails } from './AnswerEvaluationDetails'
 
 const LENGTH_LABELS: Record<AnswerLength, string> = { brief: '简短提示', standard: '约 30 秒', detailed: '约 60 秒' }
 const SOURCE_LABELS = {
@@ -470,12 +472,11 @@ function PracticeReview({ session, sessions, cards, message, onSelect, onNew }: 
       const latestResponse = latest.responses.find((item) => item.questionId === questionId)
       if (!latestQuestion || !latestResponse || (result.answerContextKey
         && answerEvaluationContextKey(latestQuestion.text, practiceAnswerEvidence(latestQuestion, latestResponse), latestQuestion.evaluationRubrics ?? []) !== result.answerContextKey)) throw new Error('回答或本题标准已变化，未写入过期评价。')
-      const updated = {
-        ...latest,
-        reviews: latest.reviews.map((item) => item.questionId === questionId ? { ...item, aiCoach: result } : item),
-        updatedAt: Date.now()
-      }
-      await saveSession(updated)
+      const state = useAppStore.getState()
+      const project = state.projects.find((item) => item.id === latest.projectId)
+      if (!project) throw new Error('项目已变化，未采用这次评价。')
+      const updated = applyPracticeQualityReview({ session: latest, project, questionId, result, existingTasks: state.preparationTasks })
+      await saveSession(updated.session, updated.tasks)
     } catch (error) {
       setCoachError(error instanceof Error ? error.message : 'AI 补充建议生成失败；原有复盘未受影响。')
     } finally {
@@ -483,10 +484,40 @@ function PracticeReview({ session, sessions, cards, message, onSelect, onNew }: 
     }
   }
   return <div className="practice-workbench" data-testid="directed-practice-review">
-    <header className="practice-workbench-header"><div><span className="eyebrow">逐题复盘</span><h2>{session.status === 'completed' ? '定向练习已完成' : '练习已取消'}</h2><p>保留 {session.responses.length}/{session.plan.questionCount} 道真实回答；未回答题目不会生成复盘。</p></div><div className="practice-review-actions">{sessions.length > 1 && <label>查看历史练习<select value={session.id} onChange={(event) => onSelect(event.target.value)}>{sessions.map((item) => <option key={item.id} value={item.id}>{new Date(item.createdAt).toLocaleString()} · {item.plan.primaryDirection} · {item.status === 'completed' ? '已完成' : '已取消'}</option>)}</select></label>}<button className="primary-button" onClick={onNew}><RotateCcw size={14} />再次练习</button></div></header>
-    {message && <div className="notice project-notice"><CheckCircle2 size={15} />{message}</div>}
-    {coachError && <div className="practice-inline-message" role="alert"><AlertTriangle size={14} />{coachError}</div>}
-    <QuestionGenerationSummary metadata={session.plan.questionGeneration} />
-    <div className="practice-review-list">{comparison && <SimulationComparisonView comparison={comparison} kind="directed" />}{session.reviews.map((review, index) => { const question = session.plan.questions.find((item) => item.id === review.questionId); return <article key={review.id}><header><span>{index + 1}</span><div><h3>{review.question}</h3><p>{question?.mainDirection}{question?.auxiliaryDirection ? ` · 辅助：${question.auxiliaryDirection}` : ''}</p></div></header><section><h4>我的实际回答</h4><p>{review.actualAnswer}</p></section><div className="practice-review-columns"><section><h4>做得较好</h4>{review.strengths.length ? review.strengths.map((item) => <p key={item}><CheckCircle2 size={13} />{item}</p>) : <p>本题暂无可确认的充分项。</p>}</section><section><h4>需要补充</h4>{review.improvements.length ? review.improvements.map((item) => <p key={item}><AlertTriangle size={13} />{item}</p>) : <p>计划维度已覆盖。</p>}</section></div><section className="practice-ai-coach"><div className="practice-ai-coach-header"><div><h4>AI 补充建议</h4><p>点击后会将本题问题、你的实际回答和已确认的关联卡片片段发送给当前模型；不会改变系统的维度判断或准备任务。</p></div><button className="secondary-button" disabled={Boolean(loadingReviewId) || !provider || provider.kind === 'mock'} onClick={() => void coach(review.questionId)}><Sparkles size={14} />{loadingReviewId === review.questionId ? '正在生成…' : review.aiCoach ? '重新生成' : '生成建议'}</button></div>{(!provider || provider.kind === 'mock') && <small>当前为演示模型；请先在设置中选择并配置真实模型。</small>}{review.aiCoach && <div className="practice-ai-coach-result"><small>{review.aiCoach.model} · {new Date(review.aiCoach.createdAt).toLocaleString()}</small><div className="practice-review-columns"><section><h4>有原句依据的优点</h4>{review.aiCoach.strengths.length ? review.aiCoach.strengths.map((item) => <p key={`${item.point}-${item.evidenceQuote}`}>{item.point}<q>{item.evidenceQuote}</q></p>) : <p>本题没有可逐字核对的新增优点。</p>}</section><section><h4>可尝试的改进</h4>{review.aiCoach.improvements.length ? review.aiCoach.improvements.map((item) => <p key={`${item.point}-${item.evidenceQuote ?? ''}`}>{item.point}{item.evidenceQuote && <q>{item.evidenceQuote}</q>}</p>) : <p>没有额外建议。</p>}</section></div></div>}</section><footer><span>关联卡片：{question?.capabilityCardIds.map((id) => cards.find((card) => card.id === id)?.name).filter(Boolean).join('、') || '无'}</span><span>准备任务：{review.preparationTaskIds.length} 个</span></footer></article> })}</div>
+    <header className="practice-workbench-header"><div><span className="eyebrow">逐题复盘</span><h2>{session.status === 'completed' ? '定向练习已完成' : '练习已取消'}</h2></div><div className="practice-review-actions">{sessions.length > 1 && <label>查看历史练习<select value={session.id} onChange={(event) => onSelect(event.target.value)}>{sessions.map((item) => <option key={item.id} value={item.id}>{new Date(item.createdAt).toLocaleString()} · {item.plan.primaryDirection} · {item.status === 'completed' ? '已完成' : '已取消'}</option>)}</select></label>}<button className="primary-button" onClick={onNew}><RotateCcw size={14} />再次练习</button></div></header>
+    <div className="practice-review-list">
+      <p className="answer-review-session-info">保留 {session.responses.length}/{session.plan.questionCount} 道真实回答；未回答题目不会生成复盘。</p>
+      {message && <div className="notice project-notice"><CheckCircle2 size={15} />{message}</div>}
+      {coachError && <div className="practice-inline-message" role="alert"><AlertTriangle size={14} />{coachError}</div>}
+      <QuestionGenerationSummary metadata={session.plan.questionGeneration} />
+      {comparison && <SimulationComparisonView comparison={comparison} kind="directed" />}
+      {session.reviews.map((review, index) => {
+        const question = session.plan.questions.find((item) => item.id === review.questionId)
+        const response = session.responses.find((item) => item.questionId === review.questionId)
+        const turns = question && response ? practiceAnswerEvidence(question, response) : []
+        const rubrics = question?.evaluationRubrics ?? []
+        const assessments = currentAnswerAssessments({ questionId: review.questionId, rubrics, turns, assessments: review.aiCoach?.qualityAssessments, now: review.createdAt })
+        return <article key={review.id}>
+          <header><span>{index + 1}</span><div><h3>{review.question}</h3><p>{question?.mainDirection}{question?.auxiliaryDirection ? ` · 辅助：${question.auxiliaryDirection}` : ''}</p></div></header>
+          <section className="answer-review-turns"><h4>我的实际主答与追答</h4>{turns.length ? turns.map((turn, turnIndex) => <div key={turn.id}><strong>{turnIndex === 0 ? '主答' : '追答'}</strong>{turnIndex > 0 && <p>追问：{question?.followUp}</p>}<p>{turn.actualAnswer}</p></div>) : <p>{review.actualAnswer}</p>}</section>
+          <AnswerQualityDetails assessments={assessments} rubrics={rubrics} turns={turns} />
+          <div className="practice-review-columns"><section><h4>{review.qualityApplied ? '有依据的充分项' : '本地初步提示 · 非等级'}</h4>{review.strengths.length ? review.strengths.map((item) => <p key={item}><CheckCircle2 size={13} />{item}</p>) : <p>本题暂无可确认的充分项。</p>}</section><section><h4>{review.qualityApplied ? '本题改进重点' : '本地待核对项 · 非能力结论'}</h4>{review.improvements.length ? review.improvements.map((item) => <p key={item}><AlertTriangle size={13} />{item}</p>) : <p>{review.qualityApplied ? '本次观察没有新增改进项。' : '本地提示不能证明回答已经达标。'}</p>}</section></div>
+          <section className="practice-ai-coach">
+            <div className="practice-ai-coach-header"><div><h4>AI 累计回答评价</h4><p>将本题全部已提交主答、追答、锁定标准及已确认资料片段发送给当前模型。核验原句后更新本题复盘与改进任务，不确认新增个人事实。</p></div><button className="secondary-button" disabled={Boolean(loadingReviewId) || !provider || provider.kind === 'mock'} onClick={() => void coach(review.questionId)}><Sparkles size={14} />{loadingReviewId === review.questionId ? '正在评价…' : review.aiCoach ? '重新评价' : '评价本题回答'}</button></div>
+            {(!provider || provider.kind === 'mock') && <small>当前为演示模型，不生成语义等级；如需质量评价，请配置模型后再点击。</small>}
+            {review.aiCoach && <div className="practice-ai-coach-result">
+              <small>{review.aiCoach.model} · {new Date(review.aiCoach.createdAt).toLocaleString()}</small>
+              <AnswerEvaluationTraceButton trace={review.aiCoach.evaluationTrace} />
+              <div className="practice-review-columns"><section><h4>有原句依据的优点</h4>{review.aiCoach.strengths.length ? review.aiCoach.strengths.map((item) => <p key={`${item.point}-${item.evidenceQuote}`}>{item.point}<q>{item.evidenceQuote}</q></p>) : <p>本题没有可逐字核对的新增优点。</p>}</section><section><h4>可尝试的改进</h4>{review.aiCoach.improvements.length ? review.aiCoach.improvements.map((item) => <p key={`${item.point}-${item.evidenceQuote ?? ''}`}>{item.point}{item.evidenceQuote && <q>{item.evidenceQuote}</q>}</p>) : <p>没有额外建议。</p>}</section></div>
+            </div>}
+          </section>
+          <section className="answer-review-tasks"><h4>本题关联改进任务</h4>{review.preparationTaskIds.map((id) => {
+            const task = tasks.find((item) => item.id === id)
+            return task ? <article key={id}><strong>{task.title}</strong><p>{task.reason}</p><p>完成标准：{task.completionCriteria}</p><span>{task.status === 'completed' ? '已完成' : task.status === 'dismissed' ? '已忽略' : '待处理'} · 在准备任务中查看与完成</span></article> : <p key={id}>历史任务已移除，原题与回答仍保留。</p>
+          })}{!review.preparationTaskIds.length && <p>{review.qualityApplied ? '本次评价没有需要创建的任务。' : '完成质量评价后按具体观察标准关联任务。'}</p>}</section>
+          <footer><span>关联卡片：{question?.capabilityCardIds.map((id) => session.plan.cardSnapshot?.cards.find((card) => card.id === id)?.name ?? (cards.some((card) => card.id === id) ? '历史关联卡片（名称未快照）' : id)).join('、') || '无'}</span><span>准备任务：{review.preparationTaskIds.length} 个</span></footer>
+        </article>
+      })}
+    </div>
   </div>
 }

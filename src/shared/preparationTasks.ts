@@ -1,5 +1,6 @@
 import { recalculateJobCapabilityMatrix } from './jobCapabilityMatrix'
 import { containsCredentialText } from './sourceQuality'
+import { ANSWER_RUBRIC_VERSION } from './answerEvaluation'
 import type {
   AnswerLength,
   CapabilityCard,
@@ -153,6 +154,16 @@ export function validatePreparationTask(task: PreparationTask): string[] {
   if (!task.dedupeKey.trim()) errors.push('任务缺少去重键。')
   if (!Array.isArray(task.occurrences)) errors.push('任务发生记录无效。')
   if (task.status === 'completed' && !task.artifact) errors.push('已完成任务必须保存完成产物。')
+  if (task.answerCriterion !== undefined) {
+    const target = task.answerCriterion
+    if (!target || target.rubricVersion !== ANSWER_RUBRIC_VERSION
+      || !['simulation-review', 'formal-review'].includes(task.origin.type)
+      || !task.historicalQuestionId || !task.question?.trim()
+      || typeof target.dimensionId !== 'string' || !target.dimensionId.trim()
+      || typeof target.dimensionLabel !== 'string' || !target.dimensionLabel.trim()
+      || typeof target.criterionId !== 'string' || !target.criterionId.startsWith(`${target.dimensionId}:`)
+      || typeof target.description !== 'string' || !target.description.trim()) errors.push('回答改进任务的题目或锁定观察标准无效。')
+  }
   return errors
 }
 
@@ -180,7 +191,12 @@ export function generatePreparationTasks(
     }
   }
   const unique = new Map<string, PreparationTask>()
-  for (const task of merged) if (!unique.has(task.dedupeKey)) unique.set(task.dedupeKey, task)
+  // Review recurrences preserve completed history plus a later active occurrence.
+  // Source-generated tasks still deduplicate by their deterministic source key.
+  for (const task of merged) {
+    const key = GENERATED_ORIGINS.has(task.origin.type) ? task.dedupeKey : `preserved|${task.id}`
+    if (!unique.has(key)) unique.set(key, task)
+  }
   return sortPreparationTasks([...unique.values()])
 }
 
@@ -231,10 +247,14 @@ export function createReviewPreparationTask(input: {
   targetAnswerLength?: AnswerLength
   primaryDimensionUncovered?: boolean
   gapKey?: string
+  projectSnapshotId?: string
+  answerCriterion?: PreparationTask['answerCriterion']
+  completionCriteria?: string
 }, now = Date.now()): PreparationTask {
   const type = input.type ?? 'answer-preparation'
   const normalizedGap = input.gapKey?.trim() || input.jobCapabilityId || input.capabilityCardId || `${input.question}|${input.reason}`.replace(/\s+/gu, ' ').trim().toLowerCase()
-  const dedupeKey = `${input.project.id}|${input.project.currentSnapshotId}|review-gap|${type}|${stableHash(normalizedGap)}`
+  const projectSnapshotId = input.projectSnapshotId ?? input.project.currentSnapshotId
+  const dedupeKey = `${input.project.id}|${projectSnapshotId}|review-gap|${type}|${stableHash(normalizedGap)}`
   const occurrence = {
     id: `occurrence-${stableHash(`${input.originType}|${input.sourceId}|${input.questionId}|${input.reason}`)}`,
     originType: input.originType,
@@ -245,17 +265,18 @@ export function createReviewPreparationTask(input: {
     occurredAt: now
   } as const
   return {
-    id: generatedId(dedupeKey), projectId: input.project.id, projectSnapshotId: input.project.currentSnapshotId, dedupeKey,
+    id: generatedId(dedupeKey), projectId: input.project.id, projectSnapshotId, dedupeKey,
     title: `${type === 'fact-completion' ? '核对事实' : type === 'answer-preparation' ? '准备回答' : '练习表达'}：${input.question.slice(0, 36)}`,
     type, reason: input.reason, historicalQuestionId: input.questionId, question: input.question,
     ...(input.capabilityCardId ? { capabilityCardId: input.capabilityCardId } : {}),
     ...(input.jobCapabilityId ? { jobCapabilityId: input.jobCapabilityId } : {}),
     targetAnswerLength: input.targetAnswerLength ?? 'standard',
-    completionCriteria: type === 'fact-completion'
+    ...(input.answerCriterion ? { answerCriterion: structuredClone(input.answerCriterion) } : {}),
+    completionCriteria: input.completionCriteria ?? (type === 'fact-completion'
       ? '核对原始资料与本人真实记忆，保存可确认事实或明确记录“目前没有可用信息”。'
       : type === 'answer-preparation'
         ? '保存与题目、能力依据及目标时长绑定的回答材料。'
-        : '完成一次真实语音练习，并保存本题复盘。',
+        : '完成一次真实语音练习，并保存本题复盘。'),
     status: 'pending',
     origin: { type: input.originType, sourceId: input.sourceId, sourceLabel: input.sourceLabel, reason: input.reason, createdAt: now },
     occurrences: [occurrence],
@@ -266,13 +287,29 @@ export function createReviewPreparationTask(input: {
 
 export function upsertReviewPreparationTask(tasks: PreparationTask[], candidate: PreparationTask, now = Date.now()): PreparationTask[] {
   if (!['simulation-review', 'formal-review'].includes(candidate.origin.type)) throw new Error('只有模拟或正式复盘任务可以追加发生记录。')
+  const knownEverywhere = new Set(tasks.filter((task) => task.dedupeKey === candidate.dedupeKey).flatMap((task) => task.occurrences.map((item) => item.id)))
+  const newOccurrences = candidate.occurrences.filter((item) => !knownEverywhere.has(item.id))
+  // Reopening the same review must not reopen a completed/dismissed task.
+  if (!newOccurrences.length) return tasks
   const existing = tasks.find((task) => task.dedupeKey === candidate.dedupeKey && !['completed', 'dismissed'].includes(task.status))
-  if (!existing) return sortPreparationTasks([...tasks, candidate])
-  const known = new Set(existing.occurrences.map((item) => item.id))
-  const additions = candidate.occurrences.filter((item) => !known.has(item.id))
+  if (!existing) {
+    let id = candidate.id
+    if (tasks.some((task) => task.id === id)) id = `${candidate.id}-${stableHash(newOccurrences.map((item) => item.id).join('|'))}`
+    let suffix = 1
+    const base = id
+    while (tasks.some((task) => task.id === id)) id = `${base}-${suffix++}`
+    return sortPreparationTasks([...tasks, { ...candidate, id, occurrences: newOccurrences }])
+  }
   return sortPreparationTasks(tasks.map((task) => task.id === existing.id
-    ? { ...task, occurrences: [...task.occurrences, ...additions], updatedAt: now }
+    ? { ...task, occurrences: [...task.occurrences, ...newOccurrences],
+        ...(candidate.answerCriterion ? { reason: candidate.reason, completionCriteria: candidate.completionCriteria, answerCriterion: candidate.answerCriterion } : {}), updatedAt: now }
     : task))
+}
+
+/** A repeated gap can have completed history and a new active task; link the actual occurrence. */
+export function findReviewPreparationTask(tasks: PreparationTask[], candidate: PreparationTask): PreparationTask | undefined {
+  const ids = new Set(candidate.occurrences.map((item) => item.id))
+  return tasks.find((task) => task.dedupeKey === candidate.dedupeKey && task.occurrences.some((item) => ids.has(item.id)))
 }
 
 export function transitionPreparationTask(task: PreparationTask, status: Exclude<PreparationTask['status'], 'completed'>, now = Date.now()): PreparationTask {
@@ -338,7 +375,8 @@ function validateCompletion(task: PreparationTask, artifact: PreparationTaskArti
     throw new Error('事实补全任务只能保存事实确认或“暂无信息”记录。')
   }
   if (task.type === 'answer-preparation') {
-    if (artifact.type !== 'answer-material' || !(task.historicalQuestionId || task.question) || !(task.capabilityCardId || task.jobCapabilityId) || !task.targetAnswerLength) {
+    if (artifact.type !== 'answer-material' || !(task.historicalQuestionId || task.question)
+      || !(task.capabilityCardId || task.jobCapabilityId || task.answerCriterion && !validatePreparationTask(task).length) || !task.targetAnswerLength) {
       throw new Error('回答准备任务必须绑定题目、能力依据、目标时长并保存回答材料。')
     }
   }

@@ -6570,6 +6570,56 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid='structur
 }
 
 /* Shared bank: same 20/14px glass surfaces, fixed actions, internal scrolling. */
+/* Both review workbenches use the same evidence, standards and grade cards. */
+[data-testid='directed-practice-review'] .practice-review-list { flex: 1 1 0; align-content: start; }
+:is([data-testid='directed-practice-review'],[data-testid='structured-simulation-review']) > header { padding: 12px 14px; gap: 10px; }
+.answer-review-session-info { margin: 0; padding: 8px 12px; border: 1px solid var(--sc-line); border-radius: 14px; background: rgba(255,255,255,.78); color: var(--sc-copy); font-size: 13px; line-height: 1.6; }
+body .app-shell .projects-workbench .project-detail-panel [data-testid^='directed-practice-'] .practice-review-list p.answer-review-session-info { color: var(--sc-copy) !important; }
+@media (max-width: 920px) {
+  .projects-workbench:has([data-testid='directed-practice-review'],[data-testid='structured-simulation-review']) { grid-template-columns: 160px minmax(0,1fr); }
+}
+@media (max-height: 650px) {
+  .project-detail-panel:has([data-testid='directed-practice-review'],[data-testid='structured-simulation-review']) { padding-top: 8px; padding-bottom: 8px; }
+  .project-detail-panel:has([data-testid='directed-practice-review'],[data-testid='structured-simulation-review']) > .project-detail-header { flex-direction: row; align-items: center; gap: 8px; }
+  .project-detail-panel:has([data-testid='directed-practice-review'],[data-testid='structured-simulation-review']) > .project-detail-header > div:first-child { min-width: 0; flex: 1; }
+  .project-detail-panel:has([data-testid='directed-practice-review'],[data-testid='structured-simulation-review']) > .project-detail-header > div:last-child { flex-shrink: 0; }
+  .project-detail-panel:has([data-testid='directed-practice-review'],[data-testid='structured-simulation-review']) > .project-detail-header button { min-height: 36px; padding: 8px 10px; font-size: 13px; }
+  .project-detail-panel:has([data-testid='directed-practice-review'],[data-testid='structured-simulation-review']) > .project-detail-header .eyebrow { display: none; }
+  .project-detail-panel:has([data-testid='directed-practice-review'],[data-testid='structured-simulation-review']) > .project-detail-header h1 { margin: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .project-detail-panel:has([data-testid='directed-practice-review'],[data-testid='structured-simulation-review']) > .project-detail-header p { display: none; }
+  .project-detail-panel:has([data-testid='directed-practice-review'],[data-testid='structured-simulation-review']) > .project-section-tabs { margin: 4px 0; padding: 3px; }
+  .project-detail-panel:has([data-testid='directed-practice-review'],[data-testid='structured-simulation-review']) > .preparation-page-guide { padding: 4px 8px; margin-bottom: 6px; }
+  :is([data-testid='directed-practice-review'],[data-testid='structured-simulation-review']) { gap: 6px; }
+  :is([data-testid='directed-practice-review'],[data-testid='structured-simulation-review']) > header { display: grid; grid-template-columns: minmax(0,1fr) auto; padding: 6px 8px; }
+  :is([data-testid='directed-practice-review'],[data-testid='structured-simulation-review']) > header h2 { margin: 0; font-size: 18px; }
+  :is([data-testid='directed-practice-review'],[data-testid='structured-simulation-review']) > header .eyebrow { display: none; }
+  .structured-review-header > div:last-child { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr) auto; }
+}
+.answer-quality-details { min-width: 0; display: grid; gap: 12px; color: var(--sc-ink); }
+.answer-quality-details > header, .answer-quality-dimension > header, .answer-quality-criterion > header { display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
+.answer-quality-details > header { justify-content: flex-start; }
+.answer-quality-details h4 { margin: 0; font-size: 15px; }
+.answer-quality-details p, .answer-quality-details summary, .answer-quality-details blockquote, .answer-review-tasks, .answer-review-traces, .answer-review-turns { font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
+.answer-quality-note { display: flex; gap: 8px; align-items: flex-start; margin: 0; color: var(--sc-copy); }
+.answer-quality-note svg { flex-shrink: 0; margin-top: 4px; }
+.answer-quality-dimension { min-width: 0; padding: 14px; border: 1px solid var(--sc-line); border-radius: 20px; background: rgba(255,255,255,.76); }
+.answer-quality-dimension p { margin: 7px 0; color: var(--sc-copy); }
+.answer-quality-dimension details { margin: 10px 0; border: 1px solid var(--sc-line); border-radius: 14px; padding: 10px; background: rgba(247,244,255,.7); }
+.answer-quality-dimension summary { color: var(--sc-purple); cursor: pointer; }
+.answer-quality-level { padding: 5px 9px; border: 1px solid var(--sc-line); border-radius: 14px; color: var(--sc-purple); background: rgba(236,228,255,.75); font-size: 13px; }
+.answer-quality-level.insufficient { color: #705330; background: rgba(255,246,220,.85); }
+.answer-quality-criteria { display: grid; gap: 9px; }
+.answer-quality-criterion { min-width: 0; padding: 11px; border: 1px solid var(--sc-line); border-radius: 14px; background: rgba(255,255,255,.65); }
+.answer-quality-criterion header { align-items: flex-start; font-size: 13px; }
+.answer-quality-criterion header strong { flex: 1 1 220px; }
+.answer-quality-criterion header span { color: var(--sc-purple); }
+.answer-quality-criterion blockquote { display: grid; gap: 4px; margin: 8px 0; padding: 10px; border: 1px solid var(--sc-line); border-radius: 14px; background: rgba(247,244,255,.86); color: var(--sc-ink); white-space: pre-wrap; }
+.answer-quality-criterion blockquote span { color: var(--sc-copy); }
+.answer-review-turns > div, .answer-review-tasks > article { padding: 12px; margin-top: 10px; border: 1px solid var(--sc-line); border-radius: 14px; background: rgba(255,255,255,.68); }
+.answer-review-turns p { white-space: pre-wrap; }
+.answer-review-tasks article span { color: var(--sc-copy); }
+.answer-review-traces { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.answer-review-traces h4 { flex-basis: 100%; }
 .question-bank-entry { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
 .question-bank-entry small { flex: 1 1 220px; font-size: 13px; color: var(--sc-muted); line-height: 1.6; }
 .question-bank-dialog { width: min(1100px, calc(100vw - 40px)); height: min(900px, calc(100dvh - 48px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; color: var(--sc-text); }

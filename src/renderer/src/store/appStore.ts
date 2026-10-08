@@ -423,6 +423,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async savePracticeSession(session, tasks) {
+    const previousSession = get().practiceSessions.find((item) => item.id === session.id)
+    const previousTasks = get().preparationTasks
+    const isQualityUpdate = Boolean(previousSession && tasks && session.reviews.some((item) => item.qualityApplied))
     const isNewPlan = session.status === 'planned' && !tasks && !get().practiceSessions.some((item) => item.id === session.id)
     set((state) => ({
       practiceSessions: [session, ...state.practiceSessions.filter((item) => item.id !== session.id)],
@@ -442,6 +445,18 @@ export const useAppStore = create<AppStore>((set, get) => ({
     try {
       await get().persist(true)
     } catch (error) {
+      // Failed quality + task commits must not display an unsaved grade as saved.
+      // Preserve original actual answers and unrelated concurrent edits.
+      if (isQualityUpdate && get().practiceSessions.find((item) => item.id === session.id) === session) set((state) => {
+        const rollbackTasks = state.preparationTasks === tasks
+        return {
+          practiceSessions: state.practiceSessions.map((item) => item.id === session.id ? previousSession! : item),
+          ...(rollbackTasks ? { preparationTasks: previousTasks,
+            projects: state.projects.map((project) => project.id === session.projectId ? { ...project,
+              links: { ...project.links, preparationTaskIds: previousTasks.filter((task) => task.projectId === project.id).map((task) => task.id) }
+            } : project) } : {})
+        }
+      })
       // A failed first plan save must not expose an unsaved plan as recoverable.
       // Only roll back this insertion, not concurrent edits or an actual answer.
       if (isNewPlan && get().practiceSessions.find((item) => item.id === session.id) === session) set((state) => ({
@@ -474,8 +489,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async saveSimulationSession(session, tasks) {
-    const previousSessions = get().simulationSessions
-    const previousProjects = get().projects
+    const previousSession = get().simulationSessions.find((item) => item.id === session.id)
     const previousTasks = get().preparationTasks
     set((state) => ({
       simulationSessions: [session, ...state.simulationSessions.filter((item) => item.id !== session.id)],
@@ -495,7 +509,21 @@ export const useAppStore = create<AppStore>((set, get) => ({
     try {
       await get().persist(true)
     } catch (error) {
-      set({ simulationSessions: previousSessions, projects: previousProjects, preparationTasks: previousTasks })
+      if (get().simulationSessions.find((item) => item.id === session.id) === session) set((state) => {
+        const rollbackTasks = Boolean(tasks && state.preparationTasks === tasks)
+        return {
+          simulationSessions: previousSession
+            ? state.simulationSessions.map((item) => item.id === session.id ? previousSession : item)
+            : state.simulationSessions.filter((item) => item.id !== session.id),
+          ...(rollbackTasks ? { preparationTasks: previousTasks } : {}),
+          projects: state.projects.map((project) => project.id === session.projectId ? { ...project,
+            links: { ...project.links,
+              ...(!previousSession ? { simulationSessionIds: project.links.simulationSessionIds.filter((id) => id !== session.id) } : {}),
+              ...(rollbackTasks ? { preparationTaskIds: previousTasks.filter((task) => task.projectId === project.id).map((task) => task.id) } : {})
+            }
+          } : project)
+        }
+      })
       throw error
     }
   },

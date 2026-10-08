@@ -17,7 +17,7 @@ function coachingPrompt(input: {
   repair?: boolean
 }): string {
   return [
-    '你是面试定向练习的补充教练。系统本地规则已经确定题目来源、维度覆盖和准备任务；你不能修改这些结论，也不能替用户编造经历。',
+    '你是面试定向练习的补充教练。题目来源与本题标准已锁定；根据全部实际主答和追答逐项观察，本地核验后更新复盘和改进任务。没有等级标准的旧计划仅提供补充建议。不能替用户编造经历。',
     `只返回可由 JSON.parse 解析的对象，字段为 strengths、improvements${input.rubrics.length ? '、quality' : ''}。strengths 和 improvements 均为数组且每组最多 3 条。不要 Markdown。`,
     'strengths 每条包含 point、evidenceQuote；evidenceQuote 必须逐字摘自这次实际回答，找不到原句就不要写该优点。',
     'improvements 每条包含 point，可选 evidenceQuote；若填写 evidenceQuote，也必须逐字摘自这次实际回答。建议须说明怎样补充或表达，不得断言用户做过未提及的事。',

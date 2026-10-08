@@ -775,6 +775,14 @@ export interface PreparationTask {
   historicalQuestionId?: string
   question?: string
   targetAnswerLength?: AnswerLength
+  /** Locked observation that this review task asks the user to improve, not a new personal fact. */
+  answerCriterion?: {
+    rubricVersion: AnswerDimensionRubric['version']
+    dimensionId: string
+    dimensionLabel: string
+    criterionId: string
+    description: string
+  }
   completionCriteria: string
   status: PreparationTaskStatus
   artifact?: PreparationTaskArtifact
@@ -859,6 +867,8 @@ export interface PracticeQuestionReview {
   preparationTaskIds: string[]
   sourceIds: string[]
   aiCoach?: PracticeAiCoachResult
+  /** Review summaries/tasks were derived from cumulative quality observations, not legacy keyword coverage. */
+  qualityApplied?: true
   createdAt: number
 }
 
@@ -1320,6 +1330,8 @@ export interface SimulationQuestionReview {
   actualAnswerTranscript: string
   followUps: SimulationFollowUpReview[]
   dimensions: SimulationDimensionReview[]
+  /** Latest cumulative assessment of this question's submitted main/follow-up answers. Absent on legacy reviews. */
+  qualityAssessments?: AnswerDimensionAssessment[]
   cardFacts: {
     used: SimulationCardFactReview[]
     availableUnused: SimulationCardFactReview[]

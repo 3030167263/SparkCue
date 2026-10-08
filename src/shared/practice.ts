@@ -1,4 +1,4 @@
-import { createReviewPreparationTask, upsertReviewPreparationTask } from './preparationTasks'
+import { createReviewPreparationTask, findReviewPreparationTask, upsertReviewPreparationTask } from './preparationTasks'
 import { capturePracticeCards, validatePracticeCardSnapshot } from './practiceCardSnapshot'
 import { snapshotPracticeAnswerTiming, validatePracticeAnswerTiming } from './practiceTiming'
 import { validateAnswerDraft } from './answerDraft'
@@ -435,12 +435,13 @@ export function completePracticeSession(input: {
     for (const dimension of review.uncoveredDimensions) {
       const candidate = createReviewPreparationTask({
         project: input.project,
+        projectSnapshotId: input.session.projectSnapshotId,
         originType: 'simulation-review',
         sourceId: input.session.id,
         sourceLabel: '定向练习复盘',
         questionId: question.id,
         question: question.text,
-        reason: `本题未充分覆盖“${dimension}”。`,
+        reason: `本地初步提示（非质量等级）：本题未定位到“${dimension}”的充分表述，请核对实际回答后再决定是否补充。`,
         capabilityCardId: question.capabilityCardIds[0],
         jobCapabilityId: input.session.plan.primaryJobCapabilityId,
         targetAnswerLength: input.session.plan.answerLength,
@@ -448,7 +449,7 @@ export function completePracticeSession(input: {
         gapKey: `practice|${input.session.plan.primaryDirection}|${dimension}`
       }, now)
       tasks = upsertReviewPreparationTask(tasks, candidate, now)
-      const linked = tasks.find((task) => task.dedupeKey === candidate.dedupeKey)
+      const linked = findReviewPreparationTask(tasks, candidate)
       if (linked) preparationTaskIds.push(linked.id)
     }
     return { ...review, preparationTaskIds: unique(preparationTaskIds) }

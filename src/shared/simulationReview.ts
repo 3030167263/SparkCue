@@ -1,4 +1,6 @@
-import { createReviewPreparationTask, upsertReviewPreparationTask } from './preparationTasks'
+import { createReviewPreparationTask, findReviewPreparationTask, upsertReviewPreparationTask } from './preparationTasks'
+import { ANSWER_EVALUATION_DISCLAIMER, cumulativeAnswerCoverage } from './answerEvaluation'
+import { appendAnswerQualityTasks, currentAnswerAssessments } from './answerEvaluationReview'
 import { comparePracticeCardSnapshots, validatePracticeCardSnapshot } from './practiceCardSnapshot'
 import type {
   CapabilityCard,
@@ -139,6 +141,23 @@ export function validateStructuredSimulationReview(review: StructuredSimulationR
     if (!questionIds.has(item.questionId)) errors.push(`复盘包含未知题目：${item.questionId}`)
     if (item.actualAnswerTranscript && item.dimensions.some((dimension) => dimension.evidenceQuote && !item.actualAnswerTranscript.includes(dimension.evidenceQuote))) errors.push(`题目 ${item.questionId} 的维度引用无法定位。`)
     if (!item.actualAnswerTranscript && item.dimensions.length) errors.push(`题目 ${item.questionId} 没有回答却生成了评价。`)
+    if (item.qualityAssessments !== undefined) {
+      try {
+        const planned = session.planSnapshot.questions.find((question) => question.id === item.questionId)
+        const run = session.questionRuns.find((question) => question.questionId === item.questionId)
+        if (!planned || !run || !Array.isArray(item.qualityAssessments)) throw new Error('评价来源无效')
+        const rubrics = planned.evaluationDimensions.flatMap((dimension) => dimension.evaluationRubric ? [dimension.evaluationRubric] : [])
+        const expected = currentAnswerAssessments({ questionId: item.questionId, rubrics, turns: run.answerTurns, assessments: run.qualityAssessments, now: item.createdAt })
+        if (JSON.stringify(expected) !== JSON.stringify(item.qualityAssessments)) throw new Error('评价与最新累计回答不一致')
+        for (const assessment of expected) {
+          const coverage = cumulativeAnswerCoverage(assessment)
+          const dimension = item.dimensions.find((entry) => entry.dimensionId === assessment.dimensionId)
+          if (!dimension || (coverage ? dimension.coverage !== coverage.coverage || dimension.evidenceQuote !== coverage.evidenceQuote
+            || dimension.answerTurnId !== coverage.answerTurnId || dimension.missingContent !== coverage.missingContent
+            : dimension.coverage !== 'missing' || dimension.evidenceQuote || dimension.answerTurnId)) throw new Error('覆盖提示与累计观察不一致')
+        }
+      } catch { errors.push(`题目 ${item.questionId} 的累计质量评价或覆盖依据不一致。`) }
+    }
   }
   return errors
 }
@@ -159,8 +178,11 @@ export function buildStructuredSimulationReview(input: {
     const run = input.session.questionRuns.find((item) => item.questionId === question.id)
     if (!run) throw new Error(`题目 ${question.order} 缺少运行记录。`)
     const transcript = run.answerTurns.map((turn) => turn.actualAnswer).filter(Boolean).join('\n')
+    const rubrics = question.evaluationDimensions.flatMap((dimension) => dimension.evaluationRubric ? [dimension.evaluationRubric] : [])
+    const qualityAssessments = transcript ? currentAnswerAssessments({ questionId: question.id, rubrics, turns: run.answerTurns, assessments: run.qualityAssessments, now }) : []
     const dimensionReviews: SimulationDimensionReview[] = transcript ? question.evaluationDimensions.map((dimension) => {
-      const evaluation = bestEvaluation(run.evaluations, dimension.id)
+      const quality = qualityAssessments.find((item) => item.dimensionId === dimension.id)
+      const evaluation = cumulativeAnswerCoverage(quality) ?? (quality ? undefined : bestEvaluation(run.evaluations, dimension.id))
       return {
         dimensionId: dimension.id,
         label: dimension.label,
@@ -168,19 +190,25 @@ export function buildStructuredSimulationReview(input: {
         required: dimension.required,
         coverage: evaluation?.coverage ?? 'missing',
         evidenceQuote: evaluation?.evidenceQuote ?? '',
-        missingContent: evaluation?.missingContent || (evaluation?.coverage === 'sufficient' ? '' : `${dimension.label}尚未得到可核验回答。`),
+        missingContent: evaluation?.missingContent || (evaluation?.coverage === 'sufficient' ? '' : quality ? '最新累计回答尚未进行质量评价；不把本地覆盖提示当成等级。' : `${dimension.label}尚未得到可核验回答。`),
         ...(evaluation?.answerTurnId ? { answerTurnId: evaluation.answerTurnId } : {}),
-        quoteValid: evaluation?.quoteValid ?? true
+        quoteValid: evaluation && 'quoteValid' in evaluation && typeof evaluation.quoteValid === 'boolean' ? evaluation.quoteValid : true
       }
     }) : []
-    const expression = expressionIssue(transcript, run.elapsedMs)
+    const expression = qualityAssessments.length ? { issue: false, quote: '', reason: '' } : expressionIssue(transcript, run.elapsedMs)
     if (expression.issue) {
       const existing = dimensionReviews.find((dimension) => dimension.dimensionId === 'expression-quality')
       if (existing) Object.assign(existing, { coverage: 'partial', evidenceQuote: expression.quote, missingContent: expression.reason, quoteValid: transcript.includes(expression.quote) })
       else dimensionReviews.push({ dimensionId: 'expression-quality', label: '表达质量', type: 'general', required: false, coverage: 'partial', evidenceQuote: expression.quote, missingContent: expression.reason, quoteValid: transcript.includes(expression.quote) })
     }
     const preparationTaskIds: string[] = []
-    for (const dimension of dimensionReviews.filter((item) => item.coverage !== 'sufficient')) {
+    const qualityTasks = appendAnswerQualityTasks({ project: input.project, projectSnapshotId: input.session.projectSnapshotId,
+      sessionId: input.session.id, sourceLabel: `结构化模拟质量复盘 · 第 ${question.order} 题`, questionId: question.id, question: question.question,
+      assessments: qualityAssessments, existingTasks: tasks, capabilityCardId: question.capabilityCardIds[0],
+      jobCapabilityId: question.evaluationDimensions.find((item) => item.sourceId)?.sourceId, answerLength: 'standard', now })
+    tasks = qualityTasks.tasks
+    preparationTaskIds.push(...qualityTasks.taskIds)
+    for (const dimension of dimensionReviews.filter((item) => item.coverage !== 'sufficient' && !qualityAssessments.some((quality) => quality.dimensionId === item.dimensionId))) {
       const type = taskTypeForDimension(dimension.dimensionId)
       // A required dimension must always close the loop. The local expression
       // detector only suppresses optional noise; it must never leave a required
@@ -189,6 +217,7 @@ export function buildStructuredSimulationReview(input: {
       const reason = taskReasonForDimension(dimension.dimensionId, dimension.label, dimension.missingContent)
       const candidate = createReviewPreparationTask({
         project: input.project,
+        projectSnapshotId: input.session.projectSnapshotId,
         originType: 'simulation-review',
         sourceId: input.session.id,
         sourceLabel: `结构化模拟复盘 · 第 ${question.order} 题`,
@@ -203,13 +232,14 @@ export function buildStructuredSimulationReview(input: {
         gapKey: `simulation|${question.id}|${dimension.dimensionId}`
       }, now)
       tasks = upsertReviewPreparationTask(tasks, candidate, now)
-      const linked = tasks.find((task) => task.dedupeKey === candidate.dedupeKey)
+      const linked = findReviewPreparationTask(tasks, candidate)
       if (linked) preparationTaskIds.push(linked.id)
     }
     for (const pending of input.session.pendingFacts.filter((fact) => fact.questionId === question.id)) {
       const reason = `本题出现尚未在资料中确认的新事实：“${pending.statement}”。必须核对后才能进入能力卡片。`
       const candidate = createReviewPreparationTask({
         project: input.project,
+        projectSnapshotId: input.session.projectSnapshotId,
         originType: 'simulation-review',
         sourceId: input.session.id,
         sourceLabel: `结构化模拟复盘 · 待确认事实`,
@@ -223,7 +253,7 @@ export function buildStructuredSimulationReview(input: {
         gapKey: `simulation|${question.id}|pending-fact|${normalizeText(pending.statement)}`
       }, now)
       tasks = upsertReviewPreparationTask(tasks, candidate, now)
-      const linked = tasks.find((task) => task.dedupeKey === candidate.dedupeKey)
+      const linked = findReviewPreparationTask(tasks, candidate)
       if (linked) preparationTaskIds.push(linked.id)
     }
     const cardFacts = buildCardGroups(input.session, question.id, input.cards, transcript)
@@ -254,6 +284,7 @@ export function buildStructuredSimulationReview(input: {
       actualAnswerTranscript: transcript,
       followUps,
       dimensions: dimensionReviews,
+      ...(qualityAssessments.length ? { qualityAssessments } : {}),
       cardFacts,
       pendingFactIds: [...run.pendingFactIds],
       preparationTaskIds: [...new Set(preparationTaskIds)],
@@ -270,7 +301,7 @@ export function buildStructuredSimulationReview(input: {
     projectSnapshotId: input.session.projectSnapshotId,
     questionCount: questions.length,
     completedQuestionCount: questions.filter((item) => item.status === 'completed').length,
-    disclaimer: SIMULATION_REVIEW_DISCLAIMER,
+    disclaimer: questions.some((question) => question.qualityAssessments?.length) ? ANSWER_EVALUATION_DISCLAIMER : SIMULATION_REVIEW_DISCLAIMER,
     questions,
     createdAt: now
   }
@@ -319,7 +350,7 @@ function comparisonSnapshot(session: SimulationSession, unfinishedTasks: Prepara
     if (question.answerTurns.some((turn) => turn.questionId !== question.questionId || !Number.isFinite(turn.completedAt) || turn.completedAt > session.endedAt!)) throw new Error('比较记录的回答来源或结束时间无效。')
   }
   if (!session.review.questions.some(hasRecordedAnswer)) throw new Error('比较记录没有实际录入的回答。')
-  const dimensions = session.review.questions.flatMap((question) => question.dimensions)
+  const dimensions = session.review.questions.flatMap((question) => question.dimensions.map((dimension) => dimensionAnswer(session, question, dimension.dimensionId)))
   return {
     sessionId: session.id,
     endedAt: session.endedAt,
@@ -366,12 +397,17 @@ function dimensionAnswer(session: SimulationSession, question: SimulationQuestio
   const recorded = turn && (turn.inputMode === 'manual' || (turn.inputMode === 'voice' && turn.voiceRecorded === true))
   const evaluation = run?.evaluations.find((item) => item.dimensionId === dimensionId && item.coverage === dimension?.coverage
     && item.evidenceQuote === dimension?.evidenceQuote && (!dimension?.answerTurnId || item.answerTurnId === dimension.answerTurnId))
+  const quality = question.qualityAssessments?.find((item) => item.dimensionId === dimensionId)
+  const cumulative = cumulativeAnswerCoverage(quality)
+  const validated = cumulative ? cumulative.coverage === dimension?.coverage && cumulative.evidenceQuote === dimension.evidenceQuote
+    && cumulative.answerTurnId === dimension.answerTurnId : Boolean(evaluation?.quoteValid)
   const exists = planned?.evaluationDimensions.some((item) => item.id === dimensionId)
-  const coverage = !dimension || !exists || !hasRecordedAnswer(question) ? 'unassessed'
+  const needsQuality = planned?.evaluationDimensions.some((item) => item.id === dimensionId && item.evaluationRubric)
+  const coverage = !dimension || !exists || !hasRecordedAnswer(question) || needsQuality && quality?.source !== 'model' ? 'unassessed'
     : !['missing', 'partial', 'sufficient'].includes(dimension.coverage) ? 'unverifiable'
       : dimension.coverage === 'missing' ? 'missing'
         : !recorded || !dimension.quoteValid || !dimension.evidenceQuote.trim() || !turn.actualAnswer.includes(dimension.evidenceQuote)
-          || !evaluation?.quoteValid ? 'unverifiable' : dimension.coverage
+          || !validated ? 'unverifiable' : dimension.coverage
   return {
     questionId: question.questionId,
     question: question.mainQuestion,

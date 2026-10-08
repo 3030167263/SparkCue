@@ -23,6 +23,7 @@ import {
   restoreLatestBackup
 } from './services/dataManagement'
 import { RealtimeAsrManager } from './services/realtimeAsr'
+import { sendWindowEvent } from './services/windowEvents'
 import { ensurePromptWorkspace, loadPromptWorkspace, savePromptWorkspace } from './services/promptStorage'
 import {
   hasSecret,
@@ -50,21 +51,21 @@ function applicationIconPath(): string {
 let mainWindow: BrowserWindow | null = null
 let selectedSourceId = ''
 let compactWindow: CompactWindowController | null = null
-const realtimeAsr = new RealtimeAsrManager((event) => mainWindow?.webContents.send('asr:realtimeEvent', event))
-const localAsr = new LocalAsrManager((status) => mainWindow?.webContents.send('localAsr:statusEvent', status))
-const ocr = new OcrManager((status) => mainWindow?.webContents.send('documents:ocrStatusEvent', status))
-const documents = new DocumentService(ocr, (progress) => mainWindow?.webContents.send('documents:progressEvent', progress))
+const realtimeAsr = new RealtimeAsrManager((event) => sendWindowEvent(mainWindow, 'asr:realtimeEvent', event))
+const localAsr = new LocalAsrManager((status) => sendWindowEvent(mainWindow, 'localAsr:statusEvent', status))
+const ocr = new OcrManager((status) => sendWindowEvent(mainWindow, 'documents:ocrStatusEvent', status))
+const documents = new DocumentService(ocr, (progress) => sendWindowEvent(mainWindow, 'documents:progressEvent', progress))
 
 function isLargeSurface(): boolean {
-  return Boolean(mainWindow?.isMaximized() || mainWindow?.isFullScreen())
+  return Boolean(mainWindow && !mainWindow.isDestroyed() && (mainWindow.isMaximized() || mainWindow.isFullScreen()))
 }
 
 function publishLargeSurface(): void {
-  mainWindow?.webContents.send('display:largeSurfaceEvent', isLargeSurface())
+  sendWindowEvent(mainWindow, 'display:largeSurfaceEvent', isLargeSurface())
 }
 
 function publishWindowState(): void {
-  mainWindow?.webContents.send('window:maximizedEvent', Boolean(mainWindow?.isMaximized()))
+  sendWindowEvent(mainWindow, 'window:maximizedEvent', Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isMaximized()))
 }
 
 async function prewarmLocalAsrOnLaunch(): Promise<void> {

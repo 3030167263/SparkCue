@@ -1,6 +1,6 @@
 import { fingerprintContent } from './documentIdentity'
 import type { AnswerDimensionObservation, AnswerDimensionRubric, AnswerEvaluationTrace, PracticeQuestion, PracticeResponse, PracticeSession, PracticeCardSnapshot } from './types'
-import { validateAnswerAssessmentSnapshot, type RecordedAnswerEvidence } from './answerEvaluation'
+import { answerAssessmentSummary, validateAnswerAssessmentSnapshot, type RecordedAnswerEvidence } from './answerEvaluation'
 import { compactPracticeCardSnapshot } from './practiceCardSnapshot'
 import { containsCredentialText } from './sourceQuality'
 import { isCredentialField, redactProviderEndpoint } from './providerPrivacy'
@@ -48,6 +48,7 @@ export function validatePracticeAnswerEvaluation(session: PracticeSession): stri
   const errors: string[] = []
   for (const review of session.reviews ?? []) {
     const coach = review.aiCoach
+    if (review.qualityApplied !== undefined && (review.qualityApplied !== true || !coach?.qualityAssessments?.length)) errors.push('质量复盘缺少累计观察依据。')
     if (!coach || (coach.qualityAssessments === undefined && coach.evaluationTrace === undefined && coach.answerContextKey === undefined)) continue
     const question = session.plan.questions.find((item) => item.id === review.questionId)
     const response = session.responses.find((item) => item.questionId === review.questionId)
@@ -59,6 +60,14 @@ export function validatePracticeAnswerEvaluation(session: PracticeSession): stri
       else for (let index = 0; index < rubrics.length; index++) errors.push(...validateAnswerAssessmentSnapshot(coach.qualityAssessments[index], question.id, rubrics[index], turns))
     }
     if (coach.evaluationTrace) errors.push(...validateAnswerEvaluationTrace(coach.evaluationTrace, 'directed', question.id, question.text, turns, rubrics))
+    if (review.qualityApplied && coach.qualityAssessments) {
+      const ids = turns.filter((turn) => turn.actualAnswer.trim() && (turn.inputMode === 'manual' || turn.inputMode === 'voice' && turn.voiceRecorded)).map((turn) => turn.id)
+      if (coach.qualityAssessments.some((item) => item.source !== 'model' || JSON.stringify(item.answerTurnIds) !== JSON.stringify(ids))) errors.push('质量复盘未覆盖全部已提交主答与追答。')
+      const expected = answerAssessmentSummary(coach.qualityAssessments)
+      for (const field of ['coveredDimensions', 'uncoveredDimensions', 'strengths', 'improvements'] as const) {
+        if (JSON.stringify(expected[field]) !== JSON.stringify(review[field])) errors.push('质量复盘摘要与累计观察不一致。')
+      }
+    }
   }
   return [...new Set(errors)]
 }

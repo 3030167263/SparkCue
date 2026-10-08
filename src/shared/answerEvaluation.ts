@@ -140,6 +140,18 @@ export function cumulativeAnswerCoverage(assessment: AnswerDimensionAssessment |
     missingContent: coverage === 'sufficient' ? '' : missing.map((item) => item.improvement || item.reason).join('；') }
 }
 
+export function answerAssessmentSummary(assessments: AnswerDimensionAssessment[]): {
+  coveredDimensions: string[]; uncoveredDimensions: string[]; strengths: string[]; improvements: string[]
+} {
+  const model = assessments.filter((item) => item.source === 'model')
+  return {
+    coveredDimensions: model.filter((item) => cumulativeAnswerCoverage(item)?.coverage === 'sufficient').map((item) => item.rubric.label),
+    uncoveredDimensions: model.filter((item) => cumulativeAnswerCoverage(item)?.coverage !== 'sufficient').map((item) => item.rubric.label),
+    strengths: [...new Set(model.flatMap((item) => item.criteria.filter((criterion) => criterion.status === 'fulfilled').map((criterion) => `${item.rubric.label}：${criterion.reason}`)))],
+    improvements: [...new Set(model.flatMap((item) => item.improvements.map((improvement) => `${item.rubric.label}：${improvement}`)))]
+  }
+}
+
 /** Validate saved grades against the standard captured with the plan, not today's template. */
 export function validateAnswerAssessmentSnapshot(value: unknown, questionId: string, rubric: AnswerDimensionRubric, turns: RecordedAnswerEvidence[]): string[] {
   const fail = ['已保存等级的标准、实际回答引用或等级依据不一致。']
