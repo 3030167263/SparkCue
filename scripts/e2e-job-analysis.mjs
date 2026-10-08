@@ -8,7 +8,7 @@ import path from 'node:path'
 const root = path.resolve(import.meta.dirname, '..')
 const executable = process.env.E2E_EXECUTABLE?.trim() || createRequire(import.meta.url)('electron')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-job-analysis-'))
-const artifacts = path.join(root, 'work', 'job-analysis-acceptance-20261007')
+const artifacts = process.env.SPARKCUE_E2E_ARTIFACT_DIR?.trim() ? path.resolve(process.env.SPARKCUE_E2E_ARTIFACT_DIR) : path.join(root, 'work', 'job-analysis-acceptance-20261007')
 const assert = (value, message) => { if (!value) throw new Error(message) }
 let mode = 'repair', count = 0, totalRequests = 0, row, app
 const server = createServer(async (request, response) => {

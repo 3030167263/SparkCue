@@ -9,7 +9,7 @@ const projectDir = path.resolve(import.meta.dirname, '..')
 const require = createRequire(import.meta.url)
 const executable = process.env.E2E_EXECUTABLE?.trim() || require('electron')
 const testProfile = await mkdtemp(path.join(tmpdir(), 'sparkcue-data-e2e-'))
-const artifactDir = path.join(projectDir, 'work', 'p0', 'phase-1')
+const artifactDir = process.env.SPARKCUE_E2E_ARTIFACT_DIR?.trim() ? path.resolve(process.env.SPARKCUE_E2E_ARTIFACT_DIR) : path.join(projectDir, 'work', 'p0', 'phase-1')
 let application
 
 function assert(condition, message) {

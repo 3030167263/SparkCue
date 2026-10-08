@@ -5222,6 +5222,8 @@ body,
   border-radius: 14px !important;
 }
 .app-shell .funasr-runtime-card .runtime-status { padding: 12px 13px; }
+.app-shell .funasr-runtime-card .runtime-progress > div,
+.app-shell .funasr-runtime-card .runtime-progress b { color: var(--sc-ink); -webkit-text-fill-color: currentColor; font-size: 13px; }
 .app-shell .funasr-runtime-card .runtime-background-note { padding: 10px 12px; }
 .app-shell .funasr-runtime-card .toggle-row { margin-top: 12px; padding: 13px 14px; border-top-width: 1px !important; }
 .app-shell .funasr-runtime-card .security-note { align-items: flex-start; margin-top: 12px; padding: 12px 13px; }

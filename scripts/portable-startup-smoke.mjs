@@ -73,7 +73,7 @@ try {
     windowTitles: windows.map((item) => item.title),
     scope: 'Isolated hidden-launch native HWND/title startup only; visible interaction covered by unpacked desktop checks, not cloud or physical ASR acceptance.'
   }
-  const report = path.join(projectDir, 'work', 'p0', 'final', 'candidate-portable-startup.json')
+  const report = process.env.SPARKCUE_E2E_ARTIFACT_DIR?.trim() ? path.join(path.resolve(process.env.SPARKCUE_E2E_ARTIFACT_DIR), 'candidate-portable-startup.json') : path.join(projectDir, 'work', 'p0', 'final', 'candidate-portable-startup.json')
   await mkdir(path.dirname(report), { recursive: true })
   await writeFile(report, JSON.stringify(result, null, 2), 'utf8')
   console.log(JSON.stringify(result, null, 2))

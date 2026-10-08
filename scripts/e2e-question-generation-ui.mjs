@@ -8,8 +8,10 @@ import path from 'node:path'
 // Synthetic local transport only. Never read the user's profile or cloud keys.
 const root = path.resolve(import.meta.dirname, '..')
 const require = createRequire(import.meta.url)
+const packagedExecutable = process.env.E2E_EXECUTABLE?.trim()
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-question-ui-'))
-const artifacts = path.join(root, 'work/p0/phase-4D-ui', String(Date.now()))
+const artifacts = process.env.SPARKCUE_E2E_ARTIFACT_DIR?.trim()
+  ? path.resolve(process.env.SPARKCUE_E2E_ARTIFACT_DIR) : path.join(root, 'work/p0/phase-4D-ui', String(Date.now()))
 const requests = [], errors = [], pendingResponses = [], checks = []
 let mode = 'success', application, page
 function assert(value, message) { if (!value) throw new Error(message) }
@@ -36,7 +38,7 @@ async function state() { return page.evaluate(() => window.interviewApi.state.lo
 async function bank() { try { return JSON.parse(await readFile(path.join(profile, 'question-bank.json'), 'utf8')) } catch (error) { if (error.code === 'ENOENT') return { entries: [], batches: [] }; throw error } }
 async function section(name) { await page.locator('.project-section-tabs button').filter({ hasText: name }).click() }
 async function launch() {
-  application = await electron.launch({ executablePath: require('electron'), args: [root], cwd: root,
+  application = await electron.launch({ executablePath: packagedExecutable || require('electron'), args: packagedExecutable ? [`--user-data-dir=${profile}`] : [root], cwd: root,
     env: { ...process.env, APPDATA: profile, LOCALAPPDATA: profile, INTERVIEW_COPILOT_USER_DATA: profile, ELECTRON_DISABLE_SECURITY_WARNINGS: 'true' }, timeout: 45000 })
   page = await application.firstWindow()
   page.on('pageerror', (error) => errors.push(error.message))
@@ -273,7 +275,7 @@ try {
   }
   assert(errors.length === 0, `Renderer 错误：${errors.join('; ')}`)
   check('两尺寸圆角/说明字号/根页面无额外溢出，Renderer 无异常')
-  await writeFile(path.join(artifacts, 'result.json'), JSON.stringify({ passed: true, checks, requestCount: requests.length,
+  await writeFile(path.join(artifacts, 'result.json'), JSON.stringify({ passed: true, checks, requestCount: requests.length, build: packagedExecutable ? 'win-unpacked' : 'source',
     realCloudValidated: false, physicalVoiceValidated: false, profileIsolated: true, bankEntries: (await bank()).entries.length }, null, 2))
   console.log(JSON.stringify({ passed: true, checks, artifactDir: artifacts }, null, 2))
 } catch (error) {

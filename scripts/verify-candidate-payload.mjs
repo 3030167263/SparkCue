@@ -47,7 +47,7 @@ if (candidateArgument) {
   result.delivery = { executable, reportPath, bytes: copy.length, sha256: hash, hashFile: `${executable}.sha256`, copiedBuildMatches: true,
     scope: 'Delivered file, hash-file and report identity only; no commercial signature or business gate granted.' }
 }
-const target = path.join(projectDir, 'work', 'p0', 'final', 'candidate-payload-source.json')
+const target = process.env.SPARKCUE_E2E_ARTIFACT_DIR?.trim() ? path.join(path.resolve(process.env.SPARKCUE_E2E_ARTIFACT_DIR), 'candidate-payload-source.json') : path.join(projectDir, 'work', 'p0', 'final', 'candidate-payload-source.json')
 await mkdir(path.dirname(target), { recursive: true })
 await writeFile(target, JSON.stringify(result, null, 2), 'utf8')
 process.stdout.write(JSON.stringify(result, null, 2))

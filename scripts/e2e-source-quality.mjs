@@ -6,7 +6,7 @@ import path from 'node:path'
 
 const root = path.resolve(import.meta.dirname, '..')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-source-quality-'))
-const artifacts = path.join(root, 'work', 'quality-acceptance-20261007')
+const artifacts = process.env.SPARKCUE_E2E_ARTIFACT_DIR?.trim() ? path.resolve(process.env.SPARKCUE_E2E_ARTIFACT_DIR) : path.join(root, 'work', 'quality-acceptance-20261007')
 const synthetic = `sk-${'synthetic_only_'.repeat(3)}`
 const executable = process.env.E2E_EXECUTABLE || createRequire(import.meta.url)('electron')
 const assert = (condition, message) => { if (!condition) throw new Error(message) }

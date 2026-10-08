@@ -11,6 +11,7 @@ import { captureAnswerWindow } from './answer-fullscreen-check.mjs'
 // Actual Electron IPC / encrypted fixture secret / localhost transport / restart.
 // Deliberately never read a real profile or invoke a cloud provider.
 const root = path.resolve(import.meta.dirname, '..'), require = createRequire(import.meta.url)
+const packagedExecutable = process.env.E2E_EXECUTABLE?.trim()
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-evaluation-ipc-'))
 const artifacts = process.env.SPARKCUE_E2E_ARTIFACT_DIR?.trim()
   ? path.resolve(process.env.SPARKCUE_E2E_ARTIFACT_DIR) : path.join(root, 'work/p0/phase-5B', String(Date.now()))
@@ -61,7 +62,7 @@ const server = createServer(async (req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
 const endpoint = `http://127.0.0.1:${server.address().port}/v1/chat/completions`
 async function launch() {
-  application = await electron.launch({ executablePath: require('electron'), args: [root], cwd: root,
+  application = await electron.launch({ executablePath: packagedExecutable || require('electron'), args: packagedExecutable ? [`--user-data-dir=${profile}`] : [root], cwd: root,
     env: { ...process.env, APPDATA: profile, LOCALAPPDATA: profile, INTERVIEW_COPILOT_USER_DATA: profile, ELECTRON_DISABLE_SECURITY_WARNINGS: 'true' }, timeout: 45000 })
   application.process().stderr?.on('data', (part) => processErrors.push(part.toString()))
   page = await application.firstWindow(); page.on('pageerror', (error) => pageErrors.push(error.message))
@@ -393,7 +394,7 @@ try {
   assert(!/Object has been destroyed|UnhandledPromiseRejectionWarning/.test(processErrors.join('')), '关闭桌面时出现后台窗口发送异常')
   mark('真实关闭后后台状态不访问已销毁窗口')
   await writeFile(path.join(artifacts, 'result.json'), JSON.stringify({ ok: true, checks, requestCount: requests.length, pageErrors,
-    shutdownErrors: [],
+    shutdownErrors: [], build: packagedExecutable ? 'win-unpacked' : 'source',
     boundary: 'localhost 合成协议与实际 IPC、存储、重启验证，不证明真实云端语义或物理语音质量。' }, null, 2))
   console.log(JSON.stringify({ ok: true, checks, artifacts }, null, 2))
 } catch (error) {

@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url)
 const packagedExecutable = process.env.E2E_EXECUTABLE?.trim()
 const electronExecutable = packagedExecutable || require('electron')
 const testProfile = await mkdtemp(path.join(tmpdir(), 'interview-copilot-e2e-'))
-const artifactDir = path.join(projectDir, 'work')
+const artifactDir = process.env.SPARKCUE_E2E_ARTIFACT_DIR?.trim() ? path.resolve(process.env.SPARKCUE_E2E_ARTIFACT_DIR) : path.join(projectDir, 'work')
 let application
 let finishing = false
 
@@ -695,6 +695,9 @@ try {
       outerRadius: Number.parseFloat(outerStyle?.borderTopLeftRadius ?? '0'),
       outerOverflow: outerStyle?.overflow,
       clipped: outer ? outer.scrollWidth > outer.clientWidth + 1 : true,
+      progressText: [...document.querySelectorAll('.funasr-runtime-card .runtime-progress :is(span,b)')].map((element) => ({
+        color: getComputedStyle(element).color, fontSize: Number.parseFloat(getComputedStyle(element).fontSize)
+      })),
       nested: nested.map((element) => {
         const style = getComputedStyle(element)
         return {
@@ -710,6 +713,7 @@ try {
   })
   assert(funasrCardGeometry.exists && funasrCardGeometry.outerRadius >= 20 && funasrCardGeometry.outerOverflow === 'hidden' && !funasrCardGeometry.clipped, `本地 FunASR 外层卡片圆角或裁剪异常：${JSON.stringify(funasrCardGeometry)}`)
   assert(funasrCardGeometry.nested.length >= 4 && funasrCardGeometry.nested.every((card) => card.radius >= 14 && card.borderTop >= .65 && card.borderRight >= .65 && card.borderBottom >= .65 && card.borderLeft >= .65), `本地 FunASR 内部卡片仍有直角或缺边：${JSON.stringify(funasrCardGeometry.nested)}`)
+  assert(funasrCardGeometry.progressText.length === 2 && funasrCardGeometry.progressText.every((text) => text.color === 'rgb(36, 27, 75)' && text.fontSize >= 13), `本地 FunASR 进度文字仍沿用深色主题低对比颜色：${JSON.stringify(funasrCardGeometry.progressText)}`)
   await page.locator('.funasr-runtime-card').screenshot({ path: path.join(artifactDir, 'e2e-funasr-card-rounded.png') })
   assert(await page.getByText('快速检查', { exact: true }).isVisible(), '缺少不下载模型的 FunASR 快速检查入口')
   assert(await page.getByText(/应用打开后会自动在后台准备组件并预热模型/, { exact: false }).isVisible(), '缺少 FunASR 自动预热说明')

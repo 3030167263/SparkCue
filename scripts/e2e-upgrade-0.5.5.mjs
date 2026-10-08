@@ -12,7 +12,7 @@ const executable = process.env.E2E_EXECUTABLE?.trim() || require('electron')
 const sourceProfile = process.env.SPARKCUE_UPGRADE_SOURCE?.trim()
   || path.join(process.env.APPDATA || '', 'interview-copilot-mvp')
 const testProfile = await mkdtemp(path.join(tmpdir(), 'sparkcue-real-upgrade-'))
-const artifactDir = path.join(projectDir, 'work', 'p0', 'phase-1')
+const artifactDir = process.env.SPARKCUE_E2E_ARTIFACT_DIR?.trim() ? path.resolve(process.env.SPARKCUE_E2E_ARTIFACT_DIR) : path.join(projectDir, 'work', 'p0', 'phase-1')
 let application
 
 function assert(condition, message) {
