@@ -3,6 +3,7 @@ import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promise
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { createDefaultState, PERSISTED_STATE_SCHEMA_VERSION } from '../../shared/defaults'
+import { normalizeCaptureProtection } from '../../shared/captureProtection'
 import { fingerprintContent, formatDocumentShortId } from '../../shared/documentIdentity'
 import { inferJobDescriptionMetadata, structureForDocument } from '../../shared/documentStructure'
 import { createEmptyUserProfile, refreshUserProfile } from '../../shared/userProfile'
@@ -246,6 +247,7 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
     settings: {
       ...defaults.settings,
       ...(isRecord(stored.settings) ? stored.settings : {}),
+      captureProtection: normalizeCaptureProtection(stored.settings?.captureProtection),
       asr: { ...defaults.settings.asr, ...(isRecord(stored.settings?.asr) ? stored.settings.asr : {}) }
     },
     providers,
@@ -334,18 +336,36 @@ export async function loadState(): Promise<PersistedState> {
   return withKeyStatus(loaded.value)
 }
 
+const stateSaveListeners = new Set<(state: PersistedState) => void>()
+
+/** Notify native settings only after the durable write succeeds, including recovery. */
+export function onStateSaved(listener: (state: PersistedState) => void): () => void {
+  stateSaveListeners.add(listener)
+  return () => { stateSaveListeners.delete(listener) }
+}
+
+function notifyStateSaved(state: PersistedState): void {
+  for (const listener of stateSaveListeners) {
+    try { listener(state) } catch (error) { console.error('Unable to apply saved native settings:', error) }
+  }
+}
+
 export async function saveState(state: PersistedState): Promise<void> {
   const normalized = migratePersistedState(state)
   await store().save(normalized.state)
+  notifyStateSaved(normalized.state)
 }
 
 export async function replaceStateForRecovery(state: PersistedState): Promise<void> {
   const normalized = migratePersistedState(state)
   await store().save(normalized.state, true)
+  notifyStateSaved(normalized.state)
 }
 
 export async function restoreLatestStateBackup(): Promise<PersistedState> {
-  return withKeyStatus(await store().restoreLatest())
+  const state = await store().restoreLatest()
+  notifyStateSaved(state)
+  return withKeyStatus(state)
 }
 
 export async function getDataRecoveryState(): Promise<DataRecoveryState> {

@@ -1,6 +1,7 @@
 import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell } from 'electron'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { appendFile, mkdir } from 'node:fs/promises'
 import type { GenerateAnswerRequest, PersistedState, PromptPreviewInput, PromptTestInput, PromptWorkspace } from '../shared/types'
 import { transcribeCloud } from './services/asr'
 import { DocumentService } from './services/documents'
@@ -15,6 +16,8 @@ import { evaluateSimulationAnswer } from './services/simulationEvaluation'
 import { registerQuestionGenerationIpc } from './services/questionGenerationIpc'
 import { registerQuestionBankIpc } from './services/questionBankIpc'
 import { CompactWindowController } from './services/compactWindow'
+import { CaptureProtectionController } from './services/captureProtection'
+import { createDisplayAffinityBackend } from './services/windowsDisplayAffinity'
 import { exportSession } from './services/sessionExport'
 import {
   deleteAllBusinessData,
@@ -30,6 +33,7 @@ import {
   hasSecret,
   getDataRecoveryState,
   loadState,
+  onStateSaved,
   removeSecret,
   saveState,
   setSecret
@@ -56,6 +60,19 @@ const realtimeAsr = new RealtimeAsrManager((event) => sendWindowEvent(mainWindow
 const localAsr = new LocalAsrManager((status) => sendWindowEvent(mainWindow, 'localAsr:statusEvent', status))
 const ocr = new OcrManager((status) => sendWindowEvent(mainWindow, 'documents:ocrStatusEvent', status))
 const documents = new DocumentService(ocr, (progress) => sendWindowEvent(mainWindow, 'documents:progressEvent', progress))
+function logCaptureProtection(message: string): void {
+  console.error(message)
+  const directory = app.getPath('userData')
+  void mkdir(directory, { recursive: true })
+    .then(() => appendFile(path.join(directory, 'capture-protection.log'), `${new Date().toISOString()} ${message}\n`))
+    .catch(() => undefined) // Logging failure must not stop the application.
+}
+const captureProtection = new CaptureProtectionController(createDisplayAffinityBackend(), (status) => {
+  for (const window of BrowserWindow.getAllWindows()) sendWindowEvent(window, 'capture-protection:status', status)
+}, logCaptureProtection)
+// Register before constructing any window, so its HWND is protected before show.
+app.on('browser-window-created', (_event, window) => captureProtection.track(window))
+const unsubscribeCaptureSettings = onStateSaved((state) => captureProtection.setEnabled(state.settings.captureProtection))
 
 function isLargeSurface(): boolean {
   return Boolean(mainWindow && !mainWindow.isDestroyed() && (mainWindow.isMaximized() || mainWindow.isFullScreen()))
@@ -101,6 +118,8 @@ function registerIpc(): void {
   ipcMain.handle('state:load', () => loadState())
   ipcMain.handle('state:save', (_event, state: PersistedState) => saveState(state))
   ipcMain.handle('state:recoveryStatus', () => getDataRecoveryState())
+  ipcMain.handle('capture-protection:status', () => captureProtection.refresh())
+  ipcMain.handle('capture-protection:retry', () => captureProtection.refresh(true))
   ipcMain.handle('data:exportBackup', () => {
     if (!mainWindow) throw new Error('应用窗口尚未准备完成')
     return exportFullDataBackup(mainWindow)
@@ -255,6 +274,9 @@ function createWindow(): void {
 }
 
 app.whenReady().then(async () => {
+  try { captureProtection.setEnabled((await loadState()).settings.captureProtection) }
+  catch (error) { console.error('Unable to read capture setting; using enabled default:', error) }
+  captureProtection.start()
   await configureDisplayCapture()
   registerIpc()
   try {
@@ -277,6 +299,8 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  unsubscribeCaptureSettings()
+  captureProtection.dispose()
   void realtimeAsr.closeAll()
   void localAsr.stop()
 })

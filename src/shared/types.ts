@@ -454,6 +454,7 @@ export interface AppSettings {
    */
   turnMergeGapMs: number
   alwaysOnTop: boolean
+  captureProtection: boolean
   compactMode: boolean
   panelOpacity: number
   customInstructions: string
@@ -1881,6 +1882,11 @@ export interface AppApi {
     close(): Promise<void>
     isMaximized(): Promise<boolean>
     onMaximizedChange(callback: (maximized: boolean) => void): () => void
+  }
+  captureProtection: {
+    status(): Promise<import('./captureProtection').CaptureProtectionStatus>
+    retry(): Promise<import('./captureProtection').CaptureProtectionStatus>
+    onStatus(callback: (status: import('./captureProtection').CaptureProtectionStatus) => void): () => void
   }
   asr: {
     transcribeCloud(input: {

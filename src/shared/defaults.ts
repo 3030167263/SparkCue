@@ -114,6 +114,7 @@ export const createDefaultState = (): PersistedState => ({
     triggerMode: 'balanced',
     turnMergeGapMs: 600,
     alwaysOnTop: true,
+    captureProtection: true,
     compactMode: false,
     panelOpacity: 1,
     customInstructions: '',

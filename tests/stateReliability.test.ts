@@ -67,7 +67,9 @@ describe('durable state repository', () => {
       expect((await store.load())?.value.value).toBe(expected)
     }
     expect((await store.listBackups())).toHaveLength(3)
-  }, 60_000)
+  // 1,000 durable writes each flush both the state and backup to disk. Keep
+  // the same workload/assertions, allowing slow Windows storage to finish.
+  }, 180_000)
 
   it.each<DurableWriteStage>(['after-temp-write', 'before-rename'])(
     'keeps the last complete state when %s fails',
@@ -165,5 +167,53 @@ describe('0.5.5 migration and secret-free backup', () => {
     expect(restored.state.sessions[0]?.id).toBe('session-1')
     expect(restored.promptWorkspace.currentSchemeId).toBe(workspace.currentSchemeId)
     expect(restored.promptWorkspace.versions).toHaveLength(workspace.versions.length)
+  })
+
+  it('defaults legacy capture settings on without losing data, and preserves an explicit off', async () => {
+    const { migratePersistedState } = await import('../src/main/services/storage')
+    const legacy = createDefaultState()
+    delete (legacy.settings as Partial<typeof legacy.settings>).captureProtection
+    legacy.documents.push({ id: 'legacy-resume', name: '简历', type: 'resume', content: '真实资料', createdAt: 1 })
+    const migrated = migratePersistedState(legacy).state
+    expect(migrated.settings.captureProtection).toBe(true)
+    expect(migrated.documents[0].content).toBe('真实资料')
+    migrated.settings.captureProtection = false
+    expect(migratePersistedState(migrated).state.settings.captureProtection).toBe(false)
+  })
+
+  it('applies capture settings only after successful writes and cleans subscriptions', async () => {
+    const { saveState, onStateSaved } = await import('../src/main/services/storage')
+    const received = vi.fn()
+    const unsubscribe = onStateSaved(received)
+    const state = createDefaultState()
+    state.settings.captureProtection = false
+    try {
+      vi.spyOn(DurableJsonStore.prototype, 'save').mockRejectedValueOnce(new Error('disk failure'))
+      await expect(saveState(state)).rejects.toThrow('disk failure')
+      expect(received).not.toHaveBeenCalled()
+      vi.restoreAllMocks()
+      await saveState(state)
+      expect(received.mock.calls[0][0].settings.captureProtection).toBe(false)
+      expect(JSON.parse(await readFile(path.join(runtime.userData, 'interview-state.json'), 'utf8')).settings.captureProtection).toBe(false)
+      unsubscribe()
+      state.settings.captureProtection = true
+      await saveState(state)
+      expect(received).toHaveBeenCalledTimes(1)
+    } finally { unsubscribe(); vi.restoreAllMocks() }
+  })
+
+  it('reapplies native settings on backup recovery and full-state replacement', async () => {
+    const { saveState, onStateSaved, restoreLatestStateBackup, replaceStateForRecovery } = await import('../src/main/services/storage')
+    const received = vi.fn(), unsubscribe = onStateSaved(received)
+    try {
+      const first = createDefaultState(); first.settings.captureProtection = false
+      await saveState(first)
+      const second = createDefaultState(); await saveState(second)
+      const restored = await restoreLatestStateBackup()
+      expect(restored.settings.captureProtection).toBe(false)
+      expect(received.mock.lastCall?.[0].settings.captureProtection).toBe(false)
+      await replaceStateForRecovery(second)
+      expect(received.mock.lastCall?.[0].settings.captureProtection).toBe(true)
+    } finally { unsubscribe() }
   })
 })

@@ -7,6 +7,7 @@ import type { AsrMode, AudioRoutingMode, CloudAsrPresetId, LanguageMode, LocalAs
 import { useAppStore } from '../store/appStore'
 import { PromptSettingsView } from './PromptSettingsView'
 import { DataPrivacySettings } from './DataPrivacySettings'
+import { CaptureProtectionSettings } from './CaptureProtectionSettings'
 
 const localProgressLabel = (phase: LocalAsrProgress['phase']): string => {
   const labels: Record<string, string> = {
@@ -396,6 +397,7 @@ export function SettingsView(): JSX.Element {
         <label className="toggle-row"><div><strong>窗口始终置顶</strong><span>方便在会议窗口旁查看实时提示</span></div><input type="checkbox" checked={settings.alwaysOnTop} onChange={(event) => toggleAlwaysOnTop(event.target.checked)} /></label>
         <label className="toggle-row"><div><strong><Minimize2 size={14} />极简面板</strong><span>只保留当前问题、状态和完整回答；Ctrl+Shift+M 可随时切换</span></div><input type="checkbox" checked={settings.compactMode} onChange={(event) => toggleCompactMode(event.target.checked)} /></label>
         <label className="range-setting"><div><strong><Eye size={14} />窗口透明度</strong><span>沉浸式白底固定为 100%，避免整窗透明造成文字雾化。</span></div><div className="range-control"><input aria-label="窗口透明度" type="range" min="100" max="100" step="5" value={100} disabled onChange={(event) => updateOpacity(Number(event.target.value) / 100)} /><strong>100%</strong></div></label>
+        <CaptureProtectionSettings />
       </section>}
     </div>
   )

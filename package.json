@@ -1,6 +1,6 @@
 {
   "name": "interview-copilot-mvp",
-  "version": "0.5.6",
+  "version": "0.5.7",
   "description": "SparkCue · Windows AI 面试思路助手",
   "main": "./out/main/index.js",
   "author": "Interview Copilot Contributors",
@@ -53,6 +53,7 @@
     "dist:win": "npm run build && electron-builder --win portable --x64"
   },
   "dependencies": {
+    "koffi": "3.3.2",
     "lucide-react": "^0.468.0",
     "mammoth": "^1.8.0",
     "pdfjs-dist": "^4.10.38",
@@ -87,6 +88,7 @@
       "out/**/*",
       "package.json"
     ],
+    "asarUnpack": ["node_modules/@koromix/koffi-win32-x64/**/*"],
     "extraResources": [
       {
         "from": "assets/sparkcue.png",

@@ -11,6 +11,15 @@ import type {
 } from '../shared/types'
 
 const api: AppApi = {
+  captureProtection: {
+    status: () => ipcRenderer.invoke('capture-protection:status'),
+    retry: () => ipcRenderer.invoke('capture-protection:retry'),
+    onStatus: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, status: Parameters<typeof callback>[0]): void => callback(status)
+      ipcRenderer.on('capture-protection:status', listener)
+      return () => ipcRenderer.removeListener('capture-protection:status', listener)
+    }
+  },
   state: {
     load: () => ipcRenderer.invoke('state:load'),
     save: (state: PersistedState) => ipcRenderer.invoke('state:save', state),

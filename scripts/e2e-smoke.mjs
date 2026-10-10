@@ -1128,6 +1128,15 @@ try {
 
   await page.waitForTimeout(520)
   await page.screenshot({ path: path.join(artifactDir, 'e2e-documents.png'), fullPage: true })
+  // This is a foreground animation gate. Long multi-page checks can lose native
+  // focus even while document.hidden stays false; Chromium then throttles an
+  // occluded window to ~1 FPS. Restore focus, without altering product settings.
+  await application.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0]
+    if (window.isMinimized()) window.restore()
+    window.show(); window.focus()
+  })
+  await page.waitForFunction(() => document.hasFocus(), undefined, { timeout: 5_000 })
   if (await fluidBackdrop.getAttribute('data-fluid-renderer') === 'webgl') {
     await fluidBackdrop.dispatchEvent('webglcontextlost', { cancelable: true })
     await page.waitForFunction(() => document.querySelector('[data-testid="fluid-ink-backdrop"]')?.getAttribute('data-fluid-renderer') === 'canvas', undefined, { timeout: 3_000 })
@@ -1165,7 +1174,7 @@ try {
   const page = application ? await application.firstWindow().catch(() => undefined) : undefined
   const fluidState = page ? await page.evaluate(() => {
     const canvas = document.querySelector('[data-testid="fluid-ink-backdrop"]')
-    return { visible: !document.hidden, reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    return { visible: !document.hidden, focused: document.hasFocus(), reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       renderer: canvas?.getAttribute('data-fluid-renderer'), fps: canvas?.getAttribute('data-fluid-fps'),
       frameP95: canvas?.getAttribute('data-fluid-frame-p95'), frame: canvas?.getAttribute('data-fluid-frame'),
       quality: canvas?.getAttribute('data-fluid-quality'), motion: canvas?.getAttribute('data-motion') }
