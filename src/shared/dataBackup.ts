@@ -96,6 +96,7 @@ export function createDataBackup(
       'Windows safeStorage 密文',
       'Authorization Header',
       '离线 FunASR/OCR 运行环境与模型',
+      '可重新生成的强模型后台准备缓存',
       '资料原始文件'
     ]
   }

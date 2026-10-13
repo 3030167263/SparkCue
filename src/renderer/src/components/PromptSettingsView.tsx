@@ -1,3 +1,4 @@
+import { NaturalPreparationSettings } from './NaturalPreparationSettings'
 import {
   AlertTriangle,
   Bot,
@@ -244,8 +245,8 @@ export function PromptSettingsView(): JSX.Element {
     try {
       const live = { ...publishedSnapshot.model, model: publishedSnapshot.model.providerId === 'deepseek' ? 'deepseek-flash' : publishedSnapshot.model.model }
       const deepseek = providers.find((item) => item.id === 'deepseek' && item.enabled)
-      const prep = live.providerId === 'mock' ? { ...live, maxOutputTokens: 4096 } : deepseek
-        ? { providerId: deepseek.id, model: 'deepseek-v4-pro', temperature: .25, maxOutputTokens: 4096 } : { ...live, maxOutputTokens: 4096 }
+      const prep = live.providerId === 'mock' ? { ...live, maxOutputTokens: 8192 } : deepseek
+        ? { providerId: deepseek.id, model: 'deepseek-v4-pro', temperature: .25, maxOutputTokens: 8192 } : { ...live, maxOutputTokens: 8192 }
       const installed = installNaturalAnswerScheme(workspace, live, prep)
       await saveWorkspace(installed)
       await applyWorkspace(installed, NATURAL_SCHEME_ID)
@@ -657,7 +658,7 @@ export function PromptSettingsView(): JSX.Element {
                 }}>{providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}{provider.enabled ? '' : ' · 已停用'}</option>)}</select><small>密钥不会复制到方案，也不会出现在 Prompt 文件中。</small></label>
                 <label className="field"><span>模型名称</span><input aria-label="方案模型名称" disabled={!editable || schemeBusy} value={snapshot.model.model} onChange={(event) => updateSchemeConfig({ model: { model: event.target.value } })} /><small>切换方案时会同步到对应模型提供商。</small></label>
                 <label className="field"><span>默认{levelLabel}</span><select aria-label={`方案默认${levelLabel}`} disabled={!editable || schemeBusy} value={snapshot.groundingLevel} onChange={(event) => updateSchemeConfig({ groundingLevel: Number(event.target.value) as GroundingLevel })}>{Array.from({ length: 10 }, (_, index) => (index + 1) as GroundingLevel).map((itemLevel) => <option key={itemLevel} value={itemLevel}>{itemLevel} 档 · {snapshot.groundingPrompts[itemLevel].name}</option>)}</select><small>面试中仍可临时热切换，不会改写方案默认值。</small></label>
-                {snapshot.naturalAnswer && <><label className="field"><span>独立事实补充权限</span><select aria-label="自然口语补充权限" disabled={!editable || schemeBusy} value={snapshot.naturalAnswer.supplementPolicy} onChange={(event) => updateSchemeConfig({ naturalAnswer: { supplementPolicy: event.target.value as 'facts-only' | 'anchored-actions-qualitative' } })}><option value="anchored-actions-qualitative">围绕已有事实补充行动与定性结果（待核实）</option><option value="facts-only">仅已确认事实</option></select><small>不随十档变化。草稿必须发布才用于正式面试。</small></label><label className="field"><span>后台准备模型</span><input aria-label="自然口语准备模型" disabled={!editable || schemeBusy} value={snapshot.naturalAnswer.preparationModel.model} onChange={(event) => updateSchemeConfig({ naturalAnswer: { preparationModel: { ...snapshot.naturalAnswer!.preparationModel, model: event.target.value } } })} /><small>仅用于面试前后台准备，实时回答模型仍为上方配置；不会阻塞开始。</small></label></>}
+                {snapshot.naturalAnswer && <NaturalPreparationSettings configuration={snapshot.naturalAnswer} providers={providers} disabled={!editable || schemeBusy} onChange={(naturalAnswer) => updateSchemeConfig({ naturalAnswer })} />}
                 <label className="field"><span>默认回答长度</span><select aria-label="方案默认回答长度" disabled={!editable || schemeBusy} value={snapshot.answerLength} onChange={(event) => updateSchemeConfig({ answerLength: event.target.value as typeof snapshot.answerLength })}><option value="brief">简短提示</option><option value="standard">标准 · 30 秒</option><option value="detailed">详细 · 60 秒</option></select><small>应用方案后，实时面试顶部控件会立即同步。</small></label>
                 <label className="field"><span>温度（0～2）</span><input aria-label="方案温度" type="number" min="0" max="2" step="0.05" disabled={!editable || schemeBusy} value={snapshot.model.temperature} onChange={(event) => updateSchemeConfig({ model: { temperature: Math.max(0, Math.min(2, Number(event.target.value) || 0)) } })} /></label>
                 <label className="field"><span>最大输出 Token（64～8192）</span><input aria-label="方案最大输出 Token" type="number" min="64" max="8192" step="1" disabled={!editable || schemeBusy} value={snapshot.model.maxOutputTokens} onChange={(event) => updateSchemeConfig({ model: { maxOutputTokens: Math.max(64, Math.min(8192, Number(event.target.value) || 64)) } })} /></label>

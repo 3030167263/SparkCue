@@ -148,6 +148,7 @@ export function preparePromptExecution(
     body: sanitizeRequestBody(built.body) as Record<string, unknown>
   }
   const trace: PromptExecutionTrace = {
+    ...(request.resolvedPreparation ? { preparationVersionId: request.resolvedPreparation.id } : {}),
     ...(assembly.source.snapshot.naturalAnswer ? { levelMeaning: 'specificity' as const, supplementPolicy: assembly.source.snapshot.naturalAnswer.supplementPolicy } : {}),
     schemeId: assembly.source.scheme.id,
     schemeName: redactCredentialText(assembly.source.scheme.name),

@@ -1,0 +1,170 @@
+import { app } from 'electron'
+import { createHash, randomUUID } from 'node:crypto'
+import path from 'node:path'
+import { DurableJsonStore } from './durableJsonStore'
+import { getSecret, loadState } from './storage'
+import { loadPromptWorkspace } from './promptStorage'
+import { resolvePromptSource } from '../../shared/promptAssembler'
+import { buildProviderRequest, sanitizeEndpoint, sanitizeRequestBody } from './promptRuntime'
+import { normalizeProviderProfile } from '../../shared/providerNormalization'
+import { redactCredentialText } from '../../shared/sourceQuality'
+import { providerErrorMessage } from '../../shared/providerPrivacy'
+import { naturalPreparationPrompt, parseNaturalPreparation, preparationContext, preparationSignature } from '../../shared/naturalPreparation'
+import type { NaturalPreparationInput, NaturalPreparationPlan, NaturalPreparationStatus } from '../../shared/naturalPreparation'
+import type { GenerateAnswerRequest, KnowledgeDocument, PersistedState, PromptWorkspace, ProviderProfile } from '../../shared/types'
+
+type PreparationStore = { schemaVersion: 1; plans: NaturalPreparationPlan[] }
+let storePath = ''
+let store: DurableJsonStore<PreparationStore> | undefined
+const tasks = new Map<string, AbortController>()
+const statuses = new Map<string, NaturalPreparationStatus>()
+const jobs = new Map<string, Promise<NaturalPreparationStatus>>()
+let cacheWriteQueue: Promise<void> = Promise.resolve()
+
+function cacheStore(): DurableJsonStore<PreparationStore> {
+  const nextPath = path.join(app.getPath('userData'), 'natural-preparation.json')
+  if (!store || storePath !== nextPath) {
+    storePath = nextPath
+    store = new DurableJsonStore({ filePath: nextPath, backupDirectory: path.join(app.getPath('userData'), 'natural-preparation-backups'), backupPrefix: 'natural-preparation',
+      normalize: (raw) => {
+        const data = raw as PreparationStore
+        if (data?.schemaVersion !== 1 || !Array.isArray(data.plans) || data.plans.some((plan) => !plan.id || !plan.cacheKey || !Array.isArray(plan.facts) || !Array.isArray(plan.directions))) throw new Error('后台准备缓存格式无效。')
+        return { value: data, schemaVersion: 1, sourceVersion: 1, migrated: false }
+      }, serialize: (value) => JSON.stringify(value) })
+  }
+  return store
+}
+
+function inputContext(input: NaturalPreparationInput, state: PersistedState, workspace: PromptWorkspace) {
+  const probe: GenerateAnswerRequest = { requestId: input.requestId, providerId: '', question: '', role: input.role, groundingLevel: 5, answerLength: 'standard', stage: 'final', transcriptContext: '', evidence: [], customInstructions: '', language: 'zh', framework: 'direct', promptScheme: { schemeId: input.schemeId, versionId: input.versionId } }
+  const source = resolvePromptSource(workspace, probe)
+  const configuration = source.snapshot.naturalAnswer
+  if (!configuration) throw new Error('此方案未启用自然口语后台准备。')
+  const rules = source.snapshot.modules.find((module) => module.id === 'preparation-rules' && module.enabled)?.content.trim()
+  if (!rules) throw new Error('后台准备规则已关闭、删除或为空；不发送隐藏规则，实时回答不受影响。')
+  if (!Array.isArray(input.documentIds) || input.documentIds.length < 2 || input.documentIds.length > 20) throw new Error('请先绑定本场简历和JD。')
+  const ids = [...new Set(input.documentIds)].sort()
+  const documents = ids.map((id) => state.documents.find((document) => document.id === id))
+  if (documents.some((item) => !item) || !documents.some((item) => item?.type === 'resume') || documents.filter((item) => item?.type === 'job-description').length !== 1) throw new Error('准备必须使用当前存在的简历和唯一JD。')
+  const configured = state.providers.find((provider) => provider.id === configuration.preparationModel.providerId && provider.enabled)
+  if (!configured) throw new Error('后台准备模型未启用，实时回答仍使用快速模型。')
+  const provider = normalizeProviderProfile({ ...configured, ...configuration.preparationModel, id: configured.id }).provider
+  const valid = documents as KnowledgeDocument[]
+  const cacheKey = createHash('sha256').update(JSON.stringify({ role: input.role.trim(), documents: valid.map((doc) => ({ id: doc.id, version: doc.version, type: doc.type, content: doc.content })), rules: preparationSignature(source.snapshot), model: configuration.preparationModel, endpoint: provider.endpoint })).digest('hex')
+  return { documents: valid, provider, cacheKey, model: configuration.preparationModel, rules }
+}
+
+function requestBody(provider: ProviderProfile, documents: KnowledgeDocument[], input: NaturalPreparationInput, rules: string) {
+  const prompt = redactCredentialText(naturalPreparationPrompt(documents, input.role, rules))
+  const probe: GenerateAnswerRequest = { requestId: input.requestId, providerId: provider.id, question: '', role: input.role, groundingLevel: 5, answerLength: 'detailed', stage: 'final', transcriptContext: '', evidence: [], customInstructions: '', language: 'zh', framework: 'direct' }
+  const built = buildProviderRequest(provider, probe, [{ role: 'user', content: prompt }])
+  built.body.stream = false
+  // Preparation includes reasoning plus a compact JSON result. The live prose
+  // budget must not truncate this separate, user-configured preparation budget.
+  if (provider.kind === 'anthropic') built.body.max_tokens = provider.maxOutputTokens
+  else if (provider.kind === 'gemini') (built.body.generationConfig as Record<string, unknown>).maxOutputTokens = provider.maxOutputTokens
+  else if (provider.id === 'openai') built.body.max_completion_tokens = provider.maxOutputTokens
+  else built.body.max_tokens = provider.maxOutputTokens
+  if (provider.kind === 'gemini') { built.endpoint = built.endpoint.replace(':streamGenerateContent?alt=sse', ':generateContent'); delete built.body.stream }
+  if (provider.id === 'deepseek') { built.body.thinking = { type: 'enabled' }; built.body.reasoning_effort = 'high' }
+  return built
+}
+
+async function invoke(provider: ProviderProfile, built: ReturnType<typeof requestBody>, apiKey: string, signal: AbortSignal): Promise<string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (provider.kind === 'anthropic') { headers['x-api-key'] = apiKey; headers['anthropic-version'] = '2023-06-01' }
+  else if (provider.kind === 'gemini') headers['x-goog-api-key'] = apiKey
+  else headers.Authorization = `Bearer ${apiKey}`
+  const response = await fetch(built.endpoint, { method: 'POST', headers, body: JSON.stringify(built.body), signal })
+  if (!response.ok) throw new Error(`后台准备失败（${response.status}）：${providerErrorMessage(await response.text(), { apiKey, endpoint: built.endpoint })}`)
+  const value = await response.json() as { choices?: Array<{ message?: { content?: string } }>; content?: Array<{ text?: string }>; candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> }
+  return provider.kind === 'anthropic' ? value.content?.map((item) => item.text ?? '').join('') ?? '' : provider.kind === 'gemini' ? value.candidates?.[0]?.content?.parts?.map((item) => item.text ?? '').join('') ?? '' : value.choices?.[0]?.message?.content ?? ''
+}
+
+export function naturalPreparationStatus(requestId: string): NaturalPreparationStatus {
+  return statuses.get(requestId) ?? { requestId, phase: 'idle', message: '后台准备尚未开始；实时回答可直接使用原始资料。' }
+}
+export function cancelNaturalPreparation(requestId: string): void { tasks.get(requestId)?.abort() }
+/** Called only by the existing explicit delete-all workflow. */
+export async function clearNaturalPreparationCache(): Promise<void> {
+  for (const controller of tasks.values()) controller.abort()
+  await Promise.allSettled([...jobs.values()])
+  await cacheWriteQueue
+  await cacheStore().save({ schemaVersion: 1, plans: [] }, true)
+  await cacheStore().clearBackups()
+  statuses.clear()
+}
+
+export function startNaturalPreparation(input: NaturalPreparationInput): Promise<NaturalPreparationStatus> {
+  if (!input.requestId?.trim() || input.requestId.length > 160) return Promise.reject(new Error('准备任务ID无效。'))
+  const existing = jobs.get(input.requestId)
+  if (existing) return existing
+  const controller = new AbortController()
+  tasks.set(input.requestId, controller)
+  const update = (phase: NaturalPreparationStatus['phase'], message: string, extra: Partial<NaturalPreparationStatus> = {}) => {
+    const status = { requestId: input.requestId, phase, message, ...extra }
+    statuses.set(input.requestId, status)
+    // Bound transient status memory; completed results are in durable storage.
+    if (statuses.size > 100) for (const [id, old] of statuses) { if (!tasks.has(id) && !['checking', 'generating', 'validating'].includes(old.phase)) { statuses.delete(id); break } }
+    return status
+  }
+  const job = (async () => {
+    let apiKey = '', endpoint = ''
+    const timeout = setTimeout(() => controller.abort(), 120000)
+    try {
+      update('checking', '检查绑定资料、已发布规则与本地缓存…')
+      const [state, workspace] = await Promise.all([loadState(), loadPromptWorkspace()])
+      const context = inputContext(input, state, workspace)
+      const cached = (await cacheStore().load())?.value ?? { schemaVersion: 1 as const, plans: [] }
+      const plan = cached.plans.find((item) => item.cacheKey === context.cacheKey)
+      if (controller.signal.aborted) return update('cancelled', '准备已取消，实时回答不受影响。')
+      if (plan) {
+        parseNaturalPreparation(JSON.stringify(plan), context.documents)
+        return update('ready', '已复用同一资料与规则的本地准备结果。', { cacheHit: true, plan })
+      }
+      const built = requestBody(context.provider, context.documents, input, context.rules)
+      endpoint = built.endpoint
+      update('generating', '强模型正在后台整理答题方向；不阻塞实时面试。')
+      apiKey = context.provider.kind === 'mock' ? '' : await getSecret(context.provider.id)
+      if (context.provider.kind !== 'mock' && !apiKey) throw new Error('后台准备模型缺少API Key。')
+      const raw = context.provider.kind === 'mock' ? JSON.stringify({ facts: context.documents.filter((doc) => doc.type === 'resume').slice(0, 2).map((doc) => ({ documentId: doc.id, quote: doc.content.slice(0, 500) })), directions: ['先回应问题，再用已确认资料说明个人行动；未知事实使用未来处理思路。'] }) : await invoke(context.provider, built, apiKey, controller.signal)
+      if (controller.signal.aborted) return update('cancelled', '准备已取消，实时回答不受影响。')
+      update('validating', '逐项核对准备内容的原文锚点…')
+      const parsed = parseNaturalPreparation(raw, context.documents)
+      const [latestState, latestWorkspace] = await Promise.all([loadState(), loadPromptWorkspace()])
+      if (inputContext(input, latestState, latestWorkspace).cacheKey !== context.cacheKey) throw new Error('资料或规则已变化，旧准备结果未采用。')
+      const result: NaturalPreparationPlan = { id: randomUUID(), cacheKey: context.cacheKey, createdAt: Date.now(), documentIds: context.documents.map((doc) => doc.id), model: context.model, ...parsed,
+        providerRequest: { providerId: context.provider.id, providerKind: context.provider.kind, model: context.provider.model, endpoint: sanitizeEndpoint(endpoint), body: sanitizeRequestBody(built.body) as Record<string, unknown> } }
+      // Reload before save to preserve concurrent, independent preparations.
+      const write = cacheWriteQueue.then(async () => {
+        if (controller.signal.aborted) throw new Error('准备已取消。')
+        const value = (await cacheStore().load())?.value
+        await cacheStore().save({ schemaVersion: 1, plans: [...(value?.plans ?? []).filter((item) => item.cacheKey !== result.cacheKey).slice(-29), result] })
+      })
+      cacheWriteQueue = write.catch(() => undefined)
+      await write
+      return controller.signal.aborted ? update('cancelled', '准备已取消。') : update('ready', '准备已完成；仅从下一次生成开始采用。', { cacheHit: false, plan: result })
+    } catch (error) {
+      return controller.signal.aborted ? update('cancelled', '准备已取消或超时，实时回答仍使用原始资料。') : update('failed', providerErrorMessage(error, { apiKey, endpoint }, '后台准备失败；实时回答不受影响。'))
+    } finally { clearTimeout(timeout); tasks.delete(input.requestId); jobs.delete(input.requestId) }
+  })()
+  jobs.set(input.requestId, job)
+  return job
+}
+
+/** Canonical hydration: renderer content is never trusted. Only a validated ID is used. */
+export async function hydrateNaturalPreparation(request: GenerateAnswerRequest, state: PersistedState, workspace: PromptWorkspace): Promise<GenerateAnswerRequest> {
+  const clean = { ...request, resolvedPreparation: undefined }
+  if (!request.preparationRef) return clean
+  try {
+    const ref = request.preparationRef
+    if (request.candidateContext?.sourceDocumentIds.some((id) => !ref.documentIds.includes(id))) return clean
+    const source = resolvePromptSource(workspace, request)
+    if (!source.snapshot.naturalAnswer) return clean
+    const context = inputContext({ requestId: request.requestId, schemeId: source.scheme.id, versionId: source.versionId, documentIds: ref.documentIds, role: request.role }, state, workspace)
+    const plan = (await cacheStore().load())?.value.plans.find((item) => item.id === ref.id && item.cacheKey === context.cacheKey)
+    if (!plan) return clean
+    parseNaturalPreparation(JSON.stringify(plan), context.documents)
+    return { ...clean, resolvedPreparation: { id: plan.id, content: preparationContext(plan) } }
+  } catch { return clean }
+}

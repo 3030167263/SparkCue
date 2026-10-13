@@ -1,4 +1,5 @@
 import type { GroundingLevel, GroundingPromptPreset, PromptModelConfig, PromptModule, PromptSchemeSnapshot, PromptWorkspace } from '../types'
+import { DEFAULT_NATURAL_PREPARATION_RULES } from '../naturalPreparation'
 
 export const NATURAL_SCHEME_ID = 'scheme-sparkcue-natural-0.5.8'
 export const NATURAL_VERSION_ID = 'version-sparkcue-natural-0.5.8-v1'
@@ -39,7 +40,7 @@ function module(id: string, label: string, description: string, category: Prompt
 export function naturalDefaultSnapshot(model: PromptModelConfig, preparationModel?: PromptModelConfig): PromptSchemeSnapshot {
   return { groundingLevel: 5, answerLength: 'standard', model: { ...model }, groundingPrompts: createSpecificityPrompts(),
     naturalAnswer: { version: 1, levelMeaning: 'specificity', supplementPolicy: 'anchored-actions-qualitative', styleMode: 'natural',
-      preparationModel: { ...(preparationModel ?? { ...model, model: model.providerId === 'deepseek' ? 'deepseek-v4-pro' : model.model }) } },
+      preparationModel: { ...(preparationModel ?? { ...model, maxOutputTokens: 8192, model: model.providerId === 'deepseek' ? 'deepseek-v4-pro' : model.model }) } },
     modules: [
       module('assistant-role', '口述候选稿角色', '生成候选人可参考的口述稿，而不是分析报告或自动发言。', 'system', '你为候选人生成实时面试口述候选稿，不代替候选人发言。回应当前表达的真实重点，先给有信息的直接回应，不复述问题、不展示分析过程。', 10),
       module('question-behavior', '提问与追问', '直接作答；追问只补新增内容，压力交流不夸大。', 'answer', '先回应面试官现在真正关心的内容。追问优先补充新增信息，不重复整段旧答案。受到质疑时平静说明个人行动和判断，不急于辩解、讨好或夸大贡献。', 20),
@@ -47,7 +48,8 @@ export function naturalDefaultSnapshot(model: PromptModelConfig, preparationMode
       module('answer-format', '自然口语', '控制短句、分段、内在逻辑与可被打断的表达。', 'output', '使用自然第一人称和简洁短句。避免公文式表达、术语堆砌、机械首先其次最后，以及每次结尾硬贴岗位。不刻意加嗯啊、不模拟结巴。经历题保留情境、行动、结果的内在逻辑，正文不写S/T/A/R标签。每个小段能独立成立，关键信息在前，便于被打断后继续。', 40),
       module('fact-supplement', '独立事实补充权限', '十档不改变该权限；补充始终是待核实候选内容。', 'grounding', '已确认资料是经历锚点。若本轮开启补充权限，可围绕这些锚点提出合理行动细节、沟通方式、判断逻辑和定性结果，作为待核实候选稿而非确认事实。不得凭空另造经历、独立项目、公司、学历、项目身份；具体日期、人数、金额、百分比和成果数字须有依据。完全没有相关经历时给具体的“我会如何处理”方案，不另造过去经历。', 45),
       module('citation-rules', '辅助依据与核实清单', '正文无编号；完成正文后提供机器可核验的辅助区。', 'output', `口述正文不放引用编号、风险提示、核实操作指令或思维过程。输出阶段为骨架时只给要点，不输出分隔符或JSON。完整回答的正文写完后输出分隔符${SPEECH_SUPPORT_DELIMITER}，再输出一个JSON对象：{"citations":[1],"supplements":[{"text":"新增候选细节","anchor":"资料或候选人事实中的逐字锚点","kind":"action","reason":"为何能围绕该事实推断"}]}。没有引用或补充时用空数组。citations为本次[资料N]的有效编号；kind只允许action或qualitative-result。不输出伪造引用。`, 50),
-      module('user-instructions', '用户补充要求', '可追加本人的表达偏好，不自动修改资料。', 'answer', '', 60)
+      module('user-instructions', '用户补充要求', '可追加本人的表达偏好，不自动修改资料。', 'answer', '', 60),
+      module('preparation-rules', '后台准备规则', '仅供强模型后台整理；关闭或删除后不自动追加隐藏规则。修改需保持JSON和原文锚点格式。', 'context', DEFAULT_NATURAL_PREPARATION_RULES, 80)
     ] }
 }
 

@@ -11,6 +11,11 @@ import type {
 } from '../shared/types'
 
 const api: AppApi = {
+  naturalPreparation: {
+    start: (input) => ipcRenderer.invoke('natural-preparation:start', input),
+    status: (id) => ipcRenderer.invoke('natural-preparation:status', id),
+    cancel: (id) => ipcRenderer.invoke('natural-preparation:cancel', id)
+  },
   captureProtection: {
     status: () => ipcRenderer.invoke('capture-protection:status'),
     retry: () => ipcRenderer.invoke('capture-protection:retry'),

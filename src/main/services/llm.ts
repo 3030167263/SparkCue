@@ -19,6 +19,7 @@ import { latencyTuning, openAiTokenLimit } from './providerOptions'
 import { providerErrorMessage } from '../../shared/providerPrivacy'
 import { firstMeaningfulSpeechSentence, SpeechStreamDecoder } from '../../shared/speechAnswer'
 import { mockNaturalAnswer } from '../../shared/naturalMock'
+import { hydrateNaturalPreparation } from './naturalPreparation'
 
 const activeRequests = new Map<string, AbortController>()
 const speechStreams = new Map<string, { decoder: SpeechStreamDecoder; onSentence: () => void }>()
@@ -362,6 +363,7 @@ async function executeAnswer(
 
   try {
     const [state, workspace] = await Promise.all([loadState(), loadPromptWorkspace()])
+    request = await hydrateNaturalPreparation(request, state, workspace)
     const prepared = preparePromptExecution(workspace, state, request, source)
     const provider = prepared.provider
     endpoint = prepared.endpoint
@@ -425,7 +427,8 @@ export async function generatePromptTest(window: BrowserWindow, input: PromptTes
 
 export async function previewPrompt(input: PromptPreviewInput): Promise<PromptExecutionTrace> {
   const [state, workspace] = await Promise.all([loadState(), loadPromptWorkspace()])
-  return preparePromptExecution(workspace, state, input.request, input.source).trace
+  const request = await hydrateNaturalPreparation(input.request, state, workspace)
+  return preparePromptExecution(workspace, state, request, input.source).trace
 }
 
 export function cancelAnswer(requestId: string): void {

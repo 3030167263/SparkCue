@@ -6673,3 +6673,13 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .speech-candidate-badge { font-size: 12px; line-height: 1.5; padding: 3px 9px; border: 1px solid var(--sc-line); border-radius: 12px; color: var(--sc-copy); background: rgba(249,245,255,.76); white-space: nowrap; }
 .question-bank-error { color: #9d3449; }
 @media (max-height: 700px) { .question-bank-dialog > header { padding: 10px 16px; } .question-bank-dialog h2 { margin: 3px 0; font-size: 19px; } .question-bank-toolbar { padding: 6px 16px; gap: 5px; } .question-bank-selection { padding: 6px 8px; } }
+.natural-preparation-card { margin: 8px 18px; flex-shrink: 0; }
+.natural-preparation-card .speech-support-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.natural-preparation-card .speech-support-items { max-height: 220px; overflow: auto; padding: 8px; border-radius: 12px; }
+.natural-preparation-card pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.natural-preparation-card.compact { display: flex; align-items: center; gap: 12px; padding: 8px 14px; }
+.natural-preparation-card.compact p { margin: 0; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.natural-preparation-card.compact strong { white-space: nowrap; }
+.natural-preparation-dialog .speech-support-items { overflow: auto; max-height: 65vh; padding: 16px; }
+.natural-preparation-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 900px) { .natural-preparation-card.compact { flex-wrap: wrap; } }

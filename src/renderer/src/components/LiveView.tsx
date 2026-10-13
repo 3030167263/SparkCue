@@ -26,6 +26,9 @@ import {
   X
 } from 'lucide-react'
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
+import { NaturalPreparationCard } from './NaturalPreparationCard'
+import { preparationSignature, type NaturalPreparationStatus } from '../../../shared/naturalPreparation'
+import { fingerprintContent } from '../../../shared/documentIdentity'
 import { createPortal } from 'react-dom'
 import type {
   AnswerCitation,
@@ -381,6 +384,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     && analyzedBinding.jobDescriptionId === bindingDraft.jobDescriptionId
     && analyzedBinding.supplementaryResumeIds.join('|') === bindingDraft.supplementaryResumeIds.join('|'))
   const naturalMode = Boolean(livePromptVersion?.snapshot.naturalAnswer)
+  const [naturalPreparation, setNaturalPreparation] = useState<NaturalPreparationStatus>()
   const grounding = answerControlGuidance(settings.groundingLevel, livePromptVersion?.snapshot)
   const phoneAudioMode = settings.asr.audioRouting === 'phone'
   const phoneVoiceprintRequired = phoneAudioMode && settings.asr.mode === 'local-funasr' && settings.asr.phoneVoiceprintEnabled
@@ -666,6 +670,15 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       sourceDocumentIds: boundDocuments.filter((document) => document.type === 'resume').map((document) => document.id)
     }
   }, [analyzedBinding?.analysis, boundDocuments])
+  const naturalPreparationInput = useMemo(() => {
+    if (!bindingReady || !naturalMode || !livePromptScheme || !livePromptVersion) return undefined
+    const documentIds = boundDocuments.map((document) => document.id)
+    const targetRole = role.trim() || analyzedBinding?.analysis?.jobTitle || jobDescription?.metadata?.jobDescription?.jobTitle || '未命名岗位'
+    const signature = fingerprintContent(JSON.stringify({ documentIds, content: boundDocuments.map((document) => document.content), rules: preparationSignature(livePromptVersion.snapshot), role: targetRole }))
+    return { requestId: `natural-prepare-${signature}`, schemeId: livePromptScheme.id, versionId: livePromptVersion.id, documentIds, role: targetRole }
+  }, [bindingReady, naturalMode, livePromptScheme, livePromptVersion, boundDocuments, role, analyzedBinding, jobDescription])
+  const preparationRef = naturalPreparation?.phase === 'ready' && naturalPreparation.plan && naturalPreparation.requestId === naturalPreparationInput?.requestId
+    ? { id: naturalPreparation.plan.id, documentIds: naturalPreparation.plan.documentIds } : undefined
   const candidateContextFor = (hasCapabilityContext: boolean): GenerateAnswerRequest['candidateContext'] => {
     if (!candidateContext) return undefined
     const state = useAppStore.getState()
@@ -848,7 +861,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             ? {
                 ...current,
                 state: 'ready',
-                message: '当前建议已按此资料约束更新完成；后续生成会继续沿用。'
+                message: activePromptTrace?.levelMeaning === 'specificity' ? '当前建议已按表达档位更新；事实补充权限未随档位改变。' : '当前建议已按此资料约束更新完成；后续生成会继续沿用。'
               }
             : current)
           if (visible && meta.refreshKind === 'answer-length') {
@@ -1031,6 +1044,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       language: prepared.language,
       framework: prepared.framework,
       promptScheme,
+      preparationRef,
       latencyContext: { ...latencySeed, origin: 'live-answer', asrMode: settings.asr.mode }
     }
     if (stage === 'final' && reviewBeforeSend) {
@@ -1212,6 +1226,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         language: prepared.language,
         framework: prepared.framework,
         promptScheme,
+        preparationRef,
         latencyContext: {
           origin: 'comparison',
           asrMode: settings.asr.mode,
@@ -1556,7 +1571,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     setGroundingFeedback({
       level: settings.groundingLevel,
       state: 'ready',
-      message: '本场后续回答会按此资料约束策略生成。'
+      message: naturalMode ? '本场后续回答会按此表达档位生成；事实补充权限独立。' : '本场后续回答会按此资料约束策略生成。'
     })
     setAnswerLengthFeedback({
       answerLength: settings.answerLength,
@@ -1849,6 +1864,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         registered={Boolean(phoneVoiceprintProfile)}
         onRegister={() => void registerPhoneVoiceprint()}
       />}
+      {naturalPreparationInput && <NaturalPreparationCard input={naturalPreparationInput} compact={running} onStatus={setNaturalPreparation} />}
 
       {error && <div className="error-banner"><AlertCircle size={16} />{error}<button onClick={() => setError('')}>关闭</button></div>}
 

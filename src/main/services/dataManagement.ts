@@ -8,6 +8,7 @@ import type { DataOperationResult, PersistedState, PromptWorkspace } from '../..
 import { createQuestionBank, type QuestionBankWorkspace } from '../../shared/questionBank'
 import { localQuestionBank } from './questionBankStorage'
 import { localQuestionGeneration } from './questionGenerationStorage'
+import { clearNaturalPreparationCache } from './naturalPreparation'
 import {
   clearStateBackups,
   clearStateRecoveryCopies,
@@ -116,6 +117,7 @@ export async function deleteAllBusinessData(): Promise<DataOperationResult> {
     const state = createDefaultState()
     const workspace = createPromptWorkspaceFromState(state)
     await replaceBusinessData(state, workspace, createQuestionBank())
+    await clearNaturalPreparationCache()
     await clearStateBackups()
     await Promise.all([clearStateRecoveryCopies(), clearPromptRecoveryCopies(), localQuestionBank().clearRecoveryCopies()])
   })

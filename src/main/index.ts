@@ -8,6 +8,7 @@ import { DocumentService } from './services/documents'
 import { LocalAsrManager } from './services/localAsrManager'
 import { OcrManager } from './services/ocrManager'
 import { cancelAnswer, generateAnswer, generatePromptTest, previewPrompt, testProvider } from './services/llm'
+import { startNaturalPreparation, naturalPreparationStatus, cancelNaturalPreparation } from './services/naturalPreparation'
 import { cancelPreparationAnalysis, extractCapabilityCandidates } from './services/capabilityExtraction'
 import { analyzeProjectJob } from './services/jobAnalysis'
 import { coachPracticeQuestion } from './services/practiceCoach'
@@ -155,6 +156,9 @@ function registerIpc(): void {
   })
   ipcMain.handle('llm:cancel', (_event, requestId: string) => cancelAnswer(requestId))
   ipcMain.handle('llm:test', (_event, provider) => testProvider(provider))
+  ipcMain.handle('natural-preparation:start', (_event, input) => startNaturalPreparation(input))
+  ipcMain.handle('natural-preparation:status', (_event, id: string) => naturalPreparationStatus(id))
+  ipcMain.handle('natural-preparation:cancel', (_event, id: string) => cancelNaturalPreparation(id))
   ipcMain.handle('capabilities:extract', (event, input) => extractCapabilityCandidates(input, (progress) => { if (!event.sender.isDestroyed()) event.sender.send('capabilities:progress', progress) }))
   ipcMain.handle('capabilities:cancel', (_event, requestId: string) => cancelPreparationAnalysis(requestId))
   ipcMain.handle('capabilities:analyzeJob', (event, input) => analyzeProjectJob(input, (progress) => { if (!event.sender.isDestroyed()) event.sender.send('capabilities:progress', progress) }))

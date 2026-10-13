@@ -1,6 +1,7 @@
 import type { QuestionGenerationInput, QuestionGenerationMetadata, QuestionGenerationProgress, QuestionGenerationResult, QuestionGenerationTrace } from './questionGeneration'
 import type { HistoryBankQuestion, HistoryQuestionRef } from './questionBankHistory'
 import type { QuestionBankWorkspace } from './questionBank'
+import type { NaturalPreparationInput, NaturalPreparationStatus } from './naturalPreparation'
 
 /** `mixed` is a single physical microphone source such as a phone on speaker.
  * Its speakers are intentionally not guessed. */
@@ -1755,6 +1756,9 @@ export interface DataOperationResult {
 }
 
 export interface GenerateAnswerRequest {
+  preparationRef?: { id: string; documentIds: string[] }
+  /** Main-process hydrated only; renderer values are discarded. */
+  resolvedPreparation?: { id: string; content: string }
   requestId: string
   providerId: string
   stage: 'outline' | 'final'
@@ -1870,6 +1874,11 @@ export interface AppApi {
     cancel(requestId: string): Promise<void>
     test(provider: ProviderProfile): Promise<ProviderTestResult>
     onChunk(callback: (chunk: StreamChunk) => void): () => void
+  }
+  naturalPreparation: {
+    start(input: NaturalPreparationInput): Promise<NaturalPreparationStatus>
+    status(requestId: string): Promise<NaturalPreparationStatus>
+    cancel(requestId: string): Promise<void>
   }
   capabilities: {
     extract(input: CapabilityExtractionInput): Promise<CapabilityExtractionResult>

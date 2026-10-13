@@ -163,7 +163,7 @@ function resolvedStaticModules(
       ? interactionMode !== 'chat'
       : id === 'chat-behavior'
         ? interactionMode === 'chat'
-        : true
+        : id !== 'preparation-rules'
     const included = Boolean(module?.enabled && module.content.trim() && appliesToMode)
     const inclusionReason = !module
       ? '已从当前方案删除，未发送。'
@@ -172,7 +172,7 @@ function resolvedStaticModules(
         : !module.content.trim()
           ? '模块内容为空，未发送。'
           : !appliesToMode
-            ? interactionMode === 'chat' ? '本轮为聊天模式，仅发送聊天规则。' : '本轮为提问模式，仅发送提问规则。'
+            ? id === 'preparation-rules' ? '仅用于强模型后台准备，不发送给实时回答模型。' : interactionMode === 'chat' ? '本轮为聊天模式，仅发送聊天规则。' : '本轮为提问模式，仅发送提问规则。'
             : '当前方案已启用并发送。'
     return {
       id,
@@ -279,6 +279,7 @@ export function assemblePrompt(
   ))
   modules.push(runtimeModule('runtime-transcript', '最近对话', '帮助模型理解追问、指代和上下文。', request.transcriptContext.trim() || '无', 120))
   modules.push(runtimeModule('runtime-candidate-facts', '候选人简历事实', '来自本场已绑定简历的预扫描事实。', candidateFacts(request), 130))
+  if (resolved.snapshot.naturalAnswer) modules.push(runtimeModule('runtime-preparation', '后台准备结果', '强模型预先整理的原文引用与通用方向；不是新增个人事实。', request.resolvedPreparation?.content ?? '', 132, Boolean(request.resolvedPreparation), request.resolvedPreparation ? '已校验资料与规则缓存；本次采用准备结果。' : '准备未就绪、无引用或已失效，直接使用原始资料。'))
   const capabilities = request.capabilityContext?.length ?? 0
   modules.push(runtimeModule(
     'runtime-capability-cards',
