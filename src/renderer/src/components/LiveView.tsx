@@ -42,6 +42,8 @@ import type {
   InteractionMode,
   ProviderProfile,
   PromptExecutionTrace,
+  PromptSchemeSnapshot,
+  SpeechAnswerSupport,
   RuntimeLatencySeed,
   StreamChunk,
   TranscriptSegment
@@ -53,6 +55,9 @@ import {
   predictFollowUpQuestions
 } from '../../../shared/answerEnhancements'
 import { groundingGuidance } from '../../../shared/grounding'
+import { answerControlGuidance } from '../../../shared/answerControl'
+import { speechCitations, pendingSpeechSupport } from '../../../shared/speechAnswer'
+import { SpeechSupportCard } from './SpeechSupportCard'
 import { buildAsrHotwordList } from '../../../shared/asrHotwords'
 import { analyzeInterviewBinding, bindingDocumentIds, findDocumentByReference, validateInterviewBinding } from '../../../shared/interviewBinding'
 import { createProjectSessionSnapshot } from '../../../shared/interviewProjects'
@@ -287,6 +292,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const [status, setStatus] = useState<QuestionState>('idle')
   const [outline, setOutline] = useState('')
   const [answer, setAnswer] = useState('')
+  const [speechSupport, setSpeechSupport] = useState<SpeechAnswerSupport>()
   const [currentQuestion, setCurrentQuestion] = useState('')
   const [activeInteractionMode, setActiveInteractionMode] = useState<InteractionMode>('question')
   const [activeDialogue, setActiveDialogue] = useState<DialogueClassification | null>(null)
@@ -374,7 +380,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     && analyzedBinding.primaryResumeId === bindingDraft.primaryResumeId
     && analyzedBinding.jobDescriptionId === bindingDraft.jobDescriptionId
     && analyzedBinding.supplementaryResumeIds.join('|') === bindingDraft.supplementaryResumeIds.join('|'))
-  const grounding = groundingGuidance(settings.groundingLevel)
+  const naturalMode = Boolean(livePromptVersion?.snapshot.naturalAnswer)
+  const grounding = answerControlGuidance(settings.groundingLevel, livePromptVersion?.snapshot)
   const phoneAudioMode = settings.asr.audioRouting === 'phone'
   const phoneVoiceprintRequired = phoneAudioMode && settings.asr.mode === 'local-funasr' && settings.asr.phoneVoiceprintEnabled
   const isChatAssistance = activeInteractionMode === 'chat'
@@ -528,7 +535,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     const previous = previousGroundingLevelRef.current
     if (previous === settings.groundingLevel) return
     previousGroundingLevelRef.current = settings.groundingLevel
-    const nextGuidance = groundingGuidance(settings.groundingLevel)
+    const nextGuidance = answerControlGuidance(settings.groundingLevel, livePromptVersion?.snapshot)
     if (groundingRefreshTimerRef.current) window.clearTimeout(groundingRefreshTimerRef.current)
 
     if (!running || !currentQuestion || autoGeneratePausedRef.current) {
@@ -665,7 +672,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     const verifiedFacts = confirmedPreparationFacts(state.projects.find((project) => project.id === activeProjectId), state.preparationTasks)
     // Selected capability facts replace the broad resume scan, but not the
     // user's explicitly verified, current-project preparation supplements.
-    return { ...candidateContext, facts: [...(hasCapabilityContext ? [] : candidateContext.facts), ...verifiedFacts] }
+    return { ...candidateContext, facts: [...(hasCapabilityContext && !naturalMode ? [] : candidateContext.facts), ...verifiedFacts] }
   }
   const capabilityContextFor = (question: string): NonNullable<GenerateAnswerRequest['capabilityContext']> => {
     if (!activeProjectId) return []
@@ -730,7 +737,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             status: chunk.error ? 'error' : chunk.done ? 'done' : 'streaming',
             error: chunk.error,
             latencyMs: chunk.done ? Date.now() - comparisonMeta.startedAt : item.latencyMs,
-            citations: chunk.done ? extractAnswerCitations(comparisonMeta.buffer, comparisonMeta.evidence) : item.citations,
+            citations: chunk.done ? chunk.speechSupport ? speechCitations(chunk.speechSupport, comparisonMeta.evidence) : extractAnswerCitations(comparisonMeta.buffer, comparisonMeta.evidence) : item.citations,
+            ...(chunk.speechSupport ? { speechSupport: chunk.speechSupport } : {}),
             ...(chunk.promptTrace ? { promptTrace: chunk.promptTrace } : {})
           }
         : item))
@@ -741,7 +749,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           model: comparisonMeta.provider.model,
           answer: comparisonMeta.buffer,
           latencyMs: Date.now() - comparisonMeta.startedAt,
-          citations: extractAnswerCitations(comparisonMeta.buffer, comparisonMeta.evidence),
+          citations: chunk.speechSupport ? speechCitations(chunk.speechSupport, comparisonMeta.evidence) : extractAnswerCitations(comparisonMeta.buffer, comparisonMeta.evidence),
+          ...(chunk.speechSupport ? { speechSupport: chunk.speechSupport } : {}),
           ...(chunk.promptTrace ? { promptTrace: chunk.promptTrace } : {}),
           ...(chunk.error ? { error: chunk.error } : {})
         }
@@ -763,6 +772,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     if (finalMeta) {
       const visible = chunk.requestId === finalRequestRef.current
       if (chunk.promptTrace && visible) setActivePromptTrace(chunk.promptTrace)
+      if (chunk.speechSupport && visible) setSpeechSupport(chunk.speechSupport)
       if (chunk.error) setError(finalMeta.background ? `上一轮校正回答未完成：${chunk.error}` : chunk.error)
       else if (chunk.text) {
         finalMeta.buffer += chunk.text
@@ -777,7 +787,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         if (meta && !chunk.error) {
           const latestSession = currentSession(completedAnswer)
           const finalText = meta.buffer
-          const answerCitations = extractAnswerCitations(finalText, meta.evidence)
+          const answerCitations = chunk.speechSupport ? speechCitations(chunk.speechSupport, meta.evidence) : extractAnswerCitations(finalText, meta.evidence)
           const predictedFollowUps = meta.interactionMode === 'question'
             ? predictFollowUpQuestions({
                 question: meta.question,
@@ -812,7 +822,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             citations: answerCitations,
             followUpQuestions: predictedFollowUps,
             groundingLevel: meta.groundingLevel,
-            groundingPolicy: groundingGuidance(meta.groundingLevel).policy,
+            ...(chunk.speechSupport ? { speechSupport: chunk.speechSupport } : { groundingPolicy: groundingGuidance(meta.groundingLevel).policy }),
             sourceMix: sourceMixFor(finalText),
             ...(chunk.promptTrace ? { promptTrace: chunk.promptTrace } : {}),
             ...(chunk.promptTrace?.runtimeLatency ? { runtimeLatency: chunk.promptTrace.runtimeLatency } : {}),
@@ -971,6 +981,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       }
       finalRequestRef.current = requestId
       setAnswer('')
+      setSpeechSupport(naturalMode ? pendingSpeechSupport() : undefined)
       setCitations([])
       setFollowUpQuestions([])
       setComparisonOpen(false)
@@ -1519,6 +1530,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     setLocalAsrLatency({})
     setOutline('')
     setAnswer('')
+    setSpeechSupport(undefined)
     setCurrentQuestion('')
     turnLatencyRef.current = { origin: 'live-answer', asrMode: settings.asr.mode }
     asrTurnsRef.current.reset()
@@ -1786,7 +1798,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             onChange={(activeProviderId) => store.setSettings({ activeProviderId })}
           />
           <AnswerLengthControl value={settings.answerLength} onChange={(answerLength) => store.setSettings({ answerLength })} />
-          <GroundingControl level={settings.groundingLevel} onChange={(groundingLevel) => store.setSettings({ groundingLevel })} onOpenDetails={() => setGroundingDetailsOpen(true)} />
+          <GroundingControl snapshot={livePromptVersion?.snapshot} level={settings.groundingLevel} onChange={(groundingLevel) => store.setSettings({ groundingLevel })} onOpenDetails={() => setGroundingDetailsOpen(true)} />
           <button className="compact-toggle mini-control" title="Ctrl+Shift+M" onClick={toggleCompactMode}>{settings.compactMode ? <Maximize2 size={14} /> : <Minimize2 size={14} />}{settings.compactMode ? '完整面板' : '极简面板'}</button>
           <button className="primary-button" disabled={!bindingReady || analyzingBinding || (phoneVoiceprintRequired && !phoneVoiceprintProfile)} title={!bindingReady ? '需先绑定简历和 JD，并完成资料识别' : phoneVoiceprintRequired && !phoneVoiceprintProfile ? '手机声纹验证已开启，请先注册本人声纹' : '资料与声纹（如启用）已准备就绪'} onClick={() => void start()}><Play size={17} />开始面试</button>
         </> : <>
@@ -1803,7 +1815,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             <button className="icon-button" title={detailsCollapsed ? '展开回答详情' : '收起回答详情'} onClick={() => setDetailsCollapsed((value) => !value)}>{detailsCollapsed ? <ChevronsDown size={14} /> : <ChevronsUp size={14} />}</button>
           </div>
           <AnswerLengthControl value={settings.answerLength} onChange={(answerLength) => store.setSettings({ answerLength })} compact />
-          <GroundingControl level={settings.groundingLevel} onChange={(groundingLevel) => store.setSettings({ groundingLevel })} compact onOpenDetails={() => setGroundingDetailsOpen(true)} />
+          <GroundingControl snapshot={livePromptVersion?.snapshot} level={settings.groundingLevel} onChange={(groundingLevel) => store.setSettings({ groundingLevel })} compact onOpenDetails={() => setGroundingDetailsOpen(true)} />
           <button className="compact-toggle mini-control" title="Ctrl+Shift+M" onClick={toggleCompactMode}>{settings.compactMode ? <Maximize2 size={14} /> : <Minimize2 size={14} />}{settings.compactMode ? '完整面板' : '极简面板'}</button>
         </>}
       </header>
@@ -1882,12 +1894,12 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         </section>
 
         <section className="answer-panel panel">
-          <div className="panel-header"><div><BrainCircuit size={16} />{isChatAssistance ? 'AI 聊天辅助' : 'AI 回答建议'}</div><div className="panel-actions">{activePromptTrace && <button className="icon-button" title="查看 AI 实际收到的内容" onClick={() => setPromptTraceDialogOpen(true)}><Eye size={14} /></button>}{!running && <><span className="model-badge">{activeProvider.name}</span><button className="icon-button" title={detailsCollapsed ? '展开回答详情' : '收起回答详情'} onClick={() => setDetailsCollapsed((value) => !value)}>{detailsCollapsed ? <ChevronsDown size={14} /> : <ChevronsUp size={14} />}</button></>}</div></div>
+          <div className="panel-header"><div><BrainCircuit size={16} />{isChatAssistance ? 'AI 聊天辅助' : 'AI 回答建议'}</div><div className="panel-actions">{(naturalMode || speechSupport) && <span className="speech-candidate-badge">候选稿 · 待核实</span>}{activePromptTrace && <button className="icon-button" title="查看 AI 实际收到的内容" onClick={() => setPromptTraceDialogOpen(true)}><Eye size={14} /></button>}{!running && <><span className="model-badge">{activeProvider.name}</span><button className="icon-button" title={detailsCollapsed ? '展开回答详情' : '收起回答详情'} onClick={() => setDetailsCollapsed((value) => !value)}>{detailsCollapsed ? <ChevronsDown size={14} /> : <ChevronsUp size={14} />}</button></>}</div></div>
           <div className="status-strip" data-signal={signalMode}><span className={`status-icon ${running ? 'active' : ''}`}>{status === 'generating' || status === 'preparing' ? <LoaderCircle size={14} className="spin" /> : status === 'listening' || status === 'chatting' ? <Mic size={14} /> : <CheckCircle2 size={14} />}</span><span>{STATUS_LABELS[status]}</span></div>
           <div className="answer-content">
             {running && asrConfirmationNotice && <div className="notice" role="status" aria-live="polite">{asrConfirmationNotice}</div>}
             {running && <div className={`grounding-live-feedback ${groundingFeedback?.state ?? 'ready'}`} role="status" aria-live="polite">
-              <strong>资料约束已生效：{settings.groundingLevel}/10 · {grounding.shortLabel}</strong>
+              <strong>{naturalMode ? '表达档位' : '资料约束'}已生效：{settings.groundingLevel}/10 · {grounding.shortLabel}</strong>
               <span>{groundingFeedback?.message ?? grounding.description}</span>
             </div>}
             {running && <div className={`answer-length-live-feedback ${answerLengthFeedback?.state ?? 'ready'}`} role="status" aria-live="polite">
@@ -1899,13 +1911,14 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             {(answer || outline) && !currentQuestion && <div className="answer-badges"><div className={`basis-badge ${evidence.length ? 'documents' : 'general'}`}>{evidence.length ? evidenceSourceLabel(evidence[0].documentType) : '通用参考答案'}</div><div className={`framework-badge ${answerFramework}`}><BadgeCheck size={12} />{frameworkLabel(answerFramework, answerLanguage)}</div></div>}
             {outline && !detailsCollapsed && <div className="outline-card"><div className="content-label"><FileSearch size={14} />{isChatAssistance ? '聊天表达要点' : '回答骨架'}</div><div className="generated-text">{outline}</div></div>}
             {answer && <div className="final-answer"><div className="content-label"><Sparkles size={14} />{isChatAssistance ? '聊天辅助建议（请核实后自行表达）' : '完整回答'}</div><div className="generated-text answer-text">{answer}</div></div>}
-            {citations.length > 0 && !detailsCollapsed && <div className="citation-card"><div className="content-label"><Quote size={14} />回答中的资料标记</div><div className="citation-chips">{citations.map((citation) => <button key={citation.marker} className="citation-chip" title={`查看 ${citation.documentName} 中的引用原文`} onClick={() => window.dispatchEvent(new CustomEvent('open-document-preview', { detail: { documentId: citation.documentId, quote: citation.quote } }))}><b>{citation.marker}</b>{citation.documentName}</button>)}</div></div>}
+            {speechSupport && <SpeechSupportCard support={speechSupport} />}
+            {citations.length > 0 && !detailsCollapsed && <div className="citation-card"><div className="content-label"><Quote size={14} />{speechSupport ? '辅助资料来源' : '回答中的资料标记'}</div><div className="citation-chips">{citations.map((citation) => <button key={citation.marker} className="citation-chip" title={`查看 ${citation.documentName} 中的引用原文`} onClick={() => window.dispatchEvent(new CustomEvent('open-document-preview', { detail: { documentId: citation.documentId, quote: citation.quote } }))}><b>{citation.marker}</b>{citation.documentName}</button>)}</div></div>}
             {followUpQuestions.length > 0 && !detailsCollapsed && <div className="follow-up-card"><div className="content-label"><MessageCircleQuestion size={14} />面试官可能继续追问</div><ol>{followUpQuestions.map((question) => <li key={question}>{question}</li>)}</ol></div>}
             {comparisonOpen && !detailsCollapsed && <div className="comparison-panel"><div className="comparison-header"><div><Columns3 size={15} /><strong>多模型回答对比</strong><span>最多选择 3 个；单个模型失败不会影响其他结果。</span></div><button className="icon-button" title="关闭模型对比" onClick={() => setComparisonOpen(false)}><X size={14} /></button></div><div className="comparison-provider-list">{providers.map((provider) => <label key={provider.id} className={selectedComparisonProviderIds.includes(provider.id) ? 'selected' : ''}><input type="checkbox" checked={selectedComparisonProviderIds.includes(provider.id)} disabled={!selectedComparisonProviderIds.includes(provider.id) && selectedComparisonProviderIds.length >= 3} onChange={() => toggleComparisonProvider(provider.id)} /><span><strong>{provider.name}</strong><small>{provider.kind === 'mock' || provider.hasApiKey ? provider.model : `${provider.model} · 未配置密钥`}</small></span></label>)}</div><button className="secondary-button compare-run" disabled={selectedComparisonProviderIds.length < 2} onClick={runComparison}><Play size={13} />开始对比</button>{comparisonResults.length > 0 && <div className="comparison-grid">{comparisonResults.map((result) => <article key={result.providerId} className={`comparison-result ${result.status}`}><header><div><strong>{result.providerName}</strong><span>{result.model}</span></div><small>{result.status === 'pending' ? '等待中' : result.status === 'streaming' ? '生成中…' : result.status === 'error' ? '失败' : result.latencyMs ? `${result.latencyMs} ms` : '当前答案'}</small></header>{result.error ? <p className="comparison-error">{result.error}</p> : <div className="comparison-answer">{result.answer || '正在等待模型返回…'}</div>}</article>)}</div>}</div>}
             {(answer || outline) && !detailsCollapsed && (
               <div className="score-row">
-                <Score label="资料依据" value={scores.evidenceScore} />
-                <Score label="可信度" value={scores.confidenceScore} />
+                <Score label={speechSupport ? '检索相关度' : '资料依据'} value={scores.evidenceScore} />
+                {!speechSupport && <Score label="可信度" value={scores.confidenceScore} />}
                 <button className="icon-button" title="重新生成" onClick={() => currentQuestion && void generate('final', currentQuestion, activeInteractionMode, activeDialogue ?? undefined, { explicitRefresh: true })}><RefreshCw size={15} /></button>
               </div>
             )}
@@ -1930,7 +1943,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           </button>
         </div>
       </footer>}
-      {groundingDetailsOpen && <GroundingStrategyDialog currentLevel={settings.groundingLevel} onClose={() => setGroundingDetailsOpen(false)} />}
+      {groundingDetailsOpen && <GroundingStrategyDialog snapshot={livePromptVersion?.snapshot} currentLevel={settings.groundingLevel} onClose={() => setGroundingDetailsOpen(false)} />}
       {activePromptTrace && promptTraceDialogOpen && <PromptTraceDialog trace={activePromptTrace} title={currentQuestion || '当前 AI 回答'} onClose={() => setPromptTraceDialogOpen(false)} />}
       {pendingPromptReview && <PromptSendReviewDialog pending={pendingPromptReview} busy={sendingReviewedPrompt} onCancel={cancelPromptReview} onConfirm={() => void confirmPromptReview()} />}
     </div>
@@ -1991,26 +2004,28 @@ function AnswerLengthControl({ value, onChange, compact = false }: { value: Answ
   />
 }
 
-function GroundingControl({ level, onChange, compact = false, onOpenDetails }: { level: GroundingLevel; onChange: (level: GroundingLevel) => void; compact?: boolean; onOpenDetails?: () => void }): JSX.Element {
-  const guidance = groundingGuidance(level)
+function GroundingControl({ level, onChange, compact = false, onOpenDetails, snapshot }: { level: GroundingLevel; onChange: (level: GroundingLevel) => void; compact?: boolean; onOpenDetails?: () => void; snapshot?: PromptSchemeSnapshot }): JSX.Element {
+  const guidance = answerControlGuidance(level, snapshot)
+  const natural = Boolean(snapshot?.naturalAnswer)
   return <div className={`grounding-control ${compact ? 'compact' : ''}`} title={guidance.description}>
-    <label><span>资料约束</span><b>{level}/10 · {guidance.shortLabel}</b><input aria-label="资料约束强度" type="range" min="1" max="10" step="1" value={level} onChange={(event) => onChange(Number(event.target.value) as GroundingLevel)} /></label>
-    {onOpenDetails && <button type="button" className="grounding-details-button" aria-label="查看 10 档资料约束策略" title="查看 10 档资料约束策略" onClick={onOpenDetails}>10档说明</button>}
+    <label><span>{natural ? '表达档位' : '资料约束'}</span><b>{level}/10 · {guidance.shortLabel}</b><input aria-label={natural ? '表达具体程度' : '资料约束强度'} type="range" min="1" max="10" step="1" value={level} onChange={(event) => onChange(Number(event.target.value) as GroundingLevel)} /></label>
+    {onOpenDetails && <button type="button" className="grounding-details-button" aria-label={natural ? '查看 10 档表达策略' : '查看 10 档资料约束策略'} title="查看十档策略" onClick={onOpenDetails}>10档说明</button>}
   </div>
 }
 
-function GroundingStrategyDialog({ currentLevel, onClose }: { currentLevel: GroundingLevel; onClose: () => void }): JSX.Element {
+function GroundingStrategyDialog({ currentLevel, onClose, snapshot }: { currentLevel: GroundingLevel; onClose: () => void; snapshot?: PromptSchemeSnapshot }): JSX.Element {
+  const natural = Boolean(snapshot?.naturalAnswer)
   const strategies = Array.from({ length: 10 }, (_, index) => {
     const level = (index + 1) as GroundingLevel
-    return { level, guidance: groundingGuidance(level) }
+    return { level, guidance: answerControlGuidance(level, snapshot) }
   })
   return createPortal(
     <div className="document-preview-layer grounding-strategy-layer" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) onClose() }}>
-      <aside className="profile-revision-dialog grounding-strategy-dialog" role="dialog" aria-modal="true" aria-label="10 档资料约束策略">
-        <header><div><span className="eyebrow">回答策略透明说明</span><h2>10 档资料约束</h2><p>这里展示每档实际影响回答的预设生成策略。它会随本场请求传给模型；无论哪一档，都不会把没有资料依据的内容伪装成真实经历。</p></div><button className="icon-button" title="关闭资料约束策略" aria-label="关闭资料约束策略" onClick={onClose}><X size={17} /></button></header>
+      <aside className="profile-revision-dialog grounding-strategy-dialog" role="dialog" aria-modal="true" aria-label={natural ? '10 档表达策略' : '10 档资料约束策略'}>
+        <header><div><span className="eyebrow">回答策略透明说明</span><h2>{natural ? '10 档表达：具体→发散' : '10 档资料约束'}</h2><p>{natural ? '十档仅改变表达范围；事实补充权限独立。新增行动与定性结果始终待核实，不自动成为个人事实。' : '这里展示每档实际影响回答的预设生成策略。它会随本场请求传给模型；无论哪一档，都不会把没有资料依据的内容伪装成真实经历。'}</p></div><button className="icon-button" title="关闭资料约束策略" aria-label="关闭资料约束策略" onClick={onClose}><X size={17} /></button></header>
         <div className="grounding-strategy-list">
           {strategies.map(({ level, guidance }) => <article className={level === currentLevel ? 'active' : ''} key={level}>
-            <div className="grounding-strategy-heading"><span>{level}/10</span><strong>{guidance.label}</strong><small>{guidance.policy === 'evidence-required' ? '资料必需' : guidance.policy === 'evidence-priority' ? '资料优先' : '通用表达需标记'}</small>{level === currentLevel && <b>当前使用</b>}</div>
+            <div className="grounding-strategy-heading"><span>{level}/10</span><strong>{guidance.label}</strong><small>{natural ? '补充权限独立' : guidance.policy === 'evidence-required' ? '资料必需' : guidance.policy === 'evidence-priority' ? '资料优先' : '通用表达需标记'}</small>{level === currentLevel && <b>当前使用</b>}</div>
             <p>{guidance.description}</p>
             <div><span>预设生成策略</span><strong>{guidance.answerDirective}</strong></div>
           </article>)}

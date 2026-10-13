@@ -6664,5 +6664,12 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .capture-protection-settings p, .capture-protection-settings summary { color: var(--sc-copy); font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
 .capture-protection-settings .capture-protection-boundary { margin-bottom: 0; }
 .capture-protection-settings details { margin-top: 10px; }
+.speech-support-card { padding: 12px 14px; margin: 10px 0; border: 1px solid var(--sc-line); border-radius: 14px; background: rgba(249,245,255,.76); color: var(--sc-copy); min-width: 0; }
+.speech-support-card p, .speech-support-card small, .speech-support-card blockquote { font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
+.speech-support-card p { margin: 6px 0; }
+.speech-support-card details { max-height: 260px; overflow: auto; }
+.speech-support-card article { margin-top: 10px; padding: 10px; border: 1px solid var(--sc-line); border-radius: 12px; background: rgba(255,255,255,.46); }
+.speech-support-card blockquote { margin: 8px 0; padding-left: 10px; border-left: 2px solid var(--sc-purple); }
+.speech-candidate-badge { font-size: 12px; line-height: 1.5; padding: 3px 9px; border: 1px solid var(--sc-line); border-radius: 12px; color: var(--sc-copy); background: rgba(249,245,255,.76); white-space: nowrap; }
 .question-bank-error { color: #9d3449; }
 @media (max-height: 700px) { .question-bank-dialog > header { padding: 10px 16px; } .question-bank-dialog h2 { margin: 3px 0; font-size: 19px; } .question-bank-toolbar { padding: 6px 16px; gap: 5px; } .question-bank-selection { padding: 6px 8px; } }

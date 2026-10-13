@@ -10,6 +10,7 @@ export const RUNTIME_LATENCY_STAGE_LABELS = {
   promptAssembledAt: 'Prompt 组装完成',
   llmRequestAt: '模型请求发出',
   firstTokenAt: '首 Token',
+  firstMeaningfulSentenceAt: '首个有效完整句（候选检测）',
   fullResponseAt: '完整回答'
 } as const
 

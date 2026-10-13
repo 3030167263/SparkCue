@@ -66,6 +66,7 @@ import type {
 import { useAppStore } from '../store/appStore'
 import { PromptTraceViewer } from './PromptTraceDialog'
 import { PromptTestWorkbench } from './PromptTestWorkbench'
+import { installNaturalAnswerScheme, NATURAL_SCHEME_ID, naturalDefaultSnapshot } from '../../../shared/prompts/naturalAnswerPrompts'
 
 type PromptEditorArea = 'overview' | 'grounding' | 'modules' | 'preview' | 'test' | 'history'
 type SchemeDialog = { mode: 'create' | 'copy' | 'rename' | 'delete'; schemeId?: string } | null
@@ -163,7 +164,9 @@ export function PromptSettingsView(): JSX.Element {
 
   const scheme = activePromptScheme(workspace)
   const snapshot = activePromptSnapshot(workspace)
-  const systemSnapshot = latestSystemPromptSnapshot(workspace)
+  const systemSnapshot = snapshot.naturalAnswer ? naturalDefaultSnapshot(snapshot.model, snapshot.naturalAnswer.preparationModel) : latestSystemPromptSnapshot(workspace)
+  const naturalMode = Boolean(snapshot.naturalAnswer)
+  const levelLabel = naturalMode ? '表达档位' : '资料约束'
   const activeVersion = workspace.versions.find((item) => item.id === scheme.activeVersionId && item.schemeId === scheme.id)
   const publishedSnapshot = activeVersion?.snapshot ?? snapshot
   const versions = promptSchemeVersions(workspace, scheme.id)
@@ -179,7 +182,7 @@ export function PromptSettingsView(): JSX.Element {
     : []
   const preset = snapshot.groundingPrompts[level]
   const systemPreset = systemSnapshot.groundingPrompts[level]
-  const groundingWarnings = validateGroundingPrompt(preset.prompt)
+  const groundingWarnings = naturalMode ? (preset.prompt.trim() ? [] : [{ code: 'empty', severity: 'advisory' as const, message: '表达档位为空，本轮将缺少具体程度说明。' }]) : validateGroundingPrompt(preset.prompt)
   const moduleIds = Array.from(new Set([
     ...systemSnapshot.modules.map((item) => item.id),
     ...snapshot.modules.map((item) => item.id)
@@ -234,6 +237,21 @@ export function PromptSettingsView(): JSX.Element {
     } catch {
       setMessage('复制失败，请在编辑框中手动选择并复制。')
     }
+  }
+
+  const enableNaturalScheme = async (): Promise<void> => {
+    setSchemeBusy(true)
+    try {
+      const live = { ...publishedSnapshot.model, model: publishedSnapshot.model.providerId === 'deepseek' ? 'deepseek-flash' : publishedSnapshot.model.model }
+      const deepseek = providers.find((item) => item.id === 'deepseek' && item.enabled)
+      const prep = live.providerId === 'mock' ? { ...live, maxOutputTokens: 4096 } : deepseek
+        ? { providerId: deepseek.id, model: 'deepseek-v4-pro', temperature: .25, maxOutputTokens: 4096 } : { ...live, maxOutputTokens: 4096 }
+      const installed = installNaturalAnswerScheme(workspace, live, prep)
+      await saveWorkspace(installed)
+      await applyWorkspace(installed, NATURAL_SCHEME_ID)
+      setMessage('已启用自然口语方案：十档控制具体→发散；旧方案和版本保留。')
+    } catch (error) { setMessage(error instanceof Error ? error.message : '自然口语方案未能启用。') }
+    finally { setSchemeBusy(false) }
   }
 
   const openSchemeDialog = (mode: NonNullable<SchemeDialog>['mode'], schemeId = scheme.id): void => {
@@ -462,6 +480,7 @@ export function PromptSettingsView(): JSX.Element {
           <p>{workspace.mode === 'basic' ? '普通模式只保留日常面试需要的设置；切换高级模式可编辑 Prompt、测试草稿和管理版本。' : '正式面试只读取当前已发布版本；可预览模型收到的内容，也可在安全沙盒中测试正式版本或未发布草稿。'}</p>
         </div>
         <div className="prompt-summary-actions">
+          {!naturalMode && <button className="secondary-button" disabled={schemeBusy} onClick={() => void enableNaturalScheme()}>启用自然口语方案</button>}
           <div className="prompt-mode-switch" role="group" aria-label="AI 回答设置显示模式">
             <button className={workspace.mode === 'basic' ? 'active' : ''} onClick={() => void updateWorkspacePreferences({ mode: 'basic' }, '已切换到普通模式。')}>普通模式</button>
             <button className={workspace.mode === 'advanced' ? 'active' : ''} onClick={() => void updateWorkspacePreferences({ mode: 'advanced' }, '已切换到高级模式。')}>高级模式</button>
@@ -500,7 +519,7 @@ export function PromptSettingsView(): JSX.Element {
 
           <div className="prompt-basic-card-grid">
             <article><Bot size={18} /><div><span>当前模型</span><strong>{configuredProvider?.name ?? publishedSnapshot.model.providerId}</strong><small>{publishedSnapshot.model.model}</small></div></article>
-            <article><FileText size={18} /><div><span>默认资料约束</span><strong>{publishedSnapshot.groundingLevel}/10 · {publishedSnapshot.groundingPrompts[publishedSnapshot.groundingLevel].name}</strong><small>{publishedSnapshot.groundingPrompts[publishedSnapshot.groundingLevel].description}</small></div></article>
+            <article><FileText size={18} /><div><span>默认{levelLabel}</span><strong>{publishedSnapshot.groundingLevel}/10 · {publishedSnapshot.groundingPrompts[publishedSnapshot.groundingLevel].name}</strong><small>{publishedSnapshot.groundingPrompts[publishedSnapshot.groundingLevel].description}</small></div></article>
             <article><Layers3 size={18} /><div><span>默认回答种类</span><strong>{answerLengthLabels[publishedSnapshot.answerLength]}</strong><small>面试中仍可热切换，不会改写方案版本。</small></div></article>
           </div>
 
@@ -514,7 +533,7 @@ export function PromptSettingsView(): JSX.Element {
             <button className="secondary-button" onClick={() => void openAdvancedArea('test')}><FlaskConical size={15} />测试当前方案</button>
             <button className="primary-button" onClick={() => void openAdvancedArea('overview')}><Settings2 size={15} />进入高级设置</button>
           </div>
-          <div className="prompt-basic-safety"><ShieldAlert size={15} /><span><strong>事实边界仍然有效</strong>：提高资料松紧度只会增加通用知识、方法论与假设示例，不会把未经确认的内容包装成你的真实经历。</span></div>
+          <div className="prompt-basic-safety"><ShieldAlert size={15} /><span><strong>{naturalMode ? '表达与事实权限独立' : '事实边界仍然有效'}</strong>：{naturalMode ? '1档最具体，10档最发散。围绕已有事实的新增行动与定性结果始终待核实；身份与数字须有依据。' : '提高资料松紧度只会增加通用知识、方法论与假设示例，不会把未经确认的内容包装成你的真实经历。'}</span></div>
         </div>
       ) : <div className="prompt-workbench">
         <aside className="prompt-workbench-nav">
@@ -637,7 +656,8 @@ export function PromptSettingsView(): JSX.Element {
                   updateSchemeConfig({ model: { providerId: provider.id, model: provider.model, temperature: provider.temperature, maxOutputTokens: provider.maxOutputTokens } })
                 }}>{providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}{provider.enabled ? '' : ' · 已停用'}</option>)}</select><small>密钥不会复制到方案，也不会出现在 Prompt 文件中。</small></label>
                 <label className="field"><span>模型名称</span><input aria-label="方案模型名称" disabled={!editable || schemeBusy} value={snapshot.model.model} onChange={(event) => updateSchemeConfig({ model: { model: event.target.value } })} /><small>切换方案时会同步到对应模型提供商。</small></label>
-                <label className="field"><span>默认资料约束</span><select aria-label="方案默认资料约束" disabled={!editable || schemeBusy} value={snapshot.groundingLevel} onChange={(event) => updateSchemeConfig({ groundingLevel: Number(event.target.value) as GroundingLevel })}>{Array.from({ length: 10 }, (_, index) => (index + 1) as GroundingLevel).map((itemLevel) => <option key={itemLevel} value={itemLevel}>{itemLevel} 档 · {snapshot.groundingPrompts[itemLevel].name}</option>)}</select><small>面试中仍可临时热切换，不会改写方案默认值。</small></label>
+                <label className="field"><span>默认{levelLabel}</span><select aria-label={`方案默认${levelLabel}`} disabled={!editable || schemeBusy} value={snapshot.groundingLevel} onChange={(event) => updateSchemeConfig({ groundingLevel: Number(event.target.value) as GroundingLevel })}>{Array.from({ length: 10 }, (_, index) => (index + 1) as GroundingLevel).map((itemLevel) => <option key={itemLevel} value={itemLevel}>{itemLevel} 档 · {snapshot.groundingPrompts[itemLevel].name}</option>)}</select><small>面试中仍可临时热切换，不会改写方案默认值。</small></label>
+                {snapshot.naturalAnswer && <><label className="field"><span>独立事实补充权限</span><select aria-label="自然口语补充权限" disabled={!editable || schemeBusy} value={snapshot.naturalAnswer.supplementPolicy} onChange={(event) => updateSchemeConfig({ naturalAnswer: { supplementPolicy: event.target.value as 'facts-only' | 'anchored-actions-qualitative' } })}><option value="anchored-actions-qualitative">围绕已有事实补充行动与定性结果（待核实）</option><option value="facts-only">仅已确认事实</option></select><small>不随十档变化。草稿必须发布才用于正式面试。</small></label><label className="field"><span>后台准备模型</span><input aria-label="自然口语准备模型" disabled={!editable || schemeBusy} value={snapshot.naturalAnswer.preparationModel.model} onChange={(event) => updateSchemeConfig({ naturalAnswer: { preparationModel: { ...snapshot.naturalAnswer!.preparationModel, model: event.target.value } } })} /><small>仅用于面试前后台准备，实时回答模型仍为上方配置；不会阻塞开始。</small></label></>}
                 <label className="field"><span>默认回答长度</span><select aria-label="方案默认回答长度" disabled={!editable || schemeBusy} value={snapshot.answerLength} onChange={(event) => updateSchemeConfig({ answerLength: event.target.value as typeof snapshot.answerLength })}><option value="brief">简短提示</option><option value="standard">标准 · 30 秒</option><option value="detailed">详细 · 60 秒</option></select><small>应用方案后，实时面试顶部控件会立即同步。</small></label>
                 <label className="field"><span>温度（0～2）</span><input aria-label="方案温度" type="number" min="0" max="2" step="0.05" disabled={!editable || schemeBusy} value={snapshot.model.temperature} onChange={(event) => updateSchemeConfig({ model: { temperature: Math.max(0, Math.min(2, Number(event.target.value) || 0)) } })} /></label>
                 <label className="field"><span>最大输出 Token（64～8192）</span><input aria-label="方案最大输出 Token" type="number" min="64" max="8192" step="1" disabled={!editable || schemeBusy} value={snapshot.model.maxOutputTokens} onChange={(event) => updateSchemeConfig({ model: { maxOutputTokens: Math.max(64, Math.min(8192, Number(event.target.value) || 64)) } })} /></label>
@@ -657,12 +677,12 @@ export function PromptSettingsView(): JSX.Element {
           ) : area === 'grounding' ? (
             <>
               <header className="prompt-editor-heading">
-                <div><span>松紧度 {level}</span><h3>{preset.name}</h3><p>{preset.description}</p></div>
+                <div><span>{naturalMode ? '表达档位' : '松紧度'} {level}</span><h3>{preset.name}</h3><p>{preset.description}</p></div>
                 <span className={`prompt-origin-badge ${preset.origin === 'system-default' ? 'system' : 'custom'}`}>{preset.origin === 'system-default' ? '系统默认' : '我的自定义'}</span>
               </header>
 
               <div className="prompt-dimension-grid">
-                {dimensionLabels.map(([key, label]) => <div key={key}><span>{label}</span><strong>{preset.dimensions[key] as number}</strong><i><b style={{ width: `${preset.dimensions[key]}%` }} /></i></div>)}
+                {(naturalMode ? [['answerExpansion', '视角展开'], ['expressionFreedom', '方向广度']] as typeof dimensionLabels : dimensionLabels).map(([key, label]) => <div key={key}><span>{label}</span><strong>{preset.dimensions[key] as number}</strong><i><b style={{ width: `${preset.dimensions[key]}%` }} /></i></div>)}
                 <div className="wide"><span>示例方式</span><strong>{preset.dimensions.exampleUsage}</strong></div>
                 <div className="wide"><span>个人事实保护</span><strong>{preset.dimensions.personalFactProtection}</strong></div>
               </div>
@@ -675,7 +695,7 @@ export function PromptSettingsView(): JSX.Element {
               <label className="prompt-editor-field">
                 <span>当前草稿 Prompt</span>
                 <textarea
-                  aria-label={`松紧度 ${level} Prompt`}
+                  aria-label={`${naturalMode ? '表达档位' : '松紧度'} ${level} Prompt`}
                   value={preset.prompt}
                   readOnly={!editable}
                   onChange={(event) => apply(() => updateGroundingPromptDraft(workspace, level, event.target.value))}
@@ -735,9 +755,9 @@ export function PromptSettingsView(): JSX.Element {
                   <header><span>02</span><div><h4 id="prompt-preview-answer-heading">回答控制</h4><p>控制 AI 可以使用哪些信息，以及答案的长度、语言和组织方式。</p></div></header>
                   <div className="prompt-preview-control-grid">
                     <label className="field">
-                      <span>资料约束</span>
+                      <span>{previewSnapshot.naturalAnswer ? '表达档位' : '资料约束'}</span>
                       <select aria-label="Prompt 预览资料约束" aria-describedby="prompt-preview-grounding-help" value={previewLevel} onChange={(event) => setPreviewLevel(Number(event.target.value) as GroundingLevel)}>{Array.from({ length: 10 }, (_, index) => (index + 1) as GroundingLevel).map((item) => <option key={item} value={item}>{item}/10 · {previewSnapshot.groundingPrompts[item].name}</option>)}</select>
-                      <small id="prompt-preview-grounding-help" className="prompt-field-help"><b>当前 {previewLevel} 档：</b>{previewSnapshot.groundingPrompts[previewLevel].description}<b>始终不允许：</b>把推测包装成你的真实经历。</small>
+                      <small id="prompt-preview-grounding-help" className="prompt-field-help"><b>当前 {previewLevel} 档：</b>{previewSnapshot.groundingPrompts[previewLevel].description}<b>{previewSnapshot.naturalAnswer ? '独立权限：' : '始终不允许：'}</b>{previewSnapshot.naturalAnswer ? '新增行动与定性结果作为待核实候选稿，不自动成为个人事实。' : '把推测包装成你的真实经历。'}</small>
                     </label>
                     <label className="field">
                       <span>回答种类</span>

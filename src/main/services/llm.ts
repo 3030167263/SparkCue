@@ -17,10 +17,24 @@ import { preparePromptExecution, type PreparedPromptExecution } from './promptRu
 import { getSecret, loadState } from './storage'
 import { latencyTuning, openAiTokenLimit } from './providerOptions'
 import { providerErrorMessage } from '../../shared/providerPrivacy'
+import { firstMeaningfulSpeechSentence, SpeechStreamDecoder } from '../../shared/speechAnswer'
+import { mockNaturalAnswer } from '../../shared/naturalMock'
 
 const activeRequests = new Map<string, AbortController>()
+const speechStreams = new Map<string, { decoder: SpeechStreamDecoder; onSentence: () => void }>()
 
 function emit(window: BrowserWindow, chunk: StreamChunk): void {
+  const speech = speechStreams.get(chunk.requestId)
+  if (speech) {
+    const text = chunk.text ? speech.decoder.push(chunk.text) : ''
+    if (text && firstMeaningfulSpeechSentence(speech.decoder.currentAnswer())) speech.onSentence()
+    chunk = { ...chunk, text }
+    if (chunk.done) {
+      const completed = speech.decoder.finish()
+      chunk = { ...chunk, text: chunk.text + completed.text, speechSupport: completed.support }
+    }
+    if (!chunk.text && !chunk.done && !chunk.error) return
+  }
   if (!window.isDestroyed()) window.webContents.send('llm:chunk', chunk)
 }
 
@@ -358,7 +372,17 @@ async function executeAnswer(
     const onText = (): void => {
       if (runtimeLatency && !runtimeLatency.firstTokenAt) runtimeLatency.firstTokenAt = Date.now()
     }
-    if (provider.kind === 'mock') await streamMock(window, request, controller.signal, onText)
+    if (prepared.trace.levelMeaning === 'specificity' && request.stage === 'final') {
+      speechStreams.set(request.requestId, { decoder: new SpeechStreamDecoder(request, prepared.trace.supplementPolicy), onSentence: () => { if (runtimeLatency && !runtimeLatency.firstMeaningfulSentenceAt) runtimeLatency.firstMeaningfulSentenceAt = Date.now() } })
+    }
+    if (provider.kind === 'mock' && prepared.trace.levelMeaning === 'specificity') {
+      const content = mockNaturalAnswer(request)
+      for (let offset = 0; offset < content.length && !controller.signal.aborted; offset += 12) {
+        await new Promise((resolve) => setTimeout(resolve, 12))
+        onText(); emit(window, { requestId: request.requestId, text: content.slice(offset, offset + 12), done: false })
+      }
+    }
+    else if (provider.kind === 'mock') await streamMock(window, request, controller.signal, onText)
     else if (provider.kind === 'anthropic') await streamAnthropic(window, provider, apiKey, request, prepared, controller.signal, onText)
     else if (provider.kind === 'gemini') await streamGemini(window, provider, apiKey, request, prepared, controller.signal, onText)
     else await streamOpenAi(window, provider, apiKey, request, prepared, controller.signal, onText)
@@ -386,6 +410,7 @@ async function executeAnswer(
       })
     }
   } finally {
+    speechStreams.delete(request.requestId)
     activeRequests.delete(request.requestId)
   }
 }

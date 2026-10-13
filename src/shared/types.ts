@@ -212,11 +212,37 @@ export interface PromptModelConfig {
 }
 
 export interface PromptSchemeSnapshot {
+  /** Absent in <=0.5.7: legacy grounding semantics. Never reinterpret old versions. */
+  naturalAnswer?: NaturalAnswerConfiguration
   groundingLevel: GroundingLevel
   answerLength: AnswerLength
   modules: PromptModule[]
   groundingPrompts: Record<GroundingLevel, GroundingPromptPreset>
   model: PromptModelConfig
+}
+
+export interface NaturalAnswerConfiguration {
+  version: 1
+  levelMeaning: 'specificity'
+  supplementPolicy: 'anchored-actions-qualitative' | 'facts-only'
+  styleMode: 'natural' | 'personal'
+  preparationModel: PromptModelConfig
+}
+
+export interface SpeechSupplement {
+  text: string
+  anchor: string
+  kind: 'action' | 'qualitative-result'
+  reason: string
+  status: 'pending-confirmation'
+}
+
+export interface SpeechAnswerSupport {
+  version: 1
+  status: 'pending' | 'complete' | 'invalid'
+  citations: number[]
+  supplements: SpeechSupplement[]
+  warnings: string[]
 }
 
 export interface PromptSchemeDraft {
@@ -313,6 +339,7 @@ export interface RuntimeLatencySeed {
 
 /** Secret-free, persisted timing evidence for one model request. */
 export interface RuntimeLatencyTrace extends RuntimeLatencySeed {
+  firstMeaningfulSentenceAt?: number
   requestId: string
   providerId: string
   model: string
@@ -328,6 +355,10 @@ export interface RuntimeLatencyTrace extends RuntimeLatencySeed {
 }
 
 export interface PromptExecutionTrace {
+  levelMeaning?: 'specificity'
+  supplementPolicy?: NaturalAnswerConfiguration['supplementPolicy']
+  styleVersionId?: string
+  preparationVersionId?: string
   schemeId: string
   schemeName: string
   versionId: string
@@ -1512,6 +1543,8 @@ export interface EvidenceItem {
 }
 
 export interface AnswerRecord {
+  /** Candidate suggestions remain unconfirmed; never import these as personal facts. */
+  speechSupport?: SpeechAnswerSupport
   /** Missing on legacy/manual answers. A provisional suggestion is never silently treated as stable ASR. */
   asrConfirmation?: 'confirmed' | 'unconfirmed'
   id: string
@@ -1622,6 +1655,7 @@ export interface AnswerCitation {
 }
 
 export interface AnswerComparison {
+  speechSupport?: SpeechAnswerSupport
   providerId: string
   providerName: string
   model: string
@@ -1773,6 +1807,7 @@ export interface StreamChunk {
   done: boolean
   error?: string
   promptTrace?: PromptExecutionTrace
+  speechSupport?: SpeechAnswerSupport
 }
 
 export interface PromptPreviewInput {

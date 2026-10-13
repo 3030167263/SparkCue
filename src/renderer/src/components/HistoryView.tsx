@@ -16,6 +16,7 @@ import { buildSessionRounds, chatAssistanceRecords, reviewSession, unassignedRev
 import type { InterviewSession, PromptExecutionTrace, SessionReview, SessionRoundReview } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
 import { PromptTraceDialog } from './PromptTraceDialog'
+import { SpeechSupportCard } from './SpeechSupportCard'
 
 export function HistoryView(): JSX.Element {
   const sessions = useAppStore((state) => state.sessions)
@@ -190,6 +191,7 @@ export function HistoryView(): JSX.Element {
                 {chatSuggestions.map((item, index) => <article className="panel history-answer" key={item.id}>
                   <header><div><span>交流 {index + 1} · {item.dialogueAct ?? 'chat'}</span><strong>{item.question}</strong></div>{item.promptTrace && <button className="secondary-button history-trace-button" onClick={() => setTraceView({ trace: item.promptTrace!, title: `聊天辅助 · ${item.question}` })}><Eye size={13} />查看 AI 请求</button>}</header>
                   <div className="history-turn-block interviewer"><span>面试官表达</span><p>{item.question}</p></div>
+                  {item.speechSupport && <SpeechSupportCard support={item.speechSupport} />}
                   <div className="history-turn-block ai"><span>AI 聊天辅助建议（请核实后自行表达）</span>{item.asrConfirmation === 'unconfirmed' && <p className="notice">语音未确认：这是最终校正文到达前显示的临时建议，请对照转写核实。</p>}<div className="history-answer-text">{item.answer}</div>{item.evidence.length > 0 && <details><summary>资料依据（{item.evidence.length}）</summary>{item.evidence.map((evidence, evidenceIndex) => <blockquote key={evidence.documentId}><strong>[资料{evidenceIndex + 1}] {evidence.documentName}</strong><span>{evidence.quote}</span></blockquote>)}</details>}</div>
                 </article>)}
               </div>
@@ -238,11 +240,12 @@ function HistoryRound({
         <span>AI 回答建议</span>
         {answer?.asrConfirmation === 'unconfirmed' && <p className="notice">语音未确认：暂停或结束前未收到本轮最终校正文。这是当时已显示的临时建议，请对照转写核实，不代表识别已完成。</p>}
         {answer ? <>
-          <div className="history-answer-meta"><span>{frameworkLabel(answer.framework ?? 'direct', answer.language ?? 'zh')}</span><span>资料 {answer.evidenceScore}</span><span>可信度 {answer.confidenceScore}</span>{answer.groundingLevel && <span>约束 {answer.groundingLevel}/10</span>}{answer.sourceMix && <span>资料句 {answer.sourceMix.evidencePercent}% · 通用句 {answer.sourceMix.generalPercent}%</span>}</div>
+          <div className="history-answer-meta"><span>{answer.speechSupport ? '自然口述候选稿' : frameworkLabel(answer.framework ?? 'direct', answer.language ?? 'zh')}</span><span>{answer.speechSupport ? '检索相关度' : '资料'} {answer.evidenceScore}</span>{!answer.speechSupport && <span>可信度 {answer.confidenceScore}</span>}{answer.groundingLevel && <span>{answer.speechSupport ? '表达档位' : '约束'} {answer.groundingLevel}/10</span>}{answer.sourceMix && !answer.speechSupport && <span>资料句 {answer.sourceMix.evidencePercent}% · 通用句 {answer.sourceMix.generalPercent}%</span>}</div>
           <div className="history-answer-text">{answer.answer}</div>
+          {answer.speechSupport && <SpeechSupportCard support={answer.speechSupport} />}
           {answer.evidence.length > 0 && <details><summary>资料依据（{answer.evidence.length}）</summary>{answer.evidence.map((item, evidenceIndex) => <blockquote key={item.documentId}><strong>[资料{evidenceIndex + 1}] {item.documentName}</strong><span>{item.quote}</span></blockquote>)}</details>}
           {answer.followUpQuestions?.length ? <details><summary>可能追问（{answer.followUpQuestions.length}）</summary><ul>{answer.followUpQuestions.map((item) => <li key={item}>{item}</li>)}</ul></details> : null}
-          {answer.comparisons?.length ? <details><summary>多模型对比（{answer.comparisons.length}）</summary><div className="history-comparisons">{answer.comparisons.map((item) => <div key={item.providerId}><header><strong>{item.providerName} · {item.model}</strong>{item.promptTrace && <button className="secondary-button history-trace-button" onClick={() => onViewTrace(item.promptTrace!, `${item.providerName} 对比请求`)}><Eye size={12} />请求</button>}</header><p className={item.error ? 'failed' : ''}>{item.error ? `失败：${item.error}` : item.answer}</p></div>)}</div></details> : null}
+          {answer.comparisons?.length ? <details><summary>多模型对比（{answer.comparisons.length}）</summary><div className="history-comparisons">{answer.comparisons.map((item) => <div key={item.providerId}><header><strong>{item.providerName} · {item.model}</strong>{item.promptTrace && <button className="secondary-button history-trace-button" onClick={() => onViewTrace(item.promptTrace!, `${item.providerName} 对比请求`)}><Eye size={12} />请求</button>}</header><p className={item.error ? 'failed' : ''}>{item.error ? `失败：${item.error}` : item.answer}</p>{item.speechSupport && <SpeechSupportCard support={item.speechSupport} />}</div>)}</div></details> : null}
         </> : <p className="history-turn-missing">本回合未生成或未保存 AI 回答建议。</p>}
       </div>
       <div className="history-turn-block actual"><span>我的实际回答</span>{round.candidateResponses.length ? round.candidateResponses.map((segment) => <p key={segment.id}>{segment.text}</p>) : <p className="history-turn-missing">本回合未记录到求职者语音；不会把 AI 建议当作实际回答。</p>}</div>

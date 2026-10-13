@@ -7,6 +7,7 @@ import type {
   PromptScheme,
   PromptSchemeSnapshot,
   PromptWorkspace,
+  NaturalAnswerConfiguration,
   ProviderProfile
 } from './types'
 
@@ -159,6 +160,7 @@ export function updatePromptSchemeConfigurationDraft(
     groundingLevel?: GroundingLevel
     answerLength?: AnswerLength
     model?: Partial<PromptModelConfig>
+    naturalAnswer?: Partial<Omit<NaturalAnswerConfiguration, 'version' | 'levelMeaning'>>
   },
   now = Date.now()
 ): PromptWorkspace {
@@ -169,6 +171,10 @@ export function updatePromptSchemeConfigurationDraft(
   if (patch.groundingLevel !== undefined) snapshot.groundingLevel = patch.groundingLevel
   if (patch.answerLength !== undefined) snapshot.answerLength = patch.answerLength
   if (patch.model) snapshot.model = { ...snapshot.model, ...patch.model }
+  if (patch.naturalAnswer) {
+    if (!snapshot.naturalAnswer) throw new Error('旧资料约束方案不能隐式改为表达档位，请创建自然口语方案。')
+    snapshot.naturalAnswer = { ...snapshot.naturalAnswer, ...patch.naturalAnswer }
+  }
   scheme.draft.updatedAt = now
   scheme.updatedAt = now
   next.updatedAt = now

@@ -37,5 +37,5 @@ export function normalizeProviderProfile(provider: ProviderProfile): ProviderNor
 
 export function deepSeekConfigurationHint(provider: ProviderProfile): string | null {
   if (provider.id !== 'deepseek') return null
-  return 'DeepSeek 官方接口需填写 https://api.deepseek.com/chat/completions；当前可选 deepseek-v4-flash 或 deepseek-v4-pro。'
+  return 'DeepSeek 官方接口需填写 https://api.deepseek.com/chat/completions；实时可选 deepseek-flash（旧 deepseek-v4-flash 名称仍兼容），后台准备可单独配置 deepseek-v4-pro。'
 }

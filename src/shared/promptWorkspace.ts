@@ -1,5 +1,6 @@
 import { createDefaultState } from './defaults'
 import { groundingGuidance } from './grounding'
+import { validateNaturalAnswerSnapshot } from './prompts/naturalAnswerPrompts'
 import {
   GROUNDING_DIMENSIONS,
   SYSTEM_DEFAULT_PROMPT_VERSION_ID,
@@ -302,6 +303,7 @@ export function validatePromptWorkspace(workspace: PromptWorkspace): string[] {
     schemeIds.add(scheme.id)
   }
   for (const version of workspace.versions) {
+    issues.push(...validateNaturalAnswerSnapshot(version.snapshot))
     if (!version.id.trim() || versionIds.has(version.id)) issues.push('Prompt 版本 ID 为空或重复。')
     versionIds.add(version.id)
     if (!schemeIds.has(version.schemeId)) issues.push(`Prompt 版本 ${version.id} 没有对应方案。`)
@@ -316,6 +318,7 @@ export function validatePromptWorkspace(workspace: PromptWorkspace): string[] {
     if (scheme.draft && !workspace.versions.some((version) => version.id === scheme.draft?.baseVersionId && version.schemeId === scheme.id)) {
       issues.push(`Prompt 方案 ${scheme.name} 的草稿基线版本不存在。`)
     }
+    if (scheme.draft) issues.push(...validateNaturalAnswerSnapshot(scheme.draft.snapshot))
   }
   if (workspace.templateUpdate) {
     const available = workspace.versions.find((version) => version.id === workspace.templateUpdate?.availableVersionId)

@@ -142,7 +142,7 @@ export const createDefaultState = (): PersistedState => ({
       languageMode: 'auto'
     }
   },
-  providers: DEFAULT_PROVIDERS,
+  providers: DEFAULT_PROVIDERS.map((provider) => ({ ...provider })),
   documents: [],
   importFeedback: [],
   projects: [],

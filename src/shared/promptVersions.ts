@@ -56,6 +56,9 @@ export function summarizePromptVersionChanges(
   current: PromptSchemeSnapshot
 ): PromptVersionChange[] {
   const changes: PromptVersionChange[] = []
+  if (!same(previous.naturalAnswer, current.naturalAnswer)) {
+    changes.push({ id: 'natural-answer', category: 'answer', label: '口语与表达策略', detail: '档位含义、补充权限、个人风格或后台准备模型已修改。' })
+  }
   if (previous.groundingLevel !== current.groundingLevel) {
     changes.push({ id: 'default-grounding', category: 'grounding', label: '默认资料约束', detail: `${previous.groundingLevel} 档 → ${current.groundingLevel} 档` })
   }

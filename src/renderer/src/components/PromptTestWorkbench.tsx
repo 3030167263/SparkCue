@@ -12,6 +12,9 @@ import {
   X
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { SpeechSupportCard } from './SpeechSupportCard'
+import { pendingSpeechSupport } from '../../../shared/speechAnswer'
+import type { SpeechAnswerSupport } from '../../../shared/types'
 import { analyzeInterviewBinding } from '../../../shared/interviewBinding'
 import { structureForDocument } from '../../../shared/documentStructure'
 import type {
@@ -107,6 +110,7 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
   const [supplementaryIds, setSupplementaryIds] = useState<string[]>([])
   const [state, setState] = useState<TestState>('idle')
   const [answer, setAnswer] = useState('')
+  const [speechSupport, setSpeechSupport] = useState<SpeechAnswerSupport>()
   const [error, setError] = useState('')
   const [trace, setTrace] = useState<PromptExecutionTrace>()
   const [traceOpen, setTraceOpen] = useState(false)
@@ -145,6 +149,7 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
     }
     if (!chunk.done) return
     if (chunk.promptTrace) setTrace(chunk.promptTrace)
+    if (chunk.speechSupport) setSpeechSupport(chunk.speechSupport)
     setElapsedMs(Math.max(0, Date.now() - startedAtRef.current))
     requestIdRef.current = ''
     if (chunk.error) {
@@ -213,6 +218,7 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
     const request = buildRequest(requestId, Date.now())
     setState('assembling')
     setAnswer('')
+    setSpeechSupport(snapshot?.naturalAnswer ? pendingSpeechSupport() : undefined)
     setError('')
     setNotice('')
     setTrace(undefined)
@@ -225,6 +231,7 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
       const preview = await window.interviewApi.llm.preview({ source, request })
       if (requestIdRef.current !== requestId) return
       setTrace(preview)
+      setSpeechSupport(preview.levelMeaning === 'specificity' ? pendingSpeechSupport() : undefined)
       setState('streaming')
       await window.interviewApi.llm.promptTest({ source, request })
     } catch (runError) {
@@ -253,6 +260,7 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
     setAnswer('')
     setError('')
     setTrace(undefined)
+    setSpeechSupport(undefined)
     setTraceOpen(false)
     setElapsedMs(0)
     setNotice('')
@@ -339,6 +347,7 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
         {error && <div className="prompt-test-error"><AlertTriangle size={14} />{error}</div>}
         {answer ? <pre>{answer}</pre> : state === 'idle' ? <p>配置测试问题和资料后点击“生成测试回答”。系统会先展示最终请求快照，再调用模型。</p> : state === 'assembling' ? <p>正在使用与正式面试相同的组装器生成模块和脱敏请求…</p> : state === 'streaming' ? <p>已发送请求，等待模型返回第一个文字片段…</p> : null}
         {notice && <div className="prompt-test-notice">{notice}</div>}
+        {speechSupport && <SpeechSupportCard support={speechSupport} />}
       </section>
 
       {traceOpen && trace && <div className="prompt-test-trace"><PromptTraceViewer trace={trace} /></div>}

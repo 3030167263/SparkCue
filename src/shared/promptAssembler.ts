@@ -10,6 +10,7 @@ import type {
   PromptWorkspace
 } from './types'
 import { SYSTEM_PROMPT_SCHEME_ID } from './promptWorkspace'
+import { naturalDefaultSnapshot } from './prompts/naturalAnswerPrompts'
 
 export interface ResolvedPromptSource {
   scheme: PromptScheme
@@ -94,18 +95,21 @@ function answerLengthRule(request: GenerateAnswerRequest): string {
       : '当前回答种类为详细回答：输出约 60 秒可口述答案，分成 3 个自然段并保留一个可核实的细节。'
 }
 
-function languageAndStructureRule(request: GenerateAnswerRequest): string {
+function languageAndStructureRule(request: GenerateAnswerRequest, snapshot?: PromptSchemeSnapshot): string {
   const language = request.language === 'en'
     ? '使用自然、可口述的英文回答。'
     : '使用自然、可口述的中文回答。'
-  const structure = request.framework === 'star'
+  const structure = snapshot?.naturalAnswer
+    ? request.framework === 'star' ? '经历题保持情境、个人行动、结果和反思的内在顺序，正文不写S/T/A/R标签。' : '直接回应重点，必要时解释理由，不机械重复固定结尾。'
+    : request.framework === 'star'
     ? request.language === 'en'
       ? 'Use an explicit STAR structure: Situation, Task, Action, Result, followed by one short Reflection. Keep Action focused on the candidate’s own contribution.'
       : '使用明确的 STAR 结构：S（情境）、T（任务）、A（行动）、R（结果），最后补充一句复盘；行动部分重点说明求职者个人贡献。'
     : request.language === 'en'
       ? 'Use a direct structure: conclusion first, support second, and relevance to the role last.'
       : '使用直接回答结构：先给结论，再给理由或真实案例，最后说明与目标岗位的关联。'
-  return `${language}\n${answerLengthRule(request)}\n${structure}`
+  const config = snapshot?.naturalAnswer
+  return `${language}\n${answerLengthRule(request)}\n${structure}${config ? `\n本轮独立补充权限：${config.supplementPolicy === 'facts-only' ? '仅已确认事实；未知经历改用我会如何做的方案，不补写过去经历。' : '围绕已确定事实补充行动与定性结果，均为待核实候选内容；身份和数字须有依据。'}\n${request.stage === 'outline' ? '此阶段只输出要点，不输出辅助JSON。' : '先完成口述正文，再按方案中的辅助区规则输出依据和新增推断。'}` : ''}`
 }
 
 function candidateFacts(request: GenerateAnswerRequest): string {
@@ -135,7 +139,8 @@ function capabilityText(request: GenerateAnswerRequest): string {
   ].join('\n')).join('\n\n')
 }
 
-function latestSystemModules(workspace: PromptWorkspace): PromptSchemeSnapshot['modules'] {
+function latestSystemModules(workspace: PromptWorkspace, snapshot?: PromptSchemeSnapshot): PromptSchemeSnapshot['modules'] {
+  if (snapshot?.naturalAnswer) return naturalDefaultSnapshot(snapshot.model, snapshot.naturalAnswer.preparationModel).modules
   const version = workspace.versions
     .filter((item) => item.schemeId === SYSTEM_PROMPT_SCHEME_ID)
     .sort((a, b) => b.version - a.version)[0]
@@ -147,7 +152,7 @@ function resolvedStaticModules(
   snapshot: PromptSchemeSnapshot,
   interactionMode: GenerateAnswerRequest['interactionMode']
 ): PromptResolvedModule[] {
-  const defaults = latestSystemModules(workspace)
+  const defaults = latestSystemModules(workspace, snapshot)
   const ids = new Set([...defaults.map((item) => item.id), ...snapshot.modules.map((item) => item.id)])
   return [...ids].map((id) => {
     const module = snapshot.modules.find((item) => item.id === id)
@@ -247,8 +252,8 @@ export function assemblePrompt(
   const modules = resolvedStaticModules(workspace, resolved.snapshot, interactionMode)
   modules.push({
     id: `grounding-level-${request.groundingLevel}`,
-    label: `资料使用规则 · ${request.groundingLevel}/10 ${preset.name}`,
-    description: '控制本次回答对简历、JD、资料库、通用知识和假设示例的使用边界。',
+    label: `${resolved.snapshot.naturalAnswer ? '表达档位' : '资料使用规则'} · ${request.groundingLevel}/10 ${preset.name}`,
+    description: resolved.snapshot.naturalAnswer ? '仅改变具体程度与方向数量，事实补充权限和回答时长独立。' : '控制本次回答对简历、JD、资料库、通用知识和假设示例的使用边界。',
     category: 'grounding',
     content: preset.prompt,
     origin: preset.origin,
@@ -261,7 +266,7 @@ export function assemblePrompt(
     'runtime-output',
     '本次输出要求',
     '反映本次语言、回答种类、骨架/完整回答和结构热切换。',
-    languageAndStructureRule({ ...request, interactionMode }),
+    languageAndStructureRule({ ...request, interactionMode }, resolved.snapshot),
     70
   ))
   modules.push(runtimeModule('runtime-role', '目标岗位', '帮助模型理解本场岗位方向。', request.role.trim() || '未填写', 100))
@@ -303,5 +308,18 @@ export function assemblePrompt(
     module.content = safeContent
     module.label = redactCredentialText(module.label)
   }
-  return { source: resolved, modules, messages: buildMessages(modules) }
+  return { source: resolved, modules, messages: resolved.snapshot.naturalAnswer ? buildNaturalMessages(modules) : buildMessages(modules) }
+}
+
+/** Stable instructions and facts precede turn-specific parameters and user input. */
+function buildNaturalMessages(modules: PromptResolvedModule[]): PromptMessage[] {
+  const active = modules.filter((item) => item.included)
+  const controls = new Set(['runtime-output', ...active.filter((item) => item.id.startsWith('grounding-level-')).map((item) => item.id)])
+  const stableIds = new Set(['runtime-role', 'runtime-candidate-facts', 'runtime-preparation', 'runtime-speaking-style'])
+  const block = (items: PromptResolvedModule[]) => items.map((item) => contentBlock(item.label, item.content)).join('\n\n')
+  const system = block(active.filter((item) => item.category !== 'context' && !controls.has(item.id)))
+  const stable = block(active.filter((item) => stableIds.has(item.id)))
+  const dynamic = block(active.filter((item) => !stableIds.has(item.id) && (item.category === 'context' || controls.has(item.id)))
+    .sort((left, right) => left.id === 'runtime-current-input' ? 1 : right.id === 'runtime-current-input' ? -1 : left.order - right.order))
+  return [...(system ? [{ role: 'system' as const, content: system }] : []), ...(stable ? [{ role: 'user' as const, content: stable }] : []), ...(dynamic ? [{ role: 'user' as const, content: dynamic }] : [])]
 }

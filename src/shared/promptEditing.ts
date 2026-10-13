@@ -1,5 +1,6 @@
 import { SYSTEM_PROMPT_SCHEME_ID } from './promptWorkspace'
 import { createDefaultGroundingPrompts, SYSTEM_DEFAULT_TEMPLATE_REVISION } from './prompts/defaultGroundingPrompts'
+import { createSpecificityPrompts, naturalDefaultSnapshot } from './prompts/naturalAnswerPrompts'
 import type {
   GroundingLevel,
   PromptModule,
@@ -182,7 +183,7 @@ export function restoreGroundingPromptDefault(
   level: GroundingLevel,
   now = Date.now()
 ): PromptWorkspace {
-  const preset = createDefaultGroundingPrompts()[level]
+  const preset = (activePromptSnapshot(workspace).naturalAnswer ? createSpecificityPrompts() : createDefaultGroundingPrompts())[level]
   return mutateDraft(workspace, (snapshot) => {
     snapshot.groundingPrompts[level] = clone(preset)
   }, now)
@@ -193,7 +194,10 @@ export function insertStandardGroundingTemplate(
   level: GroundingLevel,
   now = Date.now()
 ): PromptWorkspace {
-  return updateGroundingPromptDraft(workspace, level, STANDARD_GROUNDING_PROMPT_TEMPLATE, now)
+  const template = activePromptSnapshot(workspace).naturalAnswer
+    ? '# 表达目标\n说明本档位的具体程度、主线与可选方向。\n\n## 输出要求\n保持自然口语，遵守本轮独立事实补充权限和回答时长；不改变个人事实边界。'
+    : STANDARD_GROUNDING_PROMPT_TEMPLATE
+  return updateGroundingPromptDraft(workspace, level, template, now)
 }
 
 export function updatePromptModuleDraft(
@@ -228,7 +232,8 @@ export function restorePromptModuleDefault(workspace: PromptWorkspace, moduleId:
     .filter((item) => item.schemeId === SYSTEM_PROMPT_SCHEME_ID)
     .sort((a, b) => b.version - a.version)
     .find((item) => item.snapshot.modules.some((module) => module.id === moduleId))
-  const defaultModule = systemVersion?.snapshot.modules.find((item) => item.id === moduleId)
+  const current = activePromptSnapshot(workspace)
+  const defaultModule = (current.naturalAnswer ? naturalDefaultSnapshot(current.model, current.naturalAnswer.preparationModel).modules : systemVersion?.snapshot.modules)?.find((item) => item.id === moduleId)
   if (!defaultModule) throw new Error('系统默认模块不存在。')
   return mutateDraft(workspace, (snapshot) => {
     const existingIndex = snapshot.modules.findIndex((item) => item.id === moduleId)
