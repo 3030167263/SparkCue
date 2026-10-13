@@ -11,6 +11,20 @@ import type {
 } from '../shared/types'
 
 const api: AppApi = {
+  speechStyle: {
+    load: () => ipcRenderer.invoke('speech-style:load'),
+    configure: (patch) => ipcRenderer.invoke('speech-style:configure', patch),
+    addSample: (input) => ipcRenderer.invoke('speech-style:add', input),
+    includeSample: (id, included) => ipcRenderer.invoke('speech-style:include', id, included),
+    learn: () => ipcRenderer.invoke('speech-style:learn'),
+    activateVersion: (id) => ipcRenderer.invoke('speech-style:activate', id),
+    clear: () => ipcRenderer.invoke('speech-style:clear'),
+    onUpdate: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, workspace: Parameters<typeof callback>[0]): void => callback(workspace)
+      ipcRenderer.on('speech-style:updated', listener)
+      return () => ipcRenderer.removeListener('speech-style:updated', listener)
+    }
+  },
   naturalPreparation: {
     start: (input) => ipcRenderer.invoke('natural-preparation:start', input),
     status: (id) => ipcRenderer.invoke('natural-preparation:status', id),

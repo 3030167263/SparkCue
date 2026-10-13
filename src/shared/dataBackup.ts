@@ -2,6 +2,7 @@ import type { BackupManifest, PersistedState, PromptWorkspace, SparkCueDataBacku
 import { redactProviderEndpoint } from './providerPrivacy'
 import { containsCredentialText } from './sourceQuality'
 import { validateQuestionBank, type QuestionBankWorkspace } from './questionBank'
+import { validateSpeechStyleWorkspace, type SpeechStyleWorkspace } from './speechStyle'
 
 export const DATA_BACKUP_FORMAT_VERSION = 1 as const
 
@@ -63,9 +64,11 @@ export function createDataBackup(
   promptWorkspace: PromptWorkspace,
   appVersion: string,
   createdAt = Date.now(),
-  questionBank?: QuestionBankWorkspace
+  questionBank?: QuestionBankWorkspace,
+  speechStyle?: SpeechStyleWorkspace
 ): SparkCueDataBackup {
   if (questionBank) validateQuestionBank(questionBank)
+  if (speechStyle) validateSpeechStyleWorkspace(speechStyle)
   const sanitizedState = sanitizeStateForBackup(state)
   const manifest: BackupManifest = {
     kind: 'sparkcue-full-backup',
@@ -89,7 +92,8 @@ export function createDataBackup(
       promptSchemes: promptWorkspace.schemes.length,
       promptVersions: promptWorkspace.versions.length,
       profileRevisions: sanitizedState.userProfile.revisions.length,
-      ...(questionBank ? { questionBankEntries: questionBank.entries.length, questionGenerationBatches: questionBank.batches.length } : {})
+      ...(questionBank ? { questionBankEntries: questionBank.entries.length, questionGenerationBatches: questionBank.batches.length } : {}),
+      ...(speechStyle ? { speechSamples: speechStyle.samples.length, speechStyleVersions: speechStyle.versions.length } : {})
     },
     excluded: [
       'API Key 明文',
@@ -100,7 +104,7 @@ export function createDataBackup(
       '资料原始文件'
     ]
   }
-  const backup: SparkCueDataBackup = { manifest, state: sanitizedState, promptWorkspace, ...(questionBank ? { questionBank: structuredClone(questionBank) } : {}) }
+  const backup: SparkCueDataBackup = { manifest, state: sanitizedState, promptWorkspace, ...(questionBank ? { questionBank: structuredClone(questionBank) } : {}), ...(speechStyle ? { speechStyle: structuredClone(speechStyle) } : {}) }
   assertNoSecretMaterial(backup)
   return backup
 }
@@ -117,6 +121,10 @@ export function parseDataBackup(raw: unknown): SparkCueDataBackup {
     validateQuestionBank(backup.questionBank)
     if (backup.manifest.questionBankSchemaVersion !== backup.questionBank.schemaVersion || backup.manifest.counts.questionBankEntries !== backup.questionBank.entries.length || backup.manifest.counts.questionGenerationBatches !== backup.questionBank.batches.length) throw new Error('备份题库清单与实际内容不一致。')
   } else if (backup.manifest.questionBankSchemaVersion !== undefined) throw new Error('备份清单声明含题库，但实际题库缺失。')
+  if (backup.speechStyle) {
+    validateSpeechStyleWorkspace(backup.speechStyle)
+    if (backup.manifest.counts.speechSamples !== backup.speechStyle.samples.length || backup.manifest.counts.speechStyleVersions !== backup.speechStyle.versions.length) throw new Error('备份个人表达清单与内容不一致。')
+  } else if (backup.manifest.counts.speechSamples !== undefined || backup.manifest.counts.speechStyleVersions !== undefined) throw new Error('备份声明个人表达，但实际内容缺失。')
   return backup as SparkCueDataBackup
 }
 

@@ -280,6 +280,7 @@ export function assemblePrompt(
   modules.push(runtimeModule('runtime-transcript', '最近对话', '帮助模型理解追问、指代和上下文。', request.transcriptContext.trim() || '无', 120))
   modules.push(runtimeModule('runtime-candidate-facts', '候选人简历事实', '来自本场已绑定简历的预扫描事实。', candidateFacts(request), 130))
   if (resolved.snapshot.naturalAnswer) modules.push(runtimeModule('runtime-preparation', '后台准备结果', '强模型预先整理的原文引用与通用方向；不是新增个人事实。', request.resolvedPreparation?.content ?? '', 132, Boolean(request.resolvedPreparation), request.resolvedPreparation ? '已校验资料与规则缓存；本次采用准备结果。' : '准备未就绪、无引用或已失效，直接使用原始资料。'))
+  if (resolved.snapshot.naturalAnswer) modules.push(runtimeModule('runtime-speaking-style', '本人表达偏好', '只使用本地样本统计的表达方式，不复制样本中的经历事实、音色或情绪。', request.resolvedSpeakingStyle?.content ?? '', 133, Boolean(request.resolvedSpeakingStyle?.available), request.resolvedSpeakingStyle?.notice ?? '当前使用通用自然口语，不发送本人风格统计。'))
   const capabilities = request.capabilityContext?.length ?? 0
   modules.push(runtimeModule(
     'runtime-capability-cards',

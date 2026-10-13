@@ -6682,4 +6682,29 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .natural-preparation-card.compact strong { white-space: nowrap; }
 .natural-preparation-dialog .speech-support-items { overflow: auto; max-height: 65vh; padding: 16px; }
 .natural-preparation-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.speech-style-workbench { padding: 18px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.speech-style-workbench .prompt-scheme-scope-note { display: flex; flex-wrap: wrap; gap: 10px; }
+.speech-style-workbench .speech-support-card > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.speech-style-workbench .speech-support-card p, .speech-style-workbench pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.speech-style-workbench details { max-height: 240px; overflow: auto; }
+.speech-style-samples, .speech-style-versions { display: grid; gap: 12px; }
+.speech-own-confirm { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+.speech-style-clear-body { padding: 22px; display: grid; gap: 20px; }
+.settings-ai-page { display: flex; flex-direction: column; height: 100%; max-width: none; box-sizing: border-box; padding: 22px 26px; overflow: hidden; }
+.settings-ai-page > .page-header { flex-shrink: 0; margin-bottom: 14px; }
+.settings-ai-page .prompt-settings-shell { display: flex; flex-direction: column; flex: 1; height: 0; min-height: 0; }
+.settings-ai-page .prompt-settings-summary { flex-shrink: 0; flex-wrap: wrap; gap: 10px; padding: 12px 18px; }
+.settings-ai-page .prompt-summary-actions { flex-shrink: 0; flex-wrap: wrap; align-items: center; }
+.settings-ai-page .prompt-summary-actions > button { white-space: nowrap; flex-shrink: 0; }
+.settings-ai-page .prompt-scheme-meta { min-width: 140px; max-width: 250px; }
+.settings-ai-page .prompt-scheme-meta strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.settings-ai-page .prompt-workbench { flex: 1; min-height: 0; grid-template-columns: 230px minmax(0, 1fr); }
+.settings-ai-page .prompt-basic-workspace { flex: 1; }
+.settings-ai-page .prompt-editor-pane { min-height: 0; }
+.settings-ai-page .prompt-settings-footer { flex-shrink: 0; }
+.speech-style-workbench .prompt-review-toggle-card > div { display: grid; gap: 5px; }
+.live-speaking-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 4px 18px 8px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 14px; }
+.live-speaking-controls label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.live-speaking-controls select { width: auto; min-width: 0; padding: 5px 9px; border-radius: 10px; }
+.live-speaking-controls small { min-width: 0; font-size: 13px; }
 @media (max-width: 900px) { .natural-preparation-card.compact { flex-wrap: wrap; } }

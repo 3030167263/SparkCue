@@ -3,6 +3,11 @@ import { serializeAsrHotwords } from '../../../shared/asrHotwords'
 import { openRecoveringLocalAsrSocket, type LocalAsrConnectionEvent } from './localAsrSocket'
 
 export interface AsrMessage {
+  /** Captured in LiveView before delayed candidate echo filtering. */
+  speechDeliveryMode?: 'read-aloud' | 'natural'
+  audioDurationMs?: number
+  voicedDurationMs?: number
+  asrCorrectionFailed?: boolean
   speaker: Speaker
   /** The physical capture route. In phone mode this remains `mixed` even
    * after voiceprint verification changes the displayed role. */
@@ -268,6 +273,9 @@ export async function startFunAsr(
         frames?: number
         voiced_frames?: number
         speech_ms?: number
+        audio_duration_ms?: number
+        voiced_duration_ms?: number
+        correction_failed?: boolean
         streaming?: boolean
         latency_ms?: number
         speaker?: Speaker
@@ -327,7 +335,10 @@ export async function startFunAsr(
           languageConfidence: payload.language_confidence,
           processingLatencyMs,
           ...(processingLatencyMs !== undefined ? { audioStartedAt: Date.now() - processingLatencyMs } : {}),
-          speakerConfidence: Number.isFinite(Number(payload.speaker_confidence)) ? Number(payload.speaker_confidence) : undefined
+          speakerConfidence: Number.isFinite(Number(payload.speaker_confidence)) ? Number(payload.speaker_confidence) : undefined,
+          audioDurationMs: Number.isFinite(payload.audio_duration_ms) ? payload.audio_duration_ms : undefined,
+          voicedDurationMs: Number.isFinite(payload.voiced_duration_ms) ? payload.voiced_duration_ms : undefined,
+          asrCorrectionFailed: payload.correction_failed
         })
         if (final) {
           partialText = ''

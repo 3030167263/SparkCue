@@ -2,6 +2,7 @@ import type { QuestionGenerationInput, QuestionGenerationMetadata, QuestionGener
 import type { HistoryBankQuestion, HistoryQuestionRef } from './questionBankHistory'
 import type { QuestionBankWorkspace } from './questionBank'
 import type { NaturalPreparationInput, NaturalPreparationStatus } from './naturalPreparation'
+import type { SpeechSampleInput, SpeechStyleMode, SpeechStyleWorkspace } from './speechStyle'
 
 /** `mixed` is a single physical microphone source such as a phone on speaker.
  * Its speakers are intentionally not guessed. */
@@ -36,6 +37,12 @@ export type JobDescriptionSectionKind = 'company' | 'role' | 'responsibilities' 
 export type DocumentSectionKind = ResumeSectionKind | JobDescriptionSectionKind
 
 export interface TranscriptSegment {
+  speechDeliveryMode?: 'read-aloud' | 'natural'
+  speakerVerification?: 'separate-channel' | 'voiceprint' | 'unknown'
+  speakerConfidence?: number
+  audioDurationMs?: number
+  voicedDurationMs?: number
+  asrCorrectionFailed?: boolean
   id: string
   speaker: Speaker
   /** Physical input route, retained when local phone voiceprint resolves a
@@ -1509,6 +1516,10 @@ export interface SimulationEvaluationResult {
 }
 
 export interface InterviewSession {
+  /** AI text that was displayed before cancellation; excluded from original-wording learning. */
+  styleExcludedAiDrafts?: string[]
+  speechDeliveryMode?: 'read-aloud' | 'natural'
+  styleLearningEnabledAtStart?: boolean
   id: string
   title: string
   targetRole: string
@@ -1735,6 +1746,8 @@ export interface BackupManifest {
     profileRevisions: number
     questionBankEntries?: number
     questionGenerationBatches?: number
+    speechSamples?: number
+    speechStyleVersions?: number
   }
   excluded: string[]
 }
@@ -1745,6 +1758,7 @@ export interface SparkCueDataBackup {
   promptWorkspace: PromptWorkspace
   /** Absent in pre-question-bank archives; omission must not erase a new bank. */
   questionBank?: QuestionBankWorkspace
+  speechStyle?: SpeechStyleWorkspace
 }
 
 export interface DataOperationResult {
@@ -1756,6 +1770,9 @@ export interface DataOperationResult {
 }
 
 export interface GenerateAnswerRequest {
+  speakingStyleMode?: SpeechStyleMode
+  /** Hydrated by main process only; raw renderer content is discarded. */
+  resolvedSpeakingStyle?: { versionId?: string; content: string; available: boolean; notice: string }
   preparationRef?: { id: string; documentIds: string[] }
   /** Main-process hydrated only; renderer values are discarded. */
   resolvedPreparation?: { id: string; content: string }
@@ -1879,6 +1896,16 @@ export interface AppApi {
     start(input: NaturalPreparationInput): Promise<NaturalPreparationStatus>
     status(requestId: string): Promise<NaturalPreparationStatus>
     cancel(requestId: string): Promise<void>
+  }
+  speechStyle: {
+    load(): Promise<SpeechStyleWorkspace>
+    configure(patch: Partial<Pick<SpeechStyleWorkspace, 'mode' | 'autoLearn' | 'deliveryMode'>>): Promise<SpeechStyleWorkspace>
+    addSample(input: SpeechSampleInput): Promise<SpeechStyleWorkspace>
+    includeSample(id: string, included: boolean): Promise<SpeechStyleWorkspace>
+    learn(): Promise<SpeechStyleWorkspace>
+    activateVersion(id: string): Promise<SpeechStyleWorkspace>
+    clear(): Promise<SpeechStyleWorkspace>
+    onUpdate(callback: (workspace: SpeechStyleWorkspace) => void): () => void
   }
   capabilities: {
     extract(input: CapabilityExtractionInput): Promise<CapabilityExtractionResult>

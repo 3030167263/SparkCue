@@ -149,6 +149,7 @@ export function preparePromptExecution(
   }
   const trace: PromptExecutionTrace = {
     ...(request.resolvedPreparation ? { preparationVersionId: request.resolvedPreparation.id } : {}),
+    ...(request.resolvedSpeakingStyle?.available ? { styleVersionId: request.resolvedSpeakingStyle.versionId } : {}),
     ...(assembly.source.snapshot.naturalAnswer ? { levelMeaning: 'specificity' as const, supplementPolicy: assembly.source.snapshot.naturalAnswer.supplementPolicy } : {}),
     schemeId: assembly.source.scheme.id,
     schemeName: redactCredentialText(assembly.source.scheme.name),

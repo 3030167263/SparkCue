@@ -232,7 +232,7 @@ export function SettingsView(): JSX.Element {
   )
 
   return (
-    <div className="page settings-page">
+    <div className={`page settings-page ${settingsSection === 'ai' ? 'settings-ai-page' : ''}`}>
       <header className="page-header">
         <div>
           <span className="eyebrow">配置中心</span>

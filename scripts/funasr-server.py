@@ -432,9 +432,11 @@ async def finalize(socket, state):
         except Exception:
             pass
     audio = bytes(state["utterance"])
+    correction_failed = False
     try:
         final_text = await asyncio.to_thread(recognize_offline, audio, state["hotwords"])
     except Exception as error:
+        correction_failed = True
         final_text = "".join(state["online_parts"])
         await send_json(socket, {"error": f"Final correction failed: {error}"})
     if final_text:
@@ -444,6 +446,9 @@ async def finalize(socket, state):
             "wav_name": state["wav_name"],
             "is_final": True,
             "latency_ms": latency_ms,
+            "audio_duration_ms": round(len(audio) / 2 / state["audio_fs"] * 1000),
+            "voiced_duration_ms": round(state["voiced_samples"] / state["audio_fs"] * 1000),
+            "correction_failed": correction_failed,
             **voiceprint_result(state),
         })
     state["cache"] = {}

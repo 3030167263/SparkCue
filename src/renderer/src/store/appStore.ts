@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { createDefaultState } from '../../../shared/defaults'
+import { redactCredentialText } from '../../../shared/sourceQuality'
 import { fingerprintContent, formatDocumentShortId } from '../../../shared/documentIdentity'
 import { bindingDocumentIds, createBindingSnapshot, validateInterviewBinding } from '../../../shared/interviewBinding'
 import { inferJobDescriptionMetadata, parseDocumentStructure } from '../../../shared/documentStructure'
@@ -101,7 +102,7 @@ interface AppStore extends PersistedState {
   startSession(
     role: string,
     selection: string[] | InterviewBinding,
-    metadata?: Pick<InterviewSession, 'asrMode' | 'providerId' | 'providerName' | 'modelName'>,
+    metadata?: Pick<InterviewSession, 'asrMode' | 'providerId' | 'providerName' | 'modelName' | 'speechDeliveryMode' | 'styleLearningEnabledAtStart'>,
     project?: { projectId: string; snapshot: InterviewProjectSessionSnapshot }
   ): InterviewSession
   endSession(): void
@@ -109,6 +110,7 @@ interface AppStore extends PersistedState {
   appendTranscript(segment: TranscriptSegment): void
   upsertPartialTranscript(segment: TranscriptSegment): void
   addAnswer(answer: AnswerRecord): void
+  rememberAiDraft(text: string): void
   updateAnswerComparison(answerId: string, comparison: AnswerComparison): void
   toggleAnswerImportant(sessionId: string, answerId: string): void
   setInterviewRuntime(patch: Partial<InterviewRuntimeUi>): void
@@ -815,6 +817,15 @@ export const useAppStore = create<AppStore>((set, get) => ({
           })()
         : session)
     }))
+    void get().persist()
+  },
+
+  rememberAiDraft(text) {
+    const activeId = get().activeSessionId
+    const safe = redactCredentialText(text).trim().slice(0, 4000)
+    if (!activeId || safe.length < 20) return
+    set((state) => ({ sessions: state.sessions.map((session) => session.id === activeId && !session.styleExcludedAiDrafts?.includes(safe)
+      ? { ...session, styleExcludedAiDrafts: [...(session.styleExcludedAiDrafts ?? []), safe] } : session) }))
     void get().persist()
   },
 

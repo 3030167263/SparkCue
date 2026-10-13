@@ -29,6 +29,7 @@ import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { NaturalPreparationCard } from './NaturalPreparationCard'
 import { preparationSignature, type NaturalPreparationStatus } from '../../../shared/naturalPreparation'
 import { fingerprintContent } from '../../../shared/documentIdentity'
+import type { SpeechStyleWorkspace } from '../../../shared/speechStyle'
 import { createPortal } from 'react-dom'
 import type {
   AnswerCitation,
@@ -385,6 +386,17 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     && analyzedBinding.supplementaryResumeIds.join('|') === bindingDraft.supplementaryResumeIds.join('|'))
   const naturalMode = Boolean(livePromptVersion?.snapshot.naturalAnswer)
   const [naturalPreparation, setNaturalPreparation] = useState<NaturalPreparationStatus>()
+  const [speechStyles, setSpeechStyles] = useState<SpeechStyleWorkspace>()
+  const [retainedSpeech, setRetainedSpeech] = useState<{ text: string; question: string }>()
+  const speechStylesRef = useRef<SpeechStyleWorkspace>()
+  useEffect(() => {
+    if (!naturalMode) return
+    let mounted = true
+    const update = (workspace: SpeechStyleWorkspace): void => { if (mounted) { speechStylesRef.current = workspace; setSpeechStyles(workspace) } }
+    const unsubscribe = window.interviewApi.speechStyle.onUpdate(update)
+    void window.interviewApi.speechStyle.load().then(update).catch(() => { /* A missing style cannot block live answers. */ })
+    return () => { mounted = false; unsubscribe() }
+  }, [naturalMode])
   const grounding = answerControlGuidance(settings.groundingLevel, livePromptVersion?.snapshot)
   const phoneAudioMode = settings.asr.audioRouting === 'phone'
   const phoneVoiceprintRequired = phoneAudioMode && settings.asr.mode === 'local-funasr' && settings.asr.phoneVoiceprintEnabled
@@ -790,6 +802,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       else if (chunk.text) {
         finalMeta.buffer += chunk.text
         if (visible) {
+          setRetainedSpeech(undefined)
           answerBufferRef.current = finalMeta.buffer
           setAnswer(answerBufferRef.current)
         }
@@ -861,7 +874,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             ? {
                 ...current,
                 state: 'ready',
-                message: activePromptTrace?.levelMeaning === 'specificity' ? '当前建议已按表达档位更新；事实补充权限未随档位改变。' : '当前建议已按此资料约束更新完成；后续生成会继续沿用。'
+                message: chunk.promptTrace?.levelMeaning === 'specificity' ? '当前建议已按表达档位更新；事实补充权限未随档位改变。' : '当前建议已按此资料约束更新完成；后续生成会继续沿用。'
               }
             : current)
           if (visible && meta.refreshKind === 'answer-length') {
@@ -1045,6 +1058,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       framework: prepared.framework,
       promptScheme,
       preparationRef,
+      speakingStyleMode: naturalMode ? speechStylesRef.current?.mode : undefined,
       latencyContext: { ...latencySeed, origin: 'live-answer', asrMode: settings.asr.mode }
     }
     if (stage === 'final' && reviewBeforeSend) {
@@ -1111,6 +1125,13 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   }
 
   const cancelActiveGeneration = (clearInterruptedAnswer = false): void => {
+    if (naturalMode && answerBufferRef.current.trim()) {
+      useAppStore.getState().rememberAiDraft(answerBufferRef.current)
+      const priorQuestion = requestMetaRef.current[finalRequestRef.current]?.question
+        ?? currentSession(useAppStore.getState())?.answers.find((record) => record.id === currentAnswerIdRef.current)?.question
+        ?? currentQuestion
+      setRetainedSpeech({ text: answerBufferRef.current, question: priorQuestion })
+    }
     machineRef.current?.markGenerationSettled()
     if (outlineRequestRef.current) void window.interviewApi.llm.cancel(outlineRequestRef.current)
     if (finalRequestRef.current) void window.interviewApi.llm.cancel(finalRequestRef.current)
@@ -1227,6 +1248,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         framework: prepared.framework,
         promptScheme,
         preparationRef,
+        speakingStyleMode: naturalMode ? speechStylesRef.current?.mode : undefined,
         latencyContext: {
           origin: 'comparison',
           asrMode: settings.asr.mode,
@@ -1284,6 +1306,14 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     const segment: TranscriptSegment = {
       id: message.final ? makeId(message.speaker) : `partial-${message.speaker}`,
       speaker: message.speaker,
+      speechDeliveryMode: message.speechDeliveryMode,
+      speakerVerification: settings.asr.mode === 'demo' ? 'unknown' : message.sourceSpeaker === 'mixed'
+        ? phoneVoiceprintRequired && message.speaker === 'candidate' && (message.speakerConfidence ?? 0) >= .7 ? 'voiceprint' : 'unknown'
+        : settings.asr.audioRouting !== 'phone' && message.speaker === 'candidate' ? 'separate-channel' : 'unknown',
+      speakerConfidence: message.speakerConfidence,
+      audioDurationMs: message.audioDurationMs,
+      voicedDurationMs: message.voicedDurationMs,
+      asrCorrectionFailed: message.asrCorrectionFailed,
       sourceSpeaker: message.sourceSpeaker,
       text: message.text,
       kind: message.final ? 'final' : 'partial',
@@ -1301,6 +1331,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   }
 
   const onAsrMessage = (message: AsrMessage): void => {
+    message = { ...message, speechDeliveryMode: speechStylesRef.current?.deliveryMode }
     // Candidate final records wait briefly so the system-audio interviewer
     // result can arrive first. That makes cross-channel echo suppression
     // deterministic without delaying interviewer questions or answer output.
@@ -1546,6 +1577,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     setOutline('')
     setAnswer('')
     setSpeechSupport(undefined)
+    setRetainedSpeech(undefined)
     setCurrentQuestion('')
     turnLatencyRef.current = { origin: 'live-answer', asrMode: settings.asr.mode }
     asrTurnsRef.current.reset()
@@ -1590,7 +1622,9 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       asrMode: settings.asr.mode,
       providerId: activeProvider.id,
       providerName: activeProvider.name,
-      modelName: activeProvider.model
+      modelName: activeProvider.model,
+      speechDeliveryMode: naturalMode ? speechStylesRef.current?.deliveryMode : undefined,
+      styleLearningEnabledAtStart: Boolean(naturalMode && speechStylesRef.current?.autoLearn)
     }, activeProject ? { projectId: activeProject.id, snapshot: createProjectSessionSnapshot(activeProject) } : undefined)
     const machine = createMachine()
     machineRef.current = machine
@@ -1865,6 +1899,11 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         onRegister={() => void registerPhoneVoiceprint()}
       />}
       {naturalPreparationInput && <NaturalPreparationCard input={naturalPreparationInput} compact={running} onStatus={setNaturalPreparation} />}
+      {naturalMode && speechStyles && <div className="live-speaking-controls">
+        <label><span>回答口语</span><select aria-label="实时口语模式" value={speechStyles.mode} onChange={(event) => { void window.interviewApi.speechStyle.configure({ mode: event.target.value as 'natural' | 'personal' }).catch((error) => setError(String(error))) }}><option value="natural">通用自然口语</option><option value="personal">本人表达偏好</option></select></label>
+        <label><span>本人当前表达</span><select aria-label="本轮表达来源" value={speechStyles.deliveryMode} onChange={(event) => { void window.interviewApi.speechStyle.configure({ deliveryMode: event.target.value as 'natural' | 'read-aloud' }).catch((error) => setError(String(error))) }}><option value="natural">自由表达／本人改写</option><option value="read-aloud">朗读AI稿（只学节奏）</option></select></label>
+        <small role="status">{speechStyles.mode === 'personal' ? answerLanguage !== 'zh' ? '本轮为外语，不套用中文风格；使用通用口语。' : speechStyles.activeVersionId ? '个人版本已选择，下一次生成采用；不会重做后台准备。' : '本人样本不足，回退通用口语。' : '通用口语已生效。'} {speechStyles.autoLearn ? '仅学习开启后开始的非演示会话。' : '自动学习关闭。'}</small>
+      </div>}
 
       {error && <div className="error-banner"><AlertCircle size={16} />{error}<button onClick={() => setError('')}>关闭</button></div>}
 
@@ -1927,6 +1966,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             {(answer || outline) && !currentQuestion && <div className="answer-badges"><div className={`basis-badge ${evidence.length ? 'documents' : 'general'}`}>{evidence.length ? evidenceSourceLabel(evidence[0].documentType) : '通用参考答案'}</div><div className={`framework-badge ${answerFramework}`}><BadgeCheck size={12} />{frameworkLabel(answerFramework, answerLanguage)}</div></div>}
             {outline && !detailsCollapsed && <div className="outline-card"><div className="content-label"><FileSearch size={14} />{isChatAssistance ? '聊天表达要点' : '回答骨架'}</div><div className="generated-text">{outline}</div></div>}
             {answer && <div className="final-answer"><div className="content-label"><Sparkles size={14} />{isChatAssistance ? '聊天辅助建议（请核实后自行表达）' : '完整回答'}</div><div className="generated-text answer-text">{answer}</div></div>}
+            {!answer && retainedSpeech && <div className="final-answer retained-speech" data-testid="retained-speech"><div className="content-label">上一版候选稿 · 新建议尚未到达</div><small>对应：{retainedSpeech.question}</small><div className="generated-text answer-text">{retainedSpeech.text}</div></div>}
             {speechSupport && <SpeechSupportCard support={speechSupport} />}
             {citations.length > 0 && !detailsCollapsed && <div className="citation-card"><div className="content-label"><Quote size={14} />{speechSupport ? '辅助资料来源' : '回答中的资料标记'}</div><div className="citation-chips">{citations.map((citation) => <button key={citation.marker} className="citation-chip" title={`查看 ${citation.documentName} 中的引用原文`} onClick={() => window.dispatchEvent(new CustomEvent('open-document-preview', { detail: { documentId: citation.documentId, quote: citation.quote } }))}><b>{citation.marker}</b>{citation.documentName}</button>)}</div></div>}
             {followUpQuestions.length > 0 && !detailsCollapsed && <div className="follow-up-card"><div className="content-label"><MessageCircleQuestion size={14} />面试官可能继续追问</div><ol>{followUpQuestions.map((question) => <li key={question}>{question}</li>)}</ol></div>}

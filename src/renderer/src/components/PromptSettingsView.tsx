@@ -1,4 +1,5 @@
 import { NaturalPreparationSettings } from './NaturalPreparationSettings'
+import { SpeechStyleSettings } from './SpeechStyleSettings'
 import {
   AlertTriangle,
   Bot,
@@ -69,7 +70,7 @@ import { PromptTraceViewer } from './PromptTraceDialog'
 import { PromptTestWorkbench } from './PromptTestWorkbench'
 import { installNaturalAnswerScheme, NATURAL_SCHEME_ID, naturalDefaultSnapshot } from '../../../shared/prompts/naturalAnswerPrompts'
 
-type PromptEditorArea = 'overview' | 'grounding' | 'modules' | 'preview' | 'test' | 'history'
+type PromptEditorArea = 'overview' | 'grounding' | 'modules' | 'preview' | 'test' | 'history' | 'speech-style'
 type SchemeDialog = { mode: 'create' | 'copy' | 'rename' | 'delete'; schemeId?: string } | null
 type VersionDialog = { mode: 'publish' | 'copy' | 'restore' | 'delete' | 'discard'; versionId?: string } | null
 
@@ -408,7 +409,9 @@ export function PromptSettingsView(): JSX.Element {
     patch: Partial<Pick<PromptWorkspace, 'mode' | 'reviewBeforeSend'>>,
     success: string
   ): Promise<void> => {
-    const next = { ...workspace, ...patch, updatedAt: Date.now() }
+    if (schemeBusy || saveState === 'saving') return
+    const current = useAppStore.getState().promptWorkspace ?? workspace
+    const next = { ...current, ...patch, updatedAt: Date.now() }
     setWorkspace(next)
     setSaveState('saving')
     setMessage('正在保存界面与发送偏好…')
@@ -417,7 +420,7 @@ export function PromptSettingsView(): JSX.Element {
       setSaveState('saved')
       setMessage(success)
     } catch (error) {
-      setWorkspace(workspace)
+      setWorkspace(current)
       setSaveState('error')
       setMessage(error instanceof Error ? error.message : '偏好保存失败。')
     }
@@ -476,15 +479,15 @@ export function PromptSettingsView(): JSX.Element {
     <section className="settings-section panel prompt-settings-shell">
       <header className="prompt-settings-summary">
         <div>
-          <span className="eyebrow">AI 行为控制 · Phase 9</span>
+          <span className="eyebrow">AI 行为控制</span>
           <h2>Prompt 与资料使用规则</h2>
           <p>{workspace.mode === 'basic' ? '普通模式只保留日常面试需要的设置；切换高级模式可编辑 Prompt、测试草稿和管理版本。' : '正式面试只读取当前已发布版本；可预览模型收到的内容，也可在安全沙盒中测试正式版本或未发布草稿。'}</p>
         </div>
         <div className="prompt-summary-actions">
           {!naturalMode && <button className="secondary-button" disabled={schemeBusy} onClick={() => void enableNaturalScheme()}>启用自然口语方案</button>}
           <div className="prompt-mode-switch" role="group" aria-label="AI 回答设置显示模式">
-            <button className={workspace.mode === 'basic' ? 'active' : ''} onClick={() => void updateWorkspacePreferences({ mode: 'basic' }, '已切换到普通模式。')}>普通模式</button>
-            <button className={workspace.mode === 'advanced' ? 'active' : ''} onClick={() => void updateWorkspacePreferences({ mode: 'advanced' }, '已切换到高级模式。')}>高级模式</button>
+            <button className={workspace.mode === 'basic' ? 'active' : ''} disabled={schemeBusy || saveState === 'saving'} onClick={() => void updateWorkspacePreferences({ mode: 'basic' }, '已切换到普通模式。')}>普通模式</button>
+            <button className={workspace.mode === 'advanced' ? 'active' : ''} disabled={schemeBusy || saveState === 'saving'} onClick={() => void updateWorkspacePreferences({ mode: 'advanced' }, '已切换到高级模式。')}>高级模式</button>
           </div>
           <div className="prompt-scheme-meta">
             <span className={scheme.source === 'system-default' ? 'system' : 'custom'}>{scheme.source === 'system-default' ? '系统默认' : '我的自定义'}</span>
@@ -514,7 +517,7 @@ export function PromptSettingsView(): JSX.Element {
                   return <option key={item.id} value={item.id}>{item.name} · V{itemVersion?.version ?? 1}</option>
                 })}
               </select>
-              <small>会同步该方案的模型、默认回答长度和资料约束，不会复制 API Key。</small>
+              <small>会同步该方案的模型、默认回答长度和{levelLabel}，不会复制 API Key。</small>
             </label>
           </section>
 
@@ -530,6 +533,7 @@ export function PromptSettingsView(): JSX.Element {
           </label>
 
           <div className="prompt-basic-actions">
+            <button className="secondary-button" onClick={() => void openAdvancedArea('speech-style')}>个人表达学习</button>
             <button className="secondary-button" onClick={() => void openAdvancedArea('preview')}><Eye size={15} />查看 AI 将收到什么</button>
             <button className="secondary-button" onClick={() => void openAdvancedArea('test')}><FlaskConical size={15} />测试当前方案</button>
             <button className="primary-button" onClick={() => void openAdvancedArea('overview')}><Settings2 size={15} />进入高级设置</button>
@@ -545,9 +549,10 @@ export function PromptSettingsView(): JSX.Element {
             <button className={area === 'preview' ? 'active' : ''} onClick={() => setArea('preview')}><Eye size={15} />AI 将看到什么</button>
             <button className={area === 'test' ? 'active' : ''} onClick={() => setArea('test')}><FlaskConical size={15} />Prompt 测试</button>
             <button className={area === 'history' ? 'active' : ''} onClick={() => { setArea('history'); setVersionId(activeVersion?.id ?? versions[0]?.id ?? '') }}><History size={15} />版本历史</button>
+            <button className={area === 'speech-style' ? 'active' : ''} onClick={() => setArea('speech-style')}><FileText size={15} />个人表达</button>
           </div>
 
-          {area === 'overview' ? (
+          {area === 'speech-style' ? <div className="prompt-preview-nav-note"><FileText size={15} /><span>独立保存本人样本与表达版本，不修改当前Prompt方案。</span></div> : area === 'overview' ? (
             <div className="prompt-item-list prompt-scheme-list" aria-label="AI 方案列表">
               {workspace.schemes.map((item) => {
                 const itemVersion = workspace.versions.find((version) => version.id === item.activeVersionId && version.schemeId === item.id)
@@ -570,7 +575,7 @@ export function PromptSettingsView(): JSX.Element {
               })}
             </div>
           ) : area === 'grounding' ? (
-            <div className="prompt-item-list" aria-label="回答松紧度档位">
+            <div className="prompt-item-list" aria-label={naturalMode ? '回答表达档位' : '回答松紧度档位'}>
               {Array.from({ length: 10 }, (_, index) => (index + 1) as GroundingLevel).map((itemLevel) => {
                 const item = snapshot.groundingPrompts[itemLevel]
                 return (
@@ -631,14 +636,14 @@ export function PromptSettingsView(): JSX.Element {
             <div className="prompt-preview-nav-note"><Eye size={14} /><span>只组装请求，不联网、不调用模型。</span></div>
           ) : area === 'test' ? (
             <div className="prompt-preview-nav-note prompt-test-nav-note"><FlaskConical size={14} /><span>会调用当前模型，但不会写入面试记录。</span></div>
-          ) : !editable && <button className="primary-button prompt-copy-scheme" onClick={startEditing}><Copy size={15} />编辑为我的方案</button>}
+          ) : area !== 'speech-style' && !editable && <button className="primary-button prompt-copy-scheme" onClick={startEditing}><Copy size={15} />编辑为我的方案</button>}
         </aside>
 
         <div className="prompt-editor-pane">
-          {area === 'overview' ? (
+          {area === 'speech-style' ? <SpeechStyleSettings /> : area === 'overview' ? (
             <div className="prompt-scheme-overview">
               <header className="prompt-editor-heading">
-                <div><span>{scheme.source === 'system-default' ? '系统默认方案' : '我的自定义方案'}</span><h3>{scheme.name}</h3><p>方案负责绑定模型参数、默认回答长度和资料约束档位；API Key 始终独立保存在模型连接中。</p></div>
+                <div><span>{scheme.source === 'system-default' ? '系统默认方案' : '我的自定义方案'}</span><h3>{scheme.name}</h3><p>方案负责绑定模型参数、默认回答长度和{levelLabel}；API Key 始终独立保存在模型连接中。</p></div>
                 <span className={`prompt-origin-badge ${scheme.source === 'system-default' ? 'system' : 'custom'}`}>{scheme.source === 'system-default' ? '只读基线' : scheme.draft ? '未发布草稿' : '用户方案'}</span>
               </header>
 
@@ -646,7 +651,7 @@ export function PromptSettingsView(): JSX.Element {
                 {schemeStatus.available ? <Check size={16} /> : <AlertTriangle size={16} />}
                 <div>
                   <strong>{runtimeApplied ? '已应用到实时面试' : schemeStatus.available ? '方案可用，等待应用' : '方案暂不可用'}</strong>
-                  <span>{runtimeApplied ? `${configuredProvider?.name ?? publishedSnapshot.model.providerId}、已发布版本的回答长度与松紧度已同步。` : schemeStatus.message}</span>
+                  <span>{runtimeApplied ? `${configuredProvider?.name ?? publishedSnapshot.model.providerId}、已发布版本的回答长度与${levelLabel}已同步。` : schemeStatus.message}</span>
                 </div>
               </div>
 
@@ -665,7 +670,7 @@ export function PromptSettingsView(): JSX.Element {
               </div>
 
               <div className="prompt-scheme-scope-note">
-                <ShieldAlert size={16} /><div><strong>影响范围</strong><span>应用后只会改变新的 AI 回答所使用的模型、生成参数、默认回答长度与默认资料档位；不会修改已保存的面试记录、模型接口地址或 API Key。</span></div>
+                <ShieldAlert size={16} /><div><strong>影响范围</strong><span>应用后只会改变新的 AI 回答所使用的模型、生成参数、默认回答长度与默认{levelLabel}；不会修改已保存的面试记录、模型接口地址或 API Key。</span></div>
               </div>
 
               <div className="prompt-editor-actions prompt-scheme-main-actions">

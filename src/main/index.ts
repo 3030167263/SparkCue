@@ -9,6 +9,7 @@ import { LocalAsrManager } from './services/localAsrManager'
 import { OcrManager } from './services/ocrManager'
 import { cancelAnswer, generateAnswer, generatePromptTest, previewPrompt, testProvider } from './services/llm'
 import { startNaturalPreparation, naturalPreparationStatus, cancelNaturalPreparation } from './services/naturalPreparation'
+import { loadSpeechStyle, configureSpeechStyle, saveSpeechSample, includeSpeechSample, relearnSpeechStyle, useSpeechStyleVersion, clearSpeechStyle, learnSpeechFromState, onSpeechStyleSaved } from './services/speechStyle'
 import { cancelPreparationAnalysis, extractCapabilityCandidates } from './services/capabilityExtraction'
 import { analyzeProjectJob } from './services/jobAnalysis'
 import { coachPracticeQuestion } from './services/practiceCoach'
@@ -74,6 +75,8 @@ const captureProtection = new CaptureProtectionController(createDisplayAffinityB
 // Register before constructing any window, so its HWND is protected before show.
 app.on('browser-window-created', (_event, window) => captureProtection.track(window))
 const unsubscribeCaptureSettings = onStateSaved((state) => captureProtection.setEnabled(state.settings.captureProtection))
+const unsubscribeSpeechLearning = onStateSaved((state) => { void learnSpeechFromState(state).catch((error) => console.error('Personal expression learning failed without changing interview data:', error instanceof Error ? error.name : 'unavailable')) })
+const unsubscribeSpeechEvents = onSpeechStyleSaved((workspace) => { for (const window of BrowserWindow.getAllWindows()) sendWindowEvent(window, 'speech-style:updated', workspace) })
 
 function isLargeSurface(): boolean {
   return Boolean(mainWindow && !mainWindow.isDestroyed() && (mainWindow.isMaximized() || mainWindow.isFullScreen()))
@@ -159,6 +162,13 @@ function registerIpc(): void {
   ipcMain.handle('natural-preparation:start', (_event, input) => startNaturalPreparation(input))
   ipcMain.handle('natural-preparation:status', (_event, id: string) => naturalPreparationStatus(id))
   ipcMain.handle('natural-preparation:cancel', (_event, id: string) => cancelNaturalPreparation(id))
+  ipcMain.handle('speech-style:load', () => loadSpeechStyle())
+  ipcMain.handle('speech-style:configure', (_event, patch) => configureSpeechStyle(patch))
+  ipcMain.handle('speech-style:add', (_event, input) => saveSpeechSample(input))
+  ipcMain.handle('speech-style:include', (_event, id: string, included: boolean) => includeSpeechSample(id, included))
+  ipcMain.handle('speech-style:learn', () => relearnSpeechStyle())
+  ipcMain.handle('speech-style:activate', (_event, id: string) => useSpeechStyleVersion(id))
+  ipcMain.handle('speech-style:clear', () => clearSpeechStyle())
   ipcMain.handle('capabilities:extract', (event, input) => extractCapabilityCandidates(input, (progress) => { if (!event.sender.isDestroyed()) event.sender.send('capabilities:progress', progress) }))
   ipcMain.handle('capabilities:cancel', (_event, requestId: string) => cancelPreparationAnalysis(requestId))
   ipcMain.handle('capabilities:analyzeJob', (event, input) => analyzeProjectJob(input, (progress) => { if (!event.sender.isDestroyed()) event.sender.send('capabilities:progress', progress) }))
@@ -304,6 +314,8 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   unsubscribeCaptureSettings()
+  unsubscribeSpeechLearning()
+  unsubscribeSpeechEvents()
   captureProtection.dispose()
   void realtimeAsr.closeAll()
   void localAsr.stop()
