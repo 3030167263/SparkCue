@@ -61,7 +61,7 @@ try {
   await page.getByRole('button', { name: '启用自然口语方案', exact: true }).click()
   await page.getByRole('button', { name: '高级模式', exact: true }).click()
   assert((await page.evaluate(() => window.interviewApi.prompts.load())).currentSchemeId === 'scheme-sparkcue-natural-0.5.8', 'Fast display-mode switch overwrote the newly activated scheme')
-  await page.getByRole('button', { name: '个人表达', exact: true }).click()
+  await page.getByRole('button', { name: '个人表达（个人中心）', exact: true }).click()
   await page.getByLabel('本人表达工作台').waitFor()
   assert(!await page.getByLabel('自动学习本人表达').isChecked(), 'Learning default is not opt-in')
   for (const text of texts.slice(0, 3)) {
@@ -121,7 +121,7 @@ try {
   assert((await page.evaluate(() => window.interviewApi.speechStyle.load())).samples.length === 4, 'Demo speech contaminated authored samples')
   await page.getByRole('button', { name: '设置', exact: true }).click()
   await page.getByRole('tab', { name: 'AI 回答', exact: true }).click()
-  await page.getByRole('button', { name: '个人表达', exact: true }).click()
+  await page.getByRole('button', { name: '个人表达（个人中心）', exact: true }).click()
   await page.getByRole('tab', { name: /样本（/ }).click()
   for (const sample of rolled.samples) await page.getByLabel(`纳入样本 ${sample.id}`, { exact: true }).uncheck()
   await waitForCondition(() => page.evaluate(async () => !(await window.interviewApi.speechStyle.load()).activeVersionId))

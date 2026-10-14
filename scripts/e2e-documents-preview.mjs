@@ -127,11 +127,11 @@ try {
   await page.getByTestId('document-collection-resume').scrollIntoViewIfNeeded()
   await page.screenshot({ path: path.join(artifactDir, 'e2e-document-library-groups.png'), fullPage: false, scale: 'css' })
 
-  await page.getByRole('tab', { name: '能力卡片与画像' }).click()
+  await page.getByRole('button', { name: '经历画像', exact: true }).click()
   assert(await page.getByText('可追溯的资料摘要', { exact: true }).isVisible(), '缺少本地用户画像')
   assert(await page.getByLabel('随简历更新').isChecked(), '用户画像未默认开启随简历更新')
   assert(!(await page.getByLabel('随面试复盘更新').isChecked()), '用户画像不应默认随面试复盘更新')
-  await page.getByRole('tab', { name: '资料库' }).click()
+  await page.getByRole('button', { name: '资料库', exact: true }).click()
 
   await resumeCard.getByRole('button', { name: '查看内容' }).click()
   const dialog = page.getByRole('dialog', { name: '测试候选人-简历.pdf 的 AI 读取内容' })
@@ -191,7 +191,7 @@ try {
   await page.screenshot({ path: path.join(artifactDir, 'e2e-photo-jd-autofill.png'), fullPage: false, scale: 'css' })
   await photoJdDialog.getByRole('button', { name: '关闭资料预览' }).click()
 
-  await page.getByRole('tab', { name: '能力卡片与画像' }).click()
+  await page.getByRole('button', { name: '经历画像', exact: true }).click()
   const profilePanel = page.getByLabel('用户画像')
   await profilePanel.getByLabel('我的补充备注').fill('优先练习 STAR 表达。')
   await profilePanel.getByRole('button', { name: '保存备注' }).click()
@@ -212,7 +212,7 @@ try {
   await page.waitForTimeout(300)
   await page.screenshot({ path: path.join(artifactDir, 'e2e-profile-overview.png'), fullPage: false, scale: 'css' })
 
-  await page.getByRole('tab', { name: '资料库' }).click()
+  await page.getByRole('button', { name: '资料库', exact: true }).click()
   const feedback = page.getByTestId('import-feedback-panel')
   assert(await feedback.isVisible(), '缺少持久化导入反馈面板')
   assert(await feedback.getByText('项目作品集-扫描件.pdf', { exact: true }).isVisible(), '缺少 OCR 警告记录')

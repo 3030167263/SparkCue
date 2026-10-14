@@ -6705,6 +6705,11 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .prompt-basic-wide { grid-column: 1 / -1; }
 .prompt-basic-fields .field { min-width: 0; }
 .prompt-basic-fields .field small { line-height: 1.65; }
+.personal-center-page { height: 100%; display: flex; flex-direction: column; overflow: hidden; max-width: none; }
+.personal-center-page > .page-header { flex: 0 0 auto; }
+.personal-center-content { min-height: 0; flex: 1; overflow-y: auto; scrollbar-gutter: stable; }
+.personal-expression-panel { padding: 18px 22px; }
+.personal-center-content .user-profile-panel { margin-top: 0; }
 .prompt-basic-editor .prompt-basic-actions { margin-top: 16px; align-items: center; }
 @media (max-width: 1100px) { .prompt-basic-fields { grid-template-columns: minmax(0, 1fr); } }
 .settings-ai-page .prompt-editor-pane { min-height: 0; }

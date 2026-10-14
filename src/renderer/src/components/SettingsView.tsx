@@ -8,6 +8,7 @@ import { useAppStore } from '../store/appStore'
 import { PromptSettingsView } from './PromptSettingsView'
 import { DataPrivacySettings } from './DataPrivacySettings'
 import { CaptureProtectionSettings } from './CaptureProtectionSettings'
+import { navigateSparkCue } from '../services/navigation'
 
 const localProgressLabel = (phase: LocalAsrProgress['phase']): string => {
   const labels: Record<string, string> = {
@@ -27,15 +28,16 @@ const localProgressLabel = (phase: LocalAsrProgress['phase']): string => {
   return labels[String(phase)] ?? '处理中'
 }
 
-export function SettingsView(): JSX.Element {
+export function SettingsView({ initialSection }: { initialSection?: string }): JSX.Element {
   const settings = useAppStore((state) => state.settings)
   const providers = useAppStore((state) => state.providers)
   const setSettings = useAppStore((state) => state.setSettings)
   const setAsrSettings = useAppStore((state) => state.setAsrSettings)
   const updateProvider = useAppStore((state) => state.updateProvider)
+  const [connectionProviderId, setConnectionProviderId] = useState(settings.activeProviderId)
   const provider = useMemo(
-    () => providers.find((item) => item.id === settings.activeProviderId) ?? providers[0],
-    [providers, settings.activeProviderId]
+    () => providers.find((item) => item.id === connectionProviderId) ?? providers[0],
+    [providers, connectionProviderId]
   )
   const [apiKey, setApiKey] = useState('')
   const [saved, setSaved] = useState(false)
@@ -49,6 +51,10 @@ export function SettingsView(): JSX.Element {
   const [asrKeySaved, setAsrKeySaved] = useState(false)
   const [asrKeyError, setAsrKeyError] = useState('')
   const [settingsSection, setSettingsSection] = useState<'speech' | 'model' | 'ai' | 'runtime' | 'data'>('speech')
+  useEffect(() => {
+    if (initialSection && ['speech', 'model', 'ai', 'runtime', 'data'].includes(initialSection)) setSettingsSection(initialSection as typeof settingsSection)
+  }, [initialSection])
+  const [speechSection, setSpeechSection] = useState<'service' | 'capture' | 'language'>('service')
   const localRuntimeBusy = Boolean(localBusy) || localStatus?.state === 'starting'
   const localPreparationActive = localStatus?.state === 'starting' && localStatus.progress?.total === 6
 
@@ -130,10 +136,10 @@ export function SettingsView(): JSX.Element {
   }
 
   const testConnection = async (): Promise<void> => {
-    const normalized = normalizeProviderProfile(provider)
+    const normalized = normalizeProviderProfile({ ...provider, model: provider.connectionModel ?? provider.model })
     if (normalized.changes.length) updateProvider(provider.id, {
       endpoint: normalized.provider.endpoint,
-      model: normalized.provider.model
+      connectionModel: normalized.provider.model
     })
     setTesting(true)
     setTestResult(null)
@@ -237,7 +243,7 @@ export function SettingsView(): JSX.Element {
         <div>
           <span className="eyebrow">配置中心</span>
           <h1>{settingsSection === 'speech' ? '语音与设备' : settingsSection === 'model' ? '模型连接' : settingsSection === 'ai' ? 'AI 回答' : settingsSection === 'runtime' ? '实时控制' : '数据与隐私'}</h1>
-          <p>{settingsSection === 'speech' ? '选择语音识别方式、语言、音频来源和本地运行组件。' : settingsSection === 'model' ? '配置回答模型、密钥和模型参数。' : settingsSection === 'ai' ? '管理 AI 方案、十档资料规则、Prompt 模块草稿与不可变版本历史。' : settingsSection === 'runtime' ? '管理问题触发节奏、自动拼接和窗口显示方式。' : '查看本地数据健康状态，导出、恢复或清理 SparkCue 业务数据。'}</p>
+          <p>{settingsSection === 'speech' ? '选择语音识别方式、语言、音频来源和本地运行组件。' : settingsSection === 'model' ? '管理接口、密钥和连接默认值；回答参数请到 AI 回答调整。' : settingsSection === 'ai' ? '管理 AI 方案、十档资料规则、Prompt 模块草稿与不可变版本历史。' : settingsSection === 'runtime' ? '管理问题触发节奏、自动拼接和窗口显示方式。' : '查看本地数据健康状态，导出、恢复或清理 SparkCue 业务数据。'}</p>
           <div className="page-section-tabs" role="tablist" aria-label="设置入口">
             <button role="tab" aria-selected={settingsSection === 'speech'} className={settingsSection === 'speech' ? 'active' : ''} onClick={() => setSettingsSection('speech')}>语音与设备</button>
             <button role="tab" aria-selected={settingsSection === 'model'} className={settingsSection === 'model' ? 'active' : ''} onClick={() => setSettingsSection('model')}>模型连接</button>
@@ -248,7 +254,13 @@ export function SettingsView(): JSX.Element {
         </div>
       </header>
 
-      {settingsSection === 'speech' && <section className="settings-section panel">
+      {settingsSection === 'speech' && <>
+        <div className="page-section-tabs" role="tablist" aria-label="语音与设备分类">
+          <button role="tab" aria-selected={speechSection === 'service'} className={speechSection === 'service' ? 'active' : ''} onClick={() => setSpeechSection('service')}>识别服务</button>
+          <button role="tab" aria-selected={speechSection === 'capture'} className={speechSection === 'capture' ? 'active' : ''} onClick={() => setSpeechSection('capture')}>收音与说话人</button>
+          <button role="tab" aria-selected={speechSection === 'language'} className={speechSection === 'language' ? 'active' : ''} onClick={() => setSpeechSection('language')}>转写与回答语言</button>
+        </div>
+        {speechSection === 'service' && <section className="settings-section panel">
         <div className="section-title"><Cpu size={19} /><div><h2>语音识别方式</h2><p>实时流延迟最低；分片模式用于兼容暂不支持 WebSocket 的服务。</p></div></div>
         <div className="choice-grid four">
           {([
@@ -314,7 +326,8 @@ export function SettingsView(): JSX.Element {
             <div className="security-note"><ShieldCheck size={16} />音频分片会发送到所选服务；API Key 仅在主进程解密使用。</div>
           </div>
         )}
-        <div className="language-mode-block">
+      </section>}
+      {speechSection === 'language' && <section className="settings-section panel"><div className="language-mode-block">
           <div><strong>转写与回答语言</strong><span>自动模式会结合 ASR 提示、当前问题和近期对话；锁定模式始终按所选语言转写和回答。</span></div>
           <div className="choice-grid three">
             {([
@@ -329,7 +342,8 @@ export function SettingsView(): JSX.Element {
             ))}
           </div>
         </div>
-        <div className="language-mode-block">
+      </section>}
+      {speechSection === 'capture' && <section className="settings-section panel"><div className="language-mode-block">
           <div><strong>音频使用方式</strong><span>电脑音频和麦克风是可靠的来源分流；手机外放进入同一支麦克风时，工具不会伪造说话人身份。</span></div>
           <div className="choice-grid three" aria-label="音频使用方式">
             {([
@@ -347,17 +361,15 @@ export function SettingsView(): JSX.Element {
         <label className="toggle-row"><div><strong>手机模式本人声纹验证</strong><span>{settings.asr.audioRouting !== 'phone' ? '请先选择“手机/电话 · 单麦克风”。' : settings.asr.mode !== 'local-funasr' ? '声纹特征仅支持本地 FunASR；请选择本地识别方式后开启。' : '开始面试前需朗读约 11 秒注册本人声纹。匹配不足时不会猜测身份，也不会自动触发回答；特征仅存本机服务内存并在面试结束后清除。'}</span></div><input aria-label="手机模式本人声纹验证" type="checkbox" disabled={settings.asr.audioRouting !== 'phone' || settings.asr.mode !== 'local-funasr'} checked={settings.asr.phoneVoiceprintEnabled} onChange={(event) => setAsrSettings({ phoneVoiceprintEnabled: event.target.checked })} /></label>
         <label className="toggle-row"><div><strong>转写求职者声音</strong><span>{settings.asr.audioRouting === 'phone' ? '手机/电话模式只有一条混合麦克风通道，无法可靠地区分说话人，因此不启用“我”通道。' : settings.asr.audioRouting === 'speakers' ? '电脑外放中也可启用麦克风“我”通道。建议保留串音抑制；若同一句话被双方重复记录，可关闭此项仅保留面试官系统音频。' : '耳机双通道中：本地 FunASR 优先实时处理面试官；求职者声音在自然停顿后写入，不抢占回答触发。'}</span></div><input type="checkbox" disabled={settings.asr.audioRouting === 'phone'} checked={settings.asr.transcribeCandidate} onChange={(event) => setAsrSettings({ transcribeCandidate: event.target.checked })} /></label>
         <label className="toggle-row"><div><strong>双通道串音抑制（推荐）</strong><span>{settings.asr.audioRouting === 'phone' ? '手机/电话模式仅有一条混合音频，串音抑制不适用。' : settings.asr.audioRouting === 'speakers' ? '外放时系统音频固定标为面试官、麦克风固定标为本人；5 秒内的近似重复会保留先到的一条，避免扬声器回录形成重复转写。' : '系统音频固定标为面试官、麦克风固定标为本人；5 秒内检测到跨通道近似重复时保留先到的一条。此功能不使用声纹猜测。'}</span></div><input type="checkbox" disabled={settings.asr.audioRouting === 'phone'} checked={settings.asr.speakerEchoSuppression} onChange={(event) => setAsrSettings({ speakerEchoSuppression: event.target.checked })} /></label>
-      </section>}
+      </section>}</>}
 
       {settingsSection === 'model' && <><section className="settings-section panel">
-        <div className="section-title"><KeyRound size={19} /><div><h2>回答模型</h2><p>首版内置国内外主流模型和自定义兼容接口。</p></div></div>
+        <div className="section-title"><KeyRound size={19} /><div><h2>模型连接</h2><p>管理接口、密钥与连接测试。回答模型和生成参数在“AI 回答”设置；切换这里的提供商不会改变正在面试的模型。</p></div></div>
         <div className="form-grid">
-          <label className="field"><span>当前提供商</span><select value={provider.id} onChange={(event) => { setSettings({ activeProviderId: event.target.value }); setTestResult(null); setKeyError('') }}>{providers.map((item) => <option key={item.id} value={item.id}>{item.name}{item.hasApiKey ? ' · 已配置' : ''}</option>)}</select></label>
-          <label className="field"><span>模型名称</span><input value={provider.model} onChange={(event) => updateProvider(provider.id, { model: event.target.value })} onBlur={() => { const normalized = normalizeProviderProfile(provider); if (normalized.changes.length) updateProvider(provider.id, { model: normalized.provider.model, endpoint: normalized.provider.endpoint }) }} /></label>
-          {provider.kind !== 'mock' && <label className="field wide"><span>API 地址</span><input value={provider.endpoint} onChange={(event) => updateProvider(provider.id, { endpoint: event.target.value })} onBlur={() => { const normalized = normalizeProviderProfile(provider); if (normalized.changes.length) updateProvider(provider.id, { model: normalized.provider.model, endpoint: normalized.provider.endpoint }) }} /></label>}
+          <label className="field"><span>配置的提供商</span><select aria-label="配置的提供商" value={provider.id} onChange={(event) => { setConnectionProviderId(event.target.value); setApiKey(''); setTestResult(null); setKeyError(''); setSaved(false) }}>{providers.map((item) => <option key={item.id} value={item.id}>{item.name}{item.hasApiKey ? ' · 已配置' : ''}</option>)}</select></label>
+          <label className="field"><span>连接测试 / 新方案默认模型</span><input aria-label="连接默认模型" value={provider.connectionModel ?? provider.model} onChange={(event) => updateProvider(provider.id, { connectionModel: event.target.value })} /><small>仅用于连接测试和新选用此提供商的方案，不改写已发布方案。</small></label>
+          {provider.kind !== 'mock' && <label className="field wide"><span>API 地址</span><input value={provider.endpoint} onChange={(event) => updateProvider(provider.id, { endpoint: event.target.value })} onBlur={() => { const normalized = normalizeProviderProfile(provider); if (normalized.changes.length) updateProvider(provider.id, { endpoint: normalized.provider.endpoint }) }} /></label>}
           {provider.kind !== 'mock' && <label className="field wide"><span>API Key</span><div className="input-action"><input type="password" value={apiKey} placeholder={provider.hasApiKey ? '已安全保存，输入新值可替换' : '输入 API Key'} onChange={(event) => setApiKey(event.target.value)} /><button onClick={() => void saveKey()} disabled={!apiKey.trim()}>{saved ? <Check size={16} /> : <Save size={16} />}{saved ? '已保存' : '保存密钥'}</button></div></label>}
-          <label className="field"><span>温度（0～2）</span><input type="number" min="0" max="2" step="0.05" value={provider.temperature} onChange={(event) => updateProvider(provider.id, { temperature: Math.min(2, Math.max(0, Number(event.target.value))) })} /></label>
-          <label className="field"><span>最大输出 Token（64～8192）</span><input type="number" min="64" max="8192" step="64" value={provider.maxOutputTokens} onChange={(event) => updateProvider(provider.id, { maxOutputTokens: Math.min(8192, Math.max(64, Number(event.target.value))) })} /></label>
           <div className="field wide connection-row">
             <span>连接测试</span>
             <button className="secondary-button" onClick={() => void testConnection()} disabled={testing}>{testing ? <LoaderCircle className="spin" size={15} /> : <Wifi size={15} />}{testing ? '正在测试…' : '测试当前模型'}</button>
@@ -369,11 +381,7 @@ export function SettingsView(): JSX.Element {
         <div className="security-note"><ShieldCheck size={16} />API Key 通过 Windows safeStorage 加密，页面无法读取已保存的明文。</div>
       </section>
 
-      <section className="settings-section panel">
-        <div className="section-title"><SlidersHorizontal size={19} /><div><h2>回答偏好</h2><p>补充表达风格或岗位重点；真实性规则始终优先。</p></div></div>
-        <label className="field"><span>自定义指令</span><textarea rows={4} value={settings.customInstructions} placeholder="例如：回答更直接，优先使用 STAR 结构，技术名词保留英文。" onChange={(event) => setSettings({ customInstructions: event.target.value.slice(0, 2000) })} /></label>
-        <div className="security-note">自定义指令保存在本机，会随问题和资料一起发送给所选回答模型。</div>
-      </section></>}
+      <section className="settings-section panel"><div className="section-title"><SlidersHorizontal size={19} /><div><h2>回答规则已集中管理</h2><p>默认档位、回答种类、温度、输出空间和补充要求，都在 AI 回答中编辑，不再维护两套配置。</p></div></div><button className="secondary-button" onClick={() => setSettingsSection('ai')}>打开 AI 回答设置</button></section></>}
 
       {settingsSection === 'ai' && <PromptSettingsView />}
 

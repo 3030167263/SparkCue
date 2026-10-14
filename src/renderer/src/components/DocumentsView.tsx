@@ -1,3 +1,4 @@
+import { navigateSparkCue } from '../services/navigation'
 import { BadgeCheck, CircleAlert, CircleX, Copy, Download, ExternalLink, Eye, FileCode2, FileImage, FilePlus2, FileText, LoaderCircle, RefreshCw, ScanText, Search, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -82,17 +83,11 @@ function DocumentFilePreview({ document }: { document: KnowledgeDocument }): JSX
 export function DocumentsView({ previewRequest, onPreviewRequestHandled }: { previewRequest?: DocumentPreviewRequest; onPreviewRequestHandled?: () => void }): JSX.Element {
   const documents = useAppStore((state) => state.documents)
   const sessions = useAppStore((state) => state.sessions)
-  const userProfile = useAppStore((state) => state.userProfile)
   const importFeedback = useAppStore((state) => state.importFeedback)
   const addDocuments = useAppStore((state) => state.addDocuments)
   const updateDocument = useAppStore((state) => state.updateDocument)
   const removeDocument = useAppStore((state) => state.removeDocument)
   const createDocumentRevision = useAppStore((state) => state.createDocumentRevision)
-  const updateUserProfileSettings = useAppStore((state) => state.updateUserProfileSettings)
-  const setUserProfileManualNotes = useAppStore((state) => state.setUserProfileManualNotes)
-  const refreshUserProfile = useAppStore((state) => state.refreshUserProfile)
-  const restoreUserProfileRevision = useAppStore((state) => state.restoreUserProfileRevision)
-  const clearUserProfile = useAppStore((state) => state.clearUserProfile)
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const [ocrBusy, setOcrBusy] = useState(false)
@@ -100,7 +95,7 @@ export function DocumentsView({ previewRequest, onPreviewRequestHandled }: { pre
   const [progress, setProgress] = useState<OcrProgress | null>(null)
   const [previewRequestState, setPreviewRequestState] = useState<DocumentPreviewRequest | null>(null)
   const [deleteCandidate, setDeleteCandidate] = useState<KnowledgeDocument | null>(null)
-  const [librarySection, setLibrarySection] = useState<'library' | 'profile' | 'ocr'>('library')
+  const [librarySection, setLibrarySection] = useState<'library' | 'ocr'>('library')
   const [bankOpen, setBankOpen] = useState(false)
   const bankButton = useRef<HTMLButtonElement>(null)
   const previewDocument = documents.find((item) => item.id === previewRequestState?.documentId)
@@ -170,10 +165,10 @@ export function DocumentsView({ previewRequest, onPreviewRequestHandled }: { pre
         <div>
           <span className="eyebrow">本地知识库</span>
           <h1>面试资料</h1>
-          <p>{librarySection === 'library' ? '查看并管理已经导入的简历、JD 与项目资料。' : librarySection === 'profile' ? '查看跨项目的本地资料摘要；可确认的经历事实请在面试项目中使用能力卡片。' : '准备并管理只在本机运行的扫描 PDF 与图片 OCR。'}</p>
+          <p>{librarySection === 'library' ? '查看并管理已经导入的简历、JD 与项目资料。' : '准备并管理只在本机运行的扫描 PDF 与图片 OCR。'}</p>
           <div className="page-section-tabs" role="tablist" aria-label="资料库入口">
             <button role="tab" aria-selected={librarySection === 'library'} className={librarySection === 'library' ? 'active' : ''} onClick={() => setLibrarySection('library')}>资料库</button>
-            <button role="tab" aria-selected={librarySection === 'profile'} className={librarySection === 'profile' ? 'active' : ''} onClick={() => setLibrarySection('profile')}>能力卡片与画像</button>
+            <button onClick={() => navigateSparkCue('personal', 'profile')}>经历画像</button><button onClick={() => navigateSparkCue('projects')}>能力卡片与准备</button>
             <button role="tab" aria-selected={librarySection === 'ocr'} className={librarySection === 'ocr' ? 'active' : ''} onClick={() => setLibrarySection('ocr')}>导入与 OCR</button>
             <button ref={bankButton} onClick={() => setBankOpen(true)}>共享题库</button>
           </div>
@@ -193,16 +188,6 @@ export function DocumentsView({ previewRequest, onPreviewRequestHandled }: { pre
         </div>
         {progress && loading && <div className="ingest-progress"><div><span>{progress.fileName}</span><strong>{progress.current}/{progress.total}</strong></div><progress max={Math.max(1, progress.total)} value={progress.current} /><small>{progress.message}</small></div>}
       </section>}
-      {librarySection === 'profile' && <UserProfilePanel
-        profile={userProfile}
-        sessions={sessions}
-        onUpdateSettings={updateUserProfileSettings}
-        onSaveManualNotes={setUserProfileManualNotes}
-        onRefresh={() => refreshUserProfile('manual')}
-        onRestore={restoreUserProfileRevision}
-        onClear={clearUserProfile}
-        onOpenSource={(id) => setPreviewRequestState({ documentId: id })}
-      />}
       {librarySection === 'library' && (!documents.length ? (
         <section className="panel empty-panel">
           <FileText size={32} />
@@ -340,7 +325,7 @@ function collectTrainingQuestionDetails(sessions: InterviewSession[]): TrainingQ
     })))
 }
 
-function UserProfilePanel({ profile, sessions, onUpdateSettings, onSaveManualNotes, onRefresh, onRestore, onClear, onOpenSource }: {
+export function UserProfilePanel({ profile, sessions, onUpdateSettings, onSaveManualNotes, onRefresh, onRestore, onClear, onOpenSource }: {
   profile: UserProfile
   sessions: InterviewSession[]
   onUpdateSettings: (patch: Pick<UserProfile, 'autoUpdateFromResumes' | 'autoUpdateFromReviews'>) => void

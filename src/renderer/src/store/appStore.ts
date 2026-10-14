@@ -71,7 +71,7 @@ interface AppStore extends PersistedState {
   persist(throwOnError?: boolean): Promise<void>
   setPromptWorkspace(workspace: PromptWorkspace): void
   savePromptWorkspace(workspace?: PromptWorkspace): Promise<void>
-  applyPromptWorkspace(workspace: PromptWorkspace, schemeId?: string): Promise<void>
+  applyPromptWorkspace(workspace: PromptWorkspace, schemeId?: string, clearLegacyInstructions?: boolean): Promise<void>
   reloadPromptWorkspace(): Promise<void>
   setSettings(settings: Partial<AppSettings>): void
   setAsrSettings(settings: Partial<AppSettings['asr']>): void
@@ -190,7 +190,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set({ promptWorkspace: target, promptWorkspaceError: undefined })
   },
 
-  async applyPromptWorkspace(workspace, schemeId) {
+  async applyPromptWorkspace(workspace, schemeId, clearLegacyInstructions = false) {
     const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, simulationPlans, simulationSessions, sessions, userProfile } = get()
     const activation = preparePromptSchemeActivation(
       workspace,
@@ -208,6 +208,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       : provider)
     const nextSettings: AppSettings = {
       ...settings,
+      ...(clearLegacyInstructions ? { customInstructions: '' } : {}),
       activeProviderId: targetProviderId,
       answerLength: activation.snapshot.answerLength,
       groundingLevel: activation.snapshot.groundingLevel

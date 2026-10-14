@@ -17,6 +17,7 @@ import type { InterviewSession, PromptExecutionTrace, SessionReview, SessionRoun
 import { useAppStore } from '../store/appStore'
 import { PromptTraceDialog } from './PromptTraceDialog'
 import { SpeechSupportCard } from './SpeechSupportCard'
+import { navigateSparkCue } from '../services/navigation'
 
 export function HistoryView(): JSX.Element {
   const sessions = useAppStore((state) => state.sessions)
@@ -139,6 +140,7 @@ export function HistoryView(): JSX.Element {
             <header className="history-detail-header">
             <div><span className="eyebrow">面试复盘</span><h1>{selected.title}</h1><p>{new Date(selected.startedAt).toLocaleString()} · {selected.endedAt ? `持续 ${durationLabel(selected)}` : '进行中'}</p>{selected.projectSnapshot && <p className="session-project-meta">项目 {selected.projectSnapshot.projectName} · {selected.projectSnapshot.companyName} · {selected.projectSnapshot.round} · 资料快照 V{selected.projectSnapshot.documentSnapshot.revision}</p>}{selected.bindingSnapshot && <p className="session-binding-meta">主简历 {selected.bindingSnapshot.primaryResume.shortId} · JD {selected.bindingSnapshot.jobDescription.shortId}{selected.bindingSnapshot.supplementaryResumes.length ? ` · 补充简历 ${selected.bindingSnapshot.supplementaryResumes.map((item) => item.shortId).join('、')}` : ''}</p>}</div>
               <div className="history-actions">
+                <button className="secondary-button" disabled={!selected.endedAt} onClick={() => navigateSparkCue('personal', 'speech', selected.id)}>学习我的表达</button>
                 <button className="secondary-button" disabled={Boolean(exporting)} onClick={() => void exportRecord('markdown')}><Download size={14} />{exporting === 'markdown' ? '导出中…' : 'Markdown'}</button>
                 <button className="secondary-button" disabled={Boolean(exporting)} onClick={() => void exportRecord('text')}><FileText size={14} />{exporting === 'text' ? '导出中…' : 'TXT'}</button>
                 <button className={`secondary-button danger-action ${deleteConfirm ? 'confirm' : ''}`} onClick={removeSelected}><Trash2 size={14} />{deleteConfirm ? '确认删除' : '删除'}</button>

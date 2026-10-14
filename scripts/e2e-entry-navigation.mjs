@@ -1,0 +1,70 @@
+import { _electron as electron } from 'playwright-core'
+import { createRequire } from 'node:module'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import assert from 'node:assert/strict'
+const root = path.resolve(import.meta.dirname, '..')
+const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-entry-nav-'))
+const artifacts = path.join(root, 'work', 'entry-group', 'navigation')
+await mkdir(artifacts, { recursive: true })
+let app
+try {
+  app = await electron.launch({ executablePath: process.env.E2E_EXECUTABLE || createRequire(import.meta.url)('electron'), args: process.env.E2E_EXECUTABLE ? [`--user-data-dir=${profile}`] : [root], cwd: root, env: { ...process.env, APPDATA: profile, LOCALAPPDATA: profile, INTERVIEW_COPILOT_USER_DATA: profile }, timeout: 45000 })
+  const page = await app.firstWindow()
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.getByTestId('window-chrome').waitFor()
+  await page.getByRole('button', { name: '资料库', exact: true }).click()
+  await page.getByRole('button', { name: '经历画像', exact: true }).click()
+  await page.getByRole('tab', { name: '经历画像', exact: true }).waitFor()
+  assert.equal(await page.getByLabel('用户画像').count(), 1)
+  await page.getByRole('tab', { name: '表达偏好与学习' }).click()
+  await page.getByLabel('本人表达工作台').waitFor()
+  assert.equal(await page.getByLabel('用户画像').count(), 0)
+  for (const [width, height] of [[1366, 768], [1920, 1080]]) {
+    await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(size[0], size[1]), [width, height])
+    await page.screenshot({ path: path.join(artifacts, `personal-${width}.png`), scale: 'css' })
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false)
+  }
+  const before = await page.evaluate(() => window.interviewApi.state.load())
+  await page.getByRole('button', { name: '设置', exact: true }).click()
+  await page.getByRole('tab', { name: '模型连接', exact: true }).click()
+  await page.getByLabel('配置的提供商').selectOption('deepseek')
+  await page.getByLabel('连接默认模型').fill('fixture-default-for-new-schemes')
+  const after = await page.evaluate(() => window.interviewApi.state.load())
+  assert.equal(after.settings.activeProviderId, before.settings.activeProviderId)
+  assert.equal(await page.getByText('温度（0～2）', { exact: true }).count(), 0)
+  await page.getByRole('button', { name: '打开 AI 回答设置' }).click()
+  await page.getByRole('button', { name: '个人表达学习' }).click()
+  await page.getByLabel('本人表达工作台').waitFor()
+  await page.getByRole('button', { name: '资料库', exact: true }).click()
+  await page.getByRole('button', { name: '能力卡片与准备', exact: true }).click()
+  await page.getByText('面试项目', { exact: true }).first().waitFor()
+  await page.getByRole('button', { name: '设置', exact: true }).click()
+  await page.getByRole('tab', { name: '收音与说话人', exact: true }).click()
+  await page.getByLabel('音频使用方式').waitFor()
+  assert.equal(await page.getByText('本地 FunASR', { exact: true }).count(), 0)
+  await page.getByRole('tab', { name: '转写与回答语言', exact: true }).click()
+  await page.getByRole('button', { name: /中文锁定/ }).click()
+  await page.getByRole('tab', { name: '识别服务', exact: true }).click()
+  await page.getByText('本地 FunASR', { exact: true }).waitFor()
+  const legacyState = await page.evaluate(() => window.interviewApi.state.load())
+  legacyState.settings.customInstructions = '旧连接页要求：先说结论，再说明判断。'
+  await page.evaluate((state) => window.interviewApi.state.save(state), legacyState)
+  await page.reload()
+  await page.getByTestId('window-chrome').waitFor()
+  await page.getByRole('button', { name: '设置', exact: true }).click()
+  await page.getByRole('tab', { name: 'AI 回答', exact: true }).click()
+  await page.getByLabel('旧补充要求迁移').waitFor()
+  await page.getByRole('button', { name: '合并到草稿', exact: true }).click()
+  await page.getByRole('button', { name: '保存并应用', exact: true }).click()
+  await page.getByText(/已保存并应用：/).waitFor()
+  assert.equal((await page.evaluate(() => window.interviewApi.state.load())).settings.customInstructions, '')
+  const migrated = await page.evaluate(() => window.interviewApi.prompts.load())
+  const migratedScheme = migrated.schemes.find((s) => s.id === migrated.currentSchemeId)
+  assert.match(migrated.versions.find((v) => v.id === migratedScheme.activeVersionId).snapshot.modules.find((m) => m.id === 'user-instructions').content, /旧连接页要求/)
+  assert.deepEqual(errors, [])
+  await writeFile(path.join(artifacts, 'result.json'), JSON.stringify({ ok: true, checks: ['six-nav', 'single-profile-editor', 'speech-shortcut', 'capabilities-shortcut', 'connection-does-not-change-runtime', 'speech-subpages', 'explicit-legacy-requirements-migration', '1366-1920-layout'], errors }, null, 2))
+  console.log('Entry navigation E2E passed:', artifacts)
+} finally { if (app) await app.close() }

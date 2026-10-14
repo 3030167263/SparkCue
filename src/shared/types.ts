@@ -161,6 +161,8 @@ export interface ProviderProfile {
   kind: ProviderKind
   endpoint: string
   model: string
+  /** Connection-test/new-scheme default; never overrides a published scheme. */
+  connectionModel?: string
   enabled: boolean
   temperature: number
   maxOutputTokens: number

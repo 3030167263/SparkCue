@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowUpRight, BriefcaseBusiness, Download, FileText, History, LoaderCircle, Maximize2, Minimize2, Minus, Radio, RotateCcw, Settings, Upload, Volume2, X } from 'lucide-react'
+import { AlertTriangle, ArrowUpRight, BriefcaseBusiness, Download, FileText, History, LoaderCircle, Maximize2, Minimize2, Minus, Radio, RotateCcw, Settings, Upload, UserRound, Volume2, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { DocumentsView, type DocumentPreviewRequest } from './components/DocumentsView'
 import { FluidInkBackdrop } from './components/FluidInkBackdrop'
@@ -7,11 +7,13 @@ import { HistoryView } from './components/HistoryView'
 import { LiquidAudioSignal } from './components/LiquidAudioSignal'
 import { SettingsView } from './components/SettingsView'
 import { InterviewProjectsView } from './components/InterviewProjectsView'
+import { PersonalCenterView } from './components/PersonalCenterView'
+import type { AppNavigationRequest } from './services/navigation'
 import { type InterviewRuntimeUi, useAppStore } from './store/appStore'
 import sparkCueLogo from './assets/sparkcue-logo.png'
 import type { DataRecoveryState } from '../../shared/types'
 
-type View = 'live' | 'projects' | 'documents' | 'history' | 'settings'
+type View = AppNavigationRequest['destination']
 
 const RUNTIME_STATUS_LABELS: Record<string, string> = {
   idle: '等待下一段声音',
@@ -49,6 +51,7 @@ function InterviewDock({ runtime, onResume }: { runtime: InterviewRuntimeUi; onR
 
 export default function App(): JSX.Element {
   const [view, setView] = useState<View>('live')
+  const [navigationRequest, setNavigationRequest] = useState<AppNavigationRequest>()
   const [bootError, setBootError] = useState('')
   const [bootRecovery, setBootRecovery] = useState<DataRecoveryState | null>(null)
   const [recoveryBusy, setRecoveryBusy] = useState('')
@@ -76,6 +79,17 @@ export default function App(): JSX.Element {
     }
     setView(nextView)
   }, [compactMode, view])
+
+  useEffect(() => {
+    const navigate = (event: Event): void => {
+      const request = (event as CustomEvent<AppNavigationRequest>).detail
+      if (!request || !['live', 'projects', 'documents', 'history', 'personal', 'settings'].includes(request.destination)) return
+      setNavigationRequest(request)
+      changeView(request.destination)
+    }
+    window.addEventListener('sparkcue-navigate', navigate)
+    return () => window.removeEventListener('sparkcue-navigate', navigate)
+  }, [changeView])
 
   useEffect(() => {
     void hydrate().catch((error) => {
@@ -224,6 +238,9 @@ export default function App(): JSX.Element {
           <button className={view === 'settings' ? 'active' : ''} aria-current={view === 'settings' ? 'page' : undefined} onClick={() => changeView('settings')}>
             <Settings size={17} /> 设置
           </button>
+          <button className={view === 'personal' ? 'active' : ''} aria-current={view === 'personal' ? 'page' : undefined} onClick={() => { setNavigationRequest(undefined); changeView('personal') }}>
+            <UserRound size={17} /> 个人中心
+          </button>
         </nav>
         <div className="sidebar-foot">资料默认仅保存在本机</div>
       </aside>
@@ -236,7 +253,8 @@ export default function App(): JSX.Element {
           {view === 'documents' && <DocumentsView previewRequest={documentPreviewRequest} onPreviewRequestHandled={() => setDocumentPreviewRequest(undefined)} />}
           {view === 'projects' && <InterviewProjectsView onStartInterview={startProjectInterview} onOpenHistory={openProjectHistory} />}
           {view === 'history' && <HistoryView />}
-          {view === 'settings' && <SettingsView />}
+          {view === 'settings' && <SettingsView initialSection={navigationRequest?.destination === 'settings' ? navigationRequest.section : undefined} />}
+          {view === 'personal' && <PersonalCenterView initialSection={navigationRequest?.destination === 'personal' ? navigationRequest.section : undefined} sessionId={navigationRequest?.sessionId} />}
         </div>}
       </main>
       {interviewRuntime.isRunning && view !== 'live' && <InterviewDock runtime={interviewRuntime} onResume={() => changeView('live')} />}

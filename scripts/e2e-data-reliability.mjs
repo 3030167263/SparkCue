@@ -44,12 +44,12 @@ try {
   const fixtureKey = 'synthetic-data-export-key-only'
   const fixtureEndpoint = 'https://fixture-user:fixture-password@example.invalid/chat/completions?key=fixture-query-key&vendor_secret=fixture-vendor&model=fixture'
   await page.getByRole('tab', { name: '模型连接', exact: true }).click()
-  await page.getByLabel('当前提供商').selectOption('custom-openai')
+  await page.getByLabel('配置的提供商').selectOption('custom-openai')
   await page.getByLabel('API 地址', { exact: true }).fill(fixtureEndpoint)
   await page.getByPlaceholder('输入 API Key', { exact: true }).fill(fixtureKey)
   await page.getByRole('button', { name: '保存密钥', exact: true }).click()
   await page.waitForFunction(() => window.interviewApi.secrets.has('custom-openai'))
-  await page.getByLabel('当前提供商').selectOption('mock')
+  await page.getByLabel('配置的提供商').selectOption('mock')
   await page.getByRole('tab', { name: /数据与隐私/ }).click()
   await page.getByTestId('data-privacy-settings').waitFor({ timeout: 5_000 })
   assert(await page.getByTestId('privacy-disclosure').isVisible(), '默认隐私说明未显示')
