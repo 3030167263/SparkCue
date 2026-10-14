@@ -6709,6 +6709,12 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .personal-center-page > .page-header { flex: 0 0 auto; }
 .personal-center-content { min-height: 0; flex: 1; overflow-y: auto; scrollbar-gutter: stable; }
 .personal-expression-panel { padding: 18px 22px; }
+.speech-history-session-list { display: grid; gap: 10px; max-height: 220px; overflow: auto; margin: 12px 0; }
+.speech-history-session-list > label { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border: 1px solid var(--sc-line); border-radius: 14px; background: rgba(255,255,255,.46); }
+.speech-history-session-list span { display: grid; gap: 4px; min-width: 0; }
+.speech-history-session-list small { line-height: 1.6; }
+.speech-history-items { display: grid; gap: 10px; }
+.speech-style-workbench pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.65; }
 .personal-center-content .user-profile-panel { margin-top: 0; }
 .prompt-basic-editor .prompt-basic-actions { margin-top: 16px; align-items: center; }
 @media (max-width: 1100px) { .prompt-basic-fields { grid-template-columns: minmax(0, 1fr); } }

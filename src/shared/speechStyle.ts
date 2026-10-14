@@ -1,6 +1,7 @@
 import type { InterviewSession, TranscriptSegment } from './types'
 import { fingerprintContent } from './documentIdentity'
 import { containsCredentialText, redactCredentialText } from './sourceQuality'
+import { parseSpeechAnalysis, type SpeechAnalysisSnapshot } from './speechAnalysis'
 
 export type SpeechStyleMode = 'natural' | 'personal'
 export type SpeechSampleMode = 'read-aloud' | 'natural' | 'user-rewrite' | 'user-example'
@@ -10,6 +11,7 @@ export interface SpeechSample {
   source: 'session' | 'user'
   sessionId?: string
   transcriptId?: string
+  identityConfirmedByUser?: boolean
   mode: SpeechSampleMode
   text: string
   contentHash: string
@@ -36,6 +38,7 @@ export interface SpeechStyleVersion {
   signature: string
   samples: Array<{ id: string; contentHash: string }>
   profile: SpeechStyleProfile
+  analysis?: SpeechAnalysisSnapshot
 }
 export interface SpeechStyleWorkspace {
   schemaVersion: 1
@@ -49,6 +52,7 @@ export interface SpeechStyleWorkspace {
   processedSessionIds: string[]
   updatedAt: number
   notice: string
+  analysisPrompt?: string
 }
 export interface SpeechSampleInput {
   mode: SpeechSampleMode
@@ -71,15 +75,22 @@ export function validateSpeechStyleWorkspace(value: unknown): asserts value is S
   const workspace = value as SpeechStyleWorkspace
   if (!workspace || workspace.schemaVersion !== 1 || !['natural', 'personal'].includes(workspace.mode) || typeof workspace.autoLearn !== 'boolean' || !Number.isFinite(workspace.learningEnabledAt) || !['read-aloud', 'natural'].includes(workspace.deliveryMode) || !Array.isArray(workspace.samples) || !Array.isArray(workspace.versions) || !Array.isArray(workspace.processedSessionIds) || workspace.processedSessionIds.some((item) => typeof item !== 'string') || !Number.isFinite(workspace.updatedAt) || typeof workspace.notice !== 'string') throw new Error('个人表达工作区格式无效。')
   if (new Set(workspace.samples.map((sample) => sample.id)).size !== workspace.samples.length || new Set(workspace.versions.map((version) => version.id)).size !== workspace.versions.length || new Set(workspace.versions.map((version) => version.version)).size !== workspace.versions.length) throw new Error('个人表达样本或版本ID重复。')
+  if (workspace.analysisPrompt !== undefined && (typeof workspace.analysisPrompt !== 'string' || workspace.analysisPrompt.length > 4000 || containsCredentialText(workspace.analysisPrompt))) throw new Error('表达分析规则格式无效。')
   for (const sample of workspace.samples) {
     if (!sample?.id || typeof sample.text !== 'string' || !sample.text.trim() || sample.text.length > 3000 || sample.contentHash !== fingerprintContent(normalized(sample.text)) || !['read-aloud', 'natural', 'user-rewrite', 'user-example'].includes(sample.mode) || !['session', 'user'].includes(sample.source) || typeof sample.included !== 'boolean' || !Number.isFinite(sample.createdAt) || containsCredentialText(sample.text)) throw new Error('个人表达样本字段无效或含凭据。')
     if (sample.audioDurationMs !== undefined && (!Number.isFinite(sample.audioDurationMs) || sample.audioDurationMs < 1000 || sample.audioDurationMs > 300000)) throw new Error('样本音频计时无效。')
     if (sample.voicedDurationMs !== undefined && (!sample.audioDurationMs || !Number.isFinite(sample.voicedDurationMs) || sample.voicedDurationMs <= 0 || sample.voicedDurationMs > sample.audioDurationMs)) throw new Error('样本人声计时无效。')
+    if (sample.identityConfirmedByUser !== undefined && typeof sample.identityConfirmedByUser !== 'boolean') throw new Error('本人确认标记格式无效。')
   }
   for (const version of workspace.versions) {
     const profile = version?.profile
     if (!version.id || !Number.isInteger(version.version) || version.version < 1 || !Number.isFinite(version.createdAt) || !version.signature || typeof version.notes !== 'string' || !Array.isArray(version.samples) || !profile || !Array.isArray(profile.commonPhrases) || profile.commonPhrases.some((phrase) => !PHRASES.includes(phrase)) || !Number.isFinite(profile.naturalTurnCount) || profile.naturalTurnCount < 3 || !Number.isFinite(profile.chineseCharacters) || profile.chineseCharacters < 300 || !Number.isFinite(profile.averageSentenceCharacters) || profile.averageSentenceCharacters < 1 || !Number.isFinite(profile.measuredRhythmSamples) || profile.measuredRhythmSamples < 0) throw new Error('个人表达版本未满足样本门槛或格式无效。')
     if (version.samples.some((sample) => typeof sample.id !== 'string' || typeof sample.contentHash !== 'string')) throw new Error('风格版本样本引用无效。')
+    if (version.analysis) {
+      const analysis = version.analysis
+      if (!Array.isArray(analysis.sampleRefs) || !analysis.sampleRefs.length || analysis.sampleRefs.some((ref) => !version.samples.some((sample) => sample.id === ref.id && sample.contentHash === ref.contentHash)) || !analysis.templateRevision || typeof analysis.providerId !== 'string' || typeof analysis.model !== 'string' || !analysis.providerRequest || typeof analysis.providerRequest.endpoint !== 'string' || !analysis.providerRequest.body || containsCredentialText(JSON.stringify(analysis))) throw new Error('表达分析来源或请求快照无效。')
+      parseSpeechAnalysis(JSON.stringify(analysis), analysis.sampleRefs.map((ref) => ref.id))
+    }
     if (profile.segmentCharactersPerMinute !== undefined && (!Number.isFinite(profile.segmentCharactersPerMinute) || profile.segmentCharactersPerMinute <= 0 || profile.segmentCharactersPerMinute > 1000)) throw new Error('风格节奏值无效。')
     if (profile.silenceRatio !== undefined && (!Number.isFinite(profile.silenceRatio) || profile.silenceRatio < 0 || profile.silenceRatio > 1)) throw new Error('风格停顿值无效。')
   }
@@ -156,6 +167,7 @@ export function ingestSpeechSessions(workspace: SpeechStyleWorkspace, sessions: 
   }
   next.updatedAt = now
   next.notice = `本场新增${added}条可用本人样本；AI相近稿归为朗读，不学习为原创措辞。`
+  if (!added) return next
   return learnSpeechStyle(next, '面试结束后本地学习', now)
 }
 
@@ -204,9 +216,10 @@ export function speechVersionUsable(workspace: SpeechStyleWorkspace, version: Sp
 export function speechStyleContext(version: SpeechStyleVersion): string {
   const profile = version.profile
   return [
-    '以下是本人可用样本的本地统计，仅代表表达偏好，不是个人经历、价值观或情绪。不模仿音色，不重复样本中的事实；避免机械插入口头禅。',
+    `以下来自本人可用样本的本地统计${version.analysis ? '及本人已采用的有样本依据的表达建议' : ''}，仅代表表达偏好，不是个人经历、价值观或情绪。不模仿音色，不重复样本中的事实；避免机械插入口头禅。`,
     `自然表达样本${profile.naturalTurnCount}轮，平均每句约${profile.averageSentenceCharacters}汉字。${profile.averageSentenceCharacters <= 25 ? '优先简短独立句，少用长修饰。' : '允许连贯解释，但重点在前，长句适当分段。'}`,
     profile.commonPhrases.length ? `适量参考常用承接方式：${profile.commonPhrases.join('、')}。不要求每句话重复。` : '没有稳定的常用承接词，继续自然直接表达。',
-    profile.measuredRhythmSamples >= 2 ? `有${profile.measuredRhythmSamples}段PCM测量，片段语速约${profile.segmentCharactersPerMinute}汉字/分钟，静音占比约${Math.round((profile.silenceRatio ?? 0) * 100)}%；包含分段边缘静音，仅供段落节奏参考，不精确还原停顿。` : '没有足够PCM计时；不推断真实语速和停顿。'
+    profile.measuredRhythmSamples >= 2 ? `有${profile.measuredRhythmSamples}段PCM测量，片段语速约${profile.segmentCharactersPerMinute}汉字/分钟，静音占比约${Math.round((profile.silenceRatio ?? 0) * 100)}%；包含分段边缘静音，仅供段落节奏参考，不精确还原停顿。` : '没有足够PCM计时；不推断真实语速和停顿。',
+    ...(version.analysis ? ['以下建议经过本人采用；只控制表达方式，不把样本事实写入回答。', ...version.analysis.traits.map((trait) => `${trait.label}：${trait.guidance}`)] : [])
   ].join('\n')
 }

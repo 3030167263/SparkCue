@@ -13,6 +13,12 @@ import type {
 const api: AppApi = {
   speechStyle: {
     load: () => ipcRenderer.invoke('speech-style:load'),
+    previewHistory: (ids) => ipcRenderer.invoke('speech-style:preview-history', ids),
+    importHistory: (input) => ipcRenderer.invoke('speech-style:import-history', input),
+    previewAnalysis: (id) => ipcRenderer.invoke('speech-style:preview-analysis', id),
+    analyze: (input) => ipcRenderer.invoke('speech-style:analyze', input),
+    cancelAnalysis: (id) => ipcRenderer.invoke('speech-style:cancel-analysis', id),
+    editAnalysis: (id, content) => ipcRenderer.invoke('speech-style:edit-analysis', id, content),
     configure: (patch) => ipcRenderer.invoke('speech-style:configure', patch),
     addSample: (input) => ipcRenderer.invoke('speech-style:add', input),
     includeSample: (id, included) => ipcRenderer.invoke('speech-style:include', id, included),

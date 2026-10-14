@@ -19,7 +19,7 @@ export function PersonalCenterView({ initialSection = 'profile', sessionId }: { 
         onUpdateSettings={store.updateUserProfileSettings} onSaveManualNotes={store.setUserProfileManualNotes}
         onRefresh={() => store.refreshUserProfile('manual')} onRestore={store.restoreUserProfileRevision} onClear={store.clearUserProfile}
         onOpenSource={(documentId) => window.dispatchEvent(new CustomEvent('open-document-preview', { detail: { documentId } }))} />
-        : <section className="panel personal-expression-panel"><SpeechStyleSettings /></section>}
+        : <section className="panel personal-expression-panel"><SpeechStyleSettings initialSessionId={sessionId} /></section>}
     </div>
   </div>
 }

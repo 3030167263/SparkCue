@@ -3,6 +3,8 @@ import type { HistoryBankQuestion, HistoryQuestionRef } from './questionBankHist
 import type { QuestionBankWorkspace } from './questionBank'
 import type { NaturalPreparationInput, NaturalPreparationStatus } from './naturalPreparation'
 import type { SpeechSampleInput, SpeechStyleMode, SpeechStyleWorkspace } from './speechStyle'
+import type { SpeechHistoryImportInput, SpeechHistoryItem } from './speechHistory'
+import type { SpeechAnalysisInput, SpeechAnalysisPreview, SpeechAnalysisContent } from './speechAnalysis'
 
 /** `mixed` is a single physical microphone source such as a phone on speaker.
  * Its speakers are intentionally not guessed. */
@@ -1914,7 +1916,13 @@ export interface AppApi {
   }
   speechStyle: {
     load(): Promise<SpeechStyleWorkspace>
-    configure(patch: Partial<Pick<SpeechStyleWorkspace, 'mode' | 'autoLearn' | 'deliveryMode'>>): Promise<SpeechStyleWorkspace>
+    previewHistory(sessionIds: string[]): Promise<SpeechHistoryItem[]>
+    importHistory(input: SpeechHistoryImportInput): Promise<SpeechStyleWorkspace>
+    configure(patch: Partial<Pick<SpeechStyleWorkspace, 'mode' | 'autoLearn' | 'deliveryMode' | 'analysisPrompt'>>): Promise<SpeechStyleWorkspace>
+    previewAnalysis(versionId: string): Promise<SpeechAnalysisPreview>
+    analyze(input: SpeechAnalysisInput): Promise<SpeechStyleWorkspace>
+    cancelAnalysis(requestId: string): Promise<void>
+    editAnalysis(versionId: string, content: SpeechAnalysisContent): Promise<SpeechStyleWorkspace>
     addSample(input: SpeechSampleInput): Promise<SpeechStyleWorkspace>
     includeSample(id: string, included: boolean): Promise<SpeechStyleWorkspace>
     learn(): Promise<SpeechStyleWorkspace>

@@ -9,7 +9,8 @@ import { LocalAsrManager } from './services/localAsrManager'
 import { OcrManager } from './services/ocrManager'
 import { cancelAnswer, generateAnswer, generatePromptTest, previewPrompt, testProvider } from './services/llm'
 import { startNaturalPreparation, naturalPreparationStatus, cancelNaturalPreparation } from './services/naturalPreparation'
-import { loadSpeechStyle, configureSpeechStyle, saveSpeechSample, includeSpeechSample, relearnSpeechStyle, useSpeechStyleVersion, clearSpeechStyle, learnSpeechFromState, onSpeechStyleSaved } from './services/speechStyle'
+import { loadSpeechStyle, configureSpeechStyle, saveSpeechSample, includeSpeechSample, relearnSpeechStyle, useSpeechStyleVersion, clearSpeechStyle, learnSpeechFromState, onSpeechStyleSaved, previewHistorySpeech, importHistorySpeech, editSpeechAnalysis } from './services/speechStyle'
+import { previewSpeechAnalysis, analyzeSpeechStyle, cancelSpeechAnalysis } from './services/speechAnalysis'
 import { cancelPreparationAnalysis, extractCapabilityCandidates } from './services/capabilityExtraction'
 import { analyzeProjectJob } from './services/jobAnalysis'
 import { coachPracticeQuestion } from './services/practiceCoach'
@@ -163,6 +164,12 @@ function registerIpc(): void {
   ipcMain.handle('natural-preparation:status', (_event, id: string) => naturalPreparationStatus(id))
   ipcMain.handle('natural-preparation:cancel', (_event, id: string) => cancelNaturalPreparation(id))
   ipcMain.handle('speech-style:load', () => loadSpeechStyle())
+  ipcMain.handle('speech-style:preview-history', (_event, ids) => previewHistorySpeech(ids))
+  ipcMain.handle('speech-style:import-history', (_event, input) => importHistorySpeech(input))
+  ipcMain.handle('speech-style:preview-analysis', (_event, id) => previewSpeechAnalysis(id))
+  ipcMain.handle('speech-style:analyze', (_event, input) => analyzeSpeechStyle(input))
+  ipcMain.handle('speech-style:cancel-analysis', (_event, id) => cancelSpeechAnalysis(id))
+  ipcMain.handle('speech-style:edit-analysis', (_event, id, content) => editSpeechAnalysis(id, content))
   ipcMain.handle('speech-style:configure', (_event, patch) => configureSpeechStyle(patch))
   ipcMain.handle('speech-style:add', (_event, input) => saveSpeechSample(input))
   ipcMain.handle('speech-style:include', (_event, id: string, included: boolean) => includeSpeechSample(id, included))

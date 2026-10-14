@@ -5,8 +5,13 @@ import { DurableJsonStore } from './durableJsonStore'
 import { resolvePromptSource } from '../../shared/promptAssembler'
 import { createSpeechStyleWorkspace, validateSpeechStyleWorkspace, addSpeechSample, setSpeechSampleIncluded, activateSpeechStyleVersion, ingestSpeechSessions, learnSpeechStyle, speechStyleContext, speechVersionUsable, copiedAiExpression } from '../../shared/speechStyle'
 import { loadState } from './storage'
+import { previewSpeechHistory, importSpeechHistory, type SpeechHistoryImportInput, type SpeechHistoryItem } from '../../shared/speechHistory'
 import type { SpeechSampleInput, SpeechStyleWorkspace } from '../../shared/speechStyle'
 import type { GenerateAnswerRequest, PersistedState, PromptWorkspace } from '../../shared/types'
+import { fingerprintContent } from '../../shared/documentIdentity'
+import { randomUUID } from 'node:crypto'
+import { containsCredentialText } from '../../shared/sourceQuality'
+import { parseSpeechAnalysis, type SpeechAnalysisSnapshot, type SpeechAnalysisContent } from '../../shared/speechAnalysis'
 
 let filePath = ''
 let store: DurableJsonStore<SpeechStyleWorkspace> | undefined
@@ -60,9 +65,10 @@ async function mutate(operation: (workspace: SpeechStyleWorkspace) => SpeechStyl
   queue = task.then(() => undefined, () => undefined)
   return task
 }
-export function configureSpeechStyle(patch: Partial<Pick<SpeechStyleWorkspace, 'mode' | 'autoLearn' | 'deliveryMode'>>): Promise<SpeechStyleWorkspace> {
-  if (!patch || Object.keys(patch).some((key) => !['mode', 'autoLearn', 'deliveryMode'].includes(key))) return Promise.reject(new Error('个人表达设置字段无效。'))
+export function configureSpeechStyle(patch: Partial<Pick<SpeechStyleWorkspace, 'mode' | 'autoLearn' | 'deliveryMode' | 'analysisPrompt'>>): Promise<SpeechStyleWorkspace> {
+  if (!patch || Object.keys(patch).some((key) => !['mode', 'autoLearn', 'deliveryMode', 'analysisPrompt'].includes(key))) return Promise.reject(new Error('个人表达设置字段无效。'))
   if (patch.mode !== undefined && !['natural', 'personal'].includes(patch.mode) || patch.autoLearn !== undefined && typeof patch.autoLearn !== 'boolean' || patch.deliveryMode !== undefined && !['read-aloud', 'natural'].includes(patch.deliveryMode)) return Promise.reject(new Error('个人表达设置值无效。'))
+  if (patch.analysisPrompt !== undefined && (typeof patch.analysisPrompt !== 'string' || patch.analysisPrompt.length > 4000 || containsCredentialText(patch.analysisPrompt))) return Promise.reject(new Error('分析规则不能超过 4000 字或含凭据。'))
   return mutate((current) => ({ ...current, ...patch, learningEnabledAt: patch.autoLearn === true && !current.autoLearn ? Date.now() : current.learningEnabledAt, updatedAt: Date.now(), notice: patch.autoLearn !== undefined ? patch.autoLearn ? '自动学习已开启；仅纳入此后开始的会话，不追溯学习旧面试。' : '自动学习已关闭；已有样本与版本保留，不再新增会话样本。' : '表达设置已保存；仅影响下一次回答或下一场样本分类。' }))
 }
 export async function saveSpeechSample(input: SpeechSampleInput): Promise<SpeechStyleWorkspace> {
@@ -78,7 +84,37 @@ export function includeSpeechSample(id: string, included: boolean): Promise<Spee
   return mutate((workspace) => setSpeechSampleIncluded(workspace, id, included))
 }
 export function relearnSpeechStyle(): Promise<SpeechStyleWorkspace> { return mutate((workspace) => learnSpeechStyle(workspace)) }
-export function useSpeechStyleVersion(id: string): Promise<SpeechStyleWorkspace> { return mutate((workspace) => activateSpeechStyleVersion(workspace, id)) }
+export async function previewHistorySpeech(sessionIds: string[]): Promise<SpeechHistoryItem[]> {
+  const [state, workspace] = await Promise.all([loadState(), loadSpeechStyle()])
+  return previewSpeechHistory(state.sessions, workspace, sessionIds)
+}
+export async function importHistorySpeech(input: SpeechHistoryImportInput): Promise<SpeechStyleWorkspace> {
+  const state = await loadState()
+  return mutate((workspace) => importSpeechHistory(workspace, state.sessions, input))
+}
+export function commitSpeechAnalysis(versionId: string, analysis: SpeechAnalysisSnapshot, signal?: AbortSignal): Promise<SpeechStyleWorkspace> {
+  return mutate((workspace) => {
+    if (signal?.aborted) throw new Error('表达分析已取消，结果未保存。')
+    const base = workspace.versions.find((version) => version.id === versionId)
+    if (!base || !speechVersionUsable(workspace, base)) throw new Error('样本或表达版本已变化，分析结果未采用。')
+    for (const ref of analysis.sampleRefs) if (!base.samples.some((sample) => sample.id === ref.id && sample.contentHash === ref.contentHash) || !workspace.samples.some((sample) => sample.id === ref.id && sample.contentHash === ref.contentHash && sample.included)) throw new Error('分析样本已改变或排除，请重新预览。')
+    const content = parseSpeechAnalysis(JSON.stringify(analysis), analysis.sampleRefs.map((ref) => ref.id))
+    const signature = fingerprintContent(JSON.stringify({ refs: base.samples, analysis: { ...analysis, ...content } }))
+    if (workspace.versions.some((version) => version.signature === signature)) return workspace
+    const next = structuredClone(workspace)
+    const version = { ...structuredClone(base), id: `speech-version-${randomUUID()}`, version: Math.max(0, ...workspace.versions.map((item) => item.version)) + 1, signature, createdAt: Date.now(), notes: 'AI 表达分析候选版本；需本人查看并采用', analysis: { ...analysis, ...content } }
+    next.versions.push(version)
+    next.notice = `表达分析 V${version.version} 已保存，尚未采用；请在风格版本查看依据并决定是否使用。`
+    return next
+  })
+}
+export async function editSpeechAnalysis(versionId: string, content: SpeechAnalysisContent): Promise<SpeechStyleWorkspace> {
+  const workspace = await loadSpeechStyle()
+  const base = workspace.versions.find((version) => version.id === versionId)
+  if (!base?.analysis) throw new Error('此版本没有可编辑的表达分析。')
+  return commitSpeechAnalysis(versionId, { ...base.analysis, ...parseSpeechAnalysis(JSON.stringify(content), base.analysis.sampleRefs.map((ref) => ref.id)), editedByUser: true })
+}
+export function useSpeechStyleVersion(id: string): Promise<SpeechStyleWorkspace> { return mutate((workspace) => ({ ...activateSpeechStyleVersion(workspace, id), mode: 'personal' })) }
 export function learnSpeechFromState(state: PersistedState): Promise<SpeechStyleWorkspace | undefined> {
   if (maintenance) return Promise.resolve(undefined)
   if (!state.sessions.some((session) => session.endedAt && session.styleLearningEnabledAtStart)) return Promise.resolve(undefined)
