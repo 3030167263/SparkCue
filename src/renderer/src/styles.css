@@ -6700,6 +6700,13 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .settings-ai-page .prompt-scheme-meta strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .settings-ai-page .prompt-workbench { flex: 1; min-height: 0; grid-template-columns: 230px minmax(0, 1fr); }
 .settings-ai-page .prompt-basic-workspace { flex: 1; }
+.prompt-basic-editor { padding: 16px; flex-shrink: 0; }
+.prompt-basic-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.prompt-basic-wide { grid-column: 1 / -1; }
+.prompt-basic-fields .field { min-width: 0; }
+.prompt-basic-fields .field small { line-height: 1.65; }
+.prompt-basic-editor .prompt-basic-actions { margin-top: 16px; align-items: center; }
+@media (max-width: 1100px) { .prompt-basic-fields { grid-template-columns: minmax(0, 1fr); } }
 .settings-ai-page .prompt-editor-pane { min-height: 0; }
 .settings-ai-page .prompt-settings-footer { flex-shrink: 0; }
 .speech-style-workbench .prompt-review-toggle-card > div { display: grid; gap: 5px; }

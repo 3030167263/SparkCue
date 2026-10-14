@@ -21,6 +21,7 @@ import {
   X
 } from 'lucide-react'
 import { useState } from 'react'
+import { preparePromptQuickApply } from '../../../shared/promptQuickApply'
 import { createPortal } from 'react-dom'
 import {
   activePromptScheme,
@@ -150,6 +151,7 @@ export function PromptSettingsView(): JSX.Element {
   const [previewTrace, setPreviewTrace] = useState<PromptExecutionTrace>()
   const [previewBusy, setPreviewBusy] = useState(false)
   const [previewError, setPreviewError] = useState('')
+  const [basicDraftAcknowledged, setBasicDraftAcknowledged] = useState(false)
 
   if (loading) {
     return <section className="settings-section panel prompt-loading"><LoaderCircle className="spin" size={20} /><strong>正在加载 AI 回答规则…</strong></section>
@@ -386,7 +388,32 @@ export function PromptSettingsView(): JSX.Element {
   }
 
   const updateSchemeConfig = (patch: Parameters<typeof updatePromptSchemeConfigurationDraft>[1]): void => {
+    setBasicDraftAcknowledged(true)
     apply(() => updatePromptSchemeConfigurationDraft(workspace, patch))
+  }
+
+  const saveAndApply = async (): Promise<void> => {
+    setSchemeBusy(true)
+    setSaveState('saving')
+    try {
+      const next = preparePromptQuickApply(workspace, providers)
+      await applyWorkspace(next)
+      setBasicDraftAcknowledged(false)
+      setSaveState('saved')
+      setMessage('已保存并应用：后续新回答使用此版本；当前正在生成的回答不会中断。')
+    } catch (error) {
+      setSaveState('error')
+      setMessage(error instanceof Error ? error.message : '保存或应用失败。修改保留，请重试。')
+    } finally { setSchemeBusy(false) }
+  }
+
+  const editSupplement = (content: string): void => {
+    setBasicDraftAcknowledged(true)
+    apply(() => {
+      const target = snapshot.modules.some((m) => m.id === 'user-instructions')
+        ? workspace : restorePromptModuleDefault(workspace, 'user-instructions')
+      return updatePromptModuleDraft(target, 'user-instructions', { content, enabled: true })
+    })
   }
 
   const dialogTarget = schemeDialog ? workspace.schemes.find((item) => item.id === schemeDialog.schemeId) : undefined
@@ -410,8 +437,11 @@ export function PromptSettingsView(): JSX.Element {
     success: string
   ): Promise<void> => {
     if (schemeBusy || saveState === 'saving') return
-    const current = useAppStore.getState().promptWorkspace ?? workspace
+    // UI editing state is authoritative here; using a stale persisted copy can
+    // silently discard a draft when switching ordinary/advanced mode.
+    const current = workspace
     const next = { ...current, ...patch, updatedAt: Date.now() }
+    if (patch.mode && patch.mode !== current.mode) setBasicDraftAcknowledged(false)
     setWorkspace(next)
     setSaveState('saving')
     setMessage('正在保存界面与发送偏好…')
@@ -481,7 +511,7 @@ export function PromptSettingsView(): JSX.Element {
         <div>
           <span className="eyebrow">AI 行为控制</span>
           <h2>Prompt 与资料使用规则</h2>
-          <p>{workspace.mode === 'basic' ? '普通模式只保留日常面试需要的设置；切换高级模式可编辑 Prompt、测试草稿和管理版本。' : '正式面试只读取当前已发布版本；可预览模型收到的内容，也可在安全沙盒中测试正式版本或未发布草稿。'}</p>
+          <p>{workspace.mode === 'basic' ? '直接修改日常回答设置，点击“保存并应用”后用于新的回答。高级模式可编辑完整规则并管理版本。' : '正式面试只读取已发布版本。编辑系统模板会建立你的副本；原始模板与历史版本始终保留。'}</p>
         </div>
         <div className="prompt-summary-actions">
           {!naturalMode && <button className="secondary-button" disabled={schemeBusy} onClick={() => void enableNaturalScheme()}>启用自然口语方案</button>}
@@ -526,6 +556,22 @@ export function PromptSettingsView(): JSX.Element {
             <article><FileText size={18} /><div><span>默认{levelLabel}</span><strong>{publishedSnapshot.groundingLevel}/10 · {publishedSnapshot.groundingPrompts[publishedSnapshot.groundingLevel].name}</strong><small>{publishedSnapshot.groundingPrompts[publishedSnapshot.groundingLevel].description}</small></div></article>
             <article><Layers3 size={18} /><div><span>默认回答种类</span><strong>{answerLengthLabels[publishedSnapshot.answerLength]}</strong><small>面试中仍可热切换，不会改写方案版本。</small></div></article>
           </div>
+
+          {scheme.draft && !basicDraftAcknowledged ? <section className="prompt-review-toggle-card" role="status"><div><strong>这个方案有未发布修改</strong><small>为避免覆盖高级模式草稿，请先确认是否继续编辑。保存并应用会发布全部草稿修改，而不只是下方常用设置。</small></div><button className="secondary-button" onClick={() => setBasicDraftAcknowledged(true)}>继续编辑现有草稿</button></section> : null}
+          <section className="panel prompt-basic-editor" aria-label="常用回答设置">
+            <header className="prompt-editor-heading"><div><h3>常用回答设置</h3><p>{!editable ? '直接修改即可自动建立你的方案副本，系统模板不会被覆盖。' : '修改尚未生效；保存并应用会保留旧版本，并用于下一次回答。'}</p></div></header>
+            <fieldset className="prompt-basic-fields" disabled={schemeBusy || saveState === 'saving' || Boolean(scheme.draft && !basicDraftAcknowledged)}>
+              <label className="field"><span>回答提供商</span><select aria-label="常用回答提供商" value={snapshot.model.providerId} onChange={(event) => { const provider = providers.find((p) => p.id === event.target.value); if (provider) updateSchemeConfig({ model: { providerId: provider.id, model: provider.model, temperature: provider.temperature, maxOutputTokens: provider.maxOutputTokens } }) }}>{providers.map((p) => <option key={p.id} value={p.id}>{p.name}{!p.enabled ? '（未启用）' : p.kind !== 'mock' && !p.hasApiKey ? '（未配置密钥）' : ''}</option>)}</select><small>决定由谁生成答案；接口和密钥只在“模型连接”设置。</small></label>
+              <label className="field"><span>回答模型</span><input aria-label="常用回答模型" value={snapshot.model.model} onChange={(event) => updateSchemeConfig({ model: { model: event.target.value } })} /><small>填写提供商支持的模型名称；快速模型优先用于实时回答。</small></label>
+              <label className="field"><span>默认{levelLabel}</span><select aria-label={`常用默认${levelLabel}`} value={snapshot.groundingLevel} onChange={(event) => updateSchemeConfig({ groundingLevel: Number(event.target.value) as GroundingLevel })}>{Object.values(snapshot.groundingPrompts).map((p) => <option key={p.level} value={p.level}>{p.level} 档 · {p.name}</option>)}</select><small>{snapshot.groundingPrompts[snapshot.groundingLevel].description} 面试时仍可临时调整。</small></label>
+              <label className="field"><span>默认回答种类</span><select aria-label="常用回答种类" value={snapshot.answerLength} onChange={(event) => updateSchemeConfig({ answerLength: event.target.value as AnswerLength })}>{Object.entries(answerLengthLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select><small>控制口述时长，不代表模型实际生成速度；面试中可热切换。</small></label>
+              <label className="field"><span>表达变化程度（温度）</span><input aria-label="常用表达温度" type="number" min="0" max="2" step="0.05" value={snapshot.model.temperature} onChange={(event) => updateSchemeConfig({ model: { temperature: Math.max(0, Math.min(2, Number(event.target.value) || 0)) } })} /><small>较低通常更稳定，较高更有变化；不能保证十档答案一定不同。</small></label>
+              <label className="field"><span>输出空间上限（Token）</span><input aria-label="常用输出上限" type="number" min="64" max="8192" value={snapshot.model.maxOutputTokens} onChange={(event) => updateSchemeConfig({ model: { maxOutputTokens: Math.max(64, Math.min(8192, Number(event.target.value) || 64)) } })} /><small>为正文和核实清单留空间；上限不等于实际用量，可能影响费用。</small></label>
+              {snapshot.naturalAnswer && <NaturalPreparationSettings configuration={snapshot.naturalAnswer} providers={providers} disabled={false} saveMode="quick" onChange={(naturalAnswer) => updateSchemeConfig({ naturalAnswer })} />}
+              <label className="field prompt-basic-wide"><span>我的补充要求</span><textarea aria-label="常用补充要求" rows={3} value={snapshot.modules.find((m) => m.id === 'user-instructions')?.content ?? ''} placeholder="例如：先说结论，再解释我的判断；技术名词保留英文。" onChange={(event) => editSupplement(event.target.value)} /><small>随已发布方案发送给模型；更改不会修改简历或 JD。完整规则可在高级模式查看。</small></label>
+            </fieldset>
+            <div className="prompt-basic-actions"><span role="status">{scheme.draft ? '有待应用修改；使用页面底部“保存并应用”。' : '显示当前已发布设置'}</span></div>
+          </section>
 
           <label className="prompt-review-toggle-card">
             <div><ShieldAlert size={18} /><span><strong>发送前审阅</strong><small>开启后，自动识别到问题时先在本机展示完整请求；只有点击“确认发送”才会调用大模型。为避免重复确认，预回答骨架会暂停。</small></span></div>
@@ -656,17 +702,17 @@ export function PromptSettingsView(): JSX.Element {
               </div>
 
               <div className="prompt-scheme-config-grid">
-                <label className="field"><span>模型提供商</span><select aria-label="方案模型提供商" disabled={!editable || schemeBusy} value={snapshot.model.providerId} onChange={(event) => {
+                <label className="field"><span>模型提供商</span><select aria-label="方案模型提供商" disabled={schemeBusy || saveState === 'saving'} value={snapshot.model.providerId} onChange={(event) => {
                   const provider = providers.find((item) => item.id === event.target.value)
                   if (!provider) return
                   updateSchemeConfig({ model: { providerId: provider.id, model: provider.model, temperature: provider.temperature, maxOutputTokens: provider.maxOutputTokens } })
                 }}>{providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}{provider.enabled ? '' : ' · 已停用'}</option>)}</select><small>密钥不会复制到方案，也不会出现在 Prompt 文件中。</small></label>
-                <label className="field"><span>模型名称</span><input aria-label="方案模型名称" disabled={!editable || schemeBusy} value={snapshot.model.model} onChange={(event) => updateSchemeConfig({ model: { model: event.target.value } })} /><small>切换方案时会同步到对应模型提供商。</small></label>
-                <label className="field"><span>默认{levelLabel}</span><select aria-label={`方案默认${levelLabel}`} disabled={!editable || schemeBusy} value={snapshot.groundingLevel} onChange={(event) => updateSchemeConfig({ groundingLevel: Number(event.target.value) as GroundingLevel })}>{Array.from({ length: 10 }, (_, index) => (index + 1) as GroundingLevel).map((itemLevel) => <option key={itemLevel} value={itemLevel}>{itemLevel} 档 · {snapshot.groundingPrompts[itemLevel].name}</option>)}</select><small>面试中仍可临时热切换，不会改写方案默认值。</small></label>
-                {snapshot.naturalAnswer && <NaturalPreparationSettings configuration={snapshot.naturalAnswer} providers={providers} disabled={!editable || schemeBusy} onChange={(naturalAnswer) => updateSchemeConfig({ naturalAnswer })} />}
-                <label className="field"><span>默认回答长度</span><select aria-label="方案默认回答长度" disabled={!editable || schemeBusy} value={snapshot.answerLength} onChange={(event) => updateSchemeConfig({ answerLength: event.target.value as typeof snapshot.answerLength })}><option value="brief">简短提示</option><option value="standard">标准 · 30 秒</option><option value="detailed">详细 · 60 秒</option></select><small>应用方案后，实时面试顶部控件会立即同步。</small></label>
-                <label className="field"><span>温度（0～2）</span><input aria-label="方案温度" type="number" min="0" max="2" step="0.05" disabled={!editable || schemeBusy} value={snapshot.model.temperature} onChange={(event) => updateSchemeConfig({ model: { temperature: Math.max(0, Math.min(2, Number(event.target.value) || 0)) } })} /></label>
-                <label className="field"><span>最大输出 Token（64～8192）</span><input aria-label="方案最大输出 Token" type="number" min="64" max="8192" step="1" disabled={!editable || schemeBusy} value={snapshot.model.maxOutputTokens} onChange={(event) => updateSchemeConfig({ model: { maxOutputTokens: Math.max(64, Math.min(8192, Number(event.target.value) || 64)) } })} /></label>
+                <label className="field"><span>模型名称</span><input aria-label="方案模型名称" disabled={schemeBusy || saveState === 'saving'} value={snapshot.model.model} onChange={(event) => updateSchemeConfig({ model: { model: event.target.value } })} /><small>切换方案时会同步到对应模型提供商。</small></label>
+                <label className="field"><span>默认{levelLabel}</span><select aria-label={`方案默认${levelLabel}`} disabled={schemeBusy || saveState === 'saving'} value={snapshot.groundingLevel} onChange={(event) => updateSchemeConfig({ groundingLevel: Number(event.target.value) as GroundingLevel })}>{Array.from({ length: 10 }, (_, index) => (index + 1) as GroundingLevel).map((itemLevel) => <option key={itemLevel} value={itemLevel}>{itemLevel} 档 · {snapshot.groundingPrompts[itemLevel].name}</option>)}</select><small>面试中仍可临时热切换，不会改写方案默认值。</small></label>
+                {snapshot.naturalAnswer && <NaturalPreparationSettings configuration={snapshot.naturalAnswer} providers={providers} disabled={schemeBusy || saveState === 'saving'} onChange={(naturalAnswer) => updateSchemeConfig({ naturalAnswer })} />}
+                <label className="field"><span>默认回答长度</span><select aria-label="方案默认回答长度" disabled={schemeBusy || saveState === 'saving'} value={snapshot.answerLength} onChange={(event) => updateSchemeConfig({ answerLength: event.target.value as typeof snapshot.answerLength })}><option value="brief">简短提示</option><option value="standard">标准 · 30 秒</option><option value="detailed">详细 · 60 秒</option></select><small>应用方案后，实时面试顶部控件会立即同步。</small></label>
+                <label className="field"><span>温度（0～2）</span><input aria-label="方案温度" type="number" min="0" max="2" step="0.05" disabled={schemeBusy || saveState === 'saving'} value={snapshot.model.temperature} onChange={(event) => updateSchemeConfig({ model: { temperature: Math.max(0, Math.min(2, Number(event.target.value) || 0)) } })} /></label>
+                <label className="field"><span>最大输出 Token（64～8192）</span><input aria-label="方案最大输出 Token" type="number" min="64" max="8192" step="1" disabled={schemeBusy || saveState === 'saving'} value={snapshot.model.maxOutputTokens} onChange={(event) => updateSchemeConfig({ model: { maxOutputTokens: Math.max(64, Math.min(8192, Number(event.target.value) || 64)) } })} /></label>
               </div>
 
               <div className="prompt-scheme-scope-note">
@@ -703,7 +749,7 @@ export function PromptSettingsView(): JSX.Element {
                 <textarea
                   aria-label={`${naturalMode ? '表达档位' : '松紧度'} ${level} Prompt`}
                   value={preset.prompt}
-                  readOnly={!editable}
+                  readOnly={schemeBusy || saveState === 'saving'}
                   onChange={(event) => apply(() => updateGroundingPromptDraft(workspace, level, event.target.value))}
                 />
               </label>
@@ -717,8 +763,8 @@ export function PromptSettingsView(): JSX.Element {
 
               <div className="prompt-editor-actions">
                 <button className="secondary-button" onClick={() => void copyText(preset.prompt)}><Copy size={14} />复制 Prompt</button>
-                <button className="secondary-button" disabled={!editable} onClick={() => apply(() => insertStandardGroundingTemplate(workspace, level))}><FileText size={14} />插入标准模板</button>
-                <button className="secondary-button" disabled={!editable} onClick={() => apply(() => restoreGroundingPromptDefault(workspace, level))}><RotateCcw size={14} />恢复系统默认</button>
+                <button className="secondary-button" disabled={schemeBusy} onClick={() => apply(() => insertStandardGroundingTemplate(workspace, level))}><FileText size={14} />插入标准模板</button>
+                <button className="secondary-button" disabled={schemeBusy} onClick={() => apply(() => restoreGroundingPromptDefault(workspace, level))}><RotateCcw size={14} />恢复系统默认</button>
               </div>
             </>
           ) : area === 'preview' ? (
@@ -865,10 +911,10 @@ export function PromptSettingsView(): JSX.Element {
                 <span className={`prompt-origin-badge ${selectedModule.origin === 'system-default' ? 'system' : 'custom'}`}>{selectedModule.origin === 'system-default' ? '系统默认' : '我的自定义'}</span>
               </header>
               <div className="prompt-module-impact"><strong>修改影响</strong><span>{selectedModule.impact}</span></div>
-              <label className="toggle-row prompt-module-toggle"><div><strong>启用此模块</strong><span>关闭后，此模块不会进入新的 AI 请求；预览中仍会标记为“未发送”。</span></div><input type="checkbox" disabled={!editable} checked={selectedModule.enabled} onChange={(event) => apply(() => updatePromptModuleDraft(workspace, selectedModule.id, { enabled: event.target.checked }))} /></label>
+              <label className="toggle-row prompt-module-toggle"><div><strong>启用此模块</strong><span>关闭后，此模块不会进入新的 AI 请求；编辑系统模板时自动创建你的副本。</span></div><input type="checkbox" disabled={schemeBusy || saveState === 'saving'} checked={selectedModule.enabled} onChange={(event) => apply(() => updatePromptModuleDraft(workspace, selectedModule.id, { enabled: event.target.checked }))} /></label>
               <label className="prompt-editor-field">
                 <span>模块内容</span>
-                <textarea aria-label={`${selectedModule.label} Prompt`} value={selectedModule.content} readOnly={!editable} onChange={(event) => apply(() => updatePromptModuleDraft(workspace, selectedModule.id, { content: event.target.value }))} />
+                <textarea aria-label={`${selectedModule.label} Prompt`} value={selectedModule.content} readOnly={schemeBusy || saveState === 'saving'} onChange={(event) => apply(() => updatePromptModuleDraft(workspace, selectedModule.id, { content: event.target.value }))} />
               </label>
               <div className="prompt-validation-list">
                 <strong>{moduleWarnings.length ? `格式建议 ${moduleWarnings.length} 项` : '格式检查通过'}</strong>
@@ -876,14 +922,14 @@ export function PromptSettingsView(): JSX.Element {
               </div>
               <div className="prompt-editor-actions">
                 <button className="secondary-button" onClick={() => void copyText(selectedModule.content)}><Copy size={14} />复制</button>
-                <button className="secondary-button" disabled={!editable || !systemModule} onClick={() => apply(() => restorePromptModuleDefault(workspace, selectedModule.id))}><RotateCcw size={14} />恢复系统默认</button>
-                <button className="danger-button" disabled={!editable} onClick={() => apply(() => deletePromptModuleDraft(workspace, selectedModule.id))}><Trash2 size={14} />从草稿移除</button>
+                <button className="secondary-button" disabled={schemeBusy || !systemModule} onClick={() => apply(() => restorePromptModuleDefault(workspace, selectedModule.id))}><RotateCcw size={14} />恢复系统默认</button>
+                <button className="danger-button" disabled={schemeBusy} onClick={() => apply(() => deletePromptModuleDraft(workspace, selectedModule.id))}><Trash2 size={14} />从草稿移除</button>
               </div>
             </>
           ) : (
             <div className="prompt-module-deleted">
               <Trash2 size={22} /><h3>此模块已从当前草稿移除</h3><p>系统默认模板没有被删除，你可以随时恢复。</p>
-              <button className="secondary-button" disabled={!editable || !systemModule} onClick={() => apply(() => restorePromptModuleDefault(workspace, moduleId))}><RotateCcw size={14} />恢复系统默认模块</button>
+              <button className="secondary-button" disabled={schemeBusy || !systemModule} onClick={() => apply(() => restorePromptModuleDefault(workspace, moduleId))}><RotateCcw size={14} />恢复系统默认模块</button>
             </div>
           )}
         </div>
@@ -893,7 +939,7 @@ export function PromptSettingsView(): JSX.Element {
         <div className={saveState === 'error' ? 'error' : saveState === 'saved' ? 'success' : ''}>{message || (scheme.draft ? '当前有未发布草稿。' : '当前没有未发布修改。')}</div>
         {workspace.mode === 'advanced'
           ? <button className="primary-button" disabled={!scheme.draft || saveState === 'saving'} onClick={() => void saveDraft()}>{saveState === 'saving' ? <LoaderCircle className="spin" size={15} /> : saveState === 'saved' ? <Check size={15} /> : <Save size={15} />}{saveState === 'saving' ? '保存中…' : saveState === 'saved' ? '已保存' : '保存草稿'}</button>
-          : <button className="secondary-button" onClick={() => void openAdvancedArea('overview')}><Settings2 size={15} />高级设置</button>}
+          : <button className="primary-button" disabled={schemeBusy || saveState === 'saving' || Boolean(scheme.draft && !basicDraftAcknowledged)} onClick={() => void saveAndApply()}>{schemeBusy ? <LoaderCircle className="spin" size={15} /> : <Save size={15} />}{schemeBusy ? '正在保存并应用…' : '保存并应用'}</button>}
       </footer>
     </section>
     {schemeDialog && createPortal(

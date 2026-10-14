@@ -1,14 +1,15 @@
 import type { NaturalAnswerConfiguration, ProviderProfile } from '../../../shared/types'
 
-export function NaturalPreparationSettings({ configuration, providers, disabled, onChange }: {
+export function NaturalPreparationSettings({ configuration, providers, disabled, onChange, saveMode = 'draft' }: {
   configuration: NaturalAnswerConfiguration
   providers: ProviderProfile[]
   disabled: boolean
+  saveMode?: 'draft' | 'quick'
   onChange(change: Partial<NaturalAnswerConfiguration>): void
 }): JSX.Element {
   const model = configuration.preparationModel
   return <>
-    <label className="field"><span>独立事实补充权限</span><select aria-label="自然口语补充权限" disabled={disabled} value={configuration.supplementPolicy} onChange={(event) => onChange({ supplementPolicy: event.target.value as NaturalAnswerConfiguration['supplementPolicy'] })}><option value="anchored-actions-qualitative">围绕已有事实补充行动与定性结果（待核实）</option><option value="facts-only">仅已确认事实</option></select><small>不随十档变化。草稿必须发布才用于正式面试。</small></label>
+    <label className="field"><span>独立事实补充权限</span><select aria-label="自然口语补充权限" disabled={disabled} value={configuration.supplementPolicy} onChange={(event) => onChange({ supplementPolicy: event.target.value as NaturalAnswerConfiguration['supplementPolicy'] })}><option value="anchored-actions-qualitative">围绕已有事实补充行动与定性结果（待核实）</option><option value="facts-only">仅已确认事实</option></select><small>不随十档变化。{saveMode === 'quick' ? '点击保存并应用后用于新的回答。' : '草稿必须发布才用于正式面试。'}</small></label>
     <label className="field"><span>后台准备服务商</span><select aria-label="自然口语准备服务商" disabled={disabled} value={model.providerId} onChange={(event) => {
       const provider = providers.find((item) => item.id === event.target.value)
       if (provider) onChange({ preparationModel: { ...model, providerId: provider.id, model: provider.id === 'deepseek' ? 'deepseek-v4-pro' : provider.model } })
