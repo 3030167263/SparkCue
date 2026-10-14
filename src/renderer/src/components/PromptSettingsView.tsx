@@ -244,14 +244,14 @@ export function PromptSettingsView(): JSX.Element {
   const enableNaturalScheme = async (): Promise<void> => {
     setSchemeBusy(true)
     try {
-      const live = { ...publishedSnapshot.model, model: publishedSnapshot.model.providerId === 'deepseek' ? 'deepseek-flash' : publishedSnapshot.model.model }
+      const live = { ...publishedSnapshot.model, maxOutputTokens: Math.max(1536, publishedSnapshot.model.maxOutputTokens), model: publishedSnapshot.model.providerId === 'deepseek' ? 'deepseek-flash' : publishedSnapshot.model.model }
       const deepseek = providers.find((item) => item.id === 'deepseek' && item.enabled)
       const prep = live.providerId === 'mock' ? { ...live, maxOutputTokens: 8192 } : deepseek
         ? { providerId: deepseek.id, model: 'deepseek-v4-pro', temperature: .25, maxOutputTokens: 8192 } : { ...live, maxOutputTokens: 8192 }
       const installed = installNaturalAnswerScheme(workspace, live, prep)
       await saveWorkspace(installed)
       await applyWorkspace(installed, NATURAL_SCHEME_ID)
-      setMessage('已启用自然口语方案：十档控制具体→发散；旧方案和版本保留。')
+      setMessage('已启用自然口语方案：十档控制具体→发散；新方案输出上限至少1536 Token，为正文后的核实清单留余量，口述时长不变。旧方案和版本保留。')
     } catch (error) { setMessage(error instanceof Error ? error.message : '自然口语方案未能启用。') }
     finally { setSchemeBusy(false) }
   }

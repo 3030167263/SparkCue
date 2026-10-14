@@ -28,12 +28,14 @@ function clampMaxTokens(value: number): number {
   return Math.min(8192, Math.max(64, Math.round(Number.isFinite(value) ? value : 900)))
 }
 
-export function outputTokens(provider: ProviderProfile, request: GenerateAnswerRequest): number {
+export function outputTokens(provider: ProviderProfile, request: GenerateAnswerRequest, naturalFinal = false): number {
   const configured = clampMaxTokens(provider.maxOutputTokens)
   if (request.stage === 'outline') return Math.min(250, configured)
-  if (request.interactionMode === 'chat') return Math.min(request.answerLength === 'brief' ? 180 : 320, configured)
-  const cap = request.answerLength === 'brief' ? 240 : request.answerLength === 'standard' ? 520 : 900
-  return Math.min(cap, configured)
+  const cap = request.interactionMode === 'chat' ? (request.answerLength === 'brief' ? 180 : 320)
+    : request.answerLength === 'brief' ? 240 : request.answerLength === 'standard' ? 520 : 900
+  // A separate tail budget prevents the verification JSON from displacing prose.
+  // Never override the user's maximum, or change legacy/outline budgets.
+  return Math.min(cap + (naturalFinal ? 384 : 0), configured)
 }
 
 function splitMessages(messages: PromptMessage[]): { system: string; user: PromptMessage[] } {
@@ -46,9 +48,10 @@ function splitMessages(messages: PromptMessage[]): { system: string; user: Promp
 export function buildProviderRequest(
   provider: ProviderProfile,
   request: GenerateAnswerRequest,
-  messages: PromptMessage[]
+  messages: PromptMessage[],
+  naturalFinal = false
 ): { endpoint: string; body: Record<string, unknown> } {
-  const limit = outputTokens(provider, request)
+  const limit = outputTokens(provider, request, naturalFinal)
   const { system, user } = splitMessages(messages)
   if (provider.kind === 'anthropic') {
     return {
@@ -139,7 +142,7 @@ export function preparePromptExecution(
 ): PreparedPromptExecution {
   const assembly = assemblePrompt(workspace, request, source)
   const provider = configuredProviderForVersion(state, request.providerId, assembly.source.snapshot.model)
-  const built = buildProviderRequest(provider, request, assembly.messages)
+  const built = buildProviderRequest(provider, request, assembly.messages, Boolean(assembly.source.snapshot.naturalAnswer) && request.stage === 'final')
   const providerRequest: PromptProviderRequestSnapshot = {
     providerId: provider.id,
     providerKind: provider.kind,

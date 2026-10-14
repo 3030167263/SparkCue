@@ -1,5 +1,6 @@
 param([Parameter(Mandatory=$true)][uint32]$TargetProcessId,
-  [Parameter(Mandatory=$true)][string]$ExpectedTitle)
+  [Parameter(Mandatory=$true)][string]$ExpectedTitle,
+  [ValidateSet(0,17)][uint32]$ExpectedAffinity=17)
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
 using System; using System.Text; using System.Runtime.InteropServices;
@@ -34,13 +35,21 @@ do {
 } while ((Get-Date) -lt $taskDeadline)
 if($taskWindow -eq [IntPtr]::Zero) { throw 'The owned test dialog did not appear' }
 try {
-  # Allow the guarded native-window poll to observe the newly-created dialog.
-  Start-Sleep -Milliseconds 700
+  # Wait for readback convergence, not a fixed delay that races dialog loading
+  # and the app's 500ms native-window poll. Never set affinity from this probe.
+  $taskProbeStart=Get-Date
+  $taskProbeDeadline=$taskProbeStart.AddSeconds(5)
   [uint32]$taskAffinity=0
-  $taskSucceeded=[SparkCueDialogCheck]::GetWindowDisplayAffinity($taskWindow,[ref]$taskAffinity)
-  $taskError=if($taskSucceeded) {0} else {[Runtime.InteropServices.Marshal]::GetLastWin32Error()}
+  do {
+    if([SparkCueDialogCheck]::Find($TargetProcessId,$ExpectedTitle) -ne $taskWindow) { throw 'Owned test dialog changed during readback' }
+    $taskSucceeded=[SparkCueDialogCheck]::GetWindowDisplayAffinity($taskWindow,[ref]$taskAffinity)
+    $taskError=if($taskSucceeded) {0} else {[Runtime.InteropServices.Marshal]::GetLastWin32Error()}
+    if($taskSucceeded -and $taskAffinity -eq $ExpectedAffinity) { break }
+    Start-Sleep -Milliseconds 100
+  } while ((Get-Date) -lt $taskProbeDeadline)
   [pscustomobject]@{handle=('0x'+$taskWindow.ToInt64().ToString('x'));owner=$TargetProcessId;
-    title=$ExpectedTitle;querySucceeded=$taskSucceeded;queryError=$taskError;affinity=$taskAffinity} | ConvertTo-Json -Compress
+    title=$ExpectedTitle;querySucceeded=$taskSucceeded;queryError=$taskError;affinity=$taskAffinity;
+    readbackWaitMs=[int]((Get-Date)-$taskProbeStart).TotalMilliseconds} | ConvertTo-Json -Compress
 } finally {
   if(-not [SparkCueDialogCheck]::Cancel($taskWindow,$TargetProcessId,$ExpectedTitle)) {throw 'Unable to cancel the owned test dialog'}
 }

@@ -16,6 +16,8 @@ export function PromptTraceViewer({ trace }: { trace: PromptExecutionTrace }): J
         <div><span>模型</span><strong>{trace.providerRequest.providerId} · {trace.providerRequest.model}</strong></div>
         <div><span>生成参数</span><strong>温度 {trace.model.temperature} · 配置上限 {trace.model.maxOutputTokens} Token</strong></div>
         <div><span>组装时间</span><strong>{new Date(trace.assembledAt).toLocaleString()}</strong></div>
+        {trace.tokenUsage && <div><span>模型实际用量（供应商返回）</span><strong>输入 {trace.tokenUsage.inputTokens ?? '未报告'} · 输出 {trace.tokenUsage.outputTokens ?? '未报告'} · 缓存输入 {trace.tokenUsage.cachedInputTokens ?? '未报告'} Token</strong></div>}
+        {trace.finishReason && <div><span>响应结束原因</span><strong>{trace.finishReason === 'length' ? '达到输出上限，回答或核实清单可能不完整' : trace.finishReason}{trace.responseModel ? ` · ${trace.responseModel}` : ''}</strong></div>}
       </div>
       <div className="prompt-trace-tabs" role="tablist" aria-label="AI 请求查看方式">
         <button className={view === 'modules' ? 'active' : ''} onClick={() => setView('modules')}><Layers3 size={14} />结构化模块</button>

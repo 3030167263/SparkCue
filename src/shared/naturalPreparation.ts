@@ -1,4 +1,4 @@
-import type { KnowledgeDocument, PromptModelConfig, PromptSchemeSnapshot, PromptProviderRequestSnapshot } from './types'
+import type { KnowledgeDocument, PromptModelConfig, PromptSchemeSnapshot, PromptProviderRequestSnapshot, ProviderTokenUsage } from './types'
 
 export interface NaturalPreparationInput {
   requestId: string
@@ -8,6 +8,9 @@ export interface NaturalPreparationInput {
   role: string
 }
 export interface NaturalPreparationPlan {
+  tokenUsage?: ProviderTokenUsage
+  responseModel?: string
+  finishReason?: string
   id: string
   cacheKey: string
   createdAt: number

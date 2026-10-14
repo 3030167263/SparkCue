@@ -362,7 +362,20 @@ export interface RuntimeLatencyTrace extends RuntimeLatencySeed {
   contextPreparedBeforeQuestionFinalized: boolean
 }
 
+export interface ProviderTokenUsage {
+  inputTokens?: number
+  outputTokens?: number
+  totalTokens?: number
+  cachedInputTokens?: number
+  uncachedInputTokens?: number
+  reasoningTokens?: number
+}
+
 export interface PromptExecutionTrace {
+  /** Provider-reported values only; absent means not reported, never an estimate. */
+  tokenUsage?: ProviderTokenUsage
+  responseModel?: string
+  finishReason?: string
   levelMeaning?: 'specificity'
   supplementPolicy?: NaturalAnswerConfiguration['supplementPolicy']
   styleVersionId?: string

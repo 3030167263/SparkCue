@@ -1806,6 +1806,10 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       setError('请先开始一场面试，再输入测试问题。')
       return
     }
+    if (transcriptionPausedRef.current) {
+      setError('当前实时转写已暂停，请先恢复转写后再提交测试问题。')
+      return
+    }
     // In demo mode the prerecorded interviewer loops indefinitely. Once the
     // user starts typing questions, end that feed for this session so a later
     // transcription pause/resume cannot revive it and cancel a manual turn.
@@ -1833,7 +1837,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const candidateInputEnabled = !phoneAudioMode && settings.asr.transcribeCandidate
 
   return (
-    <div className={`live-page ${running ? 'live-running' : 'live-ready'} ${!isForeground ? 'live-backgrounded' : ''}`} data-signal={signalMode}>
+    <div className={`live-page ${running ? 'live-running' : 'live-ready'} ${naturalMode ? 'natural-answer' : ''} ${!isForeground ? 'live-backgrounded' : ''}`} data-signal={signalMode}>
       <header className="live-toolbar">
         {!running ? <>
           <div className="live-scheme-pill" title="正式面试使用当前已发布版本"><span>AI 方案</span><strong>{livePromptScheme?.name ?? '正在加载'} · V{livePromptVersion?.version ?? '—'}</strong></div>
@@ -1953,18 +1957,18 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           <div className="status-strip" data-signal={signalMode}><span className={`status-icon ${running ? 'active' : ''}`}>{status === 'generating' || status === 'preparing' ? <LoaderCircle size={14} className="spin" /> : status === 'listening' || status === 'chatting' ? <Mic size={14} /> : <CheckCircle2 size={14} />}</span><span>{STATUS_LABELS[status]}</span></div>
           <div className="answer-content">
             {running && asrConfirmationNotice && <div className="notice" role="status" aria-live="polite">{asrConfirmationNotice}</div>}
-            {running && <div className={`grounding-live-feedback ${groundingFeedback?.state ?? 'ready'}`} role="status" aria-live="polite">
+            {running && (!naturalMode || (groundingFeedback && groundingFeedback.state !== 'ready')) && <div className={`grounding-live-feedback ${groundingFeedback?.state ?? 'ready'}`} role="status" aria-live="polite">
               <strong>{naturalMode ? '表达档位' : '资料约束'}已生效：{settings.groundingLevel}/10 · {grounding.shortLabel}</strong>
               <span>{groundingFeedback?.message ?? grounding.description}</span>
             </div>}
-            {running && <div className={`answer-length-live-feedback ${answerLengthFeedback?.state ?? 'ready'}`} role="status" aria-live="polite">
+            {running && (!naturalMode || (answerLengthFeedback && answerLengthFeedback.state !== 'ready')) && <div className={`answer-length-live-feedback ${answerLengthFeedback?.state ?? 'ready'}`} role="status" aria-live="polite">
               <strong>回答种类已生效：{answerLengthLabel(settings.answerLength)}</strong>
               <span>{answerLengthFeedback?.message ?? `可在顶部切换${answerLengthLabel(settings.answerLength)}。`}</span>
             </div>}
             {!currentQuestion && <div className="panel-placeholder"><Sparkles size={28} /><p>识别到问题后会提前检索资料并准备回答；聊天交流会给出需本人核实的表达建议。</p></div>}
             {currentQuestion && <div className="question-card"><div className="question-meta"><span>{isChatAssistance ? '当前聊天话题' : '当前问题 · 实时更新'}</span><span><Languages size={12} />{questionLanguageStatus}</span><span>{activeDialogue?.label ?? (isChatAssistance ? '聊天交流' : '问题判断')} {Math.round(detectedQuestionConfidence * 100)}%</span></div><strong aria-live="polite">{currentQuestion}</strong>{isChatAssistance && <p className="chat-assistance-notice"><AlertCircle size={14} />聊天辅助仅组织可由已绑定简历和 JD 支持的表达建议；不会发送、播放或代替你发言。</p>}{(answer || outline) && <div className="answer-badges"><div className={`basis-badge ${evidence.length ? 'documents' : 'general'}`}>{evidence.length ? evidenceSourceLabel(evidence[0].documentType) : isChatAssistance ? '需本人核实的通用表达' : '通用参考答案'}</div><div className={`framework-badge ${answerFramework}`}><BadgeCheck size={12} />{frameworkLabel(answerFramework, answerLanguage)}</div></div>}</div>}
             {(answer || outline) && !currentQuestion && <div className="answer-badges"><div className={`basis-badge ${evidence.length ? 'documents' : 'general'}`}>{evidence.length ? evidenceSourceLabel(evidence[0].documentType) : '通用参考答案'}</div><div className={`framework-badge ${answerFramework}`}><BadgeCheck size={12} />{frameworkLabel(answerFramework, answerLanguage)}</div></div>}
-            {outline && !detailsCollapsed && <div className="outline-card"><div className="content-label"><FileSearch size={14} />{isChatAssistance ? '聊天表达要点' : '回答骨架'}</div><div className="generated-text">{outline}</div></div>}
+            {outline && !detailsCollapsed && (!naturalMode || !answer) && <div className="outline-card"><div className="content-label"><FileSearch size={14} />{isChatAssistance ? '聊天表达要点' : '回答骨架'}</div><div className="generated-text">{outline}</div></div>}
             {answer && <div className="final-answer"><div className="content-label"><Sparkles size={14} />{isChatAssistance ? '聊天辅助建议（请核实后自行表达）' : '完整回答'}</div><div className="generated-text answer-text">{answer}</div></div>}
             {!answer && retainedSpeech && <div className="final-answer retained-speech" data-testid="retained-speech"><div className="content-label">上一版候选稿 · 新建议尚未到达</div><small>对应：{retainedSpeech.question}</small><div className="generated-text answer-text">{retainedSpeech.text}</div></div>}
             {speechSupport && <SpeechSupportCard support={speechSupport} />}

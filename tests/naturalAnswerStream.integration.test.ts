@@ -15,7 +15,7 @@ let server: Server | undefined
 let captured: Record<string, unknown> | undefined
 let fixtureFailure = ''
 let connectionFailure = ''
-let responseMode: 'valid' | 'invalid' | 'error' | 'slow' = 'valid'
+let responseMode: 'valid' | 'invalid' | 'error' | 'slow' | 'empty' | 'crlf' = 'valid'
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const prose = '我负责产品需求拆解与验证。\n我先把反馈按问题类型整理，再选关键问题验证。'
 beforeEach(async () => {
@@ -36,13 +36,14 @@ beforeEach(async () => {
       // Each fixture owns a short-lived Windows server. Do not reuse a pooled
       // socket while the previous test tears its server down.
       response.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'close' })
+      if (responseMode === 'empty') { response.end('data: [DONE]\n\n'); return }
       const metadata = responseMode === 'invalid' ? '{invalid' : JSON.stringify({ citations: [1], supplements: [{ text: '我先把反馈按问题类型整理。', anchor: '负责产品需求拆解与验证', kind: 'action', reason: '已有产品验证职责内的候选行动' }] })
       const full = prose + SPEECH_SUPPORT_DELIMITER + metadata
       for (let index = 0; index < full.length && !response.destroyed; index += 5) {
-        response.write(`data: ${JSON.stringify({ choices: [{ delta: { content: full.slice(index, index + 5) } }] })}\n\n`)
+        response.write(`data: ${JSON.stringify({ choices: [{ delta: { content: full.slice(index, index + 5) } }] })}${responseMode === 'crlf' ? '\r\n\r\n' : '\n\n'}`)
         await pause(responseMode === 'slow' ? 30 : 1)
       }
-      if (!response.destroyed) response.end('data: [DONE]\n\n')
+      if (!response.destroyed) response.end(`data: ${JSON.stringify({ model: 'local-natural', usage: { prompt_tokens: 600, completion_tokens: 120, prompt_cache_hit_tokens: 300 }, choices: [{ delta: {}, finish_reason: 'stop' }] })}`)
     })().catch((error) => { fixtureFailure = String(error); response.destroy() }) })
   })
   await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve))
@@ -76,6 +77,8 @@ describe('natural prose over real local HTTP/SSE transport', () => {
     expect(done.speechSupport?.status).toBe('complete')
     expect(done.speechSupport?.supplements[0].status).toBe('pending-confirmation')
     expect(done.promptTrace?.runtimeLatency?.firstMeaningfulSentenceAt).toBeGreaterThan(0)
+    expect(done.promptTrace?.tokenUsage).toEqual({ inputTokens: 600, outputTokens: 120, cachedInputTokens: 300 })
+    expect(done.promptTrace?.finishReason).toBe('stop')
     expect(JSON.stringify(done.promptTrace)).not.toContain('local-test-credential')
   })
   it('keeps speech but never declares malformed auxiliary JSON verified', async () => {
@@ -84,6 +87,21 @@ describe('natural prose over real local HTTP/SSE transport', () => {
     await generateAnswer(windowFor(chunks), request('bad-json'))
     expect(chunks.at(-1)?.error, `${fixtureFailure} ${connectionFailure}`).toBeUndefined()
     expect(chunks.map((chunk) => chunk.text).join('').trim()).toBe(prose)
+    expect(chunks.at(-1)?.speechSupport?.status).toBe('invalid')
+  })
+  it('accepts CRLF and an unterminated final usage event', async () => {
+    responseMode = 'crlf'
+    const chunks: StreamChunk[] = []
+    await generateAnswer(windowFor(chunks), request('crlf'))
+    expect(chunks.at(-1)?.error).toBeUndefined()
+    expect(chunks.map((chunk) => chunk.text).join('').trim()).toBe(prose)
+    expect(chunks.at(-1)?.promptTrace?.tokenUsage?.outputTokens).toBe(120)
+  })
+  it('reports an empty model response as failure rather than false completion', async () => {
+    responseMode = 'empty'
+    const chunks: StreamChunk[] = []
+    await generateAnswer(windowFor(chunks), request('empty'))
+    expect(chunks.at(-1)?.error).toContain('未返回回答正文')
     expect(chunks.at(-1)?.speechSupport?.status).toBe('invalid')
   })
   it('cancels without a false completed answer, then cleans the next request', async () => {

@@ -12,7 +12,11 @@ export function pendingSpeechSupport(): SpeechAnswerSupport {
 export function parseSpeechSupport(raw: string, context: Pick<GenerateAnswerRequest, 'evidence' | 'candidateContext'>, policy: NaturalAnswerConfiguration['supplementPolicy'] = 'anchored-actions-qualitative'): SpeechAnswerSupport {
   try {
     if (raw.length > 20000) throw new Error('辅助区过长')
-    const object = JSON.parse(raw.trim().replace(/^```(?:json)?\s*/u, '').replace(/\s*```$/u, '')) as Record<string, unknown>
+    // Some real models close the auxiliary section with this explicit marker.
+    // Accept only that exact trailing protocol token, never trim arbitrary prose
+    // or extract one object from a malformed/multi-object response.
+    const json = raw.trim().replace(/\s*<<<SPARKCUE_END>>>$/u, '').trim().replace(/^```(?:json)?\s*/u, '').replace(/\s*```$/u, '')
+    const object = JSON.parse(json) as Record<string, unknown>
     if (!object || !Array.isArray(object.citations) || !Array.isArray(object.supplements) || object.supplements.length > 20) throw new Error('辅助区结构无效')
     const warnings: string[] = []
     if (policy === 'facts-only' && object.supplements.length) warnings.push('本轮仅允许已确认事实，但模型声明了新增补充；候选稿需要重新核实。')

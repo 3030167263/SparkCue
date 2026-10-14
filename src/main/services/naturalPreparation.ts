@@ -9,6 +9,7 @@ import { buildProviderRequest, sanitizeEndpoint, sanitizeRequestBody } from './p
 import { normalizeProviderProfile } from '../../shared/providerNormalization'
 import { redactCredentialText } from '../../shared/sourceQuality'
 import { providerErrorMessage } from '../../shared/providerPrivacy'
+import { recordProviderResponse } from '../../shared/providerUsage'
 import { naturalPreparationPrompt, parseNaturalPreparation, preparationContext, preparationSignature } from '../../shared/naturalPreparation'
 import type { NaturalPreparationInput, NaturalPreparationPlan, NaturalPreparationStatus } from '../../shared/naturalPreparation'
 import type { GenerateAnswerRequest, KnowledgeDocument, PersistedState, PromptWorkspace, ProviderProfile } from '../../shared/types'
@@ -70,7 +71,7 @@ function requestBody(provider: ProviderProfile, documents: KnowledgeDocument[], 
   return built
 }
 
-async function invoke(provider: ProviderProfile, built: ReturnType<typeof requestBody>, apiKey: string, signal: AbortSignal): Promise<string> {
+async function invoke(provider: ProviderProfile, built: ReturnType<typeof requestBody>, apiKey: string, signal: AbortSignal, metadata: Partial<NaturalPreparationPlan>): Promise<string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (provider.kind === 'anthropic') { headers['x-api-key'] = apiKey; headers['anthropic-version'] = '2023-06-01' }
   else if (provider.kind === 'gemini') headers['x-goog-api-key'] = apiKey
@@ -78,6 +79,7 @@ async function invoke(provider: ProviderProfile, built: ReturnType<typeof reques
   const response = await fetch(built.endpoint, { method: 'POST', headers, body: JSON.stringify(built.body), signal })
   if (!response.ok) throw new Error(`后台准备失败（${response.status}）：${providerErrorMessage(await response.text(), { apiKey, endpoint: built.endpoint })}`)
   const value = await response.json() as { choices?: Array<{ message?: { content?: string } }>; content?: Array<{ text?: string }>; candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> }
+  recordProviderResponse(metadata, value, provider.kind === 'anthropic' ? 'anthropic' : provider.kind === 'gemini' ? 'gemini' : 'openai')
   return provider.kind === 'anthropic' ? value.content?.map((item) => item.text ?? '').join('') ?? '' : provider.kind === 'gemini' ? value.candidates?.[0]?.content?.parts?.map((item) => item.text ?? '').join('') ?? '' : value.choices?.[0]?.message?.content ?? ''
 }
 
@@ -127,13 +129,14 @@ export function startNaturalPreparation(input: NaturalPreparationInput): Promise
       update('generating', '强模型正在后台整理答题方向；不阻塞实时面试。')
       apiKey = context.provider.kind === 'mock' ? '' : await getSecret(context.provider.id)
       if (context.provider.kind !== 'mock' && !apiKey) throw new Error('后台准备模型缺少API Key。')
-      const raw = context.provider.kind === 'mock' ? JSON.stringify({ facts: context.documents.filter((doc) => doc.type === 'resume').slice(0, 2).map((doc) => ({ documentId: doc.id, quote: doc.content.slice(0, 500) })), directions: ['先回应问题，再用已确认资料说明个人行动；未知事实使用未来处理思路。'] }) : await invoke(context.provider, built, apiKey, controller.signal)
+      const metadata: Partial<NaturalPreparationPlan> = {}
+      const raw = context.provider.kind === 'mock' ? JSON.stringify({ facts: context.documents.filter((doc) => doc.type === 'resume').slice(0, 2).map((doc) => ({ documentId: doc.id, quote: doc.content.slice(0, 500) })), directions: ['先回应问题，再用已确认资料说明个人行动；未知事实使用未来处理思路。'] }) : await invoke(context.provider, built, apiKey, controller.signal, metadata)
       if (controller.signal.aborted) return update('cancelled', '准备已取消，实时回答不受影响。')
       update('validating', '逐项核对准备内容的原文锚点…')
       const parsed = parseNaturalPreparation(raw, context.documents)
       const [latestState, latestWorkspace] = await Promise.all([loadState(), loadPromptWorkspace()])
       if (inputContext(input, latestState, latestWorkspace).cacheKey !== context.cacheKey) throw new Error('资料或规则已变化，旧准备结果未采用。')
-      const result: NaturalPreparationPlan = { id: randomUUID(), cacheKey: context.cacheKey, createdAt: Date.now(), documentIds: context.documents.map((doc) => doc.id), model: context.model, ...parsed,
+      const result: NaturalPreparationPlan = { ...metadata, id: randomUUID(), cacheKey: context.cacheKey, createdAt: Date.now(), documentIds: context.documents.map((doc) => doc.id), model: context.model, ...parsed,
         providerRequest: { providerId: context.provider.id, providerKind: context.provider.kind, model: context.provider.model, endpoint: sanitizeEndpoint(endpoint), body: sanitizeRequestBody(built.body) as Record<string, unknown> } }
       // Reload before save to preserve concurrent, independent preparations.
       const write = cacheWriteQueue.then(async () => {

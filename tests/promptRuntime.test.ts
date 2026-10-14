@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createDefaultState } from '../src/shared/defaults'
 import { createPromptWorkspaceFromState } from '../src/shared/promptWorkspace'
 import type { GenerateAnswerRequest, ProviderKind, ProviderProfile } from '../src/shared/types'
-import { buildProviderRequest, preparePromptExecution, sanitizeEndpoint, sanitizeRequestBody } from '../src/main/services/promptRuntime'
+import { buildProviderRequest, outputTokens, preparePromptExecution, sanitizeEndpoint, sanitizeRequestBody } from '../src/main/services/promptRuntime'
 
 const request: GenerateAnswerRequest = {
   requestId: 'runtime',
@@ -34,6 +34,13 @@ function provider(kind: ProviderKind): ProviderProfile {
 }
 
 describe('provider request builder', () => {
+  it('reserves auxiliary tail tokens only for natural final while respecting user limits', () => {
+    const p = { ...provider('openai-compatible'), maxOutputTokens: 1600 }
+    expect(outputTokens(p, request)).toBe(520)
+    expect(outputTokens(p, request, true)).toBe(904)
+    expect(outputTokens(p, { ...request, stage: 'outline' }, true)).toBe(250)
+    expect(outputTokens({ ...p, maxOutputTokens: 700 }, request, true)).toBe(700)
+  })
   const messages = [
     { role: 'system' as const, content: 'SYSTEM-CONTENT' },
     { role: 'user' as const, content: 'USER-CONTENT' }

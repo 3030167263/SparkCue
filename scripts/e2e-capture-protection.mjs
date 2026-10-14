@@ -128,7 +128,7 @@ try {
       }, { profile, title, kind })
       // A native modal can defer debugger/renderer IPC. Read the real HWND from an
       // independent process instead of treating a deferred IPC as a product hang.
-      const { stdout } = await promisify(execFile)('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(root, 'scripts/check-capture-dialog.ps1'), '-TargetProcessId', String(mainProcessId), '-ExpectedTitle', title], { windowsHide: true, timeout: 25000 })
+      const { stdout } = await promisify(execFile)('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(root, 'scripts/check-capture-dialog.ps1'), '-TargetProcessId', String(mainProcessId), '-ExpectedTitle', title, '-ExpectedAffinity', enabled ? '17' : '0'], { windowsHide: true, timeout: 25000 })
       const nativeDialog = JSON.parse(stdout.trim())
       ;(report.nativeDialogs ??= []).push({ enabled, kind, ...nativeDialog })
       const result = await application.evaluate(async () => { const result = await globalThis.__captureDialog; delete globalThis.__captureDialog; return result })

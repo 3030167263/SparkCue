@@ -62,6 +62,11 @@ try {
     await application.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), size)
     await page.waitForTimeout(200)
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Horizontal page overflow')
+    assert(await page.locator('.final-answer .answer-text').evaluate((element) => {
+      const parent = element.closest('.answer-content').getBoundingClientRect()
+      const rect = element.getBoundingClientRect()
+      return rect.top + parseFloat(getComputedStyle(element).lineHeight) <= parent.bottom
+    }), 'First spoken-answer line is hidden below redundant live controls')
     await page.screenshot({ path: path.join(artifacts, `natural-${size.join('x')}.png`) })
   }
   const slider = page.getByLabel('表达具体程度')
@@ -74,6 +79,14 @@ try {
   assert(answer.promptTrace.preparationVersionId, 'Preparation did not reach the live trace')
   assert(answer.promptTrace.modules.some((module) => module.id === 'runtime-preparation' && module.included), 'Preparation was not composed transparently')
   report.checks.push('live specificity hot switch uses immutable published prompt and saves support/trace/sentence timing')
+  await page.getByRole('button', { name: '极简面板', exact: true }).click()
+  await page.locator('.sidebar').waitFor({ state: 'hidden', timeout: 5000 })
+  assert(await page.locator('.speech-candidate-badge').isVisible(), 'Compact panel hid the persistent candidate warning')
+  assert(await page.locator('.final-answer .answer-text').isVisible(), 'Compact panel hid the spoken draft')
+  await page.screenshot({ path: path.join(artifacts, 'natural-compact.png') })
+  await page.getByRole('button', { name: '完整面板', exact: true }).click()
+  await page.locator('.sidebar').waitFor({ state: 'visible', timeout: 5000 })
+  report.checks.push('public compact/restore control converges and preserves the candidate warning')
   await page.getByRole('button', { name: /结束面试/ }).click()
   await page.getByText('历史面试', { exact: true }).waitFor({ timeout: 10000 })
   await page.getByRole('tab', { name: /问答回合/ }).click()

@@ -70,6 +70,13 @@ describe('natural prompt assembly, stream-first prose and transparent support', 
     expect(visible.trim()).toBe('我负责产品需求拆解与验证。')
     expect(decoder.finish().support.citations).toEqual([1])
   })
+  it('accepts the observed real-provider end marker but rejects arbitrary trailing content', () => {
+    expect(parseSpeechSupport(metadata + '\n<<<SPARKCUE_END>>>', request).status).toBe('complete')
+    expect(parseSpeechSupport('```json\n' + metadata + '\n```\n<<<SPARKCUE_END>>>', request).status).toBe('complete')
+    expect(parseSpeechSupport(metadata + '\nUnexpected advice', request).status).toBe('invalid')
+    expect(parseSpeechSupport(metadata + '\n{}', request).status).toBe('invalid')
+    expect(parseSpeechSupport(metadata + '\n<<<OTHER_END>>>', request).status).toBe('invalid')
+  })
   it('keeps malformed/missing support explicitly unverified without losing spoken text', () => {
     for (const suffix of ['', SPEECH_SUPPORT_DELIMITER + '{bad', '<<<SPARKCUE_SUP']) {
       const decoder = new SpeechStreamDecoder(request)

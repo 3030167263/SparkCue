@@ -21,6 +21,7 @@ import { firstMeaningfulSpeechSentence, SpeechStreamDecoder } from '../../shared
 import { mockNaturalAnswer } from '../../shared/naturalMock'
 import { hydrateNaturalPreparation } from './naturalPreparation'
 import { hydrateSpeakingStyle } from './speechStyle'
+import { recordProviderResponse } from '../../shared/providerUsage'
 
 const activeRequests = new Map<string, AbortController>()
 const speechStreams = new Map<string, { decoder: SpeechStreamDecoder; onSentence: () => void }>()
@@ -243,16 +244,22 @@ async function parseSse(
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
+  const dispatch = (event: string): void => {
+    const data = event.split(/\r?\n/u).filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trimStart()).join('\n')
+    if (data) onData(data.trim())
+  }
   while (!signal.aborted) {
     const { value, done } = await reader.read()
-    if (done) break
+    if (done) {
+      buffer += decoder.decode()
+      if (!signal.aborted && buffer.trim()) dispatch(buffer)
+      break
+    }
     buffer += decoder.decode(value, { stream: true })
-    const events = buffer.split('\n\n')
+    const events = buffer.split(/\r?\n\r?\n/u)
     buffer = events.pop() ?? ''
     for (const event of events) {
-      for (const line of event.split('\n')) {
-        if (line.startsWith('data:')) onData(line.slice(5).trim())
-      }
+      dispatch(event)
     }
   }
 }
@@ -276,6 +283,7 @@ async function streamOpenAi(
     if (!data || data === '[DONE]') return
     try {
       const parsed = JSON.parse(data) as { choices?: Array<{ delta?: { content?: string } }> }
+      recordProviderResponse(prepared.trace, parsed)
       const text = parsed.choices?.[0]?.delta?.content
       if (text) {
         onText()
@@ -309,6 +317,9 @@ async function streamAnthropic(
   await parseSse(response, signal, (data) => {
     try {
       const parsed = JSON.parse(data) as { type?: string; delta?: { text?: string } }
+      const metadata = parsed as unknown as { message?: Record<string, unknown>; delta?: Record<string, unknown>; usage?: unknown }
+      if (metadata.message) recordProviderResponse(prepared.trace, metadata.message, 'anthropic')
+      recordProviderResponse(prepared.trace, { ...metadata.delta, usage: metadata.usage }, 'anthropic')
       if (parsed.type === 'content_block_delta' && parsed.delta?.text) {
         onText()
         emit(window, { requestId: request.requestId, text: parsed.delta.text, done: false })
@@ -339,6 +350,7 @@ async function streamGemini(
       const parsed = JSON.parse(data) as {
         candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
       }
+      recordProviderResponse(prepared.trace, parsed, 'gemini')
       const text = parsed.candidates?.[0]?.content?.parts?.[0]?.text
       if (text) {
         onText()
@@ -391,6 +403,7 @@ async function executeAnswer(
     else if (provider.kind === 'gemini') await streamGemini(window, provider, apiKey, request, prepared, controller.signal, onText)
     else await streamOpenAi(window, provider, apiKey, request, prepared, controller.signal, onText)
     if (!controller.signal.aborted) {
+      if (!runtimeLatency.firstTokenAt || (speechStreams.has(request.requestId) && !speechStreams.get(request.requestId)!.decoder.currentAnswer().trim())) throw new Error('模型未返回回答正文，请检查模型配置或重试。')
       runtimeLatency.status = 'completed'
       runtimeLatency.fullResponseAt = Date.now()
       promptTrace = { ...promptTrace, runtimeLatency: { ...runtimeLatency } }
