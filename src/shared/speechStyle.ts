@@ -138,9 +138,9 @@ export function addSpeechSample(workspace: SpeechStyleWorkspace, input: SpeechSa
 }
 
 function eligibleTranscript(segment: TranscriptSegment): boolean {
-  if (segment.kind !== 'final' || segment.speaker !== 'candidate' || segment.asrCorrectionFailed || !segment.speakerVerification || !['separate-channel', 'voiceprint'].includes(segment.speakerVerification) || segment.speakerConfidence !== undefined && segment.speakerConfidence < .7) return false
+  if (segment.kind !== 'final' || segment.speaker !== 'candidate' || segment.asrCorrectionFailed || !segment.speakerVerification || !['separate-channel', 'voiceprint', 'user-confirmed'].includes(segment.speakerVerification) || segment.speakerVerification !== 'user-confirmed' && segment.speakerConfidence !== undefined && segment.speakerConfidence < .7) return false
   if (segment.speakerVerification === 'voiceprint' && (!Number.isFinite(segment.speakerConfidence) || (segment.speakerConfidence ?? 0) < .7)) return false
-  if (segment.sourceSpeaker === 'mixed' && segment.speakerVerification !== 'voiceprint') return false
+  if (segment.sourceSpeaker === 'mixed' && segment.speakerVerification !== 'voiceprint' && segment.speakerVerification !== 'user-confirmed') return false
   return !speechSampleIssue(segment.text)
 }
 export function ingestSpeechSessions(workspace: SpeechStyleWorkspace, sessions: InterviewSession[], now = Date.now()): SpeechStyleWorkspace {

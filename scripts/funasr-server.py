@@ -4,6 +4,7 @@ import json
 import math
 import threading
 import time
+import uuid
 from collections import deque
 
 import numpy as np
@@ -16,7 +17,7 @@ from websockets.exceptions import ConnectionClosed
 # Read by the desktop manager and emitted to the renderer diagnostics. This
 # makes it obvious when an existing AppData runtime is older than the packaged
 # low-latency implementation.
-RUNTIME_REVISION = "2026-09-13-realtime-v4"
+RUNTIME_REVISION = "2026-10-14-group-v1"
 VOICEPRINT_MODEL = "iic/speech_eres2netv2_sv_zh-cn_16k-common"
 VOICEPRINT_MIN_ENROLL_MS = 5000
 VOICEPRINT_VERIFY_WINDOW_MS = 1200
@@ -26,6 +27,61 @@ VOICEPRINT_VERIFY_INTERVAL_MS = 650
 # skipping final correction removes expensive empty decodes without discarding
 # a meaningful interview utterance.
 MIN_VOICED_UTTERANCE_MS = 240
+
+
+class SpeakerClusters:
+    """Session-local anonymous grouping. It never infers jobs or social roles."""
+    def __init__(self):
+        self.centers = []
+
+    @staticmethod
+    def unit(vector):
+        values = [float(value) for value in vector]
+        norm = math.sqrt(sum(value * value for value in values))
+        if not values or not math.isfinite(norm) or norm < 1e-8:
+            raise ValueError("声纹向量无效")
+        return [value / norm for value in values]
+
+    def identify(self, vector):
+        vector = self.unit(vector)
+        if self.centers and len(vector) != len(self.centers[0]["vector"]):
+            raise ValueError("声纹向量维度发生变化，不复用旧分组")
+        ranked = sorted([(sum(a * b for a, b in zip(vector, item["vector"])), index)
+                         for index, item in enumerate(self.centers)], reverse=True)
+        if ranked and ranked[0][0] >= 0.68:
+            score, index = ranked[0]
+            if len(ranked) > 1 and score - ranked[1][0] < 0.08:
+                return None, score, "相近声纹或混合发言，等待身份确认"
+            item = self.centers[index]
+            item["count"] += 1
+            # Avoid absorbing low-margin/noisy windows into established speakers.
+            if score >= 0.80:
+                item["vector"] = self.unit([a * 0.85 + b * 0.15 for a, b in zip(item["vector"], vector)])
+            return item["id"], score, "匿名声音分组；角色需本人确认"
+        if ranked and ranked[0][0] > 0.40:
+            return None, ranked[0][0], "声音不足以可靠归组；可能较短、噪声或重叠"
+        if len(self.centers) >= 24:
+            return None, None, "匿名声音分组达到本场上限，请合并误拆分组"
+        identity = "speaker-" + str(len(self.centers) + 1)
+        self.centers.append({"id": identity, "vector": vector, "count": 1})
+        return identity, ranked[0][0] if ranked else None, "新匿名发言者；角色需本人确认"
+
+
+group_rooms = {}
+
+
+def acquire_group_room(session_id):
+    room = group_rooms.setdefault(session_id, {"references": 0, "clusters": SpeakerClusters(), "generation": uuid.uuid4().hex})
+    room["references"] += 1
+
+
+def release_group_room(session_id):
+    room = group_rooms.get(session_id)
+    if room:
+        room["references"] -= 1
+        if room["references"] <= 0:
+            room["clusters"].centers.clear()
+            group_rooms.pop(session_id, None)
 
 
 parser = argparse.ArgumentParser(description="Interview Copilot FunASR WebSocket service")
@@ -276,11 +332,80 @@ def new_state():
         "voiceprint_pending": False,
         "voiceprint_next_verify_at": 0.0,
         "voiceprint_generation": 0,
+        "group_session": "",
+        "group_closed": False,
+        "group_pending": False,
+        "group_tasks": set(),
+        "group_next_at": 0.0,
+        "group_utterance_speakers": {},
+        "utterance_sequence": 0,
+        "utterance_id": "",
     }
 
 
 async def send_json(socket, payload):
     await socket.send(json.dumps(payload, ensure_ascii=False))
+
+
+def utterance_metadata(state):
+    return {"utterance_id": state["utterance_id"]} if state["group_session"] else {}
+
+
+async def classify_group_speaker(socket, state, pcm, utterance_id):
+    session_id = state["group_session"]
+    try:
+        embedding = await asyncio.to_thread(extract_voiceprint_embedding, pcm)
+        if state["group_closed"] or session_id not in group_rooms:
+            return
+        profile = voiceprint_profiles.get(state["voiceprint_profile_id"])
+        is_self = False
+        score = None
+        if profile:
+            score = float(np.dot(profile["embedding"], embedding))
+            is_self = score >= profile["candidate_threshold"]
+        if is_self:
+            participant_id, message = "self", "已匹配本人声纹"
+        elif profile and score > profile["interviewer_threshold"]:
+            participant_id, message = None, "本人声纹区间不确定，不猜测身份"
+        else:
+            participant_id, score, message = group_rooms[session_id]["clusters"].identify(embedding.tolist())
+            if participant_id:
+                participant_id = "voice-" + group_rooms[session_id]["generation"] + "-" + participant_id
+        seen = state["group_utterance_speakers"]
+        prior = seen.get(utterance_id)
+        if participant_id and prior and prior != participant_id:
+            participant_id = None
+            is_self = False
+            message = "同一识别片段可能含多位发言者，请核对归属；不强行指定一人"
+        elif participant_id:
+            seen[utterance_id] = participant_id
+            if len(seen) > 30:
+                seen.pop(next(iter(seen)), None)
+        await send_json(socket, {"type": "speaker-identity", "session_id": session_id,
+            "utterance_id": utterance_id, "participant_id": participant_id,
+            "identity_status": "confirmed" if is_self else "provisional" if participant_id else "unknown",
+            "similarity": round(score, 3) if score is not None else None,
+            "is_self": is_self, "message": message})
+    except Exception as error:
+        if not state["group_closed"]:
+            try:
+                await send_json(socket, {"type": "speaker-identity", "session_id": session_id,
+                    "utterance_id": utterance_id, "identity_status": "unknown",
+                    "message": "本场声音分组暂不可用：" + str(error)})
+            except ConnectionClosed:
+                pass
+    finally:
+        state["group_pending"] = False
+        state["group_next_at"] = time.monotonic() + 0.65
+
+
+def schedule_group_identity(socket, state, pcm, utterance_id):
+    if state["group_pending"] or state["group_closed"] or len(pcm) < 32000:
+        return
+    state["group_pending"] = True
+    task = asyncio.create_task(classify_group_speaker(socket, state, pcm, utterance_id))
+    state["group_tasks"].add(task)
+    task.add_done_callback(state["group_tasks"].discard)
 
 
 async def maybe_send_diagnostic(socket, state, now):
@@ -450,7 +575,10 @@ async def finalize(socket, state):
             "voiced_duration_ms": round(state["voiced_samples"] / state["audio_fs"] * 1000),
             "correction_failed": correction_failed,
             **voiceprint_result(state),
+            **utterance_metadata(state),
         })
+        if state["group_session"]:
+            schedule_group_identity(socket, state, audio[-38400:], state["utterance_id"])
     state["cache"] = {}
     state["is_speaking"] = False
     state["speech_started_at"] = 0.0
@@ -479,6 +607,8 @@ async def handle_audio(socket, state, frame):
     if voiced:
         state["voiced_frames"] += 1
     if voiced and not state["is_speaking"]:
+        state["utterance_sequence"] += 1
+        state["utterance_id"] = state["wav_name"] + ":" + str(state["utterance_sequence"])
         state["is_speaking"] = True
         state["last_voice"] = now
         state["speech_started_at"] = now
@@ -506,13 +636,17 @@ async def handle_audio(socket, state, frame):
     # is confident the renderer keeps the phone text unassigned and will not
     # auto-trigger an answer.
     voiceprint_window = int(state["audio_fs"] * 2 * VOICEPRINT_VERIFY_WINDOW_MS / 1000)
-    if (state["voiceprint_profile_id"] and not state["voiceprint_pending"]
+    if (not state["group_session"] and state["voiceprint_profile_id"] and not state["voiceprint_pending"]
             and now >= state["voiceprint_next_verify_at"]
             and len(state["utterance"]) >= voiceprint_window):
         state["voiceprint_pending"] = True
         generation = state["voiceprint_generation"]
         snapshot = bytes(state["utterance"][-voiceprint_window:])
         asyncio.create_task(classify_voiceprint(socket, state, snapshot, generation))
+    if (state["group_session"] and not state["group_pending"]
+            and now >= state["group_next_at"] and len(state["utterance"]) >= 38400
+            and state["voiced_samples"] >= 16000):
+        schedule_group_identity(socket, state, bytes(state["utterance"][-38400:]), state["utterance_id"])
 
     chunk_ms = 60 * state["chunk_size"][1]
     chunk_bytes = int(state["audio_fs"] * 2 * chunk_ms / 1000)
@@ -529,6 +663,7 @@ async def handle_audio(socket, state, frame):
                 "is_final": False,
                 "latency_ms": speech_latency_ms(state),
                 **voiceprint_result(state),
+                **utterance_metadata(state),
             })
 
     if not voiced and state["last_voice"] and (now - state["last_voice"]) * 1000 >= state["silence_ms"]:
@@ -543,6 +678,14 @@ async def handler(socket):
             if isinstance(message, str):
                 config = json.loads(message)
                 voiceprint = config.get("voiceprint")
+                group = config.get("group_interview")
+                if isinstance(group, dict) and not state["group_session"]:
+                    session_id = str(group.get("session_id", "")).strip()
+                    if session_id and len(session_id) <= 160:
+                        state["group_session"] = session_id
+                        acquire_group_room(session_id)
+                        await send_json(socket, {"type": "speaker-identity", "session_id": session_id,
+                            "utterance_id": "", "identity_status": "unknown", "message": "多人声音分组已启用；文字先显示，身份随后更新"})
                 if isinstance(voiceprint, dict):
                     operation = str(voiceprint.get("operation", "")).strip().lower()
                     profile_id = str(voiceprint.get("profile_id", "")).strip()
@@ -621,6 +764,12 @@ async def handler(socket):
             await send_json(socket, {"error": str(error)})
         except Exception:
             pass
+    finally:
+        state["group_closed"] = True
+        for task in list(state["group_tasks"]):
+            task.cancel()
+        if state["group_session"]:
+            release_group_room(state["group_session"])
 
 
 async def main():

@@ -5,6 +5,7 @@ import type { NaturalPreparationInput, NaturalPreparationStatus } from './natura
 import type { SpeechSampleInput, SpeechStyleMode, SpeechStyleWorkspace } from './speechStyle'
 import type { SpeechHistoryImportInput, SpeechHistoryItem } from './speechHistory'
 import type { SpeechAnalysisInput, SpeechAnalysisPreview, SpeechAnalysisContent } from './speechAnalysis'
+import type { GroupInterviewConfig, GroupInterviewState, SpeakerIdentityStatus } from './groupInterview'
 
 /** `mixed` is a single physical microphone source such as a phone on speaker.
  * Its speakers are intentionally not guessed. */
@@ -40,7 +41,12 @@ export type DocumentSectionKind = ResumeSectionKind | JobDescriptionSectionKind
 
 export interface TranscriptSegment {
   speechDeliveryMode?: 'read-aloud' | 'natural'
-  speakerVerification?: 'separate-channel' | 'voiceprint' | 'unknown'
+  speakerVerification?: 'separate-channel' | 'voiceprint' | 'unknown' | 'user-confirmed'
+  participantId?: string
+  utteranceId?: string
+  speakerIdentity?: SpeakerIdentityStatus
+  speakerSimilarity?: number
+  speakerAssignment?: 'user' | 'automatic'
   speakerConfidence?: number
   audioDurationMs?: number
   voicedDurationMs?: number
@@ -500,6 +506,7 @@ export interface OcrProgress {
 }
 
 export interface AppSettings {
+  groupInterview?: GroupInterviewConfig
   activeProviderId: string
   answerLength: AnswerLength
   triggerMode: TriggerMode
@@ -1533,6 +1540,7 @@ export interface SimulationEvaluationResult {
 }
 
 export interface InterviewSession {
+  groupInterview?: GroupInterviewState
   /** AI text that was displayed before cancellation; excluded from original-wording learning. */
   styleExcludedAiDrafts?: string[]
   speechDeliveryMode?: 'read-aloud' | 'natural'

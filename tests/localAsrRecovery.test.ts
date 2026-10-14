@@ -159,6 +159,44 @@ describe('local ASR connection recovery', () => {
     expect(FakeSocket.instances).toHaveLength(2)
   })
 
+  it('streams group text before identity, keeps server utterance IDs, and namespaces reconnects', async () => {
+    const node = { connect: vi.fn(), disconnect: vi.fn() }
+    vi.stubGlobal('AudioContext', class {
+      sampleRate = 16000; destination = {}
+      createMediaStreamSource() { return node }
+      createScriptProcessor() { return { ...node, onaudioprocess: undefined } }
+      createGain() { return { ...node, gain: { value: 0 } } }
+      close() { return Promise.resolve() }
+    })
+    const stream = { getTracks: () => [{ stop: vi.fn() }] } as unknown as MediaStream
+    const messages: AsrMessage[] = [], identities: unknown[] = []
+    const pending = startFunAsr(stream, 'ws://localhost:10095', 'interviewer', (message) => messages.push(message), undefined, 'zh', undefined, undefined, undefined, [], undefined, { sessionId: 'group', onIdentity: (event) => identities.push(event) })
+    const first = FakeSocket.instances[0]; first.open()
+    const runtime = await pending
+    const originalConfig = JSON.parse(String(first.sent[0]))
+    expect(originalConfig.group_interview.session_id).toBe('group')
+    first.message(JSON.stringify({ text: '先谈谈', mode: '2pass-online', utterance_id: 'decoder:1' }))
+    expect(messages[0]).toMatchObject({ text: '先谈谈', speaker: 'mixed', utteranceId: 'decoder:1' })
+    expect(identities).toHaveLength(0)
+    first.message(JSON.stringify({ type: 'speaker-identity', session_id: 'group', utterance_id: 'decoder:1', participant_id: 'voice-first-speaker-1', identity_status: 'provisional', similarity: .8 }))
+    expect(identities[0]).toMatchObject({ participantId: 'group:voice-first-speaker-1', utteranceId: 'decoder:1' })
+    first.message(JSON.stringify({ type: 'speaker-identity', session_id: 'other', utterance_id: 'decoder:1', identity_status: 'confirmed', is_self: true }))
+    expect(identities).toHaveLength(1)
+    first.message(JSON.stringify({ type: 'speaker-identity', session_id: 'group', utterance_id: 'decoder:1', participant_id: 'self', identity_status: 'overlap', is_self: true, similarity: 999 }))
+    expect(identities.at(-1)).toMatchObject({ identityStatus: 'overlap', isSelf: false })
+    expect(identities.at(-1)).not.toHaveProperty('participantId')
+    expect(identities.at(-1)).not.toHaveProperty('similarity')
+    first.message(JSON.stringify({ type: 'speaker-identity', session_id: 'group', utterance_id: 17, identity_status: 'confirmed', is_self: true }))
+    expect(identities).toHaveLength(2)
+    first.message(JSON.stringify({ text: '先谈谈你的判断。', mode: '2pass-offline', is_final: true, utterance_id: 'decoder:1' }))
+    expect(messages.at(-1)?.utteranceId).toBe('decoder:1')
+    first.close(); await vi.advanceTimersByTimeAsync(500)
+    const second = FakeSocket.instances[1]; second.open()
+    const nextConfig = JSON.parse(String(second.sent[0]))
+    expect(nextConfig.wav_name).not.toBe(originalConfig.wav_name)
+    await runtime.stop()
+  })
+
   it('releases microphone tracks if the initial service connection fails', async () => {
     const stopTrack = vi.fn()
     const stream = { getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream

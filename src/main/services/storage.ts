@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { createDefaultState, PERSISTED_STATE_SCHEMA_VERSION } from '../../shared/defaults'
 import { normalizeCaptureProtection } from '../../shared/captureProtection'
+import { validateGroupConfig, validateGroupInterview } from '../../shared/groupInterview'
 import { fingerprintContent, formatDocumentShortId } from '../../shared/documentIdentity'
 import { inferJobDescriptionMetadata, structureForDocument } from '../../shared/documentStructure'
 import { createEmptyUserProfile, refreshUserProfile } from '../../shared/userProfile'
@@ -238,6 +239,8 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
   const simulationPlans = migrateSimulationPlans(Array.isArray(stored.simulationPlans) ? stored.simulationPlans : [], projects, jobCapabilities)
   const simulationSessions = migrateSimulationSessions(Array.isArray(stored.simulationSessions) ? stored.simulationSessions : [], projects, simulationPlans)
   const sessions = Array.isArray(stored.sessions) ? stored.sessions : []
+  if (stored.settings?.groupInterview !== undefined) validateGroupConfig(stored.settings.groupInterview)
+  sessions.forEach(validateGroupInterview)
   const baseProfile = { ...createEmptyUserProfile(), ...stored.userProfile, revisions: stored.userProfile?.revisions ?? [] }
   const userProfile = stored.userProfile ? baseProfile : documents.some((document) => document.type === 'resume')
     ? refreshUserProfile(baseProfile, documents, sessions, 'resume')

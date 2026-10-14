@@ -33,6 +33,7 @@ class FinalizeMetadataTest(unittest.IsolatedAsyncioTestCase):
             "speech_latency_ms": lambda _state: 5000,
             "recognize_offline": recognize_offline,
             "voiceprint_result": lambda _state: {},
+            "utterance_metadata": lambda _state: {},
             "send_json": send_json,
         }
         exec(compile(ast.Module(body=[FINALIZE], type_ignores=[]), str(SOURCE), "exec"), namespace)

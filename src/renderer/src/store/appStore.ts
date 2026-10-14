@@ -11,6 +11,7 @@ import { recalculateJobCapabilityMatrix } from '../../../shared/jobCapabilityMat
 import { rebuildQualityFilteredPreparation } from '../../../shared/preparationQuality'
 import { recoverSimulationSession } from '../../../shared/simulationRuntime'
 import { recoverPracticeAnswerTiming } from '../../../shared/practiceTiming'
+import { registerGroupIdentity, assignGroupParticipant, mergeGroupParticipants, assignGroupSegment, type GroupIdentityEvent, type GroupParticipant, type ParticipantRole } from '../../../shared/groupInterview'
 import {
   completePreparationTask as completePreparationTaskState,
   generatePreparationTasks as generatePreparationTaskSet,
@@ -102,13 +103,17 @@ interface AppStore extends PersistedState {
   startSession(
     role: string,
     selection: string[] | InterviewBinding,
-    metadata?: Pick<InterviewSession, 'asrMode' | 'providerId' | 'providerName' | 'modelName' | 'speechDeliveryMode' | 'styleLearningEnabledAtStart'>,
+    metadata?: Pick<InterviewSession, 'asrMode' | 'providerId' | 'providerName' | 'modelName' | 'speechDeliveryMode' | 'styleLearningEnabledAtStart' | 'groupInterview'>,
     project?: { projectId: string; snapshot: InterviewProjectSessionSnapshot }
   ): InterviewSession
   endSession(): void
   deleteSession(sessionId: string): void
   appendTranscript(segment: TranscriptSegment): void
   upsertPartialTranscript(segment: TranscriptSegment): void
+  registerGroupIdentity(event: GroupIdentityEvent, source: GroupParticipant['source']): void
+  assignGroupParticipant(sessionId: string, participantId: string, role: ParticipantRole, name: string): void
+  mergeGroupParticipants(sessionId: string, fromId: string, intoId: string): void
+  assignGroupSegment(sessionId: string, segmentId: string, participantId: string): void
   addAnswer(answer: AnswerRecord): void
   rememberAiDraft(text: string): void
   updateAnswerComparison(answerId: string, comparison: AnswerComparison): void
@@ -757,6 +762,28 @@ export const useAppStore = create<AppStore>((set, get) => ({
     void get().persist()
   },
 
+  registerGroupIdentity(event, source) {
+    let persist = false
+    set((state) => ({ sessions: state.sessions.map((session) => {
+      if (session.id !== event.sessionId) return session
+      const next = registerGroupIdentity(session, event, source)
+      if (next !== session) persist = next.groupInterview?.participants.length !== session.groupInterview?.participants.length || next.groupInterview?.identityNotes !== session.groupInterview?.identityNotes || next.transcripts.some((segment, index) => segment.kind === 'final' && segment !== session.transcripts[index])
+      return next
+    }) }))
+    if (persist) void get().persist()
+  },
+  assignGroupParticipant(sessionId, participantId, role, name) {
+    set((state) => ({ sessions: state.sessions.map((session) => session.id === sessionId ? assignGroupParticipant(session, participantId, role, name) : session) }))
+    void get().persist()
+  },
+  mergeGroupParticipants(sessionId, fromId, intoId) {
+    set((state) => ({ sessions: state.sessions.map((session) => session.id === sessionId ? mergeGroupParticipants(session, fromId, intoId) : session) }))
+    void get().persist()
+  },
+  assignGroupSegment(sessionId, segmentId, participantId) {
+    set((state) => ({ sessions: state.sessions.map((session) => session.id === sessionId ? assignGroupSegment(session, segmentId, participantId) : session) }))
+    void get().persist()
+  },
   appendTranscript(segment) {
     const activeId = get().activeSessionId
     if (!activeId) return

@@ -6714,6 +6714,19 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .speech-history-session-list span { display: grid; gap: 4px; min-width: 0; }
 .speech-history-session-list small { line-height: 1.6; }
 .speech-history-items { display: grid; gap: 10px; }
+.group-interview-setup { padding: 12px 18px; }
+.group-interview-setup .toggle-row { margin: 0; border: 0; padding: 8px 0; }
+.group-interview-setup strong { display: flex; align-items: center; gap: 8px; }
+.group-setup-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; min-width: 0; }
+.group-setup-note { grid-column: 1/-1; color: var(--sc-copy); font-size: 13px; line-height: 1.65; }
+.group-participants-dialog { display: flex; flex-direction: column; max-height: calc(100dvh - 40px); }
+.group-dialog-content { padding: 18px 22px; min-height: 0; overflow: auto; }
+.group-participants-dialog header p { line-height: 1.6; }
+.group-dialog-content select { color: var(--sc-ink); background: rgba(255,255,255,.76); border: 1px solid var(--sc-line); border-radius: 12px; padding: 8px; max-width: 100%; }
+.group-dialog-content .speech-support-card > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.group-dialog-content .speech-support-card > header span { color: var(--sc-copy); font-size: 13px; line-height: 1.6; }
+.group-dialog-content select option { color: var(--sc-ink); background: #faf8ff; -webkit-text-fill-color: var(--sc-ink); }
+@media (max-width: 1100px) { .group-setup-fields { grid-template-columns: minmax(0,1fr); } }
 .speech-style-workbench pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.65; }
 .personal-center-content .user-profile-panel { margin-top: 0; }
 .prompt-basic-editor .prompt-basic-actions { margin-top: 16px; align-items: center; }

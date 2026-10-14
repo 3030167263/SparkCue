@@ -23,10 +23,13 @@ import {
   Send,
   Sparkles,
   Volume2,
+  UsersRound,
   X
 } from 'lucide-react'
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { NaturalPreparationCard } from './NaturalPreparationCard'
+import { GroupSetupDialog, GroupParticipantsDialog } from './GroupInterviewControls'
+import { DEFAULT_GROUP_CONFIG, createGroupInterview, participantLabel, participantSpeaker, resolvedParticipant, type GroupIdentityEvent } from '../../../shared/groupInterview'
 import { preparationSignature, type NaturalPreparationStatus } from '../../../shared/naturalPreparation'
 import { fingerprintContent } from '../../../shared/documentIdentity'
 import type { SpeechStyleWorkspace } from '../../../shared/speechStyle'
@@ -293,6 +296,10 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const [activeProjectId, setActiveProjectId] = useState('')
   const [analyzingBinding, setAnalyzingBinding] = useState(false)
   const [running, setRunning] = useState(false)
+  const [groupParticipantsOpen, setGroupParticipantsOpen] = useState(false)
+  const [groupSetupOpen, setGroupSetupOpen] = useState(false)
+  const [groupPreparationStatus, setGroupPreparationStatus] = useState('关闭多人时不加载声音分组模型。')
+  const groupIdentitiesRef = useRef(new Map<string, GroupIdentityEvent>())
   const [status, setStatus] = useState<QuestionState>('idle')
   const [outline, setOutline] = useState('')
   const [answer, setAnswer] = useState('')
@@ -399,7 +406,25 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   }, [naturalMode])
   const grounding = answerControlGuidance(settings.groundingLevel, livePromptVersion?.snapshot)
   const phoneAudioMode = settings.asr.audioRouting === 'phone'
-  const phoneVoiceprintRequired = phoneAudioMode && settings.asr.mode === 'local-funasr' && settings.asr.phoneVoiceprintEnabled
+  const groupConfig = settings.groupInterview ?? DEFAULT_GROUP_CONFIG
+  const groupActive = running ? Boolean(session?.groupInterview) : groupConfig.enabled
+  const phoneVoiceprintRequired = phoneAudioMode && settings.asr.mode === 'local-funasr' && (settings.asr.phoneVoiceprintEnabled || groupActive)
+  useEffect(() => {
+    if (!groupActive || phoneAudioMode || settings.asr.mode !== 'local-funasr' || running) return
+    let cancelled = false
+    const prepare = async (): Promise<void> => {
+      setGroupPreparationStatus('后台准备本地声音分组模型；文字转写不会等待声纹。')
+      try {
+        let local = await window.interviewApi.localAsr.status(settings.asr.localEndpoint, settings.asr.localDevice)
+        if (local.state !== 'running' && settings.asr.localAutoStart) local = await window.interviewApi.localAsr.start({ endpoint: settings.asr.localEndpoint, device: settings.asr.localDevice, autoRestart: settings.asr.localAutoRestart })
+        if (local.state !== 'running') { if (!cancelled) setGroupPreparationStatus('请先启动本地识别服务，再准备匿名声音分组。'); return }
+        await warmLocalVoiceprint(settings.asr.localEndpoint)
+        if (!cancelled) setGroupPreparationStatus('本地声纹模型已预热；本场只保存匿名分组，角色需要你确认。')
+      } catch (error) { if (!cancelled) setGroupPreparationStatus(`声音分组尚未就绪：${error instanceof Error ? error.message : '请检查本地服务'}；文字仍可先显示。`) }
+    }
+    void prepare()
+    return () => { cancelled = true }
+  }, [groupActive, phoneAudioMode, running, settings.asr.mode, settings.asr.localEndpoint, settings.asr.localDevice, settings.asr.localAutoStart, settings.asr.localAutoRestart])
   const isChatAssistance = activeInteractionMode === 'chat'
   const activeProject = store.projects.find((project) => project.id === activeProjectId)
 
@@ -1261,8 +1286,34 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     }
   }
 
+  const onGroupIdentity = (event: GroupIdentityEvent): void => {
+    const current = useAppStore.getState()
+    if (current.activeSessionId !== event.sessionId) return
+    if (event.utteranceId) groupIdentitiesRef.current.set(event.utteranceId, event)
+    if (groupIdentitiesRef.current.size > 100) groupIdentitiesRef.current.delete(groupIdentitiesRef.current.keys().next().value!)
+    current.registerGroupIdentity(event, phoneAudioMode ? 'mixed' : 'system')
+  }
+
   const commitAsrMessage = (message: AsrMessage): void => {
     if (transcriptionPausedRef.current) return
+    const activeSession = currentSession(useAppStore.getState())
+    if (activeSession?.groupInterview) {
+      message = { ...message, speakerAssignment: 'automatic' }
+      const source = message.sourceSpeaker ?? message.speaker
+      if (settings.asr.mode === 'demo' && source === 'interviewer') message = { ...message, participantId: 'demo-interviewer' }
+      if (source === 'candidate') {
+        const ownId = activeSession.groupInterview.participants.find((participant) => participant.role === 'self' && !participant.mergedIntoId)?.id ?? `${activeSession.id}:self`
+        const own = { sessionId: activeSession.id, utteranceId: message.utteranceId ?? `own-${Date.now()}`, participantId: ownId, identityStatus: 'confirmed' as const, isSelf: true }
+        useAppStore.getState().registerGroupIdentity(own, 'microphone')
+        message = { ...message, participantId: own.participantId, speakerIdentity: 'confirmed' }
+      } else {
+        const identity = message.utteranceId && groupIdentitiesRef.current.get(message.utteranceId)
+        const participant = resolvedParticipant(activeSession.groupInterview, identity ? identity.participantId : message.participantId)
+        message = { ...message, speaker: participant ? participantSpeaker(participant.role) : 'mixed', participantId: participant?.id, speakerIdentity: participant?.confirmedBy === 'user' ? 'confirmed' : identity ? identity.identityStatus : 'unknown', ...(identity && identity.isSelf ? { speakerConfidence: identity.similarity } : {}) }
+      }
+      const corrected = [...activeSession.transcripts].reverse().find((segment) => segment.utteranceId && segment.utteranceId === message.utteranceId && segment.speakerAssignment === 'user')
+      if (corrected) message = { ...message, speaker: corrected.speaker, participantId: corrected.participantId, speakerIdentity: corrected.speakerIdentity, speakerAssignment: 'user' }
+    }
     const text = message.text.replace(/\s+/gu, ' ').trim()
     if (!hasRecognizableTranscript(text)) {
       if (message.final) setError('语音模型没有返回有效文字。请查看“音频链路”状态，确认系统音频或麦克风已有声音输入。')
@@ -1284,8 +1335,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       if (!knownTurn && !turnLatencyRef.current.asrPartialAt) turnLatencyRef.current.asrPartialAt = now
       if (!knownTurn && message.final) turnLatencyRef.current.asrStableAt = now
     }
-    if (message.final && settings.asr.speakerEchoSuppression) {
-      const source = { speaker: message.speaker, text: message.text, timestamp: now }
+    if (message.final && settings.asr.speakerEchoSuppression && !(groupActive && phoneAudioMode)) {
+      const source = { speaker: message.sourceSpeaker ?? message.speaker, text: message.text, timestamp: now }
       const recent = retainRecentSpeech(recentFinalSpeechRef.current, now)
       if (isLikelyCrossChannelEcho(source, recent, now)) {
         recentFinalSpeechRef.current = recent
@@ -1306,8 +1357,12 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     const segment: TranscriptSegment = {
       id: message.final ? makeId(message.speaker) : `partial-${message.speaker}`,
       speaker: message.speaker,
+      participantId: message.participantId,
+      utteranceId: message.utteranceId,
+      speakerIdentity: message.speakerIdentity,
+      speakerAssignment: message.speakerAssignment,
       speechDeliveryMode: message.speechDeliveryMode,
-      speakerVerification: settings.asr.mode === 'demo' ? 'unknown' : message.sourceSpeaker === 'mixed'
+      speakerVerification: settings.asr.mode === 'demo' ? 'unknown' : activeSession?.groupInterview && resolvedParticipant(activeSession.groupInterview, message.participantId)?.confirmedBy === 'user' && message.speaker === 'candidate' ? 'user-confirmed' : message.sourceSpeaker === 'mixed'
         ? phoneVoiceprintRequired && message.speaker === 'candidate' && (message.speakerConfidence ?? 0) >= .7 ? 'voiceprint' : 'unknown'
         : settings.asr.audioRouting !== 'phone' && message.speaker === 'candidate' ? 'separate-channel' : 'unknown',
       speakerConfidence: message.speakerConfidence,
@@ -1335,7 +1390,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     // Candidate final records wait briefly so the system-audio interviewer
     // result can arrive first. That makes cross-channel echo suppression
     // deterministic without delaying interviewer questions or answer output.
-    if (settings.asr.mode === 'local-funasr' && settings.asr.audioRouting !== 'phone' && message.speaker === 'candidate' && message.final) {
+    if (!groupActive && settings.asr.mode === 'local-funasr' && settings.asr.audioRouting !== 'phone' && message.speaker === 'candidate' && message.final) {
       const timer = window.setTimeout(() => {
         candidateDelayTimersRef.current = candidateDelayTimersRef.current.filter((item) => item !== timer)
         commitAsrMessage(message)
@@ -1581,6 +1636,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     setCurrentQuestion('')
     turnLatencyRef.current = { origin: 'live-answer', asrMode: settings.asr.mode }
     asrTurnsRef.current.reset()
+    groupIdentitiesRef.current.clear()
     activeTurnRef.current = undefined
     turnContextRef.current.clear()
     setAsrConfirmationNotice('')
@@ -1624,7 +1680,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       providerName: activeProvider.name,
       modelName: activeProvider.model,
       speechDeliveryMode: naturalMode ? speechStylesRef.current?.deliveryMode : undefined,
-      styleLearningEnabledAtStart: Boolean(naturalMode && speechStylesRef.current?.autoLearn)
+      styleLearningEnabledAtStart: Boolean(naturalMode && speechStylesRef.current?.autoLearn),
+      ...(groupConfig.enabled ? { groupInterview: { ...createGroupInterview(groupConfig), ...(settings.asr.mode === 'demo' ? { participants: [{ id: 'demo-interviewer', name: '演示面试官', role: 'interviewer' as const, source: 'system' as const, confirmedBy: 'simulation' as const, createdAt: Date.now() }] } : {}) } } : {})
     }, activeProject ? { projectId: activeProject.id, snapshot: createProjectSessionSnapshot(activeProject) } : undefined)
     const machine = createMachine()
     machineRef.current = machine
@@ -1680,7 +1737,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
               } else if (event.state === 'connected') {
                 setError((current) => /本地 FunASR 连接中断/u.test(current) ? (states.includes('reconnecting') ? current : '') : current)
               }
-            }
+            },
+            groupConfig.enabled ? { sessionId: useAppStore.getState().activeSessionId!, onIdentity: onGroupIdentity } : undefined
           )
         : settings.asr.mode === 'cloud-realtime'
           ? (stream: MediaStream, speaker: AsrMessage['speaker']) => startRealtimeCloudAsr(stream, speaker, {
@@ -1853,6 +1911,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           <AnswerLengthControl value={settings.answerLength} onChange={(answerLength) => store.setSettings({ answerLength })} />
           <GroundingControl snapshot={livePromptVersion?.snapshot} level={settings.groundingLevel} onChange={(groundingLevel) => store.setSettings({ groundingLevel })} onOpenDetails={() => setGroundingDetailsOpen(true)} />
           <button className="compact-toggle mini-control" title="Ctrl+Shift+M" onClick={toggleCompactMode}>{settings.compactMode ? <Maximize2 size={14} /> : <Minimize2 size={14} />}{settings.compactMode ? '完整面板' : '极简面板'}</button>
+          <button className="compact-toggle mini-control" aria-label="本场面试形式" onClick={() => setGroupSetupOpen(true)}><UsersRound size={14} />{groupConfig.enabled ? groupConfig.mode === 'discussion' ? '小组讨论' : '多人面试' : '单人面试'}</button>
           <button className="primary-button" disabled={!bindingReady || analyzingBinding || (phoneVoiceprintRequired && !phoneVoiceprintProfile)} title={!bindingReady ? '需先绑定简历和 JD，并完成资料识别' : phoneVoiceprintRequired && !phoneVoiceprintProfile ? '手机声纹验证已开启，请先注册本人声纹' : '资料与声纹（如启用）已准备就绪'} onClick={() => void start()}><Play size={17} />开始面试</button>
         </> : <>
           <div className="live-presence">
@@ -1897,6 +1956,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         onAnalyze={() => void analyzeBinding()}
       />}
 
+      {running && session?.groupInterview && <div className="live-speaking-controls"><strong><UsersRound size={15} />{session.groupInterview.config.mode === 'discussion' ? '无领导小组讨论' : '多人面试我'}</strong><span>文字先显示，身份稍后更新</span><button className="secondary-button" onClick={() => setGroupParticipantsOpen(true)}>参与者与发言归属</button></div>}
       {!running && phoneVoiceprintRequired && <PhoneVoiceprintSetup
         state={phoneVoiceprint}
         registered={Boolean(phoneVoiceprintProfile)}
@@ -1931,8 +1991,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
               {settings.asr.mode === 'local-funasr' && <span className="asr-health-chip hotwords" title={localAsrHotwords.join('、') || '未从绑定资料中提取到可用术语'}>本场术语热词：{localAsrHotwords.length} 个</span>}
               {phoneVoiceprintRequired && <span className={`asr-health-chip voiceprint ${phoneVoiceprint.stage}`}>本人声纹：{phoneVoiceprint.detail}</span>}
               {phoneAudioMode && !phoneVoiceprintRequired && <p>手机外放与本人声音进入同一支麦克风，工具不会猜测说话人。点击某段“作为面试官问题”后才会生成建议。</p>}
-              {phoneVoiceprintRequired && <p>声纹只在本地服务内存中用于本场验证：高相似度才标为“我”，低相似度标为面试官，中间区间保持待确认且不自动生成回答。</p>}
-              {!phoneAudioMode && <p>本场路由：系统音频固定标记为面试官；麦克风（如已启用）固定标记为本人。该区分来自输入通道，不依赖音色猜测。</p>}
+              {phoneVoiceprintRequired && <p>{groupActive ? '群面声纹用于本人匹配与匿名分组；其他候选人不等于面试官。姓名与角色由你确认，重叠或短句保留待核对。' : '声纹只在本地服务内存中用于本场验证：高相似度才标为“我”，低相似度标为面试官，中间区间保持待确认且不自动生成回答。'}</p>}
+              {!phoneAudioMode && <p>{groupActive ? '群面路由：系统音频包含多人，先按匿名发言者分组；麦克风来自本人。参与者角色可随时确认和纠正。' : '本场路由：系统音频固定标记为面试官；麦克风（如已启用）固定标记为本人。该区分来自输入通道，不依赖音色猜测。'}</p>}
               {settings.asr.mode === 'local-funasr' && <p>“已检测到声音”表示浏览器采到音频；VAD 才表示本地模型已把该音频判为有效语音。若两者长期不一致，请将 RMS/门限信息连同本地运行日志反馈。</p>}
               {interviewerInputNeedsAttention && <p>{phoneAudioMode ? '请确认手机正外放且靠近电脑麦克风；若持续无声音，请检查 Windows 麦克风权限与输入设备。' : '请确认会议声音正从本机默认输出设备播放；若持续无声音，可结束后重新开始以重建系统音频通道。'}</p>}
             </div>}
@@ -1940,7 +2000,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             {transcripts.map((segment) => {
               return (
                 <div className={`transcript-item ${segment.speaker} ${segment.kind}`} key={segment.id}>
-                  <span className="speaker-badge">{segment.speaker === 'interviewer' ? <Volume2 size={13} /> : <Mic size={13} />}{phoneVoiceprintRequired && segment.sourceSpeaker === 'mixed'
+                  <span className="speaker-badge">{segment.speaker === 'interviewer' ? <Volume2 size={13} /> : <Mic size={13} />}{session?.groupInterview ? participantLabel(session, segment) : phoneVoiceprintRequired && segment.sourceSpeaker === 'mixed'
                     ? segment.speaker === 'candidate' ? '我 · 声纹匹配' : segment.speaker === 'interviewer' ? '面试官 · 声纹排除' : '待确认 · 声纹不足'
                     : speakerRouteLabel(segment.speaker)}</span>
                   <p>{segment.text}{segment.kind === 'partial' && <span className="typing-caret" />}</p>
@@ -2004,6 +2064,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         </div>
       </footer>}
       {groundingDetailsOpen && <GroundingStrategyDialog snapshot={livePromptVersion?.snapshot} currentLevel={settings.groundingLevel} onClose={() => setGroundingDetailsOpen(false)} />}
+      {groupParticipantsOpen && session && <GroupParticipantsDialog sessionId={session.id} onClose={() => setGroupParticipantsOpen(false)} />}
+      {groupSetupOpen && !running && <GroupSetupDialog config={groupConfig} preparationStatus={phoneAudioMode ? '手机 / 单麦克风需在开始前注册本人声纹；注册同时预热模型。' : groupPreparationStatus} onChange={(groupInterview) => store.setSettings({ groupInterview })} onClose={() => setGroupSetupOpen(false)} />}
       {activePromptTrace && promptTraceDialogOpen && <PromptTraceDialog trace={activePromptTrace} title={currentQuestion || '当前 AI 回答'} onClose={() => setPromptTraceDialogOpen(false)} />}
       {pendingPromptReview && <PromptSendReviewDialog pending={pendingPromptReview} busy={sendingReviewedPrompt} onCancel={cancelPromptReview} onConfirm={() => void confirmPromptReview()} />}
     </div>

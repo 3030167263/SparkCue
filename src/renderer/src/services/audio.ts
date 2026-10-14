@@ -1,8 +1,12 @@
 import type { AnswerLanguage, LanguageMode, RealtimeAsrOpenInput, Speaker } from '../../../shared/types'
 import { serializeAsrHotwords } from '../../../shared/asrHotwords'
 import { openRecoveringLocalAsrSocket, type LocalAsrConnectionEvent } from './localAsrSocket'
+import type { GroupIdentityEvent, SpeakerIdentityStatus } from '../../../shared/groupInterview'
 
 export interface AsrMessage {
+  participantId?: string
+  speakerIdentity?: SpeakerIdentityStatus
+  speakerAssignment?: 'user' | 'automatic'
   /** Captured in LiveView before delayed candidate echo filtering. */
   speechDeliveryMode?: 'read-aloud' | 'natural'
   audioDurationMs?: number
@@ -227,7 +231,8 @@ export async function startFunAsr(
   voiceprint?: { profileId: string; onEvent?: (event: LocalVoiceprintEvent) => void },
   /** Bound resume/JD terminology, prepared locally before this session starts. */
   hotwords: string[] = [],
-  onConnection?: (event: LocalAsrConnectionEvent) => void
+  onConnection?: (event: LocalAsrConnectionEvent) => void,
+  group?: { sessionId: string; onIdentity(event: GroupIdentityEvent): void }
 ): Promise<AsrRuntime> {
   let paused = false
   let partialText = ''
@@ -245,14 +250,15 @@ export async function startFunAsr(
     // Candidate records remain available after a natural pause. Keeping only
     // the interviewer stream online prevents microphone work from queuing the
     // answer-triggering system-audio path behind it.
-    streaming: speaker === 'interviewer' || Boolean(voiceprint?.profileId),
+    streaming: speaker === 'interviewer' || Boolean(voiceprint?.profileId) || Boolean(group),
     // Paraformer receives these for both online partials and final correction.
     // An empty string is intentionally neutral; no generic vocabulary is added.
     hotwords: serializeAsrHotwords(hotwords),
     itn: true,
     language: languageMode,
     diagnostics: true,
-    ...(voiceprint?.profileId ? { voiceprint: { operation: 'verify', profile_id: voiceprint.profileId } } : {})
+    ...(voiceprint?.profileId ? { voiceprint: { operation: 'verify', profile_id: voiceprint.profileId } } : {}),
+    ...(group && speaker !== 'candidate' ? { group_interview: { session_id: group.sessionId } } : {})
   }
 
   const handleMessage = (event: MessageEvent): void => {
@@ -287,6 +293,25 @@ export async function startFunAsr(
         required_ms?: number
         message?: string
         model?: string
+        session_id?: string
+        utterance_id?: string
+        participant_id?: string
+        identity_status?: SpeakerIdentityStatus
+        similarity?: number
+        is_self?: boolean
+      }
+      if (payload.type === 'speaker-identity') {
+        if (group && payload.session_id === group.sessionId && typeof payload.utterance_id === 'string' && payload.utterance_id.length <= 240) {
+          const identityStatus = ['provisional', 'confirmed', 'unknown', 'overlap'].includes(payload.identity_status ?? '') ? payload.identity_status! : 'unknown'
+          const identifiable = identityStatus === 'provisional' || identityStatus === 'confirmed'
+          group.onIdentity({ sessionId: group.sessionId, utteranceId: payload.utterance_id,
+            ...(identifiable && typeof payload.participant_id === 'string' && payload.participant_id && payload.participant_id.length <= 160 ? { participantId: `${group.sessionId}:${payload.participant_id}` } : {}),
+            identityStatus,
+            ...(typeof payload.similarity === 'number' && Number.isFinite(payload.similarity) && payload.similarity >= -1 && payload.similarity <= 1 ? { similarity: payload.similarity } : {}),
+            isSelf: identityStatus === 'confirmed' && payload.is_self === true,
+            ...(typeof payload.message === 'string' ? { message: payload.message.slice(0, 500) } : {}) })
+        }
+        return
       }
       if (payload.type === 'voiceprint') {
         const resolvedSpeaker = payload.speaker === 'interviewer' || payload.speaker === 'candidate' || payload.speaker === 'mixed'
@@ -326,11 +351,12 @@ export async function startFunAsr(
         if (!final) { partialText = text; pendingSpeech = true }
         const processingLatencyMs = Number.isFinite(Number(payload.latency_ms)) ? Number(payload.latency_ms) : undefined
         onMessage({
-          speaker: resolvedSpeaker,
+          speaker: group && speaker !== 'candidate' ? 'mixed' : resolvedSpeaker,
           sourceSpeaker: speaker,
           text,
           final,
-          utteranceId,
+          utteranceId: payload.utterance_id ?? utteranceId,
+          ...(group && speaker === 'candidate' ? { participantId: `${group.sessionId}:self`, speakerIdentity: 'confirmed' as const } : group ? { speakerIdentity: 'unknown' as const } : {}),
           languageHint: payload.language?.toLowerCase().startsWith('en') ? 'en' : payload.language?.toLowerCase().startsWith('zh') ? 'zh' : undefined,
           languageConfidence: payload.language_confidence,
           processingLatencyMs,
@@ -357,7 +383,7 @@ export async function startFunAsr(
     partialText = ''
     utteranceId = `asr-${crypto.randomUUID()}`
     pendingSpeech = false
-    connection.send(JSON.stringify({ ...configuration, is_speaking: !paused }))
+    connection.send(JSON.stringify({ ...configuration, ...(group ? { wav_name: `${group.sessionId}:${speaker}:${crypto.randomUUID()}` } : {}), is_speaking: !paused }))
   }, handleMessage, onError, onConnection).catch((error: unknown) => {
     stream.getTracks().forEach((track) => track.stop())
     throw error

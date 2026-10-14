@@ -43,7 +43,7 @@ export function previewSpeechHistory(sessions: InterviewSession[], workspace: Sp
       else if (issue || segment.asrCorrectionFailed) { decision = 'excluded'; reason = issue ?? '语音校正失败，不用于学习。' }
       else if (workspace.samples.some((sample) => sample.contentHash === contentHash && normalized(sample.text) === normalized(text))) { decision = 'excluded'; reason = '已存在相同样本，不重复导入。' }
       else if (readAloud) { decision = 'excluded'; reason = '朗读或与 AI 原稿高度相近，不学习为本人原创表达。' }
-      else if (segment.speaker !== 'candidate' || !['separate-channel', 'voiceprint'].includes(segment.speakerVerification ?? '') || segment.speakerVerification === 'voiceprint' && (segment.speakerConfidence ?? 0) < .7) {
+      else if (segment.speaker !== 'candidate' || !['separate-channel', 'voiceprint', 'user-confirmed'].includes(segment.speakerVerification ?? '') || segment.speakerVerification === 'voiceprint' && (segment.speakerConfidence ?? 0) < .7) {
         decision = 'confirm-self'; reason = segment.speaker === 'interviewer' ? '原记录标为面试官；默认排除，只有确认原身份误标且确实是本人发言时才可纳入。' : '旧记录缺少可靠本人身份，需要逐段确认。'
       }
       return { sessionId: session.id, sessionTitle: session.title, transcriptId: segment.id, contentHash, text: containsCredentialText(text) ? '含疑似凭据的片段已隐藏。' : text, originalSpeaker: segment.speaker, decision, reason, mode: readAloud ? 'read-aloud' : 'natural' }
