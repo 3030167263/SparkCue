@@ -19,8 +19,8 @@ async function buildAnalysis(versionId: string) {
   if (samples.length < 3 || samples.reduce((total, item) => total + (item.text.match(/\p{Script=Han}/gu)?.length ?? 0), 0) < 300) throw new Error('AI 分析至少需要 3 条本人自然表达、合计 300 汉字。')
   const snapshot = publishedPromptSchemeSnapshot(prompts, prompts.currentSchemeId)
   const connection = state.providers.find((provider) => provider.id === snapshot.model.providerId)
-  if (!connection || !connection.enabled) throw new Error('当前方案的模型未启用，请先检查模型连接。')
-  const provider = normalizeProviderProfile({ ...connection, ...snapshot.model, id: connection.id }).provider
+  if ((!connection || !connection.enabled) && !state.settings.modelBindings) throw new Error('当前方案的模型未启用，请先检查模型连接。')
+  const provider = normalizeProviderProfile(state.settings.modelBindings ? providerForModel(state, 'speech-style') : { ...connection!, ...snapshot.model, id: connection!.id }).provider
   const sampleRefs = samples.map(({ id, contentHash }) => ({ id, contentHash }))
   const messages: SpeechAnalysisPreview['messages'] = [{ role: 'system', content: speech.analysisPrompt ?? DEFAULT_SPEECH_ANALYSIS_PROMPT }, { role: 'user', content: JSON.stringify({ samples: samples.map(({ id, text }) => ({ sampleId: id, text })) }) }]
   const request: GenerateAnswerRequest = { requestId: 'speech-analysis-preview', providerId: provider.id, question: '', role: '', stage: 'final', groundingLevel: 5, answerLength: 'detailed', transcriptContext: '', evidence: [], language: 'zh', framework: 'direct', customInstructions: '' }
@@ -66,3 +66,5 @@ export async function analyzeSpeechStyle(input: SpeechAnalysisInput) {
   } catch (error) { throw new Error(controller.signal.aborted ? '表达分析已取消或超时，原样本与版本保留。' : providerErrorMessage(error, { apiKey: key, endpoint }, '表达分析失败')) }
   finally { clearTimeout(timeout); tasks.delete(input.requestId) }
 }
+import { aiFetch as fetch } from './aiTasks'
+import { providerForModel } from '../../shared/modelCatalog'

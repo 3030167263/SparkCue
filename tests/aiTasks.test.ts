@@ -1,0 +1,63 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { createDefaultState } from '../src/shared/defaults'
+const runtime = vi.hoisted(() => ({ root: '' }))
+vi.mock('electron', () => ({ app: { getPath: () => runtime.root } }))
+vi.mock('../src/main/services/storage', () => ({ loadState: vi.fn(), getSecret: vi.fn() }))
+import { loadState, getSecret } from '../src/main/services/storage'
+import { aiFetch, listAiTasks, onAiTaskUpdated, runAiOperation } from '../src/main/services/aiTasks'
+
+describe('truthful AI task receipts', () => {
+  beforeEach(async () => {
+    runtime.root = await mkdtemp(path.join(tmpdir(), 'sparkcue-ai-tasks-'))
+    vi.mocked(loadState).mockResolvedValue(createDefaultState())
+    vi.mocked(getSecret).mockResolvedValue('fixture-private-key')
+  })
+  afterEach(async () => { vi.unstubAllGlobals(); await rm(runtime.root, { recursive: true, force: true }) })
+  it('does not count previews, local work or cache as a cloud call', async () => {
+    const transport = vi.fn<typeof fetch>()
+    vi.stubGlobal('fetch', transport)
+    await runAiOperation('questions', async () => ({ fromCache: true }), 'task-cache')
+    const task = (await listAiTasks()).find((item) => item.id === 'task-cache')!
+    expect(task.cacheHit).toBe(true); expect(task.actualCalls).toBe(0)
+    expect(task.sentAt).toBeUndefined(); expect(transport).not.toHaveBeenCalled()
+  })
+  it('records actual transport and response separately; invalid output fails after HTTP success', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response('{}', { status: 200 })))
+    await expect(runAiOperation('job-analysis', async () => {
+      await aiFetch('https://example.com/v1/chat/completions?api_key=fixture-private-key', { method: 'POST', headers: { Authorization: 'Bearer fixture-private-key' }, body: JSON.stringify({ model: 'chosen-model', messages: [{ role: 'user', content: 'keep fixture-private-key secret' }], password: 'never-persist' }) })
+      throw new Error('核验失败 fixture-private-key')
+    }, 'task-invalid')).rejects.toThrow('核验失败')
+    const task = (await listAiTasks()).find((item) => item.id === 'task-invalid')!
+    expect(task.phase).toBe('failed'); expect(task.actualCalls).toBe(1); expect(task.requests[0].status).toBe(200)
+    expect(task.respondedAt).toBeGreaterThanOrEqual(task.sentAt!)
+    expect(task.model).toBe('chosen-model')
+    const saved = await readFile(path.join(runtime.root, 'ai-tasks.json'), 'utf8')
+    expect(saved).not.toContain('fixture-private-key'); expect(saved).not.toContain('never-persist')
+    expect(saved).not.toContain('Authorization')
+  })
+  it('does not mix parallel operations or let late events replace a newer task', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockImplementation(async () => new Response('{}')))
+    const updates: string[] = []
+    const remove = onAiTaskUpdated((task) => updates.push(task.id))
+    await Promise.all(['older', 'newer'].map((id) => runAiOperation('questions', async () => {
+      await aiFetch('https://example.com/chat/completions', { body: JSON.stringify({ model: id }) })
+      return { done: true }
+    }, `parallel-${id}`)))
+    remove()
+    const records = await listAiTasks()
+    for (const id of ['older', 'newer']) {
+      const task = records.find((item) => item.id === `parallel-${id}`)!
+      expect(task.model).toBe(id); expect(task.requests).toHaveLength(1); expect(task.phase).toBe('complete')
+      expect(updates).toContain(task.id)
+    }
+  })
+  it('keeps cancellation distinct from success and preserves a durable receipt', async () => {
+    await runAiOperation('preparation', async () => ({ phase: 'cancelled' }), 'cancel-task')
+    const task = (await listAiTasks()).find((item) => item.id === 'cancel-task')!
+    expect(task.phase).toBe('cancelled'); expect(task.finishedAt).toBeDefined()
+    expect(await readFile(path.join(runtime.root, 'ai-tasks.json'), 'utf8')).toContain('cancel-task')
+  })
+})

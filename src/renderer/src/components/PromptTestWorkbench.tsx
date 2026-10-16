@@ -282,6 +282,7 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
 
   return (
     <div className="prompt-test-workspace">
+      <AiTaskPanel purpose="prompt-test" />
       <header className="prompt-editor-heading">
         <div><span>安全沙盒</span><h3>Prompt 测试</h3><p>使用真实组装器和当前模型生成测试回答；结果只留在本页，不会写入面试记录或历史复盘。</p></div>
         <span className={`prompt-origin-badge ${source === 'draft' ? 'custom' : 'system'}`}>{source === 'draft' ? '测试草稿' : `测试 V${activeVersion.version}`}</span>
@@ -354,3 +355,4 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
     </div>
   )
 }
+import { AiTaskPanel } from './AiTaskPanel'

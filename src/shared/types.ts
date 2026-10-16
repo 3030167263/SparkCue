@@ -1797,6 +1797,8 @@ export interface DataOperationResult {
 }
 
 export interface GenerateAnswerRequest {
+  /** Model identity only; parameters and credentials are resolved in main. */
+  modelSelection?: import('./modelCatalog').ModelRef
   groupContext?: import('./groupAssistance').GroupPromptContext
   speakingStyleMode?: SpeechStyleMode
   /** Hydrated by main process only; raw renderer content is discarded. */
@@ -1882,6 +1884,10 @@ export interface IngestResult {
 }
 
 export interface AppApi {
+  aiTasks: {
+    list(): Promise<import('./aiTasks').AiTaskRecord[]>
+    onUpdate(callback: (task: import('./aiTasks').AiTaskRecord) => void): () => void
+  }
   models: {
     catalog(providerId: string): Promise<import('./modelCatalog').ModelCatalog>
     refresh(providerId: string): Promise<import('./modelCatalog').ModelCatalog>

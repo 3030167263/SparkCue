@@ -73,7 +73,7 @@ export async function coachPracticeQuestion(input: PracticeAiCoachInput): Promis
   const response = session.responses.find((item) => item.questionId === input.questionId)
   if (!review || !question || !response || !response.actualAnswer.trim() || review.actualAnswer !== response.actualAnswer || review.question !== question.text
     || (response.inputMode === 'voice' && !response.voiceRecorded)) throw new Error('本题没有可核对的已提交实际回答，不能生成 AI 建议。')
-  const provider = state.providers.find((item) => item.id === state.settings.activeProviderId)
+  const provider = providerForModel(state, 'practice')
   if (!provider || !provider.enabled || provider.kind === 'mock') throw new Error('请先在设置中选择已启用且配置密钥的真实回答模型；演示模型不会伪造 AI 点评。')
   const snapshot = session.plan.cardSnapshot
   const snapshotCardIds = snapshot?.cards.filter((card) => question.capabilityCardIds.includes(card.id) && ['confirmed', 'partial'].includes(card.status)).map((card) => card.id)
@@ -119,7 +119,7 @@ export async function coachPracticeQuestion(input: PracticeAiCoachInput): Promis
   const latestResponse = latestSession?.responses.find((item) => item.questionId === question.id)
   if (!latestSession || !['completed', 'cancelled'].includes(latestSession.status) || !latestQuestion || !latestResponse
     || answerEvaluationContextKey(latestQuestion.text, practiceAnswerEvidence(latestQuestion, latestResponse), latestQuestion.evaluationRubrics ?? []) !== answerContextKey
-    || JSON.stringify(latestState.providers.find((item) => item.id === latestState.settings.activeProviderId)) !== JSON.stringify(provider)) throw new Error('评价期间回答、标准或模型已改变，未返回过期建议；原有复盘保留。')
+    ) throw new Error('评价期间回答或标准已改变，未返回过期建议；原有复盘保留。')
   return {
     providerId: provider.id,
     model: provider.model,
@@ -131,3 +131,4 @@ export async function coachPracticeQuestion(input: PracticeAiCoachInput): Promis
   }
   } catch (error) { throw new AnswerEvaluationRequestError(error, trace, { apiKey, endpoint: provider.endpoint }) }
 }
+import { providerForModel } from '../../shared/modelCatalog'

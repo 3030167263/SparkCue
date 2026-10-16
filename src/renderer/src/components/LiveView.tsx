@@ -285,7 +285,10 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const documents = store.documents
   const settings = store.settings
   const providers = store.providers
-  const activeProvider = providers.find((item) => item.id === settings.activeProviderId) ?? providers[0]
+  const answerModel = purposeModel(store, 'answer')
+  const activeProvider = { ...(providers.find((item) => item.id === answerModel.providerId) ?? providers[0]), id: answerModel.providerId, model: answerModel.modelId }
+  const [modelPickerOpen, setModelPickerOpen] = useState(false)
+  const [comparisonCandidate, setComparisonCandidate] = useState<ModelRef>({ providerId: activeProvider.id, modelId: activeProvider.model })
   const livePromptScheme = store.promptWorkspace?.schemes.find((item) => item.id === store.promptWorkspace?.currentSchemeId)
   const livePromptVersion = livePromptScheme
     ? store.promptWorkspace?.versions.find((item) => item.id === livePromptScheme.activeVersionId && item.schemeId === livePromptScheme.id)
@@ -1223,7 +1226,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
 
   const openComparison = (): void => {
     const fallback = providers.find((provider) => provider.id !== currentAnswerProviderId)
-    setSelectedComparisonProviderIds([currentAnswerProviderId, ...(fallback ? [fallback.id] : [])])
+    setSelectedComparisonProviderIds([modelRefKey({ providerId: currentAnswerProviderId, modelId: activePromptTrace?.model.model ?? activeProvider.model }), ...(fallback ? [modelRefKey({ providerId: fallback.id, modelId: fallback.model })] : [])])
     setComparisonResults([])
     setComparisonOpen(true)
   }
@@ -1249,10 +1252,12 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     const capabilityContext = capabilityContextFor(currentQuestion)
     const requestCandidateContext = candidateContextFor(capabilityContext.length > 0)
     const sourceProvider = providers.find((provider) => provider.id === currentAnswerProviderId)
-    const rows: ComparisonView[] = selectedComparisonProviderIds.flatMap((providerId) => {
-      const provider = providers.find((item) => item.id === providerId)
+    const rows: ComparisonView[] = selectedComparisonProviderIds.flatMap((key) => {
+      const [providerId, model] = JSON.parse(key) as [string, string]
+      const connection = providers.find((item) => item.id === providerId)
+      const provider = connection ? { ...connection, model } : undefined
       if (!provider) return []
-      const sourceAnswer = providerId === currentAnswerProviderId
+      const sourceAnswer = providerId === currentAnswerProviderId && model === (activePromptTrace?.model.model ?? activeProvider.model)
       return [{
         requestId: sourceAnswer ? 'current-answer' : makeId(`compare-${providerId}`),
         providerId,
@@ -1271,7 +1276,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       store.updateAnswerComparison(currentAnswerIdRef.current, {
         providerId: sourceProvider.id,
         providerName: sourceProvider.name,
-        model: sourceProvider.model,
+        model: activePromptTrace?.model.model ?? sourceProvider.model,
         answer,
         latencyMs: 0,
         citations,
@@ -1279,8 +1284,9 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       })
     }
 
-    for (const row of rows.filter((item) => item.providerId !== currentAnswerProviderId)) {
-      const provider = providers.find((item) => item.id === row.providerId)
+    for (const row of rows.filter((item) => item.requestId !== 'current-answer')) {
+      const connection = providers.find((item) => item.id === row.providerId)
+      const provider = connection ? { ...connection, model: row.model } : undefined
       if (!provider) continue
       comparisonRequestsRef.current[row.requestId] = {
         turnId: activeTurnRef.current?.id,
@@ -1292,6 +1298,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       const request: GenerateAnswerRequest = {
         requestId: row.requestId,
         providerId: provider.id,
+        modelSelection: { providerId: provider.id, modelId: provider.model },
         stage: 'final',
         interactionMode: activeInteractionMode,
         dialogueAct: activeDialogue?.act,
@@ -2016,14 +2023,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         {!running ? <>
           <div className="live-scheme-pill" title="正式面试使用当前已发布版本"><span>AI 方案</span><strong>{livePromptScheme?.name ?? '正在加载'} · V{livePromptVersion?.version ?? '—'}</strong></div>
           <label className="role-input"><span>目标岗位</span><input aria-label="目标岗位" value={role} placeholder="例如：产品经理" onChange={(event) => setRole(event.target.value)} /></label>
-          <GlassSelect
-            className="toolbar-select"
-            label="模型"
-            ariaLabel="回答模型"
-            value={settings.activeProviderId}
-            options={providers.map((provider) => ({ value: provider.id, label: provider.name }))}
-            onChange={(activeProviderId) => store.setSettings({ activeProviderId })}
-          />
+          <button className="compact-toggle mini-control" aria-label="回答模型" onClick={() => setModelPickerOpen(true)}>{activeProvider.name} · {activeProvider.model}</button>
           <AnswerLengthControl value={settings.answerLength} onChange={(answerLength) => store.setSettings({ answerLength })} />
           <GroundingControl snapshot={livePromptVersion?.snapshot} level={settings.groundingLevel} onChange={(groundingLevel) => store.setSettings({ groundingLevel })} onOpenDetails={() => setGroundingDetailsOpen(true)} />
           <button className="compact-toggle mini-control" title="Ctrl+Shift+M" onClick={toggleCompactMode}>{settings.compactMode ? <Maximize2 size={14} /> : <Minimize2 size={14} />}{settings.compactMode ? '完整面板' : '极简面板'}</button>
@@ -2047,6 +2047,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           <button className="compact-toggle mini-control" title="Ctrl+Shift+M" onClick={toggleCompactMode}>{settings.compactMode ? <Maximize2 size={14} /> : <Minimize2 size={14} />}{settings.compactMode ? '完整面板' : '极简面板'}</button>
         </>}
       </header>
+      {running && <button className="text-button live-model-change" onClick={() => setModelPickerOpen(true)}>更换下一次回答模型 · {activeProvider.model}</button>}
+      {modelPickerOpen && createPortal(<div className="document-preview-layer" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModelPickerOpen(false) }}><aside className="profile-revision-dialog" role="dialog" aria-modal="true" aria-label="选择面试回答模型"><header><h2>下一次回答使用的模型</h2><button autoFocus className="text-button" onClick={() => setModelPickerOpen(false)}>关闭</button></header><AiTaskPanel purpose="answer" /><p>不会停止或重写当前答案。需要时请点击“按新设置重写”。</p></aside></div>, document.body)}
 
       {!running && activeProject && <div className="project-live-context"><BriefcaseBusiness size={15} /><div><strong>来自面试项目：{activeProject.name}</strong><span>本场会保存项目 ID 和当前资料快照，后续复盘不会与其他岗位混合。</span></div><button className="text-button" onClick={() => setActiveProjectId('')}>改为独立面试</button></div>}
       {!running && <InterviewBindingSetup
@@ -2150,7 +2152,14 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             {speechSupport && <SpeechSupportCard support={speechSupport} />}
             {citations.length > 0 && !detailsCollapsed && <div className="citation-card"><div className="content-label"><Quote size={14} />{speechSupport ? '辅助资料来源' : '回答中的资料标记'}</div><div className="citation-chips">{citations.map((citation) => <button key={citation.marker} className="citation-chip" title={`查看 ${citation.documentName} 中的引用原文`} onClick={() => window.dispatchEvent(new CustomEvent('open-document-preview', { detail: { documentId: citation.documentId, quote: citation.quote } }))}><b>{citation.marker}</b>{citation.documentName}</button>)}</div></div>}
             {followUpQuestions.length > 0 && !detailsCollapsed && <div className="follow-up-card"><div className="content-label"><MessageCircleQuestion size={14} />面试官可能继续追问</div><ol>{followUpQuestions.map((question) => <li key={question}>{question}</li>)}</ol></div>}
-            {comparisonOpen && !detailsCollapsed && <div className="comparison-panel"><div className="comparison-header"><div><Columns3 size={15} /><strong>多模型回答对比</strong><span>最多选择 3 个；单个模型失败不会影响其他结果。</span></div><button className="icon-button" title="关闭模型对比" onClick={() => setComparisonOpen(false)}><X size={14} /></button></div><div className="comparison-provider-list">{providers.map((provider) => <label key={provider.id} className={selectedComparisonProviderIds.includes(provider.id) ? 'selected' : ''}><input type="checkbox" checked={selectedComparisonProviderIds.includes(provider.id)} disabled={!selectedComparisonProviderIds.includes(provider.id) && selectedComparisonProviderIds.length >= 3} onChange={() => toggleComparisonProvider(provider.id)} /><span><strong>{provider.name}</strong><small>{provider.kind === 'mock' || provider.hasApiKey ? provider.model : `${provider.model} · 未配置密钥`}</small></span></label>)}</div><button className="secondary-button compare-run" disabled={selectedComparisonProviderIds.length < 2} onClick={runComparison}><Play size={13} />开始对比</button>{comparisonResults.length > 0 && <div className="comparison-grid">{comparisonResults.map((result) => <article key={result.providerId} className={`comparison-result ${result.status}`}><header><div><strong>{result.providerName}</strong><span>{result.model}</span></div><small>{result.status === 'pending' ? '等待中' : result.status === 'streaming' ? '生成中…' : result.status === 'error' ? '失败' : result.latencyMs ? `${result.latencyMs} ms` : '当前答案'}</small></header>{result.error ? <p className="comparison-error">{result.error}</p> : <div className="comparison-answer">{result.answer || '正在等待模型返回…'}</div>}</article>)}</div>}</div>}
+            {comparisonOpen && !detailsCollapsed && <div className="comparison-panel">
+              <div className="comparison-header"><div><Columns3 size={15} /><strong>多模型回答对比</strong><span>最多 3 个，支持同厂商不同模型；失败不影响其他答案。</span></div><button className="icon-button" title="关闭模型对比" onClick={() => setComparisonOpen(false)}><X size={14} /></button></div>
+              <ModelPicker label="添加对比模型" providers={providers} value={comparisonCandidate} onChange={setComparisonCandidate} />
+              <button className="secondary-button" disabled={selectedComparisonProviderIds.length >= 3 || selectedComparisonProviderIds.includes(modelRefKey(comparisonCandidate))} onClick={() => toggleComparisonProvider(modelRefKey(comparisonCandidate))}>加入对比</button>
+              <div className="comparison-provider-list">{selectedComparisonProviderIds.map((key) => { const [providerId, model] = JSON.parse(key) as [string, string]; return <label key={key} className="selected"><input type="checkbox" checked onChange={() => toggleComparisonProvider(key)} /><span><strong>{providers.find((item) => item.id === providerId)?.name ?? providerId}</strong><small>{model}</small></span></label> })}</div>
+              <button className="secondary-button compare-run" disabled={selectedComparisonProviderIds.length < 2} onClick={runComparison}><Play size={13} />开始对比</button>
+              {comparisonResults.length > 0 && <div className="comparison-grid">{comparisonResults.map((result) => <article key={result.requestId} className={`comparison-result ${result.status}`}><header><div><strong>{result.providerName}</strong><span>{result.model}</span></div><small>{result.status === 'pending' ? '等待中' : result.status === 'streaming' ? '生成中…' : result.status === 'error' ? '失败' : result.latencyMs ? `${result.latencyMs} ms` : '当前答案'}</small></header>{result.error ? <p className="comparison-error">{result.error}</p> : <div className="comparison-answer">{result.answer || '正在等待模型返回…'}</div>}</article>)}</div>}
+            </div>}
             {(answer || outline) && !detailsCollapsed && (
               <div className="score-row">
                 <Score label={speechSupport ? '检索相关度' : '资料依据'} value={scores.evidenceScore} />
@@ -2371,3 +2380,6 @@ function evidenceSourceLabel(type: EvidenceItem['documentType']): string {
   if (type === 'portfolio') return '来自作品集'
   return '来自补充资料'
 }
+import { modelRefKey, purposeModel, type ModelRef } from '../../../shared/modelCatalog'
+import { ModelPicker } from './ModelPicker'
+import { AiTaskPanel } from './AiTaskPanel'

@@ -71,7 +71,7 @@ export function PurposeModelPicker({ purpose }: { purpose: ModelPurpose }): JSX.
   const save = async (value: ModelRef | undefined): Promise<void> => {
     const store = useAppStore.getState()
     const bindings = store.settings.modelBindings ?? {}
-    store.setSettings({ modelBindings: purpose === 'answer' || purpose === 'preparation'
+    store.setSettings({ ...(purpose === 'answer' && value ? { activeProviderId: value.providerId } : {}), modelBindings: purpose === 'answer' || purpose === 'preparation'
       ? { ...bindings, [purpose]: value }
       : { ...bindings, overrides: { ...bindings.overrides, [purpose]: value } } })
     setStatus('正在保存…')

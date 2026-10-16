@@ -3,9 +3,14 @@ import type { InterviewProject } from '../../../shared/types'
 import type { QuestionGenerationInput, QuestionGenerationSelection } from '../../../shared/questionGeneration'
 import { QuestionGenerationTask, type QuestionGenerationUiState } from '../services/questionGenerationTask'
 import { useAppStore } from '../store/appStore'
+import { purposeModel } from '../../../shared/modelCatalog'
 
 export function useQuestionGeneration(project: InterviewProject, selection: QuestionGenerationSelection) {
-  const provider = useAppStore((state) => state.providers.find((item) => item.id === state.settings.activeProviderId))
+  const providers = useAppStore((state) => state.providers)
+  const settings = useAppStore((state) => state.settings)
+  const selected = purposeModel({ providers, settings }, 'questions')
+  const connection = providers.find((item) => item.id === selected.providerId)
+  const provider = connection ? { ...connection, model: selected.modelId } : undefined
   const cards = useAppStore((state) => state.capabilityCards)
   const capabilities = useAppStore((state) => state.jobCapabilities)
   const [method, setMethodState] = useState<QuestionGenerationInput['method']>('model')

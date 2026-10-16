@@ -1,4 +1,6 @@
 import { assemblePrompt } from '../../shared/promptAssembler'
+import { providerForModel } from '../../shared/modelCatalog'
+import { setAiTaskModel } from './aiTasks'
 import { normalizeProviderProfile } from '../../shared/providerNormalization'
 import { latencyTuning, openAiTokenLimit } from './providerOptions'
 import { isCredentialField, redactProviderEndpoint } from '../../shared/providerPrivacy'
@@ -141,7 +143,11 @@ export function preparePromptExecution(
   now = Date.now()
 ): PreparedPromptExecution {
   const assembly = assemblePrompt(workspace, request, source)
-  const provider = configuredProviderForVersion(state, request.providerId, assembly.source.snapshot.model)
+  const purpose = request.latencyContext?.origin === 'prompt-test' ? 'prompt-test' : 'answer'
+  const override = request.latencyContext?.origin === 'comparison' || purpose === 'prompt-test' ? request.modelSelection : undefined
+  const provider = state.settings.modelBindings || override
+    ? normalizeProviderProfile({ ...providerForModel(state, purpose, override), temperature: assembly.source.snapshot.model.temperature, maxOutputTokens: assembly.source.snapshot.model.maxOutputTokens }).provider : configuredProviderForVersion(state, request.providerId, assembly.source.snapshot.model)
+  setAiTaskModel(provider.id, provider.model)
   const built = buildProviderRequest(provider, request, assembly.messages, Boolean(assembly.source.snapshot.naturalAnswer) && request.stage === 'final')
   const providerRequest: PromptProviderRequestSnapshot = {
     providerId: provider.id,

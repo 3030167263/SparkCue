@@ -467,6 +467,7 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
   }
 
   return <div className="simulation-workbench simulation-runtime" data-testid="simulation-runtime">
+    <AiTaskPanel purpose="simulation" />
     <header className="simulation-runtime-header" title={`${session.planSnapshot.settings.round} · ${session.planSnapshot.settings.difficulty} · 计划快照已锁定`}>
       <div><span className="eyebrow">结构化模拟进行中</span><h2>{SIMULATION_RUNTIME_STATE_LABELS[session.state]}</h2><p>{session.planSnapshot.settings.round.toUpperCase()} · {session.planSnapshot.settings.difficulty} · 计划快照已锁定</p></div>
       <div className="simulation-runtime-clocks"><article><Clock3 size={15} /><span>全场剩余</span><strong>{formatDuration(timers.remainingMs)}</strong></article><article><TimerReset size={15} /><span>本题用时</span><strong>{formatDuration(timers.currentQuestionElapsedMs)}</strong></article><article><Sparkles size={15} /><span>追问轮数</span><strong>{run?.followUpCount ?? 0}/{question?.followUpRule.maxRounds ?? 0}</strong></article></div>
@@ -511,3 +512,4 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
     <footer className="simulation-runtime-actions"><div title="本场模拟记录只保存在本机，新事实须本人核实后才能使用"><span className="simulation-runtime-live-dot" />待核实 {session.pendingFacts.length} 条</div><div>{['ASKING', 'ANSWERING', 'FOLLOW_UP', 'NEXT_QUESTION'].includes(session.state) && <button className="secondary-button" disabled={busy} onClick={() => void update(pauseSimulationSession)}><Pause size={13} />暂停</button>}{['ASKING', 'ANSWERING', 'FOLLOW_UP'].includes(session.state) && <button className="secondary-button" disabled={busy} onClick={() => void update(skipSimulationQuestion, '当前题已标记为用户跳过。')}><SkipForward size={13} />跳过本题</button>}<button disabled={busy} className={`secondary-button danger-action ${cancelConfirm ? 'confirm' : ''}`} onClick={() => { if (!cancelConfirm) { setCancelConfirm(true); setMessage('再次点击“确认结束”才会结束本场，未完成题会保留原因。'); return } void update(cancelSimulationSession) }}><StopCircle size={13} />{cancelConfirm ? '确认结束' : '结束模拟'}</button></div></footer>
   </div>
 }
+import { AiTaskPanel } from './AiTaskPanel'

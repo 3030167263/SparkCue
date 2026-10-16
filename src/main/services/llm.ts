@@ -412,6 +412,7 @@ async function executeAnswer(
   } catch (error) {
     if (!controller.signal.aborted) {
       const message = providerErrorMessage(error, { apiKey, endpoint }, '生成失败')
+      markAiTaskFailure(message)
       if (runtimeLatency) {
         runtimeLatency.status = 'failed'
         runtimeLatency.failedAt = Date.now()
@@ -427,6 +428,7 @@ async function executeAnswer(
       })
     }
   } finally {
+    if (controller.signal.aborted) markAiTaskFailure('生成已取消；已有回答保留。', true)
     speechStreams.delete(request.requestId)
     activeRequests.delete(request.requestId)
   }
@@ -542,3 +544,4 @@ export async function testProvider(provider: ProviderProfile): Promise<ProviderT
     clearTimeout(timeout)
   }
 }
+import { aiFetch as fetch, markAiTaskFailure } from './aiTasks'

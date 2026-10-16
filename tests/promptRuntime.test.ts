@@ -73,6 +73,20 @@ describe('provider request builder', () => {
 })
 
 describe('Prompt execution trace', () => {
+  it('uses saved purpose bindings and preserves same-vendor comparison model identity', () => {
+    const state = createDefaultState()
+    const workspace = createPromptWorkspaceFromState(state, 100)
+    state.settings.modelBindings = { answer: { providerId: 'deepseek', modelId: 'chosen-flash' }, overrides: { 'prompt-test': { providerId: 'claude', modelId: 'chosen-test' } } }
+    const formal = preparePromptExecution(workspace, state, request)
+    expect(formal.body.model).toBe('chosen-flash')
+    expect(formal.trace.providerRequest.model).toBe('chosen-flash')
+    const comparison = preparePromptExecution(workspace, state, { ...request, modelSelection: { providerId: 'deepseek', modelId: 'chosen-pro' }, latencyContext: { origin: 'comparison' } })
+    expect(comparison.body.model).toBe('chosen-pro')
+    expect(comparison.trace.providerRequest.body).toEqual(comparison.body)
+    const test = preparePromptExecution(workspace, state, { ...request, latencyContext: { origin: 'prompt-test' } })
+    expect(test.body.model).toBe('chosen-test')
+    expect(test.trace.model.providerId).toBe('claude')
+  })
   it('contains the exact provider body and uses a published immutable version', () => {
     const state = createDefaultState()
     const workspace = createPromptWorkspaceFromState(state, 100)

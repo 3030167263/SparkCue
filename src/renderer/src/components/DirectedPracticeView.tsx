@@ -508,6 +508,7 @@ function PracticeReview({ session, sessions, cards, message, onSelect, onNew }: 
     }
   }
   return <div className="practice-workbench" data-testid="directed-practice-review">
+    <AiTaskPanel purpose="practice" />
     <header className="practice-workbench-header"><div><span className="eyebrow">逐题复盘</span><h2>{session.status === 'completed' ? '定向练习已完成' : '练习已取消'}</h2></div><div className="practice-review-actions">{sessions.length > 1 && <label>查看历史练习<select value={session.id} onChange={(event) => onSelect(event.target.value)}>{sessions.map((item) => <option key={item.id} value={item.id}>{new Date(item.createdAt).toLocaleString()} · {item.plan.primaryDirection} · {item.status === 'completed' ? '已完成' : '已取消'}</option>)}</select></label>}<button className="primary-button" onClick={onNew}><RotateCcw size={14} />再次练习</button></div></header>
     <div className="practice-review-list">
       <p className="answer-review-session-info">保留 {session.responses.length}/{session.plan.questionCount} 道真实回答；未回答题目不会生成复盘。</p>
@@ -547,3 +548,4 @@ function PracticeReview({ session, sessions, cards, message, onSelect, onNew }: 
     </div>
   </div>
 }
+import { AiTaskPanel } from './AiTaskPanel'

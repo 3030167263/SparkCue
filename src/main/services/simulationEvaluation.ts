@@ -89,7 +89,7 @@ export async function evaluateSimulationAnswer(input: SimulationEvaluationInput)
   const turn = run?.answerTurns.find((item) => item.id === input.answerTurnId)
   if (!question || !run || !turn || run.answerTurns.at(-1)?.id !== turn.id) throw new Error('待评估回答与当前题目不一致。')
   const cardPayloads = confirmedEvaluationCardContext(session.planSnapshot.cardSnapshot, question.capabilityCardIds)
-  const provider = state.providers.find((item) => item.id === state.settings.activeProviderId)
+  const provider = providerForModel(state, 'simulation')
   if (!provider || !provider.enabled) throw new Error('没有可用的评估模型，请选择已启用模型；未静默切换。')
   const rubrics = question.evaluationDimensions.flatMap((dimension) => dimension.evaluationRubric ? [dimension.evaluationRubric] : [])
   const answerContextKey = answerEvaluationContextKey(question.question, run.answerTurns, rubrics)
@@ -141,7 +141,7 @@ export async function evaluateSimulationAnswer(input: SimulationEvaluationInput)
   const latestRun = latestSession?.questionRuns.find((item) => item.questionId === question.id)
   if (latestSession?.state !== 'EVALUATING' || latestQuestion?.id !== question.id || !latestRun
     || answerEvaluationContextKey(latestQuestion.question, latestRun.answerTurns, latestQuestion.evaluationDimensions.flatMap((item) => item.evaluationRubric ? [item.evaluationRubric] : [])) !== answerContextKey
-    || JSON.stringify(latest.providers.find((item) => item.id === latest.settings.activeProviderId)) !== JSON.stringify(provider)) throw new Error('评价期间回答、模型或题目已改变，未返回过期评价；原始回答保留。')
+    ) throw new Error('评价期间回答或题目已改变，未返回过期评价；原始回答保留。')
   const now = Date.now()
   const candidate: SimulationCoverageCandidate = {
     id: `simulation-candidate-${session.id}-${turn.id}-${now}`,
@@ -160,3 +160,4 @@ export async function evaluateSimulationAnswer(input: SimulationEvaluationInput)
   return { candidate }
   } catch (error) { throw new AnswerEvaluationRequestError(error, trace, { apiKey, endpoint: provider.endpoint }) }
 }
+import { providerForModel } from '../../shared/modelCatalog'

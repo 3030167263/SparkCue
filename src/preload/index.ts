@@ -11,6 +11,14 @@ import type {
 } from '../shared/types'
 
 const api: AppApi = {
+  aiTasks: {
+    list: () => ipcRenderer.invoke('ai-tasks:list'),
+    onUpdate: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, task: Parameters<typeof callback>[0]): void => callback(task)
+      ipcRenderer.on('ai-tasks:update', listener)
+      return () => ipcRenderer.removeListener('ai-tasks:update', listener)
+    }
+  },
   models: {
     catalog: (id) => ipcRenderer.invoke('models:catalog', id),
     refresh: (id) => ipcRenderer.invoke('models:refresh', id)

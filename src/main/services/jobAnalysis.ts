@@ -74,7 +74,7 @@ export async function analyzeProjectJob(input: JobAnalysisInput, progress?: (val
   const state = await loadState()
   const project = state.projects.find((item) => item.id === input.projectId)
   if (!project || project.status !== 'ready') throw new Error('请先绑定可读取的本场资料。')
-  const provider = state.providers.find((item) => item.id === state.settings.activeProviderId)
+  const provider = providerForModel(state, 'job-analysis')
   if (!provider || provider.kind === 'mock') throw new Error('AI 深度分析需要在模型连接中选择真实模型；本地分析仍可直接使用。')
   const key = await getSecret(provider.id)
   if (!key) throw new Error('当前模型没有可用密钥，本地结果未改变。')
@@ -136,3 +136,4 @@ export async function analyzeProjectJob(input: JobAnalysisInput, progress?: (val
     }
   })
 }
+import { providerForModel } from '../../shared/modelCatalog'

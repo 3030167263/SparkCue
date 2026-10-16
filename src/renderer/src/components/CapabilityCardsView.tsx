@@ -4,6 +4,7 @@ import { confirmCapabilityCard, rejectCapabilityCard } from '../../../shared/cap
 import type { CapabilityCard, CapabilityFact, InterviewProject } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
 import { SourceQualityReview } from './SourceQualityReview'
+import { AiTaskPanel } from './AiTaskPanel'
 
 const STATUS_LABEL: Record<CapabilityCard['status'], string> = {
   pending: '待确认', confirmed: '已确认', partial: '部分确认', rejected: '已拒绝', 'source-stale': '来源已过期'
@@ -68,6 +69,7 @@ export function CapabilityCardsView({ project, focusCardId }: { project: Intervi
   }
 
   return <section className="capability-workbench" data-testid="capability-cards-workbench">
+    <AiTaskPanel purpose="capabilities" />
     <SourceQualityReview project={project} />
     <header className="capability-toolbar"><div><span className="eyebrow">个人证据层 · 当前项目独立</span><h2>能力卡片</h2><p>按经历或项目整理可核验事实。模型只能提出候选，确认、修改或拒绝由你决定。</p></div><button className="primary-button" disabled={busy || project.status !== 'ready'} onClick={() => void extract()}>{busy ? <LoaderCircle className="spin" size={15} /> : cards.length ? <RotateCcw size={15} /> : <Sparkles size={15} />}{cards.length ? '重新扫描当前快照' : '扫描并生成候选卡片'}</button></header>
     {message && <div className="notice capability-message" role="status">{message}</div>}

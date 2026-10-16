@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import type { QuestionGenerationMetadata, QuestionGenerationTrace } from '../../../shared/questionGeneration'
 import type { useQuestionGeneration } from '../hooks/useQuestionGeneration'
 import { QuestionBankDialog } from './QuestionBankDialog'
+import { AiTaskPanel } from './AiTaskPanel'
 
 export function QuestionTraceButton({ trace }: { trace?: QuestionGenerationTrace }): JSX.Element {
   const [open, setOpen] = useState(false)
@@ -30,6 +31,7 @@ export function QuestionGenerationControls({ generation }: { generation: ReturnT
     if (generation.isCurrent(scope)) setOpen(true)
   }
   return <section className="question-generation-controls" data-testid="question-generation-controls" aria-busy={generation.busy}>
+    <AiTaskPanel purpose="questions" />
     <header><div><h3>题目生成方式</h3><p>使用本场 JD、已确认经历和考察方向。先预览，再开始；不生成或代填你的实际回答。</p></div><button ref={previewButton} className="secondary-button" disabled={generation.busy} onClick={() => void preview()}><Eye size={14} />查看将用于出题的内容</button></header>
     <div className="question-generation-options">
       <label>出题来源<select value={generation.method} onChange={(event) => generation.setMethod(event.target.value as typeof generation.method)} aria-describedby="question-method-help"><option value="model">当前模型{generation.provider?.kind === 'mock' ? '（演示，不调用云端）' : `（${generation.provider?.name ?? '未配置'}）`}</option><option value="local-explicit">本地题目（不调用模型）</option></select><small id="question-method-help">模型失败不会自动替换为本地题目；如需离线使用，请明确选择本地题目。</small></label>

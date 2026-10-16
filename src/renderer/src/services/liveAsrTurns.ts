@@ -94,7 +94,7 @@ export class LiveAsrTurns {
   addComparison(id: string, comparison: AnswerComparison): void {
     const entry = this.entries.get(id)
     if (!entry || entry.persisted) return
-    entry.comparisons = [...entry.comparisons.filter((item) => item.providerId !== comparison.providerId), comparison]
+    entry.comparisons = [...entry.comparisons.filter((item) => item.providerId !== comparison.providerId || item.model !== comparison.model), comparison]
   }
 
   /** Do not silently lose a visible suggestion on pause/end. Keep it explicitly unconfirmed. */

@@ -140,7 +140,7 @@ function resolveGeneration(state: PersistedState, input: QuestionGenerationInput
   if (new Set(facts.map((fact) => fact.id)).size !== facts.length) throw new Error('本场已确认事实编号重复，请核对素材。')
   slots.forEach((slot, index) => { slot.allowedFactIds = facts.filter((fact) => generated.plan.questions[index].capabilityCardIds.includes(fact.cardId)).map((fact) => fact.id) })
   const jd = sourceAnalysisText(snapshot.jobDescription.content)
-  const configured = state.providers.find((provider) => provider.id === state.settings.activeProviderId)
+  const configured = providerForModel(state, 'questions')
   if (input.method === 'model' && (!configured || !configured.enabled)) throw new Error('当前模型不可用，请在模型连接选择已启用模型，或主动选择本地题目。')
   const provider = input.method === 'local-explicit' ? { id: 'local', name: '本地模板', kind: 'mock' as const, endpoint: '', model: 'local-question-template-v1', enabled: true, temperature: 0, maxOutputTokens: 900 } : normalizeProviderProfile(configured!).provider
   if (!nonempty(provider.id) || !nonempty(provider.model) || !Number.isFinite(provider.temperature) || provider.temperature < 0 || provider.temperature > 2 || !Number.isFinite(provider.maxOutputTokens) || provider.maxOutputTokens < 64 || provider.maxOutputTokens > 8192) throw new Error('出题模型参数无效，请检查温度和输出上限。')
@@ -296,3 +296,4 @@ export class QuestionGenerationService {
     }
   }
 }
+import { providerForModel } from '../../shared/modelCatalog'

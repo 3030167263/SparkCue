@@ -29,6 +29,7 @@ export function SpeechAnalysisWorkbench({ workspace, onUpdated }: { workspace: S
     })
   }
   return <div aria-label="AI 表达分析">
+    <AiTaskPanel purpose="speech-style" />
     <section className="speech-support-card"><h3>可选：让 AI 深入理解我的表达习惯</h3><p>这不是训练新模型。它把经确认的本人样本整理成有依据的表达建议，用于之后的回答；不学习个人事实、不复制音色。</p>
       <label className="field"><span>分析哪个表达版本</span><select aria-label="AI 分析表达版本" disabled={busy} value={versionId} onChange={(event) => { setVersionId(event.target.value); setPreview(undefined); setConsent(false) }}><option value="">先选择可用版本</option>{[...workspace.versions].reverse().map((version) => <option key={version.id} value={version.id}>V{version.version} · {version.profile.naturalTurnCount}段 · {version.notes}</option>)}</select><small>调用当前已发布 AI 方案的模型；仅发送预览列出的前 10 条有效自然样本。</small></label>
       <button className="secondary-button" disabled={busy || !versionId} onClick={makePreview}>查看分析将发送什么</button>
@@ -40,3 +41,4 @@ export function SpeechAnalysisWorkbench({ workspace, onUpdated }: { workspace: S
     {editing && <section className="speech-support-card" aria-label="编辑表达建议"><h3>修改建议并保存为新版本</h3><label className="field"><span>概括</span><input aria-label="表达建议概括" value={editing.content.summary} onChange={(event) => setEditing({ ...editing, content: { ...editing.content, summary: event.target.value } })} /></label>{editing.content.traits.map((trait, index) => <label className="field" key={index}><span>{trait.label}</span><textarea aria-label={`表达建议 ${index + 1}`} rows={3} value={trait.guidance} onChange={(event) => setEditing({ ...editing, content: { ...editing.content, traits: editing.content.traits.map((item, i) => i === index ? { ...item, guidance: event.target.value } : item) } })} /></label>)}<div className="prompt-basic-actions"><button className="primary-button" disabled={busy} onClick={() => void run(async () => { const next = await window.interviewApi.speechStyle.editAnalysis(editing.versionId, editing.content); onUpdated(next); setEditing(undefined); setMessage(next.notice) })}>保存为新的表达版本</button><button className="secondary-button" disabled={busy} onClick={() => setEditing(undefined)}>取消编辑</button></div></section>}
   </div>
 }
+import { AiTaskPanel } from './AiTaskPanel'

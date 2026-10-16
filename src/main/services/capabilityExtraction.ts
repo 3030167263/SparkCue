@@ -225,7 +225,7 @@ export async function extractCapabilityCandidates(input: CapabilityExtractionInp
     const errors = validateCapabilityCard(card, sourceDocuments)
     if (errors.length) throw new Error(`本地来源校验失败：${errors.join('；')}`)
   }
-  const provider = state.providers.find((item) => item.id === state.settings.activeProviderId) ?? state.providers[0]
+  const provider = providerForModel(state, 'capabilities')
   const localResult: CapabilityExtractionResult = { projectId: project.id, cards, warnings: cards.length ? [] : ['未找到可定位的经历事实：请检查是否导入了完整简历，或使用 AI 补充识别未分类区块。能力方向筛选会在生成卡片后出现。'], providerId: provider?.id ?? 'mock', usedModel: false, processedBlocks: totalBlocks, totalBlocks }
   if (!input.useModel || !provider || provider.kind === 'mock') return localResult
   const apiKey = await getSecret(provider.id)
@@ -256,3 +256,5 @@ export async function extractCapabilityCandidates(input: CapabilityExtractionInp
     return { projectId: project.id, cards: [...verified.values()], warnings, providerId: provider.id, usedModel: [...verified.values()].some((card) => card.extractionSource === 'model-assisted'), processedBlocks, totalBlocks, cancelled: controller.signal.aborted }
   } finally { analysisControllers.delete(requestId) }
 }
+import { aiFetch as fetch } from './aiTasks'
+import { providerForModel } from '../../shared/modelCatalog'

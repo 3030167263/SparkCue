@@ -865,7 +865,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
           ? {
               ...answer,
               comparisons: [
-                ...(answer.comparisons ?? []).filter((item) => item.providerId !== comparison.providerId),
+                ...(answer.comparisons ?? []).filter((item) => item.providerId !== comparison.providerId || item.model !== comparison.model),
                 comparison
               ]
             }

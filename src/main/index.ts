@@ -33,6 +33,7 @@ import { RealtimeAsrManager } from './services/realtimeAsr'
 import { sendWindowEvent } from './services/windowEvents'
 import { ensurePromptWorkspace, loadPromptWorkspace, savePromptWorkspace } from './services/promptStorage'
 import { invalidateModelCatalog, loadModelCatalog, refreshModelCatalog } from './services/modelCatalog'
+import { listAiTasks, onAiTaskUpdated, runAiOperation } from './services/aiTasks'
 import {
   hasSecret,
   getDataRecoveryState,
@@ -143,6 +144,8 @@ function registerIpc(): void {
   ipcMain.handle('prompts:load', () => loadPromptWorkspace())
   ipcMain.handle('prompts:save', (_event, workspace: PromptWorkspace) => savePromptWorkspace(workspace))
   ipcMain.handle('models:catalog', (_event, id: string) => loadModelCatalog(id))
+  ipcMain.handle('ai-tasks:list', () => listAiTasks())
+  onAiTaskUpdated((task) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('ai-tasks:update', task) })
   ipcMain.handle('models:refresh', (_event, id: string) => refreshModelCatalog(id))
   ipcMain.handle('secrets:set', async (_event, providerId: string, value: string) => { await setSecret(providerId, value); if ((await loadState()).providers.some((item) => item.id === providerId)) await invalidateModelCatalog(providerId) })
   ipcMain.handle('secrets:has', (_event, providerId: string) => hasSecret(providerId))
@@ -154,23 +157,25 @@ function registerIpc(): void {
   ipcMain.handle('documents:openOriginal', (_event, filePath?: string) => documents.openOriginal(filePath))
   ipcMain.handle('llm:generate', (_event, request: GenerateAnswerRequest) => {
     if (!mainWindow) throw new Error('应用窗口尚未准备好')
-    void generateAnswer(mainWindow, request)
+    const window = mainWindow
+    void runAiOperation('answer', () => generateAnswer(window, request), request.requestId).catch(() => undefined)
   })
   ipcMain.handle('llm:preview', (_event, input: PromptPreviewInput) => previewPrompt(input))
   ipcMain.handle('llm:promptTest', (_event, input: PromptTestInput) => {
     if (!mainWindow) throw new Error('应用窗口尚未准备好')
-    void generatePromptTest(mainWindow, input)
+    const window = mainWindow
+    void runAiOperation('prompt-test', () => generatePromptTest(window, input), input.request.requestId).catch(() => undefined)
   })
   ipcMain.handle('llm:cancel', (_event, requestId: string) => cancelAnswer(requestId))
   ipcMain.handle('llm:test', (_event, provider) => testProvider(provider))
-  ipcMain.handle('natural-preparation:start', (_event, input) => startNaturalPreparation(input))
+  ipcMain.handle('natural-preparation:start', (_event, input) => runAiOperation('preparation', () => startNaturalPreparation(input), input.requestId))
   ipcMain.handle('natural-preparation:status', (_event, id: string) => naturalPreparationStatus(id))
   ipcMain.handle('natural-preparation:cancel', (_event, id: string) => cancelNaturalPreparation(id))
   ipcMain.handle('speech-style:load', () => loadSpeechStyle())
   ipcMain.handle('speech-style:preview-history', (_event, ids) => previewHistorySpeech(ids))
   ipcMain.handle('speech-style:import-history', (_event, input) => importHistorySpeech(input))
   ipcMain.handle('speech-style:preview-analysis', (_event, id) => previewSpeechAnalysis(id))
-  ipcMain.handle('speech-style:analyze', (_event, input) => analyzeSpeechStyle(input))
+  ipcMain.handle('speech-style:analyze', (_event, input) => runAiOperation('speech-style', () => analyzeSpeechStyle(input), input.requestId))
   ipcMain.handle('speech-style:cancel-analysis', (_event, id) => cancelSpeechAnalysis(id))
   ipcMain.handle('speech-style:edit-analysis', (_event, id, content) => editSpeechAnalysis(id, content))
   ipcMain.handle('speech-style:configure', (_event, patch) => configureSpeechStyle(patch))
@@ -179,11 +184,11 @@ function registerIpc(): void {
   ipcMain.handle('speech-style:learn', () => relearnSpeechStyle())
   ipcMain.handle('speech-style:activate', (_event, id: string) => useSpeechStyleVersion(id))
   ipcMain.handle('speech-style:clear', () => clearSpeechStyle())
-  ipcMain.handle('capabilities:extract', (event, input) => extractCapabilityCandidates(input, (progress) => { if (!event.sender.isDestroyed()) event.sender.send('capabilities:progress', progress) }))
+  ipcMain.handle('capabilities:extract', (event, input) => runAiOperation('capabilities', () => extractCapabilityCandidates(input, (progress) => { if (!event.sender.isDestroyed()) event.sender.send('capabilities:progress', progress) }), input.requestId))
   ipcMain.handle('capabilities:cancel', (_event, requestId: string) => cancelPreparationAnalysis(requestId))
-  ipcMain.handle('capabilities:analyzeJob', (event, input) => analyzeProjectJob(input, (progress) => { if (!event.sender.isDestroyed()) event.sender.send('capabilities:progress', progress) }))
-  ipcMain.handle('practice:coach', (_event, input) => answerEvaluationReply(() => coachPracticeQuestion(input)))
-  ipcMain.handle('simulation:evaluate', (_event, input) => answerEvaluationReply(() => evaluateSimulationAnswer(input)))
+  ipcMain.handle('capabilities:analyzeJob', (event, input) => runAiOperation('job-analysis', () => analyzeProjectJob(input, (progress) => { if (!event.sender.isDestroyed()) event.sender.send('capabilities:progress', progress) }), input.requestId, input.projectId))
+  ipcMain.handle('practice:coach', (_event, input) => answerEvaluationReply(() => runAiOperation('practice', () => coachPracticeQuestion(input))))
+  ipcMain.handle('simulation:evaluate', (_event, input) => answerEvaluationReply(() => runAiOperation('simulation', () => evaluateSimulationAnswer(input))))
   ipcMain.handle('media:selectSystemSource', async () => {
     const sources = await desktopCapturer.getSources({ types: ['screen'] })
     const source = sources[0]

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { NaturalPreparationInput, NaturalPreparationStatus } from '../../../shared/naturalPreparation'
+import { AiTaskPanel } from './AiTaskPanel'
 
 export function NaturalPreparationCard({ input, onStatus, compact = false }: { input: NaturalPreparationInput; onStatus(status: NaturalPreparationStatus): void; compact?: boolean }): JSX.Element {
   const [status, setStatus] = useState<NaturalPreparationStatus>({ requestId: input.requestId, phase: 'idle', message: '准备状态检查中…' })
@@ -42,6 +43,7 @@ export function NaturalPreparationCard({ input, onStatus, compact = false }: { i
     {status.plan && <pre>{JSON.stringify(status.plan.providerRequest, null, 2)}</pre>}
   </div>
   return <><section className={`speech-support-card natural-preparation-card ${compact ? 'compact' : ''}`} aria-label="强模型后台准备">
+    {!compact && <AiTaskPanel purpose="preparation" />}
     <div className="speech-support-header"><strong>强模型后台准备 · {status.phase === 'ready' ? status.cacheHit ? '已复用' : '已就绪' : busy ? '处理中' : status.phase === 'failed' ? '未采用' : status.phase === 'cancelled' ? '已取消' : '等待'}</strong>
       {busy ? <button className="text-button" onClick={() => void window.interviewApi.naturalPreparation.cancel(input.requestId)}>取消准备</button> : ['failed', 'cancelled'].includes(status.phase) ? <button className="text-button" onClick={restart}>重新准备</button> : null}</div>
     <p role="status" title={status.message}>{status.message}</p>

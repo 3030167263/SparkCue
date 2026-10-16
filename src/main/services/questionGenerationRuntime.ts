@@ -55,3 +55,4 @@ export async function sendQuestionRequest(prepared: PreparedQuestionRequest, pro
     throw new Error(providerErrorMessage(error, { apiKey, endpoint: prepared.endpoint }))
   }
 }
+import { aiFetch as fetch } from './aiTasks'

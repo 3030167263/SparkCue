@@ -78,3 +78,4 @@ export async function requestStructuredModel(
     clearTimeout(timeout)
   }
 }
+import { aiFetch as fetch } from './aiTasks'

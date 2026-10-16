@@ -214,16 +214,26 @@ describe('cumulative grading service and transparent model transport', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(runtime.state!.simulationSessions[0].questionRuns[0].qualityAssessments?.[0].source).toBe('local-unassessed')
   })
-  it.each(['answer', 'model', 'cancelled'] as const)('rejects a late evaluation after %s changes', async (change) => {
+  it.each(['answer', 'cancelled'] as const)('rejects a late evaluation after %s changes', async (change) => {
     const payload = simulationPayload()
     vi.stubGlobal('fetch', vi.fn(async () => {
       if (change === 'answer') runtime.state!.simulationSessions[0].questionRuns[0].answerTurns[0].actualAnswer += '更正'
-      else if (change === 'model') runtime.state!.providers.find((item) => item.id === provider.id)!.model = 'changed-model'
       else runtime.state!.simulationSessions[0].state = 'CANCELLED'
       return envelope(payload)
     }))
     const session = runtime.state!.simulationSessions[0]
     await expect(evaluateSimulationAnswer({ sessionId: session.id, answerTurnId: session.questionRuns[0].answerTurns.at(-1)!.id })).rejects.toThrow(/过期评价/u)
+  })
+  it('freezes the selected model for in-flight evaluation; changes apply to the next request', async () => {
+    const payload = simulationPayload()
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      runtime.state!.providers.find((item) => item.id === provider.id)!.model = 'changed-model'
+      return envelope(payload)
+    }))
+    const session = runtime.state!.simulationSessions[0]
+    const result = await evaluateSimulationAnswer({ sessionId: session.id, answerTurnId: session.questionRuns[0].answerTurns.at(-1)!.id })
+    expect(result.candidate.model).toBe(provider.model)
+    expect(result.candidate.evaluationTrace?.preview.providerRequest.model).toBe(provider.model)
   })
   it('Mock never awards a quality grade or claims a model call', async () => {
     runtime.state!.settings.activeProviderId = 'mock'

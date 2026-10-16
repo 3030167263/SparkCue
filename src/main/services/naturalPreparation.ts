@@ -48,11 +48,12 @@ function inputContext(input: NaturalPreparationInput, state: PersistedState, wor
   const documents = ids.map((id) => state.documents.find((document) => document.id === id))
   if (documents.some((item) => !item) || !documents.some((item) => item?.type === 'resume') || documents.filter((item) => item?.type === 'job-description').length !== 1) throw new Error('准备必须使用当前存在的简历和唯一JD。')
   const configured = state.providers.find((provider) => provider.id === configuration.preparationModel.providerId && provider.enabled)
-  if (!configured) throw new Error('后台准备模型未启用，实时回答仍使用快速模型。')
-  const provider = normalizeProviderProfile({ ...configured, ...configuration.preparationModel, id: configured.id }).provider
+  if (!configured && !state.settings.modelBindings?.preparation) throw new Error('后台准备模型未启用，实时回答仍使用快速模型。')
+  const provider = normalizeProviderProfile(state.settings.modelBindings?.preparation ? { ...providerForModel(state, 'preparation'), temperature: configuration.preparationModel.temperature, maxOutputTokens: configuration.preparationModel.maxOutputTokens } : { ...configured!, ...configuration.preparationModel, id: configured!.id }).provider
   const valid = documents as KnowledgeDocument[]
-  const cacheKey = createHash('sha256').update(JSON.stringify({ role: input.role.trim(), documents: valid.map((doc) => ({ id: doc.id, version: doc.version, type: doc.type, content: doc.content })), rules: preparationSignature(source.snapshot), model: configuration.preparationModel, endpoint: provider.endpoint })).digest('hex')
-  return { documents: valid, provider, cacheKey, model: configuration.preparationModel, rules }
+  const model = { providerId: provider.id, model: provider.model, temperature: provider.temperature, maxOutputTokens: provider.maxOutputTokens }
+  const cacheKey = createHash('sha256').update(JSON.stringify({ role: input.role.trim(), documents: valid.map((doc) => ({ id: doc.id, version: doc.version, type: doc.type, content: doc.content })), rules: preparationSignature(source.snapshot), model, endpoint: provider.endpoint })).digest('hex')
+  return { documents: valid, provider, cacheKey, model, rules }
 }
 
 function requestBody(provider: ProviderProfile, documents: KnowledgeDocument[], input: NaturalPreparationInput, rules: string) {
@@ -171,3 +172,5 @@ export async function hydrateNaturalPreparation(request: GenerateAnswerRequest, 
     return { ...clean, resolvedPreparation: { id: plan.id, content: preparationContext(plan) } }
   } catch { return clean }
 }
+import { aiFetch as fetch } from './aiTasks'
+import { providerForModel } from '../../shared/modelCatalog'

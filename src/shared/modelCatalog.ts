@@ -37,7 +37,7 @@ export function providerForModel(state: Pick<PersistedState, 'providers' | 'sett
   const ref = override ?? purposeModel(state, purpose)
   const provider = state.providers.find((item) => item.id === ref.providerId)
   if (!provider) throw new Error('所选厂商已不存在，请重新选择模型。')
-  if (!provider.enabled) throw new Error(`${provider.name} 已停用，请在模型连接中启用。`)
+  if (!provider.enabled) throw new Error(`当前模型不可用：${provider.name} 已停用，请选择已启用模型或在模型连接中启用。`)
   if (!ref.modelId.trim()) throw new Error('请先选择模型。')
   return { ...provider, model: ref.modelId.trim() }
 }

@@ -33,3 +33,4 @@ describe('question generation IPC boundary', () => {
     f.map.get('questions:cancel')!(f.event, 'request-123'); expect(service.cancel).toHaveBeenCalledWith('request-123')
   })
 })
+vi.mock('../src/main/services/aiTasks', () => ({ runAiOperation: (_purpose: string, operation: () => Promise<unknown>) => operation() }))

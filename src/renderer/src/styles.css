@@ -6759,3 +6759,8 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .model-picker-directory input { min-width: 0; flex: 1; }
 .model-picker small, .purpose-model-picker > small { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
 .model-picker .glass-select { max-width: 100%; }
+.ai-operation-controls { display: grid; gap: 12px; padding-block: 12px; border-bottom: 1px solid var(--border, rgba(130,120,180,.2)); min-width: 0; }
+.ai-task-status { display: grid; gap: 6px; font-size: 14px; line-height: 1.5; min-width: 0; overflow-wrap: anywhere; }
+.ai-task-status pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 400px; overflow: auto; }
+.ai-task-status progress, .analysis-progress progress { width: 100%; accent-color: #8270db; }
+.ai-task-status p { margin: 0; }
