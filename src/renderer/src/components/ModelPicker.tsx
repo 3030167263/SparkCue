@@ -1,0 +1,84 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import { RefreshCw } from 'lucide-react'
+import { fallbackCatalog, MODEL_PURPOSE_LABELS, purposeModel, type ModelCatalog, type ModelPurpose, type ModelRef } from '../../../shared/modelCatalog'
+import type { ProviderProfile } from '../../../shared/types'
+import { GlassSelect } from './GlassSelect'
+import { useAppStore } from '../store/appStore'
+import { navigateSparkCue } from '../services/navigation'
+
+export function ModelPicker({ label, value, providers, onChange, fixedProvider = false }: {
+  label: string; value: ModelRef; providers: ProviderProfile[]; onChange(value: ModelRef): void; fixedProvider?: boolean
+}): JSX.Element {
+  const id = useId()
+  const provider = providers.find((item) => item.id === value.providerId)
+  const [catalog, setCatalog] = useState<ModelCatalog>()
+  const [search, setSearch] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const sequence = useRef(0)
+  useEffect(() => {
+    const seq = ++sequence.current
+    setSearch(''); setBusy(false); setError(''); setCatalog(undefined)
+    if (!provider) return
+    void window.interviewApi.models.catalog(provider.id).then((result) => { if (seq === sequence.current) setCatalog(result) }, () => { if (seq === sequence.current) setCatalog(fallbackCatalog(provider)) })
+    return () => { sequence.current += 1 }
+  }, [provider?.id, provider?.endpoint, provider?.hasApiKey])
+  useEffect(() => {
+    const changed = (event: Event): void => {
+      const next = (event as CustomEvent<ModelCatalog>).detail
+      if (next.providerId === value.providerId) setCatalog(next)
+    }
+    window.addEventListener('model-catalog-updated', changed)
+    return () => window.removeEventListener('model-catalog-updated', changed)
+  }, [value.providerId])
+  const refresh = async (): Promise<void> => {
+    if (!provider) return
+    const seq = ++sequence.current
+    setBusy(true); setError('')
+    try {
+      // Wait for current endpoint/config writes before main-process discovery.
+      await useAppStore.getState().persist(true)
+      const result = await window.interviewApi.models.refresh(provider.id)
+      window.dispatchEvent(new CustomEvent('model-catalog-updated', { detail: result }))
+      if (seq === sequence.current) setCatalog(result)
+    } catch { if (seq === sequence.current) setError('目录读取或保存失败；当前模型不变，可稍后刷新。') }
+    finally { if (seq === sequence.current) setBusy(false) }
+  }
+  const directory = catalog ?? (provider ? fallbackCatalog(provider) : undefined)
+  const matching = (directory?.models ?? []).filter((item) => `${item.id} ${item.name}`.toLowerCase().includes(search.toLowerCase()))
+  const items = matching.some((item) => item.id === value.modelId) ? matching : [{ id: value.modelId, name: `${value.modelId}（当前选择）` }, ...matching]
+  return <div className="model-picker" role="group" aria-label={label} aria-describedby={`${id}-help`}>
+    <strong>{label}</strong>
+    {!fixedProvider && <GlassSelect label="厂商" ariaLabel={`${label}厂商`} value={value.providerId} options={providers.map((item) => ({ value: item.id, label: `${item.name}${!item.enabled ? ' · 未启用' : ''}` }))} onChange={(providerId) => {
+      const next = providers.find((item) => item.id === providerId)
+      if (next) onChange({ providerId, modelId: next.connectionModel ?? next.model })
+    }} />}
+    <div className="model-picker-directory">
+      <input aria-label={`${label}搜索模型`} value={search} placeholder="搜索模型名称（不修改当前选择）" onChange={(event) => setSearch(event.target.value)} />
+      <button type="button" className="secondary-button" onClick={() => void refresh()} disabled={busy} aria-label={`${label}刷新目录`}><RefreshCw size={14} className={busy ? 'spin' : ''} />{busy ? '获取中' : '刷新目录'}</button>
+    </div>
+    <GlassSelect label="模型" ariaLabel={label} value={value.modelId} options={items.map((item) => ({ value: item.id, label: item.name }))} onChange={(modelId) => onChange({ ...value, modelId })} />
+    <small id={`${id}-help`} role="status">{error || directory?.message} {directory?.source === 'remote' ? '来源：厂商目录' : directory?.source === 'history' ? '来源：历史目录 · 待验证' : directory?.source === 'local' ? '' : '来源：内置/旧配置 · 待验证'}{directory?.fetchedAt ? ` · ${new Date(directory.fetchedAt).toLocaleString()}` : ''}</small>
+    {provider?.kind !== 'mock' && !provider?.hasApiKey && <button type="button" className="text-button" onClick={() => navigateSparkCue('settings', 'model')}>未配置密钥，前往模型连接（仍可选择，调用前需配置）</button>}
+  </div>
+}
+
+export function PurposeModelPicker({ purpose }: { purpose: ModelPurpose }): JSX.Element {
+  const providers = useAppStore((state) => state.providers)
+  const settings = useAppStore((state) => state.settings)
+  const [status, setStatus] = useState('')
+  const ref = purposeModel({ settings, providers }, purpose)
+  const save = async (value: ModelRef | undefined): Promise<void> => {
+    const store = useAppStore.getState()
+    const bindings = store.settings.modelBindings ?? {}
+    store.setSettings({ modelBindings: purpose === 'answer' || purpose === 'preparation'
+      ? { ...bindings, [purpose]: value }
+      : { ...bindings, overrides: { ...bindings.overrides, [purpose]: value } } })
+    setStatus('正在保存…')
+    try { await store.persist(true); setStatus('已保存，下次请求使用') }
+    catch { setStatus('保存失败，选择仍保留在页面，请重试') }
+  }
+  return <div className="purpose-model-picker"><ModelPicker label={MODEL_PURPOSE_LABELS[purpose]} providers={providers} value={ref} onChange={(value) => void save(value)} />
+    {purpose !== 'answer' && purpose !== 'preparation' && <button type="button" className="text-button" onClick={() => void save(undefined)}>跟随{purpose === 'prompt-test' ? '面试回答' : '面试准备'}模型</button>}
+    <small role="status">{status || '配置用于下一次请求，不打断当前任务。'}</small></div>
+}

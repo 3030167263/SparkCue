@@ -32,6 +32,7 @@ import {
 import { RealtimeAsrManager } from './services/realtimeAsr'
 import { sendWindowEvent } from './services/windowEvents'
 import { ensurePromptWorkspace, loadPromptWorkspace, savePromptWorkspace } from './services/promptStorage'
+import { invalidateModelCatalog, loadModelCatalog, refreshModelCatalog } from './services/modelCatalog'
 import {
   hasSecret,
   getDataRecoveryState,
@@ -141,9 +142,11 @@ function registerIpc(): void {
   ipcMain.handle('data:deleteAll', () => deleteAllBusinessData())
   ipcMain.handle('prompts:load', () => loadPromptWorkspace())
   ipcMain.handle('prompts:save', (_event, workspace: PromptWorkspace) => savePromptWorkspace(workspace))
-  ipcMain.handle('secrets:set', (_event, providerId: string, value: string) => setSecret(providerId, value))
+  ipcMain.handle('models:catalog', (_event, id: string) => loadModelCatalog(id))
+  ipcMain.handle('models:refresh', (_event, id: string) => refreshModelCatalog(id))
+  ipcMain.handle('secrets:set', async (_event, providerId: string, value: string) => { await setSecret(providerId, value); if ((await loadState()).providers.some((item) => item.id === providerId)) await invalidateModelCatalog(providerId) })
   ipcMain.handle('secrets:has', (_event, providerId: string) => hasSecret(providerId))
-  ipcMain.handle('secrets:remove', (_event, providerId: string) => removeSecret(providerId))
+  ipcMain.handle('secrets:remove', async (_event, providerId: string) => { await removeSecret(providerId); if ((await loadState()).providers.some((item) => item.id === providerId)) await invalidateModelCatalog(providerId) })
   ipcMain.handle('documents:pickAndIngest', () => documents.pickAndIngest())
   ipcMain.handle('documents:ocrStatus', () => ocr.status())
   ipcMain.handle('documents:prepareOcr', (_event, update: boolean) => ocr.prepare(update))

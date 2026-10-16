@@ -506,6 +506,7 @@ export interface OcrProgress {
 }
 
 export interface AppSettings {
+  modelBindings?: import('./modelCatalog').ModelBindings
   groupInterview?: GroupInterviewConfig
   activeProviderId: string
   answerLength: AnswerLength
@@ -1881,6 +1882,10 @@ export interface IngestResult {
 }
 
 export interface AppApi {
+  models: {
+    catalog(providerId: string): Promise<import('./modelCatalog').ModelCatalog>
+    refresh(providerId: string): Promise<import('./modelCatalog').ModelCatalog>
+  }
   state: {
     load(): Promise<PersistedState>
     save(state: PersistedState): Promise<void>

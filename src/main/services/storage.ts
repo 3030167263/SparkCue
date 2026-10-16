@@ -30,17 +30,6 @@ let activeStorePath = ''
 let activeStore: DurableJsonStore<PersistedState> | undefined
 let secretWriteQueue: Promise<void> = Promise.resolve()
 
-const LEGACY_MODELS: Record<string, Set<string>> = {
-  deepseek: new Set(['deepseek-chat', 'deepseek-reasoner']),
-  openai: new Set(['gpt-4.1-mini']),
-  zhipu: new Set(['glm-4-flash']),
-  qwen: new Set(['qwen-plus']),
-  minimax: new Set(['MiniMax-Text-01']),
-  kimi: new Set(['moonshot-v1-8k']),
-  claude: new Set(['claude-3-5-haiku-latest']),
-  gemini: new Set(['gemini-2.0-flash'])
-}
-
 const LEGACY_ENDPOINTS: Record<string, Set<string>> = {
   minimax: new Set(['https://api.minimax.chat/v1/text/chatcompletion_v2'])
 }
@@ -55,7 +44,7 @@ function migrateProviders(stored: ProviderProfile[] | undefined, defaults: Provi
     return {
       ...fallback,
       ...normalized.provider,
-      model: LEGACY_MODELS[provider.id]?.has(normalized.provider.model) ? fallback.model : normalized.provider.model,
+      model: provider.model,
       endpoint: LEGACY_ENDPOINTS[provider.id]?.has(normalized.provider.endpoint) ? fallback.endpoint : normalized.provider.endpoint
     }
   })

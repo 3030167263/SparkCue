@@ -6753,3 +6753,9 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .app-shell.compact .live-page.natural-answer .answer-panel > .panel-header { display: flex; min-height: 28px; padding: 4px 8px; }
 .app-shell.compact .live-page.natural-answer .answer-panel > .panel-header > div:first-child,
 .app-shell.compact .live-page.natural-answer .answer-panel > .panel-header .panel-actions > button { display: none; }
+/* Shared model selection: one surface, consistent glass controls, no card nesting. */
+.model-picker, .purpose-model-picker { display: grid; gap: 8px; min-width: 0; align-content: start; }
+.model-picker-directory { display: flex; gap: 8px; min-width: 0; }
+.model-picker-directory input { min-width: 0; flex: 1; }
+.model-picker small, .purpose-model-picker > small { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
+.model-picker .glass-select { max-width: 100%; }

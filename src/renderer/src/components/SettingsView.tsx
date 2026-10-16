@@ -1,11 +1,12 @@
 import { Check, Cloud, Cpu, DatabaseBackup, Download, Eye, KeyRound, LoaderCircle, Minimize2, Play, RefreshCw, Save, ShieldCheck, SlidersHorizontal, Square, Wifi, Zap } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CLOUD_ASR_PRESETS, REALTIME_ASR_PRESETS, cloudPresetPatch, realtimePresetPatch } from '../../../shared/asrPresets'
 import { normalizeMergeGap } from '../services/questionMachine'
 import { deepSeekConfigurationHint, normalizeProviderProfile } from '../../../shared/providerNormalization'
 import type { AsrMode, AudioRoutingMode, CloudAsrPresetId, LanguageMode, LocalAsrProgress, LocalAsrStatus, RealtimeAsrPresetId, StreamingAsrProtocol, TriggerMode } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
 import { PromptSettingsView } from './PromptSettingsView'
+import { ModelPicker, PurposeModelPicker } from './ModelPicker'
 import { DataPrivacySettings } from './DataPrivacySettings'
 import { CaptureProtectionSettings } from './CaptureProtectionSettings'
 import { navigateSparkCue } from '../services/navigation'
@@ -41,6 +42,10 @@ export function SettingsView({ initialSection }: { initialSection?: string }): J
   )
   const [apiKey, setApiKey] = useState('')
   const [saved, setSaved] = useState(false)
+  const [catalogBusy, setCatalogBusy] = useState(false)
+  const [catalogMessage, setCatalogMessage] = useState('')
+  const connectionSelection = useRef(provider.id)
+  connectionSelection.current = provider.id
   const [keyError, setKeyError] = useState('')
   const [testing, setTesting] = useState(false)
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null)
@@ -90,17 +95,23 @@ export function SettingsView({ initialSection }: { initialSection?: string }): J
   }, [settings.asr.cloudProviderId])
 
   const saveKey = async (): Promise<void> => {
-    if (!apiKey.trim()) return
+    if (!apiKey.trim() && !provider.hasApiKey) return
     setKeyError('')
+    setCatalogBusy(true)
+    const providerId = provider.id
     try {
-      await window.interviewApi.secrets.set(provider.id, apiKey.trim())
-      updateProvider(provider.id, { hasApiKey: true })
+      await useAppStore.getState().persist(true)
+      if (apiKey.trim()) await window.interviewApi.secrets.set(providerId, apiKey.trim())
+      updateProvider(providerId, { hasApiKey: true })
       setApiKey('')
       setSaved(true)
+      const catalog = await window.interviewApi.models.refresh(providerId)
+      window.dispatchEvent(new CustomEvent('model-catalog-updated', { detail: catalog }))
+      if (connectionSelection.current === providerId) setCatalogMessage(catalog.message)
       setTimeout(() => setSaved(false), 1600)
     } catch (error) {
       setKeyError(error instanceof Error ? error.message : 'API Key 保存失败')
-    }
+    } finally { setCatalogBusy(false) }
   }
 
   const saveAsrKey = async (): Promise<void> => {
@@ -367,9 +378,9 @@ export function SettingsView({ initialSection }: { initialSection?: string }): J
         <div className="section-title"><KeyRound size={19} /><div><h2>模型连接</h2><p>管理接口、密钥与连接测试。回答模型和生成参数在“AI 回答”设置；切换这里的提供商不会改变正在面试的模型。</p></div></div>
         <div className="form-grid">
           <label className="field"><span>配置的提供商</span><select aria-label="配置的提供商" value={provider.id} onChange={(event) => { setConnectionProviderId(event.target.value); setApiKey(''); setTestResult(null); setKeyError(''); setSaved(false) }}>{providers.map((item) => <option key={item.id} value={item.id}>{item.name}{item.hasApiKey ? ' · 已配置' : ''}</option>)}</select></label>
-          <label className="field"><span>连接测试 / 新方案默认模型</span><input aria-label="连接默认模型" value={provider.connectionModel ?? provider.model} onChange={(event) => updateProvider(provider.id, { connectionModel: event.target.value })} /><small>仅用于连接测试和新选用此提供商的方案，不改写已发布方案。</small></label>
-          {provider.kind !== 'mock' && <label className="field wide"><span>API 地址</span><input value={provider.endpoint} onChange={(event) => updateProvider(provider.id, { endpoint: event.target.value })} onBlur={() => { const normalized = normalizeProviderProfile(provider); if (normalized.changes.length) updateProvider(provider.id, { endpoint: normalized.provider.endpoint }) }} /></label>}
-          {provider.kind !== 'mock' && <label className="field wide"><span>API Key</span><div className="input-action"><input type="password" value={apiKey} placeholder={provider.hasApiKey ? '已安全保存，输入新值可替换' : '输入 API Key'} onChange={(event) => setApiKey(event.target.value)} /><button onClick={() => void saveKey()} disabled={!apiKey.trim()}>{saved ? <Check size={16} /> : <Save size={16} />}{saved ? '已保存' : '保存密钥'}</button></div></label>}
+          <ModelPicker label="连接默认模型" fixedProvider value={{ providerId: provider.id, modelId: provider.connectionModel ?? provider.model }} providers={providers} onChange={(value) => updateProvider(provider.id, { connectionModel: value.modelId })} />
+          {provider.kind !== 'mock' && <details className="field wide"><summary>高级连接设置（区域、自建网关）</summary><label className="field"><span>API 地址</span><input aria-label="API 地址" value={provider.endpoint} onChange={(event) => updateProvider(provider.id, { endpoint: event.target.value })} onBlur={() => { const normalized = normalizeProviderProfile(provider); if (normalized.changes.length) updateProvider(provider.id, { endpoint: normalized.provider.endpoint }) }} /><small>默认使用官方地址。更换地址后目录待重新获取；密钥只交给此地址，不会跨厂商试探。</small></label></details>}
+          {provider.kind !== 'mock' && <label className="field wide"><span>API Key</span><div className="input-action"><input aria-label="模型 API Key" type="password" value={apiKey} placeholder={provider.hasApiKey ? '已安全保存，输入新值可替换' : '输入所选厂商 API Key'} onChange={(event) => setApiKey(event.target.value)} /><button onClick={() => void saveKey()} disabled={catalogBusy || (!apiKey.trim() && !provider.hasApiKey)}>{catalogBusy ? <LoaderCircle className="spin" size={16} /> : saved ? <Check size={16} /> : <Save size={16} />}{catalogBusy ? '获取目录中' : '保存并获取模型'}</button></div><small role="status">{catalogMessage}</small></label>}
           <div className="field wide connection-row">
             <span>连接测试</span>
             <button className="secondary-button" onClick={() => void testConnection()} disabled={testing}>{testing ? <LoaderCircle className="spin" size={15} /> : <Wifi size={15} />}{testing ? '正在测试…' : '测试当前模型'}</button>
@@ -379,6 +390,7 @@ export function SettingsView({ initialSection }: { initialSection?: string }): J
         </div>
         {keyError && <div className="inline-error">{keyError}</div>}
         <div className="security-note"><ShieldCheck size={16} />API Key 通过 Windows safeStorage 加密，页面无法读取已保存的明文。</div>
+        <div className="form-grid"><PurposeModelPicker purpose="answer" /><PurposeModelPicker purpose="preparation" /></div>
       </section>
 
       <section className="settings-section panel"><div className="section-title"><SlidersHorizontal size={19} /><div><h2>回答规则已集中管理</h2><p>默认档位、回答种类、温度、输出空间和补充要求，都在 AI 回答中编辑，不再维护两套配置。</p></div></div><button className="secondary-button" onClick={() => setSettingsSection('ai')}>打开 AI 回答设置</button></section></>}

@@ -42,6 +42,12 @@ function sequenceStore(root: string, failAt?: () => DurableWriteStage | undefine
 }
 
 describe('durable state repository', () => {
+  it('preserves a user-selected legacy model instead of silently replacing it on upgrade', async () => {
+    const { migratePersistedState } = await import('../src/main/services/storage')
+    const state = createDefaultState()
+    state.providers.find((provider) => provider.id === 'deepseek')!.model = 'deepseek-chat'
+    expect(migratePersistedState(state).state.providers.find((provider) => provider.id === 'deepseek')!.model).toBe('deepseek-chat')
+  })
   let root = ''
 
   beforeEach(async () => {

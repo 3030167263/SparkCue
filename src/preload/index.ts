@@ -11,6 +11,10 @@ import type {
 } from '../shared/types'
 
 const api: AppApi = {
+  models: {
+    catalog: (id) => ipcRenderer.invoke('models:catalog', id),
+    refresh: (id) => ipcRenderer.invoke('models:refresh', id)
+  },
   speechStyle: {
     load: () => ipcRenderer.invoke('speech-style:load'),
     previewHistory: (ids) => ipcRenderer.invoke('speech-style:preview-history', ids),
