@@ -14,7 +14,7 @@ export function useQuestionGeneration(project: InterviewProject, selection: Ques
   const cards = useAppStore((state) => state.capabilityCards)
   const capabilities = useAppStore((state) => state.jobCapabilities)
   const [method, setMethodState] = useState<QuestionGenerationInput['method']>('model')
-  const [forceRegenerate, setForceRegenerateState] = useState(false)
+  const [forceRegenerate, setForceRegenerateState] = useState(true)
   const [bankSelections, setBankSelections] = useState<QuestionGenerationInput['bankSelections']>([])
   const [state, setState] = useState<QuestionGenerationUiState>({ busy: false, message: '' })
   const selectionScope = JSON.stringify([project.id, project.currentSnapshotId, selection])
@@ -45,7 +45,7 @@ export function useQuestionGeneration(project: InterviewProject, selection: Ques
   }, [selectionScope])
   const run = (previewOnly = false) => taskRef.current!.run({
     requestId: crypto.randomUUID(), projectId: project.id, snapshotId: project.currentSnapshotId ?? '',
-    method, selection, forceRegenerate, bankSelections
+    method, selection, forceRegenerate, reuseOnly: !forceRegenerate, bankSelections
   }, previewOnly)
   return {
     ...state, method, forceRegenerate, provider, bankSelections,

@@ -136,7 +136,6 @@ export function SimulationSetupView({ project, onStart }: { project: InterviewPr
       setPreview(plan)
       setMessage(plan.preview.blockingIssues.length ? '计划已生成，但有高重要方向尚未覆盖，暂时不能确认。' : '计划已生成。请先核对来源、方向、时间与追问上限。')
     } catch (error) {
-      setPreview(undefined)
       setMessage(error instanceof Error ? error.message : '模拟计划生成失败。')
     }
   }
@@ -223,7 +222,7 @@ export function SimulationSetupView({ project, onStart }: { project: InterviewPr
 
     <QuestionGenerationControls generation={generation} />
     {message && <div className="simulation-message"><AlertTriangle size={14} />{message}</div>}
-    <footer className="simulation-setup-footer"><div><ShieldCheck size={16} /><span>当前：{SIMULATION_ROUND_LABELS[settings.round]} · {settings.durationMinutes} 分钟 · {SIMULATION_DIFFICULTY_LABELS[settings.difficulty]} · {selectedCount} 个方向</span></div><button className="primary-button" onClick={() => void generatePreview()} disabled={!selectedCount || generation.busy}><FileText size={14} />{generation.busy ? '正在生成…' : '生成并预览模拟计划'}</button></footer>
+    <footer className="simulation-setup-footer"><div><ShieldCheck size={16} /><span>当前：{SIMULATION_ROUND_LABELS[settings.round]} · {settings.durationMinutes} 分钟 · {SIMULATION_DIFFICULTY_LABELS[settings.difficulty]} · {selectedCount} 个方向</span></div><button className="primary-button" onClick={() => void generatePreview()} disabled={!selectedCount || generation.busy}><FileText size={14} />{generation.busy ? '正在生成…' : !generation.forceRegenerate ? '使用已有题目并预览模拟计划' : generation.method === 'local-explicit' || generation.provider?.kind === 'mock' ? '生成并预览本地/演示模拟计划' : 'AI 重新出题并预览模拟计划'}</button></footer>
   </div>
 }
 

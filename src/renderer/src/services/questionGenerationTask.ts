@@ -47,7 +47,7 @@ export class QuestionGenerationTask {
       }
       const result = await this.deps.api.generate(input)
       if (!current()) return undefined
-      this.deps.changed({ busy: false, message: result.fromCache ? '已复用相同配置的题目，本次未调用模型。' : result.metadata.trace.status === 'local-explicit' || result.metadata.trace.requests?.length === 0 ? '已生成本地 / 演示题目，本次未调用云端模型。' : '题目已生成并收入本地题库。', trace: result.metadata.trace })
+      this.deps.changed({ busy: false, message: result.fromCache ? '已复用相同配置的题目，本次未调用模型。' : result.metadata.trace.status === 'local-explicit' || result.metadata.trace.requests?.length === 0 ? '已生成本地 / 演示题目，本次未调用云端模型。' : result.metadata.trace.sourceBankEntryIds?.length ? '旧题已按本场适配（非全新题），并收入本地题库。' : '新题已通过题干、模板与历史任务排重，并收入本地题库。', trace: result.metadata.trace })
       return result
     } catch (error) {
       if (current()) {

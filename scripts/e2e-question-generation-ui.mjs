@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url)
 const packagedExecutable = process.env.E2E_EXECUTABLE?.trim()
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-question-ui-'))
 const artifacts = process.env.SPARKCUE_E2E_ARTIFACT_DIR?.trim()
-  ? path.resolve(process.env.SPARKCUE_E2E_ARTIFACT_DIR) : path.join(root, 'work/p0/phase-4D-ui', String(Date.now()))
+  ? path.resolve(process.env.SPARKCUE_E2E_ARTIFACT_DIR) : path.join(root, 'work/0.5.10/questions', String(Date.now()))
 const requests = [], errors = [], pendingResponses = [], checks = []
 let mode = 'success', application, page
 function assert(value, message) { if (!value) throw new Error(message) }
@@ -24,7 +24,9 @@ const server = createServer(async (req, res) => {
   if (mode === 'error') { res.writeHead(401); res.end('synthetic permission failure'); return }
   const context = JSON.parse(body.messages.find((item) => item.role === 'user').content)
   const rows = context.slots.map((slot, index) => ({ slotId: slot.id,
-    text: `如果在${slot.direction}中遇到${['资源冲突', '结果争议', '需求变更', '证据不足', '协作障碍', '交付风险', '信息变化', '目标调整', '用户反馈', '技术限制', '时间不足', '团队分歧'][index]}，你会怎样核对事实、选择行动并验证效果？`,
+    text: requests.length % 2
+      ? `假设在${slot.direction}中发生${['客户拒绝继续访谈', '预算缩减且需求持续增加', '跨部门对授权边界有争议', '用户隐私限制采集行为数据', '发布期限突然提前', '结算日志缺失', '核心渠道突然关闭', '试点用户提前退出', '供应商中止服务', '退款规则发生变化', '新用户无法完成注册', '关键岗位暂时空缺'][index]}，请${['设计一项调查，说明样本与判断依据', '比较两种资源配置并说明取舍', '提出协作与升级路径，界定责任边界', '确定合规数据来源与最小验证方案'][index % 4]}。`
+      : `假设在${slot.direction}中发生${['高价值用户质疑服务承诺', '门店人手不足且订单积压', '财务口径与运营记录冲突', '外部政策改变业务流程', '合作方要求新增验收条件', '库存数据与实际不一致', '团队分工发生重叠', '技术方案无法按时交付', '服务成本明显增加', '客户画像出现偏差', '产品适用地区变化', '历史报表失去可信来源'][index]}，请${['起草一次沟通的核心信息和底线', '制定分阶段处置方案并定义停止条件', '设计核验清单并确定信息来源优先级', '给出应急流程及后续回溯方式'][index % 4]}。`,
     questionType: 'business-case', sourceFactIds: [] }))
   const respond = () => { if (!res.destroyed) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ questions: rows }) } }] })) } }
   // Hold until the test performs cancellation/configuration change; elapsed
@@ -75,7 +77,7 @@ async function createProject() {
 const setup = () => page.getByTestId('directed-practice-setup')
 const plan = () => page.getByTestId('directed-practice-plan')
 const controls = () => page.getByTestId('question-generation-controls')
-const generate = () => setup().getByRole('button', { name: '生成并预览题目计划' }).click()
+const generate = () => setup().locator('.practice-setup-footer > button').click()
 async function reconfigure() { await plan().getByRole('button', { name: '重新配置' }).click(); await setup().waitFor() }
 async function inspectPreview() {
   await controls().getByRole('button', { name: '查看将用于出题的内容' }).click()
@@ -110,7 +112,7 @@ try {
   await page.getByRole('dialog', { name: '出题请求详情' }).getByText('生成的题目已保存到本地。', { exact: false }).waitFor()
   await page.keyboard.press('Escape')
   check('Mock 明确标注并使用共享保存路径')
-  await reconfigure(); await generate(); await plan().waitFor()
+  await reconfigure(); await controls().getByRole('button', { name: '使用已有题目', exact: true }).click(); await generate(); await plan().waitFor()
   await plan().getByText('已复用保存题目 · 本次未调用模型', { exact: true }).waitFor()
   assert((await bank()).entries.length === 3 && requests.length === 0, '缓存重复入库或联网')
   check('相同配置复用缓存且题库不重复')
@@ -160,6 +162,9 @@ try {
   await page.reload(); await page.getByTestId('window-chrome').waitFor()
   await page.locator('.sidebar nav button').filter({ hasText: '面试准备' }).click()
   await section('定向练习'); await reconfigure()
+  await controls().getByRole('button', { name: '结构化出题厂商', exact: true }).click()
+  await page.getByRole('option', { name: /自定义 OpenAI 兼容接口/ }).click()
+  await controls().getByRole('button', { name: 'AI 重新出题', exact: true }).click()
   const previewBody = await inspectPreview()
   await generate(); await plan().waitFor()
   const saved = (await state()).practiceSessions.find((item) => item.plan.questionGeneration?.trace.requests.length)
@@ -179,7 +184,7 @@ try {
   const adaptContext = JSON.parse(requests.at(-1).messages[1].content)
   assert(adaptContext.bankSeeds.length === 1 && Object.keys(adaptContext.bankSeeds[0]).sort().join(',') === 'bankEntryId,direction,question,questionType,slotId', '旧答案/来源事实混入选题种子')
   check('选题经一次 localhost 适配生成，旧题与当前事实分离且 Trace 一致')
-  await reconfigure(); await controls().locator('input[type="checkbox"]').check()
+  await reconfigure(); await controls().getByRole('button', { name: 'AI 重新出题', exact: true }).click()
   mode = 'delay'; const beforeCancel = await bank(); const beforePlans = (await state()).practiceSessions.length
   await generate(); await controls().getByRole('button', { name: '取消出题' }).waitFor()
   await page.waitForFunction(() => document.querySelector('.question-generation-status')?.textContent.includes('正在请求当前模型'))
@@ -213,7 +218,7 @@ try {
   await bankDialog.getByTestId('bank-question').first().getByRole('button', { name: '用于第 1 题' }).click()
   await bankDialog.getByRole('button', { name: '应用选题' }).click()
   await simulation.getByTestId('question-generation-controls').getByText('已选 1 道旧题。', { exact: false }).waitFor()
-  await simulation.getByRole('button', { name: '生成并预览模拟计划' }).click()
+  await simulation.locator('.simulation-setup-footer > button').click()
   const simPreview = page.getByTestId('simulation-plan-preview')
   await simPreview.waitFor(); await simPreview.getByRole('button', { name: '确认并保存计划' }).click()
   await simPreview.getByRole('heading', { name: '模拟计划已确认' }).waitFor()

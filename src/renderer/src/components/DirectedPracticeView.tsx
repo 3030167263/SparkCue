@@ -450,7 +450,7 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
     </div>
     <QuestionGenerationControls generation={generation} />
     {message && <div className="practice-inline-message"><AlertTriangle size={14} />{message}</div>}
-    <footer className="practice-setup-footer"><div><Clock3 size={15} /><span>预计 {questionCount * (answerLength === 'brief' ? 1 : answerLength === 'standard' ? 2 : 3)}～{questionCount * (answerLength === 'brief' ? 2 : answerLength === 'standard' ? 4 : 6)} 分钟</span></div><button className="primary-button" disabled={saving || generation.busy || !primaryDirection.trim()} onClick={() => void generatePlan()}><FileText size={14} />{saving ? generation.busy ? '正在生成…' : '正在保存…' : '生成并预览题目计划'}</button></footer>
+    <footer className="practice-setup-footer"><div><Clock3 size={15} /><span>预计 {questionCount * (answerLength === 'brief' ? 1 : answerLength === 'standard' ? 2 : 3)}～{questionCount * (answerLength === 'brief' ? 2 : answerLength === 'standard' ? 4 : 6)} 分钟</span></div><button className="primary-button" disabled={saving || generation.busy || !primaryDirection.trim()} onClick={() => void generatePlan()}><FileText size={14} />{saving ? generation.busy ? '正在生成…' : '正在保存…' : !generation.forceRegenerate ? '使用已有题目并预览' : generation.method === 'local-explicit' || generation.provider?.kind === 'mock' ? '生成并预览本地/演示题目' : 'AI 重新出题并预览'}</button></footer>
   </div>
 }
 

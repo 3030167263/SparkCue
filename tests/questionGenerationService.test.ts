@@ -47,6 +47,10 @@ function rows(count = 3, prefix = '合成题') {
   return { questions: Array.from({ length: count }, (_, index) => ({ slotId: `slot-${index + 1}`, text: `${prefix}${['：如果面对客户问题，你会怎样分析并验证解决方案？', '：请说明一段真实服务经历中的本人行动与可核验结果。', '：如果售后资源有限，你会怎样安排优先级并说明边界？', '：如果同事有不同意见，你会怎样核对信息并达成共识？', '：请复盘一次真实决策，说明依据与可以改进的地方。', '：如果现有方法效果不好，你会怎样组织下一轮验证？', '：请说明一个相关方法的适用条件及风险。', '：如果面对新业务，你会怎样安排学习与实践？', '：请用真实经验或假设场景说明如何验证业务目标。', '：如果数据不足，你会怎样收集证据并控制风险？', '：请说明怎样区分个人贡献和团队成果。', '：如果向非专业同事解释方案，你会如何组织重点？'][index]}`, questionType: 'behavioral', sourceFactIds: [] })) }
 }
 const response = (value: unknown) => new Response(JSON.stringify({ choices: [{ message: { content: typeof value === 'string' ? value : JSON.stringify(value) } }] }))
+function novelRows(count = 3) {
+  const texts = ['如果客服团队预算只够支持一个用户群，请选择先服务谁，说明放弃的收益与风险。', '请设计一次服务回访，区分用户反馈中的真实障碍与表面诉求，并说明样本招募方式。', '如果退款政策与客户的特殊情况冲突，请提出两种可执行处理路径及授权边界。', '请制定新同事的首周培训安排，说明如何观察其是否真正理解客户问题。']
+  return { questions: Array.from({ length: count }, (_, index) => ({ slotId: `slot-${index + 1}`, text: texts[index], questionType: 'business-case', sourceFactIds: [] })) }
+}
 
 beforeEach(() => vi.stubGlobal('fetch', vi.fn()))
 afterEach(async () => {
@@ -202,15 +206,16 @@ describe('共享出题、上下文缓存与来源隔离', () => {
     expect(fetch).toHaveBeenCalledTimes(1); expect(f.getSecret).toHaveBeenCalledTimes(1)
   })
 
-  it('显式重新生成绕过缓存，题库去重仍保留收藏与原来源', async () => {
-    const f = await fixture(); vi.mocked(fetch).mockImplementation(async () => response(rows()))
+  it('显式重新生成产生不同任务的新题，仍保留旧题收藏与原来源', async () => {
+    const f = await fixture(); vi.mocked(fetch).mockResolvedValueOnce(response(rows())).mockResolvedValueOnce(response(novelRows()))
     const first = await f.service.generate(f.input)
     await f.repository.favorite(first.entries[0].id, true)
     const second = await f.service.generate({ ...f.input, forceRegenerate: true })
     expect(second.fromCache).toBe(false); expect(second.metadata.batchId).not.toBe(first.metadata.batchId)
-    expect(second.entries[0].favorite).toBe(true)
-    expect(second.entries.map((entry) => entry.id)).toEqual(first.entries.map((entry) => entry.id))
-    expect((await f.repository.load()).entries).toHaveLength(3); expect(fetch).toHaveBeenCalledTimes(2)
+    expect(second.entries.every((entry) => !first.entries.some((old) => old.id === entry.id))).toBe(true)
+    const stored = await f.repository.load()
+    expect(stored.entries.find((entry) => entry.id === first.entries[0].id)!.favorite).toBe(true)
+    expect(stored.entries).toHaveLength(6); expect(fetch).toHaveBeenCalledTimes(2)
   })
 
   it.each(['resume', 'jd', 'facts', 'model', 'temperature', 'tokens', 'endpoint', 'standards', 'count'] as const)('%s 改变导致缓存失效，不能只比较简历/JD编号', async (change) => {
@@ -227,10 +232,45 @@ describe('共享出题、上下文缓存与来源隔离', () => {
     if (change === 'standards') f.state.jobCapabilities.find((item) => item.id === (f.input.selection.kind === 'directed' ? f.input.selection.primaryJobCapabilityId : ''))!.observationCriteria = ['新增观察标准']
     if (change === 'count' && f.input.selection.kind === 'directed') f.input.selection.questionCount = 4
     const count = f.input.selection.kind === 'directed' ? f.input.selection.questionCount : 3
-    vi.mocked(fetch).mockResolvedValueOnce(response(rows(count)))
+    vi.mocked(fetch).mockResolvedValueOnce(response(novelRows(count)))
     const second = await f.service.generate(f.input)
     expect(second.fromCache).toBe(false); expect(second.metadata.trace.contextKey).not.toBe(first.metadata.trace.contextKey)
     expect(fetch).toHaveBeenCalledTimes(2)
+  })
+  it('使用已有题目没有缓存时不发起模型调用，有缓存时只复用', async () => {
+    const f = await fixture()
+    await expect(f.service.generate({ ...f.input, reuseOnly: true })).rejects.toThrow('本次没有模型调用')
+    expect(fetch).not.toHaveBeenCalled()
+    vi.mocked(fetch).mockResolvedValueOnce(response(rows()))
+    const first = await f.service.generate(f.input)
+    const reused = await f.service.generate({ ...f.input, reuseOnly: true })
+    expect(reused.metadata.batchId).toBe(first.metadata.batchId); expect(fetch).toHaveBeenCalledTimes(1)
+  })
+  it('跨批重复触发唯一一次核验改写，成功后才保存新题', async () => {
+    const f = await fixture()
+    vi.mocked(fetch).mockResolvedValueOnce(response(rows())).mockResolvedValueOnce(response(rows())).mockResolvedValueOnce(response(novelRows()))
+    const first = await f.service.generate(f.input)
+    const second = await f.service.generate({ ...f.input, forceRegenerate: true })
+    expect(second.metadata.trace.requests.map((item) => item.purpose)).toEqual(['generate', 'diversity-repair'])
+    expect(second.metadata.trace.diversity?.historyChecked).toBe(3)
+    expect(second.metadata.trace.diversity?.correctionUsed).toBe(true)
+    expect(second.entries.map((item) => item.text)).not.toEqual(first.entries.map((item) => item.text))
+    expect(fetch).toHaveBeenCalledTimes(3)
+  })
+  it('修正后仍重复则失败且保留旧题库，不报告新批次成功', async () => {
+    const f = await fixture(); vi.mocked(fetch).mockImplementation(async () => response(rows()))
+    await f.service.generate(f.input)
+    const previous = await f.repository.load()
+    await expect(f.service.generate({ ...f.input, forceRegenerate: true })).rejects.toThrow('仍有 3 道疑似重复')
+    expect(await f.repository.load()).toEqual(previous); expect(fetch).toHaveBeenCalledTimes(3)
+  })
+  it('格式修正与排重共用一次额度，不会发生第三次隐含付费调用', async () => {
+    const f = await fixture(); vi.mocked(fetch).mockResolvedValueOnce(response(rows()))
+    await f.service.generate(f.input)
+    const previous = await f.repository.load()
+    vi.mocked(fetch).mockResolvedValueOnce(response('not-json')).mockResolvedValueOnce(response(rows()))
+    await expect(f.service.generate({ ...f.input, forceRegenerate: true })).rejects.toThrow('唯一一次修正额度已用于格式修正')
+    expect(fetch).toHaveBeenCalledTimes(3); expect(await f.repository.load()).toEqual(previous)
   })
 
   it('不存在密钥、禁用模型和未知来源均不暗中使用本地替代', async () => {

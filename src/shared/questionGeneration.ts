@@ -19,6 +19,8 @@ export interface QuestionGenerationInput {
   method: 'model' | 'local-explicit'
   selection: QuestionGenerationSelection
   forceRegenerate?: boolean
+  /** Explicit reuse action must never incur a new model request on a miss. */
+  reuseOnly?: boolean
   /** Selected questions are untrusted adaptation seeds, never personal facts. */
   bankSelections?: Array<{ slotId: string; entryId: string }>
 }
@@ -32,7 +34,7 @@ export interface QuestionGenerationProgress {
 }
 
 export interface QuestionModelRequestTrace {
-  purpose: 'generate' | 'format-repair'
+  purpose: 'generate' | 'format-repair' | 'diversity-repair'
   messages: PromptMessage[]
   providerRequest: PromptProviderRequestSnapshot
   preparedAt: number
@@ -41,6 +43,7 @@ export interface QuestionModelRequestTrace {
 /** The bank stores only questions/provenance, not this personal context. A plan
  * may retain its own trace; cached previews are never relabelled as a new call. */
 export interface QuestionGenerationTrace {
+  diversity?: { historyChecked: number; correctionUsed: boolean; findings: import('./questionDiversity').QuestionDuplicateFinding[] }
   promptVersion: string
   contextKey: string
   status: 'preview' | 'generated' | 'cache' | 'local-explicit'

@@ -22,6 +22,7 @@ type PopoverPosition = {
   top: number
   left: number
   width: number
+  maxHeight?: number
 }
 
 const CLOSE_DURATION_MS = 120
@@ -55,7 +56,12 @@ export function GlassSelect<T extends string>({
     const minimumWidth = className.includes('toolbar-select') ? 260 : rect.width
     const width = Math.min(Math.max(rect.width, minimumWidth), window.innerWidth - 24)
     const left = Math.min(Math.max(12, rect.left), window.innerWidth - width - 12)
-    setPosition({ top: rect.bottom + 8, left, width })
+    const below = Math.max(0, window.innerHeight - rect.bottom - 20)
+    const above = Math.max(0, rect.top - 20)
+    const preferred = Math.min(340, options.length * 46 + 18)
+    const flip = below < preferred && above > below
+    const maxHeight = Math.max(48, Math.min(preferred, flip ? above : below))
+    setPosition({ top: flip ? Math.max(12, rect.top - maxHeight - 8) : Math.min(rect.bottom + 8, window.innerHeight - maxHeight - 12), left, width, maxHeight })
   }
 
   const close = (): void => setOpen(false)
@@ -104,6 +110,10 @@ export function GlassSelect<T extends string>({
   }, [rendered])
 
   useEffect(() => () => window.clearTimeout(closeTimerRef.current), [])
+
+  useEffect(() => {
+    if (open) document.getElementById(optionId(activeIndex))?.scrollIntoView({ block: 'nearest' })
+  }, [open, activeIndex])
 
   const enabledIndexes = useMemo(
     () => options.flatMap((option, index) => option.disabled ? [] : [index]),
@@ -173,7 +183,7 @@ export function GlassSelect<T extends string>({
         className={`glass-select-popover ${open ? 'is-open' : 'is-closing'}`}
         role="listbox"
         aria-label={ariaLabel}
-        style={{ top: position.top, left: position.left, width: position.width }}
+        style={{ top: position.top, left: position.left, width: position.width, maxHeight: position.maxHeight }}
       >
         {options.map((option, index) => (
           <button
