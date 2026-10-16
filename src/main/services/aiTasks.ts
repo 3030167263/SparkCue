@@ -86,6 +86,10 @@ export function setAiTaskModel(providerId: string, model: string): void {
   const task = context.getStore()
   if (task) { task.providerId = providerId; task.model = model; notify(task) }
 }
+export function updateAiTaskProgress(completed: number, total: number): void {
+  const task = context.getStore()
+  if (task) { task.completedChunks = completed; task.totalChunks = total; notify(task) }
+}
 
 export async function runAiOperation<T>(purpose: ModelPurpose, operation: () => Promise<T>, id: string = randomUUID(), scopeId?: string): Promise<T> {
   const state = await loadState()

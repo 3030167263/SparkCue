@@ -34,6 +34,7 @@ import { sendWindowEvent } from './services/windowEvents'
 import { configurePromptSnapshot, ensurePromptWorkspace, loadPromptWorkspace, savePromptWorkspace } from './services/promptStorage'
 import { invalidateModelCatalog, loadModelCatalog, refreshModelCatalog } from './services/modelCatalog'
 import { listAiTasks, onAiTaskUpdated, runAiOperation } from './services/aiTasks'
+import { cancelMaterialPreparation, materialPreparationStatus, startMaterialPreparation } from './services/materialPreparation'
 import {
   hasSecret,
   getDataRecoveryState,
@@ -146,6 +147,9 @@ function registerIpc(): void {
   ipcMain.handle('prompts:save', (_event, workspace: PromptWorkspace) => savePromptWorkspace(workspace))
   ipcMain.handle('models:catalog', (_event, id: string) => loadModelCatalog(id))
   ipcMain.handle('ai-tasks:list', () => listAiTasks())
+  ipcMain.handle('materials:start', (_event, input) => startMaterialPreparation(input))
+  ipcMain.handle('materials:status', (_event, input) => materialPreparationStatus(input))
+  ipcMain.handle('materials:cancel', (_event, id: string) => cancelMaterialPreparation(id))
   onAiTaskUpdated((task) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('ai-tasks:update', task) })
   ipcMain.handle('models:refresh', (_event, id: string) => refreshModelCatalog(id))
   ipcMain.handle('secrets:set', async (_event, providerId: string, value: string) => { await setSecret(providerId, value); if ((await loadState()).providers.some((item) => item.id === providerId)) await invalidateModelCatalog(providerId) })

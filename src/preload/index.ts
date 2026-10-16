@@ -11,6 +11,11 @@ import type {
 } from '../shared/types'
 
 const api: AppApi = {
+  materials: {
+    start: (input) => ipcRenderer.invoke('materials:start', input),
+    status: (input) => ipcRenderer.invoke('materials:status', input),
+    cancel: (id) => ipcRenderer.invoke('materials:cancel', id)
+  },
   aiTasks: {
     list: () => ipcRenderer.invoke('ai-tasks:list'),
     onUpdate: (callback) => {

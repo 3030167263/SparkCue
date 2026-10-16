@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { BrowserWindow } from 'electron'
 import type { GenerateAnswerRequest, ProviderProfile, StreamChunk } from '../src/shared/types'
+import { createDefaultState } from '../src/shared/defaults'
 
 const providers: ProviderProfile[] = [
   {
@@ -19,7 +20,7 @@ const providers: ProviderProfile[] = [
 ]
 
 vi.mock('../src/main/services/storage', () => ({
-  loadState: async () => ({ providers }),
+  loadState: async () => ({ ...createDefaultState(), providers }),
   getSecret: async () => ''
 }))
 

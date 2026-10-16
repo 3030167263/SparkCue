@@ -6786,3 +6786,10 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .model-picker .glass-select-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .model-picker .glass-select-trigger:hover, .model-picker .glass-select-trigger.is-open { background: rgba(248,244,255,.94); border-color: #9b83ed; }
 .prompt-flat-content > button, .prompt-flat-actions button, .prompt-history-row > button { background: rgba(255,255,255,.8); color: var(--sc-text); border: 1px solid rgba(155,131,237,.35); border-radius: 14px; padding: 9px 12px; font: inherit; }
+.supplementary-materials { padding: 18px; border-radius: 20px; border: 1px solid rgba(255,255,255,.7); background: rgba(255,255,255,.7); min-width: 0; }
+.supplementary-material-list { display: grid; gap: 8px; max-height: 230px; overflow-y: auto; margin-block: 12px; }
+.supplementary-material-option { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.supplementary-material-option label { display: flex; gap: 8px; min-width: 0; align-items: center; }
+.supplementary-materials progress { width: 100%; accent-color: #8270db; }
+.supplementary-materials pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.materials-live-status { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 0 22px 8px; font-size: 13px; line-height: 1.5; padding: 8px 12px; border: 1px solid rgba(255,255,255,.7); border-radius: 14px; background: rgba(255,255,255,.7); }

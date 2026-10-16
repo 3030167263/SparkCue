@@ -20,6 +20,7 @@ import { providerErrorMessage } from '../../shared/providerPrivacy'
 import { firstMeaningfulSpeechSentence, SpeechStreamDecoder } from '../../shared/speechAnswer'
 import { mockNaturalAnswer } from '../../shared/naturalMock'
 import { hydrateNaturalPreparation } from './naturalPreparation'
+import { hydrateMaterialContext } from './materialPreparation'
 import { hydrateSpeakingStyle } from './speechStyle'
 import { recordProviderResponse } from '../../shared/providerUsage'
 
@@ -377,6 +378,7 @@ async function executeAnswer(
   try {
     const [state, workspace] = await Promise.all([loadState(), loadPromptWorkspace()])
     request = await hydrateNaturalPreparation(request, state, workspace)
+    request = await hydrateMaterialContext(request, state)
     request = await hydrateSpeakingStyle(request, workspace, source)
     const prepared = preparePromptExecution(workspace, state, request, source)
     const provider = prepared.provider
@@ -445,7 +447,8 @@ export async function generatePromptTest(window: BrowserWindow, input: PromptTes
 export async function previewPrompt(input: PromptPreviewInput): Promise<PromptExecutionTrace> {
   const [state, workspace] = await Promise.all([loadState(), loadPromptWorkspace()])
   const withPreparation = await hydrateNaturalPreparation(input.request, state, workspace)
-  const request = await hydrateSpeakingStyle(withPreparation, workspace, input.source)
+  const withMaterials = await hydrateMaterialContext(withPreparation, state)
+  const request = await hydrateSpeakingStyle(withMaterials, workspace, input.source)
   return preparePromptExecution(workspace, state, request, input.source).trace
 }
 

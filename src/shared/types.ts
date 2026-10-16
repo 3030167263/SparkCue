@@ -544,6 +544,7 @@ export interface AppSettings {
 }
 
 export interface InterviewBinding {
+  supplementaryMaterialIds?: string[]
   primaryResumeId: string
   supplementaryResumeIds: string[]
   jobDescriptionId: string
@@ -584,6 +585,7 @@ export interface DocumentSessionSnapshot {
 }
 
 export interface InterviewBindingSnapshot {
+  supplementaryMaterials?: DocumentSessionSnapshot[]
   primaryResume: DocumentSessionSnapshot
   supplementaryResumes: DocumentSessionSnapshot[]
   jobDescription: DocumentSessionSnapshot
@@ -1813,6 +1815,9 @@ export interface DataOperationResult {
 }
 
 export interface GenerateAnswerRequest {
+  materialContext?: { documentIds: string[]; jobDescriptionId: string; preparationId?: string }
+  /** Main-process hydrated from identifiers; renderer content is discarded. */
+  resolvedMaterials?: { content: string }
   /** Model identity only; parameters and credentials are resolved in main. */
   modelSelection?: import('./modelCatalog').ModelRef
   groupContext?: import('./groupAssistance').GroupPromptContext
@@ -1901,6 +1906,11 @@ export interface IngestResult {
 }
 
 export interface AppApi {
+  materials: {
+    start(input: import('./materialPreparation').MaterialPreparationInput): Promise<import('./materialPreparation').MaterialPreparationStatus>
+    status(input: import('./materialPreparation').MaterialPreparationInput): Promise<import('./materialPreparation').MaterialPreparationStatus>
+    cancel(requestId: string): Promise<void>
+  }
   aiTasks: {
     list(): Promise<import('./aiTasks').AiTaskRecord[]>
     onUpdate(callback: (task: import('./aiTasks').AiTaskRecord) => void): () => void

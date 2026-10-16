@@ -696,10 +696,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
           ? { bindingSnapshot: {
               primaryResume: project.snapshot.documentSnapshot.primaryResume,
               supplementaryResumes: project.snapshot.documentSnapshot.supplementaryResumes,
+              supplementaryMaterials: get().documents.filter((item) => binding.supplementaryMaterialIds?.includes(item.id)).map((item) => ({ id: item.id, rootId: item.rootId || item.id, shortId: item.shortId || item.id, version: item.version || 1, name: item.name, type: item.type, contentHash: item.contentHash || '', content: item.content, metadata: item.metadata })),
               jobDescription: project.snapshot.documentSnapshot.jobDescription,
               capturedAt: project.snapshot.capturedAt
             } }
-          : validation ? { bindingSnapshot: createBindingSnapshot(validation) } : {})
+          : validation ? { bindingSnapshot: createBindingSnapshot(validation, Date.now(), get().documents.filter((item) => binding?.supplementaryMaterialIds?.includes(item.id))) } : {})
       } : {}),
       ...(project ? { projectId: project.projectId, projectSnapshot: project.snapshot } : {}),
       transcripts: [],

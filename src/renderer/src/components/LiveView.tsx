@@ -301,6 +301,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const [primaryResumeReference, setPrimaryResumeReference] = useState('')
   const [jobDescriptionReference, setJobDescriptionReference] = useState('')
   const [supplementaryResumeIds, setSupplementaryResumeIds] = useState<string[]>([])
+  const [supplementaryMaterialIds, setSupplementaryMaterialIds] = useState<string[]>([])
+  const [materialPreparation, setMaterialPreparation] = useState<MaterialPreparationStatus>()
   const [analyzedBinding, setAnalyzedBinding] = useState<InterviewBinding | null>(null)
   const [activeProjectId, setActiveProjectId] = useState('')
   const [analyzingBinding, setAnalyzingBinding] = useState(false)
@@ -389,9 +391,10 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const bindingDraft = useMemo<InterviewBinding>(() => ({
     primaryResumeId: primaryResume?.id || primaryResumeReference.trim(),
     supplementaryResumeIds,
+    supplementaryMaterialIds,
     jobDescriptionId: jobDescription?.id || jobDescriptionReference.trim(),
     status: 'not-started'
-  }), [jobDescription?.id, jobDescriptionReference, primaryResume?.id, primaryResumeReference, supplementaryResumeIds])
+  }), [jobDescription?.id, jobDescriptionReference, primaryResume?.id, primaryResumeReference, supplementaryResumeIds, supplementaryMaterialIds])
   const bindingValidation = useMemo(() => validateInterviewBinding(documents, bindingDraft), [bindingDraft, documents])
   const bindingSignature = useMemo(() => [
     bindingDraft.primaryResumeId,
@@ -551,6 +554,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       setPrimaryResumeReference(project.binding.primaryResumeId)
       setJobDescriptionReference(project.binding.jobDescriptionId)
       setSupplementaryResumeIds(project.binding.supplementaryResumeIds)
+      setSupplementaryMaterialIds(project.workMaterialIds)
       setSelectedDocumentIds([project.binding.primaryResumeId, ...project.binding.supplementaryResumeIds, project.binding.jobDescriptionId, ...project.workMaterialIds])
       setAnalyzedBinding(project.binding)
       setError('')
@@ -686,7 +690,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   }, [analyzedBinding?.analysis, boundDocuments])
   const naturalPreparationInput = useMemo(() => {
     if (!bindingReady || !naturalMode || !livePromptScheme || !livePromptVersion) return undefined
-    const documentIds = boundDocuments.map((document) => document.id)
+    const documentIds = boundDocuments.filter((document) => ['resume', 'job-description'].includes(document.type)).map((document) => document.id)
     const targetRole = role.trim() || analyzedBinding?.analysis?.jobTitle || jobDescription?.metadata?.jobDescription?.jobTitle || '未命名岗位'
     const signature = fingerprintContent(JSON.stringify({ documentIds, content: boundDocuments.map((document) => document.content), rules: preparationSignature(livePromptVersion.snapshot), role: targetRole }))
     return { requestId: `natural-prepare-${signature}`, schemeId: livePromptScheme.id, versionId: livePromptVersion.id, documentIds, role: targetRole }
@@ -930,7 +934,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     const sourceDocuments = boundDocuments.length ? boundDocuments : selectedDocuments
     const ranked = rankEvidence(
       question,
-      activeProjectId ? sourceDocuments.filter((document) => document.type === 'job-description') : sourceDocuments
+      activeProjectId ? sourceDocuments.filter((document) => document.type === 'job-description' || supplementaryMaterialIds.includes(document.id)) : sourceDocuments
     )
     const languageDecision = languageTrackerRef.current.decideQuestion(question)
     const language = languageDecision.language
@@ -1047,6 +1051,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       }
     }
     const request: GenerateAnswerRequest = {
+      materialContext: { documentIds: supplementaryMaterialIds, jobDescriptionId: jobDescription?.id ?? '', preparationId: materialPreparation?.plan?.id },
       requestId,
       providerId: settings.activeProviderId,
       stage,
@@ -1247,6 +1252,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         startedAt: Date.now()
       }
       const request: GenerateAnswerRequest = {
+        materialContext: { documentIds: supplementaryMaterialIds, jobDescriptionId: jobDescription?.id ?? '', preparationId: materialPreparation?.plan?.id },
         requestId: row.requestId,
         providerId: provider.id,
         modelSelection: { providerId: provider.id, modelId: provider.model },
@@ -1741,7 +1747,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     const resolvedRole = role.trim() || analyzedBinding.analysis?.jobTitle || jobDescription?.metadata?.jobDescription?.jobTitle || '未命名岗位'
     if (!role.trim()) setRole(resolvedRole)
     setSelectedDocumentIds(bindingDocumentIds(analyzedBinding))
-    store.startSession(resolvedRole, analyzedBinding, {
+    store.startSession(resolvedRole, { ...analyzedBinding, supplementaryMaterialIds }, {
       asrMode: settings.asr.mode,
       providerId: activeProvider.id,
       providerName: activeProvider.name,
@@ -2025,6 +2031,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         onAnalyze={() => void analyzeBinding()}
       />}
 
+      {(!running || supplementaryMaterialIds.length > 0) && <SupplementaryMaterials documents={documents} appliedIds={supplementaryMaterialIds} jobDescriptionId={jobDescription?.id ?? ''} role={role} compact={running} onApply={setSupplementaryMaterialIds} onStatus={setMaterialPreparation} />}
+
       {running && session?.groupInterview && <div className="live-speaking-controls"><strong><UsersRound size={15} />{session.groupInterview.config.mode === 'discussion' ? '无领导小组讨论' : '多人面试我'}</strong><span>{groupLastNodeRef.current ? `当前节点：${GROUP_NODE_LABELS[groupLastNodeRef.current.kind]}` : '文字先显示，身份稍后更新'}</span><button className="secondary-button" onClick={() => setGroupParticipantsOpen(true)}>参与者与发言归属</button><button className="secondary-button" disabled={autoGeneratePaused || transcriptionPaused} onClick={() => requestGroupAdvice()}>给我一条建议</button></div>}
       {!running && phoneVoiceprintRequired && <PhoneVoiceprintSetup
         state={phoneVoiceprint}
@@ -2270,14 +2278,14 @@ function InterviewBindingSetup({
   const isReady = analyzedBinding?.status === 'ready'
   return (
     <section className="interview-binding-setup panel" data-testid="interview-binding-setup">
-      <header><div><span className="eyebrow">开始前必须完成</span><h2>绑定本场简历与 JD</h2><p>输入、粘贴或选择资料短编号。必须绑定 1 份主简历与 1 份 JD；可添加多份补充简历。</p></div><div className={`binding-ready-state ${isReady ? 'ready' : ''}`}><BadgeCheck size={16} /><span>{isReady ? '资料已准备就绪' : analyzing ? '正在识别资料…' : '等待绑定与识别'}</span></div></header>
+      <header><div><span className="eyebrow">开始前必须完成</span><h2>绑定本场简历与 JD</h2><p>绑定 1 份主简历与 1 份 JD；其他参考资料从“补充材料”选择，不自动认定为本人经历。</p></div><div className={`binding-ready-state ${isReady ? 'ready' : ''}`}><BadgeCheck size={16} /><span>{isReady ? '资料已准备就绪' : analyzing ? '正在识别资料…' : '等待绑定与识别'}</span></div></header>
       <div className="binding-fields">
         <label>主简历 <em>必填</em><input aria-label="主简历编号" list="resume-short-id-options" value={primaryReference} onChange={(event) => onPrimaryReferenceChange(event.target.value)} placeholder="例如：CV-20260904-A8F3" /><small>{primaryResume ? `${primaryResume.shortId} · V${primaryResume.version || 1} · ${primaryResume.name}` : '请输入或从建议中选择简历短编号'}</small></label>
         <label>本场 JD <em>必填</em><input aria-label="JD 编号" list="jd-short-id-options" value={jobDescriptionReference} onChange={(event) => onJobDescriptionReferenceChange(event.target.value)} placeholder="例如：JD-20260904-B2C8" /><small>{jobDescription ? `${jobDescription.shortId} · ${jobDescription.metadata?.jobDescription?.companyName || '待补充公司名称'} · ${jobDescription.metadata?.jobDescription?.jobTitle || '岗位名称选填'}` : '请输入或从建议中选择 JD 短编号'}</small></label>
         <datalist id="resume-short-id-options">{resumes.map((document) => <option key={document.id} value={document.shortId || document.id}>{document.name} · V{document.version || 1}</option>)}</datalist>
         <datalist id="jd-short-id-options">{jobDescriptions.map((document) => <option key={document.id} value={document.shortId || document.id}>{document.metadata?.jobDescription?.companyName || '待补充公司'} · {document.name}</option>)}</datalist>
       </div>
-      <div className="supplementary-resumes"><strong>补充简历 <small>选填</small></strong><div>{resumes.length ? resumes.map((document) => <label key={document.id} className={document.id === primaryResume?.id ? 'disabled' : ''}><input type="checkbox" checked={supplementaryResumeIds.includes(document.id)} disabled={document.id === primaryResume?.id} onChange={() => onToggleSupplementary(document.id)} /><span><b>{document.shortId || document.id}</b>{document.name} · V{document.version || 1}</span></label>) : <p>资料库中还没有“简历”类型资料。</p>}</div></div>
+      {supplementaryResumeIds.length > 0 && <div className="supplementary-resumes"><strong>旧版补充简历绑定（仅保留与移除）</strong><div>{resumes.filter((document) => supplementaryResumeIds.includes(document.id)).map((document) => <label key={document.id}><input type="checkbox" checked onChange={() => onToggleSupplementary(document.id)} /><span><b>{document.shortId || document.id}</b>{document.name} · V{document.version || 1}</span></label>)}</div><p>新材料请使用下方“补充材料”入口，不会自动把旧简历转为参考材料。</p></div>}
       <div className="binding-analysis-row"><div><strong>{grounding.label} · {grounding.description}</strong>{grounding.needsWarning && <span className="grounding-warning">宽松模式只会显示带标记的通用练习表达，仍不会编造成你的经历。</span>}</div><button className="primary-button" disabled={analyzing} onClick={onAnalyze}>{analyzing ? <LoaderCircle className="spin" size={15} /> : <FileSearch size={15} />}{analyzing ? '正在识别…' : '识别并校验资料'}</button></div>
       {validationIssues.length > 0 && !isReady && <ul className="binding-issues">{validationIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
       {isReady && analyzedBinding.analysis && <div className="binding-analysis-result"><strong>本机资料识别完成</strong><span>{analyzedBinding.analysis.notes[0]}</span><span>技能线索 {analyzedBinding.analysis.resumeSkills.length} · 项目线索 {analyzedBinding.analysis.resumeProjects.length} · JD 关键词 {analyzedBinding.analysis.jobKeywords.length}</span>{analyzedBinding.analysis.pendingItems.length > 0 && <small>待确认：{analyzedBinding.analysis.pendingItems.slice(0, 3).join('；')}</small>}</div>}
@@ -2335,3 +2343,5 @@ import { modelRefKey, purposeModel, type ModelRef } from '../../../shared/modelC
 import { ModelPicker } from './ModelPicker'
 import { AiTaskPanel } from './AiTaskPanel'
 import { currentPromptConfiguration } from '../../../shared/promptConfiguration'
+import { SupplementaryMaterials } from './SupplementaryMaterials'
+import type { MaterialPreparationStatus } from '../../../shared/materialPreparation'

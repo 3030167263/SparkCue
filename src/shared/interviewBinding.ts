@@ -62,11 +62,12 @@ export function validateInterviewBinding(documents: KnowledgeDocument[], binding
   return { ok: issues.length === 0, issues, primaryResume, supplementaryResumes, jobDescription }
 }
 
-export function createBindingSnapshot(validation: BindingValidation, capturedAt = Date.now()): InterviewBindingSnapshot {
+export function createBindingSnapshot(validation: BindingValidation, capturedAt = Date.now(), materials: KnowledgeDocument[] = []): InterviewBindingSnapshot {
   if (!validation.ok || !validation.primaryResume || !validation.jobDescription) {
     throw new Error('绑定资料尚未通过校验，不能创建面试快照。')
   }
   return {
+    ...(materials.length ? { supplementaryMaterials: materials.filter((item) => !['resume', 'job-description'].includes(item.type)).map(createDocumentSessionSnapshot) } : {}),
     primaryResume: createDocumentSessionSnapshot(validation.primaryResume),
     supplementaryResumes: validation.supplementaryResumes.map(createDocumentSessionSnapshot),
     jobDescription: createDocumentSessionSnapshot(validation.jobDescription),
@@ -75,7 +76,7 @@ export function createBindingSnapshot(validation: BindingValidation, capturedAt 
 }
 
 export function bindingDocumentIds(binding: InterviewBinding): string[] {
-  return [...new Set([binding.primaryResumeId, ...binding.supplementaryResumeIds, binding.jobDescriptionId])]
+  return [...new Set([binding.primaryResumeId, ...binding.supplementaryResumeIds, binding.jobDescriptionId, ...(binding.supplementaryMaterialIds ?? [])])]
 }
 
 function compactCandidates(text: string, max = 8): string[] {

@@ -18,6 +18,8 @@ export interface AiTaskRecord {
   respondedAt?: number
   cacheHit: boolean
   actualCalls: number
+  completedChunks?: number
+  totalChunks?: number
   destination: string
   message: string
   requests: Array<{ at: number; respondedAt?: number; status?: number; endpoint: string; body: unknown }>

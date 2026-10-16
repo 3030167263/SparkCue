@@ -27,6 +27,7 @@ export function AiTaskPanel({ purpose, selectModel = true }: { purpose: ModelPur
       <strong>{AI_TASK_PHASE_LABELS[latest.phase]} · {latest.providerId} / {latest.model}</strong>
       <span>{Math.max(0, (latest.finishedAt ?? now) - latest.startedAt) / 1000 >= 0 ? `${(Math.max(0, (latest.finishedAt ?? now) - latest.startedAt) / 1000).toFixed(1)} 秒` : ''} · 实际传输 {latest.actualCalls} 次{latest.cacheHit ? ' · 复用缓存' : ''}</span>
       {!latest.finishedAt && <progress aria-label="任务进行中，完成比例未知" />}
+      {latest.totalChunks !== undefined && <small>实际分块覆盖 {latest.completedChunks ?? 0}/{latest.totalChunks}</small>}
       <p>{latest.message}</p><small>结果去向：{latest.destination}</small>
       <details><summary>查看脱敏调用记录</summary><pre>{JSON.stringify(latest, null, 2)}</pre></details>
     </div>}
