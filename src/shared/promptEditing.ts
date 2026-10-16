@@ -87,6 +87,8 @@ export function activePromptScheme(workspace: PromptWorkspace): PromptScheme {
 export function activePromptSnapshot(workspace: PromptWorkspace): PromptSchemeSnapshot {
   const scheme = activePromptScheme(workspace)
   if (scheme.draft) return scheme.draft.snapshot
+  const current = workspace.configuration?.revisions.find((item) => item.id === workspace.configuration?.current[scheme.id] && item.schemeId === scheme.id)
+  if (current) return current.snapshot
   const version = workspace.versions.find((item) => item.id === scheme.activeVersionId && item.schemeId === scheme.id)
   if (!version) throw new Error('当前 Prompt 方案版本不存在。')
   return version.snapshot

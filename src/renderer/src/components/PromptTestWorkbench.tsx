@@ -202,7 +202,7 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
       customInstructions: '',
       language,
       framework,
-      promptScheme: { schemeId: scheme.id, versionId: activeVersion.id },
+      promptScheme: { schemeId: scheme.id, versionId: activeVersion.id, configurationRevision: currentPromptConfiguration(useAppStore.getState().promptWorkspace!, scheme.id)?.id },
       latencyContext: {
         origin: 'prompt-test',
         questionFinalizedAt: inputReadyAt,
@@ -356,3 +356,4 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
   )
 }
 import { AiTaskPanel } from './AiTaskPanel'
+import { currentPromptConfiguration } from '../../../shared/promptConfiguration'

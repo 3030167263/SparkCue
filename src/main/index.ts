@@ -31,7 +31,7 @@ import {
 } from './services/dataManagement'
 import { RealtimeAsrManager } from './services/realtimeAsr'
 import { sendWindowEvent } from './services/windowEvents'
-import { ensurePromptWorkspace, loadPromptWorkspace, savePromptWorkspace } from './services/promptStorage'
+import { configurePromptSnapshot, ensurePromptWorkspace, loadPromptWorkspace, savePromptWorkspace } from './services/promptStorage'
 import { invalidateModelCatalog, loadModelCatalog, refreshModelCatalog } from './services/modelCatalog'
 import { listAiTasks, onAiTaskUpdated, runAiOperation } from './services/aiTasks'
 import {
@@ -142,6 +142,7 @@ function registerIpc(): void {
   })
   ipcMain.handle('data:deleteAll', () => deleteAllBusinessData())
   ipcMain.handle('prompts:load', () => loadPromptWorkspace())
+  ipcMain.handle('prompts:configure', (_event, input) => configurePromptSnapshot(input))
   ipcMain.handle('prompts:save', (_event, workspace: PromptWorkspace) => savePromptWorkspace(workspace))
   ipcMain.handle('models:catalog', (_event, id: string) => loadModelCatalog(id))
   ipcMain.handle('ai-tasks:list', () => listAiTasks())

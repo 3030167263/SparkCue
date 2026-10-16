@@ -5,6 +5,7 @@ import type { ProviderProfile } from '../../../shared/types'
 import { GlassSelect } from './GlassSelect'
 import { useAppStore } from '../store/appStore'
 import { navigateSparkCue } from '../services/navigation'
+import { currentPromptConfiguration, effectivePromptSnapshot } from '../../../shared/promptConfiguration'
 
 export function ModelPicker({ label, value, providers, onChange, fixedProvider = false }: {
   label: string; value: ModelRef; providers: ProviderProfile[]; onChange(value: ModelRef): void; fixedProvider?: boolean
@@ -57,7 +58,7 @@ export function ModelPicker({ label, value, providers, onChange, fixedProvider =
       <input aria-label={`${label}搜索模型`} value={search} placeholder="搜索模型名称（不修改当前选择）" onChange={(event) => setSearch(event.target.value)} />
       <button type="button" className="secondary-button" onClick={() => void refresh()} disabled={busy} aria-label={`${label}刷新目录`}><RefreshCw size={14} className={busy ? 'spin' : ''} />{busy ? '获取中' : '刷新目录'}</button>
     </div>
-    <GlassSelect label="模型" ariaLabel={label} value={value.modelId} options={items.map((item) => ({ value: item.id, label: item.name }))} onChange={(modelId) => onChange({ ...value, modelId })} />
+    <GlassSelect label="模型" ariaLabel={label} title={value.modelId} value={value.modelId} options={items.map((item) => ({ value: item.id, label: item.name }))} onChange={(modelId) => onChange({ ...value, modelId })} />
     <small id={`${id}-help`} role="status">{error || directory?.message} {directory?.source === 'remote' ? '来源：厂商目录' : directory?.source === 'history' ? '来源：历史目录 · 待验证' : directory?.source === 'local' ? '' : '来源：内置/旧配置 · 待验证'}{directory?.fetchedAt ? ` · ${new Date(directory.fetchedAt).toLocaleString()}` : ''}</small>
     {provider?.kind !== 'mock' && !provider?.hasApiKey && <button type="button" className="text-button" onClick={() => navigateSparkCue('settings', 'model')}>未配置密钥，前往模型连接（仍可选择，调用前需配置）</button>}
   </div>
@@ -70,6 +71,23 @@ export function PurposeModelPicker({ purpose }: { purpose: ModelPurpose }): JSX.
   const ref = purposeModel({ settings, providers }, purpose)
   const save = async (value: ModelRef | undefined): Promise<void> => {
     const store = useAppStore.getState()
+    if ((purpose === 'answer' || purpose === 'preparation') && value && store.promptWorkspace) {
+      setStatus('正在保存…')
+      try {
+        const workspace = store.promptWorkspace
+        const snapshot = effectivePromptSnapshot(workspace)
+        if (purpose === 'answer') snapshot.model = { ...snapshot.model, providerId: value.providerId, model: value.modelId }
+        else if (snapshot.naturalAnswer) snapshot.naturalAnswer.preparationModel = { ...snapshot.naturalAnswer.preparationModel, providerId: value.providerId, model: value.modelId }
+        else {
+          store.setSettings({ modelBindings: { ...store.settings.modelBindings, preparation: value } })
+          await store.persist(true); setStatus('已保存，下次请求使用'); return
+        }
+        const result = await window.interviewApi.prompts.configure({ schemeId: workspace.currentSchemeId, baseRevision: currentPromptConfiguration(workspace)?.id, snapshot })
+        useAppStore.setState({ promptWorkspace: result.workspace, settings: result.settings })
+        setStatus('已生效，下次请求使用')
+      } catch { setStatus('保存失败，原配置不变；请重新选择或重试。') }
+      return
+    }
     const bindings = store.settings.modelBindings ?? {}
     store.setSettings({ ...(purpose === 'answer' && value ? { activeProviderId: value.providerId } : {}), modelBindings: purpose === 'answer' || purpose === 'preparation'
       ? { ...bindings, [purpose]: value }

@@ -145,8 +145,9 @@ export function preparePromptExecution(
   const assembly = assemblePrompt(workspace, request, source)
   const purpose = request.latencyContext?.origin === 'prompt-test' ? 'prompt-test' : 'answer'
   const override = request.latencyContext?.origin === 'comparison' || purpose === 'prompt-test' ? request.modelSelection : undefined
+  const frozenModel = request.promptScheme?.configurationRevision && purpose === 'answer' && !override ? { providerId: assembly.source.snapshot.model.providerId, modelId: assembly.source.snapshot.model.model } : override
   const provider = state.settings.modelBindings || override
-    ? normalizeProviderProfile({ ...providerForModel(state, purpose, override), temperature: assembly.source.snapshot.model.temperature, maxOutputTokens: assembly.source.snapshot.model.maxOutputTokens }).provider : configuredProviderForVersion(state, request.providerId, assembly.source.snapshot.model)
+    ? normalizeProviderProfile({ ...providerForModel(state, purpose, frozenModel), temperature: assembly.source.snapshot.model.temperature, maxOutputTokens: assembly.source.snapshot.model.maxOutputTokens }).provider : configuredProviderForVersion(state, request.providerId, assembly.source.snapshot.model)
   setAiTaskModel(provider.id, provider.model)
   const built = buildProviderRequest(provider, request, assembly.messages, Boolean(assembly.source.snapshot.naturalAnswer) && request.stage === 'final')
   const providerRequest: PromptProviderRequestSnapshot = {

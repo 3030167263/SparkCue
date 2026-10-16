@@ -254,7 +254,7 @@ export function SettingsView({ initialSection }: { initialSection?: string }): J
         <div>
           <span className="eyebrow">配置中心</span>
           <h1>{settingsSection === 'speech' ? '语音与设备' : settingsSection === 'model' ? '模型连接' : settingsSection === 'ai' ? 'AI 回答' : settingsSection === 'runtime' ? '实时控制' : '数据与隐私'}</h1>
-          <p>{settingsSection === 'speech' ? '选择语音识别方式、语言、音频来源和本地运行组件。' : settingsSection === 'model' ? '管理接口、密钥和连接默认值；回答参数请到 AI 回答调整。' : settingsSection === 'ai' ? '管理 AI 方案、十档资料规则、Prompt 模块草稿与不可变版本历史。' : settingsSection === 'runtime' ? '管理问题触发节奏、自动拼接和窗口显示方式。' : '查看本地数据健康状态，导出、恢复或清理 SparkCue 业务数据。'}</p>
+          <p>{settingsSection === 'speech' ? '选择语音识别方式、语言、音频来源和本地运行组件。' : settingsSection === 'model' ? '保存密钥后获取模型目录，选择回答与准备模型。' : settingsSection === 'ai' ? '直接编辑回答规则，自动保存；预览实际上下文，随时恢复历史设置。' : settingsSection === 'runtime' ? '管理问题触发节奏、自动拼接和窗口显示方式。' : '查看本地数据健康状态，导出、恢复或清理 SparkCue 业务数据。'}</p>
           <div className="page-section-tabs" role="tablist" aria-label="设置入口">
             <button role="tab" aria-selected={settingsSection === 'speech'} className={settingsSection === 'speech' ? 'active' : ''} onClick={() => setSettingsSection('speech')}>语音与设备</button>
             <button role="tab" aria-selected={settingsSection === 'model'} className={settingsSection === 'model' ? 'active' : ''} onClick={() => setSettingsSection('model')}>模型连接</button>

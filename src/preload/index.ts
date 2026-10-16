@@ -70,6 +70,7 @@ const api: AppApi = {
     deleteAll: () => ipcRenderer.invoke('data:deleteAll')
   },
   prompts: {
+    configure: (input) => ipcRenderer.invoke('prompts:configure', input),
     load: () => ipcRenderer.invoke('prompts:load'),
     save: (workspace: PromptWorkspace) => ipcRenderer.invoke('prompts:save', workspace)
   },

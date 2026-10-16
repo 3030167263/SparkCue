@@ -290,9 +290,12 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const [modelPickerOpen, setModelPickerOpen] = useState(false)
   const [comparisonCandidate, setComparisonCandidate] = useState<ModelRef>({ providerId: activeProvider.id, modelId: activeProvider.model })
   const livePromptScheme = store.promptWorkspace?.schemes.find((item) => item.id === store.promptWorkspace?.currentSchemeId)
-  const livePromptVersion = livePromptScheme
-    ? store.promptWorkspace?.versions.find((item) => item.id === livePromptScheme.activeVersionId && item.schemeId === livePromptScheme.id)
-    : undefined
+  const livePromptVersion = useMemo(() => {
+    if (!store.promptWorkspace || !livePromptScheme) return undefined
+    const baseline = store.promptWorkspace.versions.find((item) => item.id === livePromptScheme.activeVersionId && item.schemeId === livePromptScheme.id)
+    const current = currentPromptConfiguration(store.promptWorkspace)
+    return baseline && current ? { ...baseline, id: current.id, snapshot: current.snapshot } : baseline
+  }, [store.promptWorkspace, livePromptScheme])
   const [role, setRole] = useState('')
   const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>(documents.map((item) => item.id))
   const [primaryResumeReference, setPrimaryResumeReference] = useState('')
@@ -593,53 +596,23 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     languageTrackerRef.current.setMode(settings.asr.languageMode)
   }, [settings.asr.languageMode])
 
-  // The slider must be more than a cosmetic label. A level change becomes
-  // visible immediately, and while an interview answer is on screen it
-  // cancels the old stream and requests a replacement after a short debounce.
-  // Debouncing lets the user drag across all ten levels without making ten
-  // competing model calls.
+  // Hot controls apply to the next request, never cancel an in-flight answer.
   useEffect(() => {
     const previous = previousGroundingLevelRef.current
     if (previous === settings.groundingLevel) return
     previousGroundingLevelRef.current = settings.groundingLevel
-    const nextGuidance = answerControlGuidance(settings.groundingLevel, livePromptVersion?.snapshot)
     if (groundingRefreshTimerRef.current) window.clearTimeout(groundingRefreshTimerRef.current)
 
-    if (!running || !currentQuestion || autoGeneratePausedRef.current) {
       setGroundingFeedback({
         level: settings.groundingLevel,
         state: 'ready',
         message: autoGeneratePausedRef.current
           ? 'AI 建议已暂停；恢复后或下一次生成会使用此策略。'
-          : '下一次生成与手动重新生成都会使用此策略。'
+          : '已切换，下一次回答使用；当前答案保持不变。可点击“按新设置重写”。'
       })
-      return
-    }
-
-    const question = currentQuestion
-    const interactionMode = activeInteractionMode
-    const dialogue = activeDialogue ?? undefined
-    const priorAnswer = answerBufferRef.current || answer
-    setGroundingFeedback({
-      level: settings.groundingLevel,
-      state: 'refreshing',
-      message: `已切换为“${nextGuidance.label}”；正在按新策略更新当前建议。`
-    })
-    groundingRefreshTimerRef.current = window.setTimeout(() => {
-      if (autoGeneratePausedRef.current || !machineRef.current) return
-      cancelActiveGeneration()
-      setStatus('generating')
-      void generate('final', question, interactionMode, dialogue, { priorAnswer, refreshKind: 'grounding' })
-    }, 320)
-    return () => {
-      if (groundingRefreshTimerRef.current) window.clearTimeout(groundingRefreshTimerRef.current)
-    }
   }, [settings.groundingLevel])
 
-  // Answer length is also a live control. It uses the same bounded debounce as
-  // the grounding slider, so a user can move from a 60-second answer to a
-  // quick prompt without leaving the interview page or starting duplicate
-  // streams.
+  // Length changes follow the same next-request rule.
   useEffect(() => {
     const previous = previousAnswerLengthRef.current
     if (previous === settings.answerLength) return
@@ -647,35 +620,13 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     if (answerLengthRefreshTimerRef.current) window.clearTimeout(answerLengthRefreshTimerRef.current)
     const label = answerLengthLabel(settings.answerLength)
 
-    if (!running || !currentQuestion || autoGeneratePausedRef.current) {
       setAnswerLengthFeedback({
         answerLength: settings.answerLength,
         state: 'ready',
         message: autoGeneratePausedRef.current
           ? `AI 建议已暂停；恢复后或下一次生成将使用${label}。`
-          : `下一次生成与手动重新生成将使用${label}。`
+          : `下一次回答使用${label}；当前答案保持不变。`
       })
-      return
-    }
-
-    const question = currentQuestion
-    const interactionMode = activeInteractionMode
-    const dialogue = activeDialogue ?? undefined
-    const priorAnswer = answerBufferRef.current || answer
-    setAnswerLengthFeedback({
-      answerLength: settings.answerLength,
-      state: 'refreshing',
-      message: `已切换为${label}；正在更新当前建议。`
-    })
-    answerLengthRefreshTimerRef.current = window.setTimeout(() => {
-      if (autoGeneratePausedRef.current || !machineRef.current) return
-      cancelActiveGeneration()
-      setStatus('generating')
-      void generate('final', question, interactionMode, dialogue, { priorAnswer, refreshKind: 'answer-length' })
-    }, 320)
-    return () => {
-      if (answerLengthRefreshTimerRef.current) window.clearTimeout(answerLengthRefreshTimerRef.current)
-    }
   }, [settings.answerLength])
 
   useEffect(() => {
@@ -959,7 +910,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     if (!workspace) return undefined
     const scheme = workspace.schemes.find((item) => item.id === workspace.currentSchemeId)
     if (!scheme) return undefined
-    return { schemeId: scheme.id, versionId: scheme.activeVersionId }
+    return { schemeId: scheme.id, versionId: scheme.activeVersionId, configurationRevision: currentPromptConfiguration(workspace)?.id }
   }
 
   const prepare = (
@@ -2135,11 +2086,11 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           <div className="status-strip" data-signal={signalMode}><span className={`status-icon ${running ? 'active' : ''}`}>{status === 'generating' || status === 'preparing' ? <LoaderCircle size={14} className="spin" /> : status === 'listening' || status === 'chatting' ? <Mic size={14} /> : <CheckCircle2 size={14} />}</span><span>{session?.groupInterview && status === 'listening' ? '正在聆听多人发言，等待建议节点' : STATUS_LABELS[status]}</span></div>
           <div className="answer-content">
             {running && asrConfirmationNotice && <div className="notice" role="status" aria-live="polite">{asrConfirmationNotice}</div>}
-            {running && ((!naturalMode && !session?.groupInterview) || (groundingFeedback && groundingFeedback.state !== 'ready')) && <div className={`grounding-live-feedback ${groundingFeedback?.state ?? 'ready'}`} role="status" aria-live="polite">
+            {running && groundingFeedback && <div className={`grounding-live-feedback ${groundingFeedback?.state ?? 'ready'}`} role="status" aria-live="polite">
               <strong>{naturalMode ? '表达档位' : '资料约束'}已生效：{settings.groundingLevel}/10 · {grounding.shortLabel}</strong>
               <span>{groundingFeedback?.message ?? grounding.description}</span>
             </div>}
-            {running && ((!naturalMode && !session?.groupInterview) || (answerLengthFeedback && answerLengthFeedback.state !== 'ready')) && <div className={`answer-length-live-feedback ${answerLengthFeedback?.state ?? 'ready'}`} role="status" aria-live="polite">
+            {running && answerLengthFeedback && <div className={`answer-length-live-feedback ${answerLengthFeedback?.state ?? 'ready'}`} role="status" aria-live="polite">
               <strong>回答种类已生效：{answerLengthLabel(settings.answerLength)}</strong>
               <span>{answerLengthFeedback?.message ?? `可在顶部切换${answerLengthLabel(settings.answerLength)}。`}</span>
             </div>}
@@ -2164,7 +2115,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
               <div className="score-row">
                 <Score label={speechSupport ? '检索相关度' : '资料依据'} value={scores.evidenceScore} />
                 {!speechSupport && <Score label="可信度" value={scores.confidenceScore} />}
-                <button className="icon-button" title="重新生成" onClick={() => currentQuestion && void generate('final', currentQuestion, activeInteractionMode, activeDialogue ?? undefined, { explicitRefresh: true })}><RefreshCw size={15} /></button>
+                <button className="secondary-button" title="按新设置重写" onClick={() => currentQuestion && void generate('final', currentQuestion, activeInteractionMode, activeDialogue ?? undefined, { explicitRefresh: true, priorAnswer: answer })}><RefreshCw size={15} />按新设置重写</button>
               </div>
             )}
             {evidence.length > 0 && !detailsCollapsed && <details className="evidence-list"><summary>查看 {evidence.length} 条资料依据</summary>{evidence.map((item) => <blockquote key={item.documentId}><strong>{evidenceSourceLabel(item.documentType)} · {item.documentName}</strong><span>{item.quote}</span></blockquote>)}</details>}
@@ -2383,3 +2334,4 @@ function evidenceSourceLabel(type: EvidenceItem['documentType']): string {
 import { modelRefKey, purposeModel, type ModelRef } from '../../../shared/modelCatalog'
 import { ModelPicker } from './ModelPicker'
 import { AiTaskPanel } from './AiTaskPanel'
+import { currentPromptConfiguration } from '../../../shared/promptConfiguration'

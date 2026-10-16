@@ -299,6 +299,12 @@ export interface PromptTemplateUpdate {
 }
 
 export interface PromptWorkspace {
+  configuration?: {
+    schemaVersion: 1
+    current: Record<string, string>
+    revisions: PromptConfigurationRevision[]
+    archivedDrafts: Array<{ schemeId: string; archivedAt: number; label: string; draft: PromptSchemeDraft }>
+  }
   schemaVersion: 1
   templateRevision: string
   currentSchemeId: string
@@ -311,6 +317,16 @@ export interface PromptWorkspace {
   templateUpdate?: PromptTemplateUpdate
   createdAt: number
   updatedAt: number
+}
+
+export interface PromptConfigurationRevision {
+  id: string
+  schemeId: string
+  revision: number
+  checkpointId: string
+  createdAt: number
+  notes: string
+  snapshot: PromptSchemeSnapshot
 }
 
 export interface PromptResolvedModule {
@@ -1837,6 +1853,7 @@ export interface GenerateAnswerRequest {
   framework: AnswerFramework
   /** Required by the live UI; optional only for legacy callers migrated at main-process validation. */
   promptScheme?: {
+    configurationRevision?: string
     schemeId: string
     versionId: string
     useDraft?: boolean
@@ -1905,6 +1922,7 @@ export interface AppApi {
     deleteAll(): Promise<DataOperationResult>
   }
   prompts: {
+    configure(input: { schemeId: string; baseRevision?: string; snapshot: PromptSchemeSnapshot; notes?: string }): Promise<{ workspace: PromptWorkspace; settings: AppSettings }>
     load(): Promise<PromptWorkspace>
     save(workspace: PromptWorkspace): Promise<void>
   }

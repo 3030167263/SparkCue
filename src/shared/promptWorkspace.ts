@@ -293,6 +293,15 @@ export function sanitizePromptWorkspace(workspace: PromptWorkspace): PromptWorks
 
 export function validatePromptWorkspace(workspace: PromptWorkspace): string[] {
   const issues: string[] = []
+  if (workspace.configuration) {
+    const configuration = workspace.configuration
+    if (configuration.schemaVersion !== 1 || !Array.isArray(configuration.revisions) || !Array.isArray(configuration.archivedDrafts)) issues.push('即时配置结构无效。')
+    else {
+      const ids = configuration.revisions.map((item) => item.id)
+      if (new Set(ids).size !== ids.length) issues.push('即时配置修订编号重复。')
+      for (const [schemeId, id] of Object.entries(configuration.current)) if (!configuration.revisions.some((item) => item.id === id && item.schemeId === schemeId)) issues.push('即时配置指向无效修订。')
+    }
+  }
   if (workspace.schemaVersion !== PROMPT_WORKSPACE_SCHEMA_VERSION) issues.push('Prompt 工作区版本不受支持。')
   if (workspace.mode !== 'basic' && workspace.mode !== 'advanced') issues.push('Prompt 工作区显示模式不受支持。')
   if (typeof workspace.reviewBeforeSend !== 'boolean') issues.push('发送前审阅配置无效。')

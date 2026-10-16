@@ -54,6 +54,8 @@ export function promptSchemeSnapshot(workspace: PromptWorkspace, schemeId: strin
   const scheme = workspace.schemes.find((item) => item.id === schemeId)
   if (!scheme) throw new Error('AI 方案不存在。')
   if (scheme.draft) return scheme.draft.snapshot
+  const configuration = workspace.configuration?.revisions.find((item) => item.id === workspace.configuration?.current[schemeId] && item.schemeId === schemeId)
+  if (configuration) return configuration.snapshot
   const version = workspace.versions.find((item) => item.id === scheme.activeVersionId && item.schemeId === scheme.id)
   if (!version) throw new Error('AI 方案的当前版本不存在。')
   return version.snapshot
@@ -63,6 +65,8 @@ export function promptSchemeSnapshot(workspace: PromptWorkspace, schemeId: strin
 export function publishedPromptSchemeSnapshot(workspace: PromptWorkspace, schemeId: string): PromptSchemeSnapshot {
   const scheme = workspace.schemes.find((item) => item.id === schemeId)
   if (!scheme) throw new Error('AI 方案不存在。')
+  const configuration = workspace.configuration?.revisions.find((item) => item.id === workspace.configuration?.current[schemeId] && item.schemeId === schemeId)
+  if (configuration) return configuration.snapshot
   const version = workspace.versions.find((item) => item.id === scheme.activeVersionId && item.schemeId === scheme.id)
   if (!version) throw new Error('AI 方案的当前发布版本不存在。')
   return version.snapshot

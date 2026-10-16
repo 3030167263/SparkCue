@@ -8,8 +8,10 @@ import {
   upgradePromptWorkspaceDefaults,
   validatePromptWorkspace
 } from '../../shared/promptWorkspace'
-import type { PromptWorkspace } from '../../shared/types'
-import { loadState } from './storage'
+import type { AppSettings, PromptSchemeSnapshot, PromptWorkspace } from '../../shared/types'
+import { currentPromptConfiguration, effectivePromptSnapshot, migratePromptConfiguration, revisePromptConfiguration } from '../../shared/promptConfiguration'
+import { loadState, saveState } from './storage'
+import { containsCredentialText } from '../../shared/sourceQuality'
 
 const promptWorkspacePath = (): string => path.join(app.getPath('userData'), 'prompt-workspace.json')
 let promptWriteQueue: Promise<void> = Promise.resolve()
@@ -54,6 +56,7 @@ export async function savePromptWorkspace(workspace: PromptWorkspace): Promise<v
 export async function loadPromptWorkspace(): Promise<PromptWorkspace> {
   await promptWriteQueue
   const filePath = promptWorkspacePath()
+  let loaded: { workspace: PromptWorkspace; changed: boolean }
   try {
     const workspace = sanitizePromptWorkspace(JSON.parse(await readFile(filePath, 'utf8')) as PromptWorkspace)
     // Normalize additive workspace preferences before validation so a valid
@@ -62,18 +65,43 @@ export async function loadPromptWorkspace(): Promise<PromptWorkspace> {
     const upgraded = upgradePromptWorkspaceDefaults(workspace)
     const issues = validatePromptWorkspace(upgraded.workspace)
     if (issues.length > 0) throw new Error(issues.join('；'))
-    if (upgraded.changed) await savePromptWorkspace(upgraded.workspace)
-    return upgraded.workspace
+    const migrated = migratePromptConfiguration(upgraded.workspace)
+    loaded = { workspace: migrated.workspace, changed: upgraded.changed || migrated.changed }
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
     if (code !== 'ENOENT') {
       console.error('Prompt workspace is invalid; preserving it before migration:', error)
       await preserveInvalidWorkspace(filePath)
     }
-    const workspace = await createMigratedWorkspace()
+    const workspace = migratePromptConfiguration(await createMigratedWorkspace()).workspace
     await savePromptWorkspace(workspace)
     return workspace
   }
+  // A migration-write failure is not corrupt source data: keep the original
+  // file intact and surface the error rather than rebuilding valid settings.
+  if (loaded.changed) await savePromptWorkspace(loaded.workspace)
+  return loaded.workspace
+}
+
+let configurationWrites: Promise<unknown> = Promise.resolve()
+export function configurePromptSnapshot(input: { schemeId: string; baseRevision?: string; snapshot: PromptSchemeSnapshot; notes?: string }): Promise<{ workspace: PromptWorkspace; settings: AppSettings }> {
+  const task = configurationWrites.then(async () => {
+    if (containsCredentialText(JSON.stringify(input.snapshot))) throw new Error('设置中包含疑似密钥，请移除凭据后保存；密钥只应保存在模型连接。')
+    const previous = await loadPromptWorkspace()
+    const next = revisePromptConfiguration(previous, input)
+    const state = await loadState()
+    const snapshot = effectivePromptSnapshot(next)
+    if (!state.providers.some((item) => item.id === snapshot.model.providerId)) throw new Error('厂商已不存在；请重新选择模型。')
+    const settings: AppSettings = { ...state.settings, activeProviderId: snapshot.model.providerId, answerLength: snapshot.answerLength, groundingLevel: snapshot.groundingLevel,
+      modelBindings: { ...state.settings.modelBindings, answer: { providerId: snapshot.model.providerId, modelId: snapshot.model.model },
+        ...(snapshot.naturalAnswer ? { preparation: { providerId: snapshot.naturalAnswer.preparationModel.providerId, modelId: snapshot.naturalAnswer.preparationModel.model } } : {}) } }
+    await savePromptWorkspace(next)
+    try { await saveState({ ...state, settings }) }
+    catch (error) { await savePromptWorkspace(previous); throw error }
+    return { workspace: next, settings }
+  })
+  configurationWrites = task.catch(() => undefined)
+  return task
 }
 
 export function currentPromptWorkspacePath(): string {

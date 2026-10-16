@@ -6764,3 +6764,25 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .ai-task-status pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 400px; overflow: auto; }
 .ai-task-status progress, .analysis-progress progress { width: 100%; accent-color: #8270db; }
 .ai-task-status p { margin: 0; }
+.prompt-settings-flat { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; overflow: hidden; border: 1px solid rgba(255,255,255,.76); border-radius: 20px; background: rgba(255,255,255,.68); backdrop-filter: blur(16px); }
+.prompt-autosave-status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 18px; flex-shrink: 0; color: var(--sc-text); }
+.prompt-autosave-status small { margin-left: auto; }
+.prompt-flat-workbench { display: grid; grid-template-columns: 184px minmax(0, 1fr); flex: 1; min-height: 0; }
+.prompt-flat-nav { display: flex; flex-direction: column; gap: 8px; padding: 14px 10px; border-right: 1px solid var(--sc-line); }
+.prompt-flat-nav button { text-align: left; padding: 12px; border-radius: 14px; }
+.prompt-flat-nav button.selected { background: rgba(134,112,218,.18); }
+.prompt-flat-content { overflow-y: auto; min-height: 0; min-width: 0; padding: 16px 22px 32px; }
+.prompt-flat-content > .field, .prompt-flat-module { margin-bottom: 18px; }
+.prompt-flat-content textarea { resize: vertical; width: 100%; min-height: 80px; }
+.prompt-flat-content pre { white-space: pre-wrap; overflow-wrap: anywhere; margin-block: 12px; }
+.prompt-flat-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block: 12px; align-items: center; }
+.prompt-flat-actions button, .prompt-history-row > button { border: 1px solid var(--sc-line); border-radius: 12px; padding: 8px 12px; }
+.prompt-history-row { display: grid; gap: 8px; padding-block: 18px; border-bottom: 1px solid var(--sc-line); }
+.prompt-flat-module { border-bottom: 1px solid var(--sc-line); padding-bottom: 20px; }
+.prompt-flat-content .prompt-test-workspace, .prompt-flat-content .prompt-trace-viewer { overflow: visible; height: auto; max-height: none; }
+@media (max-width: 900px) { .prompt-flat-workbench { grid-template-columns: 142px minmax(0,1fr); } .prompt-flat-content { padding: 12px; } .prompt-flat-content .form-grid { grid-template-columns: 1fr; } }
+.model-picker .glass-select-trigger { display: flex; align-items: center; gap: 9px; min-height: 42px; width: 100%; min-width: 0; padding: 10px 12px; color: var(--sc-text); background: rgba(255,255,255,.78); border: 1px solid rgba(172,151,226,.35); border-radius: 14px; text-align: left; font: inherit; transition: background 160ms ease, border-color 160ms ease; }
+.model-picker .glass-select-trigger .glass-select-label { font-size: 13px; color: var(--sc-muted); flex: 0 0 auto; }
+.model-picker .glass-select-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-picker .glass-select-trigger:hover, .model-picker .glass-select-trigger.is-open { background: rgba(248,244,255,.94); border-color: #9b83ed; }
+.prompt-flat-content > button, .prompt-flat-actions button, .prompt-history-row > button { background: rgba(255,255,255,.8); color: var(--sc-text); border: 1px solid rgba(155,131,237,.35); border-radius: 14px; padding: 9px 12px; font: inherit; }

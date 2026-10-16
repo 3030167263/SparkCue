@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { createDefaultState } from '../../../shared/defaults'
+import { effectivePromptSnapshot } from '../../../shared/promptConfiguration'
 import { redactCredentialText } from '../../../shared/sourceQuality'
 import { fingerprintContent, formatDocumentShortId } from '../../../shared/documentIdentity'
 import { bindingDocumentIds, createBindingSnapshot, validateInterviewBinding } from '../../../shared/interviewBinding'
@@ -150,6 +151,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
       simulationSessions: recoveredSessions,
       practiceSessions: recoveredPractice
     }
+    if (!normalizedState.settings.modelBindings && 'workspace' in promptResult && promptResult.workspace) {
+      const snapshot = effectivePromptSnapshot(promptResult.workspace)
+      normalizedState.settings = { ...normalizedState.settings, modelBindings: {
+        answer: { providerId: snapshot.model.providerId, modelId: snapshot.model.model },
+        preparation: snapshot.naturalAnswer ? { providerId: snapshot.naturalAnswer.preparationModel.providerId, modelId: snapshot.naturalAnswer.preparationModel.model } : { providerId: snapshot.model.providerId, modelId: snapshot.model.model }
+      } }
+    }
     set({
       ...normalizedState,
       hydrated: true,
@@ -160,7 +168,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     await window.interviewApi.media.setAlwaysOnTop(normalizedState.settings.alwaysOnTop)
     await window.interviewApi.media.setOpacity(1)
     await window.interviewApi.media.setCompactMode(normalizedState.settings.compactMode)
-    if (state.settings.panelOpacity !== 1 || runtimeRecovered) {
+    if (state.settings.panelOpacity !== 1 || runtimeRecovered || !state.settings.modelBindings) {
       await window.interviewApi.state.save(normalizedState)
     }
     if (normalizedState.settings.asr.mode === 'local-funasr' && normalizedState.settings.asr.localAutoStart) {

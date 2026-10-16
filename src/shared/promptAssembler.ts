@@ -12,6 +12,7 @@ import type {
 import { SYSTEM_PROMPT_SCHEME_ID } from './promptWorkspace'
 import { naturalDefaultSnapshot } from './prompts/naturalAnswerPrompts'
 import { validateGroupPromptContext } from './groupAssistance'
+import { currentPromptConfiguration } from './promptConfiguration'
 
 export interface ResolvedPromptSource {
   scheme: PromptScheme
@@ -57,6 +58,16 @@ export function resolvePromptSource(
       version: base.version,
       versionSource: 'draft'
     }
+  }
+
+  const revisionId = request.promptScheme?.configurationRevision ?? (request.promptScheme?.versionId.startsWith('configuration:') ? request.promptScheme.versionId : undefined)
+  const configuration = revisionId
+    ? workspace.configuration?.revisions.find((item) => item.id === revisionId && item.schemeId === scheme.id)
+    : !request.promptScheme?.versionId ? currentPromptConfiguration(workspace, scheme.id) : undefined
+  if (revisionId && !configuration) throw new Error('请求引用的即时配置修订不存在；未改用其他配置。')
+  if (configuration) {
+    const baseline = activeVersion(workspace, scheme)
+    return { scheme: clone(scheme), snapshot: clone(configuration.snapshot), versionId: configuration.id, version: baseline.version, versionSource: 'published' }
   }
 
   if (request.promptScheme?.useDraft) throw new Error('未发布草稿只能用于预览，不能用于正式面试。')
