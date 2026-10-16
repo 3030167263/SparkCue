@@ -5,6 +5,7 @@ import { PARTICIPANT_ROLE_LABELS, resolvedParticipant, type GroupInterviewConfig
 import type { InterviewSession } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
 import { useModalFocus } from '../services/useModalFocus'
+import { DEFAULT_PANEL_RULES, DEFAULT_DISCUSSION_RULES } from '../../../shared/groupAssistance'
 
 export function GroupInterviewSetup({ config, disabled, onChange }: { config: GroupInterviewConfig; disabled: boolean; onChange(config: GroupInterviewConfig): void }): JSX.Element {
   return <section className="panel group-interview-setup" aria-label="多人面试设置">
@@ -12,6 +13,7 @@ export function GroupInterviewSetup({ config, disabled, onChange }: { config: Gr
     {config.enabled && <div className="group-setup-fields"><label className="field"><span>本场形式</span><select aria-label="多人面试形式" disabled={disabled} value={config.mode} onChange={(event) => onChange({ ...config, mode: event.target.value as GroupInterviewConfig['mode'] })}><option value="panel">多人面试我</option><option value="discussion">无领导小组讨论</option></select><small>开始后锁定形式；结束后可重新选择。</small></label>
       {config.mode === 'discussion' && <><label className="field"><span>讨论议题（选填）</span><input aria-label="小组讨论议题" disabled={disabled} maxLength={3000} value={config.topic} placeholder="例如：如何提升新产品的用户留存？" onChange={(event) => onChange({ ...config, topic: event.target.value })} /></label><label className="field"><span>讨论时长（分钟）</span><input aria-label="小组讨论时长" disabled={disabled} type="number" min="1" max="180" value={config.durationMinutes} onChange={(event) => onChange({ ...config, durationMinutes: Math.min(180, Math.max(1, Number(event.target.value) || 30)) })} /></label></>}
       <p className="group-setup-note">电脑支持系统音频与本人麦克风；手机使用混合麦克风，需注册本人声纹。本地 FunASR 提供匿名分组；其他识别方式保留文字并由你手动确认。短句和重叠发言仍可能无法归组。</p>
+      <details className="group-rules-editor"><summary>查看 / 编辑本场多人建议规则</summary><label className="field"><span>{config.mode === 'panel' ? '多人面试回答规则' : '讨论节点建议规则'}</span><textarea aria-label="本场多人建议规则" disabled={disabled} maxLength={10000} value={config.mode === 'panel' ? config.panelRules ?? DEFAULT_PANEL_RULES : config.discussionRules ?? DEFAULT_DISCUSSION_RULES} onChange={(event) => onChange({ ...config, [config.mode === 'panel' ? 'panelRules' : 'discussionRules']: event.target.value })} /><small>随本场请求发送，可在 AI 请求中查看。只影响本场多人建议，不改写简历、JD 或已发布方案；清空后本场不发送此规则。</small></label><button className="secondary-button" disabled={disabled} onClick={() => onChange({ ...config, [config.mode === 'panel' ? 'panelRules' : 'discussionRules']: undefined })}>恢复本场默认规则</button></details>
     </div>}
   </section>
 }

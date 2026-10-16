@@ -36,12 +36,13 @@ function dockSignalMode(runtime: InterviewRuntimeUi): string {
 }
 
 function InterviewDock({ runtime, onResume }: { runtime: InterviewRuntimeUi; onResume: () => void }): JSX.Element {
+  const isGroup = useAppStore((state) => state.sessions.find((session) => session.id === state.activeSessionId)?.groupInterview?.config.enabled)
   const signalMode = dockSignalMode(runtime)
   return (
     <aside className="active-interview-dock" data-testid="active-interview-dock" aria-label="正在进行的面试">
       <button className="active-interview-dock-main" onClick={onResume}>
         <span className="dock-live-icon"><Volume2 size={15} /></span>
-        <span className="dock-live-copy"><strong>{RUNTIME_STATUS_LABELS[runtime.status] ?? '实时面试进行中'}</strong><small>{runtime.transcriptionPaused || runtime.autoGeneratePaused ? '会话已保留，点击返回后可恢复操作' : '收音与转写仍在继续 · 点击返回面试'}</small></span>
+        <span className="dock-live-copy"><strong>{isGroup && runtime.status === 'listening' ? '正在聆听多人发言' : RUNTIME_STATUS_LABELS[runtime.status] ?? '实时面试进行中'}</strong><small>{runtime.transcriptionPaused || runtime.autoGeneratePaused ? '会话已保留，点击返回后可恢复操作' : '收音与转写仍在继续 · 点击返回面试'}</small></span>
         <LiquidAudioSignal className="dock-liquid-signal" mode={signalMode} level={runtime.audioLevel} spectrum={runtime.audioSpectrum} label="正在进行的面试声音信号" />
         <ArrowUpRight className="dock-resume-icon" size={16} aria-hidden="true" />
       </button>

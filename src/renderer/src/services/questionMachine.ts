@@ -43,6 +43,7 @@ interface FinalizedTurn {
 }
 
 export interface QuestionMachineOptions {
+  turnPrefix?: string
   /** See AppSettings.turnMergeGapMs. Kept bounded to preserve a responsive UI. */
   mergeGapMs?: number
 }
@@ -226,12 +227,14 @@ export class QuestionMachine {
   private currentContext?: DialogueContext
   // Session-scoped identity, not a text-similarity or time-window heuristic.
   private finalizedUtterances = new Map<string, FinalizedTurn>()
+  private turnPrefix: string
   private revisionTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
   constructor(mode: TriggerMode, handlers: QuestionMachineHandlers, options: QuestionMachineOptions = {}) {
     this.mode = mode
     this.handlers = handlers
     this.mergeGapMs = normalizeMergeGap(options.mergeGapMs)
+    this.turnPrefix = options.turnPrefix ?? 'question-turn'
   }
 
   setMode(mode: TriggerMode): void {
@@ -291,7 +294,7 @@ export class QuestionMachine {
     }
     this.lastInputAt = now
     const next = this.mergeInput(text, utteranceId, now)
-    if (!this.currentTurnId) this.currentTurnId = `question-turn-${++this.turnSequence}`
+    if (!this.currentTurnId) this.currentTurnId = `${this.turnPrefix}-${++this.turnSequence}`
     this.visibleTurnId = this.currentTurnId
     this.currentContext = context
     if (utteranceId && isFinal) this.fragmentFinals.add(utteranceId)

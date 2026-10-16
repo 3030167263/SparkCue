@@ -11,6 +11,7 @@ import type {
 } from './types'
 import { SYSTEM_PROMPT_SCHEME_ID } from './promptWorkspace'
 import { naturalDefaultSnapshot } from './prompts/naturalAnswerPrompts'
+import { validateGroupPromptContext } from './groupAssistance'
 
 export interface ResolvedPromptSource {
   scheme: PromptScheme
@@ -250,6 +251,11 @@ export function assemblePrompt(
   if (!preset) throw new Error(`当前方案没有定义 ${request.groundingLevel} 档资料约束 Prompt。`)
 
   const modules = resolvedStaticModules(workspace, resolved.snapshot, interactionMode)
+  if (request.groupContext) {
+    validateGroupPromptContext(request.groupContext)
+    modules.push({ id: 'group-behavior', label: '本场多人建议规则', description: '来自开始前面试形式设置；可编辑、清空和恢复默认，不改写已发布 AI 方案。', category: 'answer', content: request.groupContext.rules, origin: request.groupContext.ruleSource, editable: true, included: Boolean(request.groupContext.rules.trim()), inclusionReason: request.groupContext.rules.trim() ? '本场多人回答规则已发送。' : '本场规则已清空，未发送。', order: 45 })
+    modules.push(runtimeModule('runtime-group-context', '多人发言与讨论节点', '本场角色、原文、议题、阶段及本人实际发言；身份和共识不确定性仍保留。', request.groupContext.context, 125))
+  }
   modules.push({
     id: `grounding-level-${request.groundingLevel}`,
     label: `${resolved.snapshot.naturalAnswer ? '表达档位' : '资料使用规则'} · ${request.groundingLevel}/10 ${preset.name}`,

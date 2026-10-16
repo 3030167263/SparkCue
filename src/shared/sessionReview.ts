@@ -1,5 +1,7 @@
 import type { AnswerRecord, InterviewSession, SessionReview, SessionRoundReview, TranscriptSegment } from './types'
 import { redactCredentialText } from './sourceQuality'
+import { participantLabel, resolvedParticipant } from './groupInterview'
+import { GROUP_NODE_LABELS } from './groupAssistance'
 
 const clampScore = (value: number): number => Math.round(Math.min(100, Math.max(0, value)))
 
@@ -19,6 +21,9 @@ function starComplete(answer: AnswerRecord): boolean {
 }
 
 export interface SessionInterviewRound {
+  groupSources?: TranscriptSegment[]
+  groupNodeLabel?: string
+  identityNotice?: string
   id: string
   question: string
   questionTimestamp: number
@@ -30,7 +35,7 @@ export interface SessionInterviewRound {
 /** Transparent conversation suggestions are stored separately from Q&A rounds. */
 export function chatAssistanceRecords(session: InterviewSession): AnswerRecord[] {
   return [...session.answers]
-    .filter((answer) => answer.interactionMode === 'chat' && answer.answer.trim())
+    .filter((answer) => !answer.groupNode && answer.interactionMode === 'chat' && answer.answer.trim())
     .sort((left, right) => left.createdAt - right.createdAt)
 }
 
@@ -56,6 +61,7 @@ function questionMatchScore(left: string, right: string): number {
  * spoken candidate response: only final candidate ASR segments are included.
  */
 export function buildSessionRounds(session: InterviewSession): SessionInterviewRound[] {
+  if (session.groupInterview) return buildGroupSessionRounds(session)
   const finalSegments = session.transcripts.filter((segment) => segment.kind === 'final').sort((left, right) => left.timestamp - right.timestamp)
   const rounds: SessionInterviewRound[] = finalSegments
     .filter((segment) => segment.speaker === 'interviewer' && segment.interactionMode !== 'chat')
@@ -107,8 +113,32 @@ export function buildSessionRounds(session: InterviewSession): SessionInterviewR
   return rounds
 }
 
+/** Reference-based group rounds, never matching two people solely by similar text. */
+function buildGroupSessionRounds(session: InterviewSession): SessionInterviewRound[] {
+  const final = session.transcripts.filter((segment) => segment.kind === 'final').sort((a, b) => a.timestamp - b.timestamp)
+  const assignedSources = new Set<string>()
+  const rounds: SessionInterviewRound[] = session.answers.filter((answer) => answer.groupNode && answer.answer.trim()).map((answer) => {
+    const node = answer.groupNode!
+    const sources = final.filter((segment) => node.segmentIds.includes(segment.id) || Boolean(segment.utteranceId && node.utteranceIds.includes(segment.utteranceId)))
+    sources.forEach((segment) => assignedSources.add(segment.id))
+    const corrected = sources.some((segment) => { const role = session.groupInterview && resolvedParticipant(session.groupInterview, segment.participantId)?.role; return node.kind === 'panel-question' && (segment.speaker === 'candidate' || role === 'peer') })
+    return { id: `answer-${answer.id}`, question: answer.question, questionTimestamp: Math.min(sources[0]?.timestamp ?? node.triggeredAt, node.triggeredAt), aiAnswer: answer, groupSources: sources, groupNodeLabel: GROUP_NODE_LABELS[node.kind], ...(corrected ? { identityNotice: '这条建议触发时身份尚待确认；后来更正为本人或其他候选人。此处保留当时建议与请求快照，不认定这是面试官问题。' } : {}), candidateResponses: [] }
+  })
+  if (session.groupInterview?.config.mode === 'panel') for (const segment of final.filter((item) => item.speaker === 'interviewer' && !assignedSources.has(item.id))) rounds.push({ id: `question-${segment.id}`, question: segment.text, questionTimestamp: segment.timestamp, interviewerTranscript: segment, groupSources: [segment], groupNodeLabel: '未保存建议的发言', candidateResponses: [] })
+  rounds.sort((a, b) => a.questionTimestamp - b.questionTimestamp)
+  for (const segment of final.filter((item) => item.speaker === 'candidate')) {
+    const round = [...rounds].reverse().find((item) => item.questionTimestamp <= segment.timestamp)
+    round?.candidateResponses.push(segment)
+  }
+  return rounds
+}
+
 /** Final text that could not be placed in a question-and-answer round stays visible for manual checking. */
 export function unassignedReviewTranscripts(session: InterviewSession, rounds = buildSessionRounds(session)): TranscriptSegment[] {
+  if (session.groupInterview) {
+    const assigned = new Set(rounds.flatMap((round) => [...(round.groupSources ?? []), ...round.candidateResponses].map((segment) => segment.id)))
+    return session.transcripts.filter((segment) => segment.kind === 'final' && !assigned.has(segment.id))
+  }
   const assignedCandidateIds = new Set(rounds.flatMap((round) => round.candidateResponses.map((segment) => segment.id)))
   return session.transcripts.filter((segment) => segment.kind === 'final' && (
     segment.speaker === 'mixed'
@@ -132,6 +162,8 @@ function reviewRound(round: SessionInterviewRound): SessionRoundReview {
   const improvements: string[] = []
   const preparationItems: string[] = []
   const candidateText = round.candidateResponses.map((segment) => segment.text).join(' ')
+  if (round.identityNotice) improvements.push(round.identityNotice)
+  if (round.groupNodeLabel) strengths.push(`本节点“${round.groupNodeLabel}”已关联 ${round.groupSources?.length ?? 0} 段原始发言；建议与本人实际发言分开记录。`)
 
   if (!answer) {
     improvements.push('本题未保存 AI 回答建议，无法核对资料依据或回答结构。')
@@ -142,7 +174,7 @@ function reviewRound(round: SessionInterviewRound): SessionRoundReview {
   } else {
     if (answer.evidenceScore >= 70) strengths.push(`AI 建议资料依据评分 ${answer.evidenceScore}/100，已有可追溯资料支撑。`)
     if (answer.framework !== 'star' || starComplete(answer)) strengths.push(`AI 建议结构${answer.framework === 'star' ? '完整覆盖 STAR' : '清晰完整'}，可作为本题表达提纲。`)
-    if (answer.evidenceScore < 55) {
+    if (answer.evidenceScore < 55 && (!answer.groupNode || answer.groupNode.kind === 'panel-question')) {
       improvements.push(`AI 建议资料依据仅 ${answer.evidenceScore}/100，缺少能直接支撑本题的真实经历或数据。`)
       preparationItems.push('补充与本题直接相关的真实项目、职责、过程和结果；确认每项数据均可核验。')
     }
@@ -180,16 +212,17 @@ function reviewRound(round: SessionInterviewRound): SessionRoundReview {
 export function reviewSession(session: InterviewSession): SessionReview {
   const interviewerTurns = session.transcripts.filter((item) => item.kind === 'final' && item.speaker === 'interviewer')
   const candidateTurns = session.transcripts.filter((item) => item.kind === 'final' && item.speaker === 'candidate')
-  const answers = session.answers.filter((answer) => answer.interactionMode !== 'chat' && answer.asrConfirmation !== 'unconfirmed' && answer.answer.trim())
-  const expectedQuestions = Math.max(interviewerTurns.length, answers.length, 1)
+  const answers = session.answers.filter((answer) => (answer.interactionMode !== 'chat' || answer.groupNode) && answer.asrConfirmation !== 'unconfirmed' && answer.answer.trim())
+  const expectedQuestions = Math.max(session.groupInterview ? buildSessionRounds(session).length : interviewerTurns.length, answers.length, 1)
   const coverageScore = clampScore((answers.length / expectedQuestions) * 100)
   const evidenceScore = clampScore(average(answers.map((answer) => answer.evidenceScore), 0))
   const structuredAnswers = answers.filter((answer) => answer.framework === 'star'
     ? starComplete(answer)
     : answer.answer.trim().length >= 60)
   const structureScore = clampScore(answers.length ? structuredAnswers.length / answers.length * 100 : 0)
-  const transcriptionScore = clampScore(interviewerTurns.length
-    ? 65 + Math.min(25, interviewerTurns.length * 4) + (candidateTurns.length ? 10 : 0)
+  const otherTurns = session.groupInterview ? session.transcripts.filter((item) => item.kind === 'final' && item.speaker !== 'candidate').length : interviewerTurns.length
+  const transcriptionScore = clampScore(otherTurns
+    ? 65 + Math.min(25, otherTurns * 4) + (candidateTurns.length ? 10 : 0)
     : 20)
   const overallScore = clampScore(
     coverageScore * 0.3 + evidenceScore * 0.28 + structureScore * 0.27 + transcriptionScore * 0.15
@@ -261,15 +294,18 @@ export function formatSessionMarkdown(session: InterviewSession): string {
   ]
 
   const rounds = buildSessionRounds(session)
+  if (session.groupInterview) lines.push('## 多人场景与身份', '', `形式：${session.groupInterview.config.mode === 'discussion' ? '无领导小组讨论' : '多人面试我'}；议题：${session.groupInterview.config.topic || '未预设'}`, '', ...session.groupInterview.participants.filter((participant) => !participant.mergedIntoId).map((participant) => `- ${participant.name} · ${participant.role} · ${participant.confirmedBy ?? '身份待确认'}`), '', '角色更正不改写生成时的 AI 请求快照。', '')
   rounds.forEach((round, index) => {
     const roundReview = review.rounds.find((item) => item.roundId === round.id)
     const answer = round.aiAnswer
     lines.push(
       `### 回合 ${index + 1}. ${round.question}${answer?.important ? ' ⭐' : ''}`,
       '',
-      '#### 面试官提问',
+      round.groupNodeLabel ? `#### 触发节点 · ${round.groupNodeLabel}` : '#### 面试官提问',
       '',
       round.question,
+      ...(round.groupSources?.map((segment) => `${participantLabel(session, segment)}：${segment.text}`) ?? []),
+      ...(round.identityNotice ? [`> ${round.identityNotice}`] : []),
       ''
     )
     if (!answer) {
@@ -350,14 +386,14 @@ export function formatSessionMarkdown(session: InterviewSession): string {
   if (unassigned.length) {
     lines.push('## 未归档转写（辅助核对）', '')
     for (const segment of unassigned) {
-      const speaker = segment.speaker === 'candidate' ? '我' : '手机通话 · 未分角色'
+      const speaker = session.groupInterview ? participantLabel(session, segment) : segment.speaker === 'candidate' ? '我' : '手机通话 · 未分角色'
       lines.push(`- ${new Date(segment.timestamp).toLocaleTimeString('zh-CN')} ${speaker}：${segment.text}`)
     }
   }
   if (!rounds.length) {
     lines.push('## 转写记录', '')
     for (const segment of session.transcripts.filter((item) => item.kind === 'final')) {
-      const speaker = segment.speaker === 'interviewer' ? '面试官' : segment.speaker === 'candidate' ? '我' : '手机通话 · 未分角色'
+      const speaker = participantLabel(session, segment)
       lines.push(`- ${new Date(segment.timestamp).toLocaleTimeString('zh-CN')} ${speaker}：${segment.text}`)
     }
   }

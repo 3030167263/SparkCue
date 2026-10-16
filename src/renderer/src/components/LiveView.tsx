@@ -30,6 +30,7 @@ import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { NaturalPreparationCard } from './NaturalPreparationCard'
 import { GroupSetupDialog, GroupParticipantsDialog } from './GroupInterviewControls'
 import { DEFAULT_GROUP_CONFIG, createGroupInterview, participantLabel, participantSpeaker, resolvedParticipant, type GroupIdentityEvent } from '../../../shared/groupInterview'
+import { buildGroupPromptContext, detectDiscussionNode, groupAdviceNode, shouldRetractGroupAdvice, GROUP_NODE_LABELS, type GroupAdviceNode } from '../../../shared/groupAssistance'
 import { preparationSignature, type NaturalPreparationStatus } from '../../../shared/naturalPreparation'
 import { fingerprintContent } from '../../../shared/documentIdentity'
 import type { SpeechStyleWorkspace } from '../../../shared/speechStyle'
@@ -117,6 +118,7 @@ const STATUS_LABELS: Record<QuestionState, string> = {
 }
 
 interface RequestMeta {
+  groupNode?: GroupAdviceNode
   explicitRefresh?: boolean
   buffer: string
   sessionId?: string
@@ -162,6 +164,7 @@ interface AnswerLengthFeedback {
 }
 
 interface GenerateOptions {
+  groupNode?: GroupAdviceNode
   explicitRefresh?: boolean
   turn?: QuestionTurn
   background?: boolean
@@ -345,6 +348,9 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const transcriptionPausedRef = useRef(false)
   const autoGeneratePausedRef = useRef(false)
   const machineRef = useRef<QuestionMachine | null>(null)
+  const groupMachinesRef = useRef(new Map<string, QuestionMachine>())
+  const groupRoutingRef = useRef(new Map<string, string>())
+  const groupLastNodeRef = useRef<GroupAdviceNode>()
   const outlineRequestRef = useRef('')
   const finalRequestRef = useRef('')
   const requestMetaRef = useRef<Record<string, RequestMeta>>({})
@@ -408,6 +414,21 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const phoneAudioMode = settings.asr.audioRouting === 'phone'
   const groupConfig = settings.groupInterview ?? DEFAULT_GROUP_CONFIG
   const groupActive = running ? Boolean(session?.groupInterview) : groupConfig.enabled
+  useEffect(() => {
+    if (!session?.groupInterview || !running) return
+    const blockedSources = session.transcripts.filter((segment) => segment.speaker === 'candidate' || session.groupInterview!.config.mode === 'panel' && resolvedParticipant(session.groupInterview!, segment.participantId)?.role === 'peer')
+    for (const segment of blockedSources) {
+      const routing = segment.utteranceId && groupRoutingRef.current.get(segment.utteranceId)
+      if (routing) groupMachinesRef.current.get(routing)?.stop()
+    }
+    let retracted = false
+    for (const [requestId, meta] of Object.entries(requestMetaRef.current)) if (meta.groupNode && shouldRetractGroupAdvice(session, meta.groupNode)) {
+      void window.interviewApi.llm.cancel(requestId)
+      delete requestMetaRef.current[requestId]
+      if (requestId === finalRequestRef.current) { finalRequestRef.current = ''; retracted = true }
+    }
+    if (retracted) { setStatus('listening'); setAsrConfirmationNotice('归属已更正：停止把本人或其他候选人的发言当作面试官问题。历史请求快照仍保留。') }
+  }, [session?.groupInterview, session?.transcripts, running])
   const phoneVoiceprintRequired = phoneAudioMode && settings.asr.mode === 'local-funasr' && (settings.asr.phoneVoiceprintEnabled || groupActive)
   useEffect(() => {
     if (!groupActive || phoneAudioMode || settings.asr.mode !== 'local-funasr' || running) return
@@ -474,6 +495,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
 
   const reportLocalAsrDiagnostic = (channel: AudioChannel, diagnostic: LocalAsrDiagnostic): void => {
     setLocalAsrDiagnostics((current) => ({ ...current, [channel]: diagnostic }))
+    if (groupActive && diagnostic.runtimeRevision && !diagnostic.runtimeRevision.includes('group')) setAsrConnectionNotice('当前本地服务未声明支持多人声音分组。文字仍会转写，身份可手动更正；使用旧外部服务时，请自行升级后重连，工具不会替换正在运行的外部服务。')
   }
 
   const reportLocalAsrLatency = (message: AsrMessage): void => {
@@ -561,6 +583,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     for (const requestId of Object.keys(requestMetaRef.current)) void window.interviewApi.llm.cancel(requestId)
     requestMetaRef.current = {}
     machineRef.current?.stop()
+    for (const machine of groupMachinesRef.current.values()) machine.stop()
   }, [])
 
   useEffect(() => {
@@ -763,7 +786,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
 
   const transcriptContext = (): string => {
     const active = currentSession(useAppStore.getState())
-    return (active?.transcripts ?? []).slice(-10).map((item) => `${item.speaker === 'interviewer' ? '面试官' : item.speaker === 'candidate' ? '我' : '手机通话未分角色'}：${item.text}`).join('\n')
+    return (active?.transcripts ?? []).slice(-10).map((item) => `${active?.groupInterview ? participantLabel(active, item) : item.speaker === 'interviewer' ? '面试官' : item.speaker === 'candidate' ? '我' : '手机通话未分角色'}：${item.text}`).join('\n')
   }
 
   const dialogueContext = (): DialogueContext => {
@@ -856,6 +879,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           const score = scoreAnswerBasis(meta.evidence)
           const answerId = makeId('answer')
           const record: AnswerRecord = {
+            ...(meta.groupNode ? { groupNode: meta.groupNode } : {}),
             id: answerId,
             question: meta.question,
             interactionMode: meta.interactionMode,
@@ -988,7 +1012,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       return
     }
     const fallbackTurn = activeTurnRef.current
-    const turn = options.turn ?? (stage === 'final' && fallbackTurn && machineRef.current?.isCurrentTurn(fallbackTurn.id)
+    const turn = options.turn ?? (!options.groupNode && stage === 'final' && fallbackTurn && machineRef.current?.isCurrentTurn(fallbackTurn.id)
       && sameQuestionWording(question, asrTurnsRef.current.question(fallbackTurn.id) ?? '')
       ? asrTurnsRef.current.current(fallbackTurn.id) : undefined)
     const latencySeed = options.latencySeed ?? (turn ? asrTurnsRef.current.seedFor(turn, turnLatencyRef.current) : turnLatencyRef.current)
@@ -1023,8 +1047,12 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         outlineForRef.current = ''
       }
       if (finalRequestRef.current) {
-        void window.interviewApi.llm.cancel(finalRequestRef.current)
-        delete requestMetaRef.current[finalRequestRef.current]
+        const previous = requestMetaRef.current[finalRequestRef.current]
+        if (previous?.groupNode && options.groupNode && previous.groupNode.participantId !== options.groupNode.participantId) previous.background = true
+        else {
+          void window.interviewApi.llm.cancel(finalRequestRef.current)
+          delete requestMetaRef.current[finalRequestRef.current]
+        }
       }
       if (pendingPromptReviewRef.current) {
         pendingPromptReviewRef.current = undefined
@@ -1046,6 +1074,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     }
     if (stage === 'final') {
       requestMetaRef.current[requestId] = {
+        groupNode: options.groupNode,
         buffer: '', sessionId: currentSession(useAppStore.getState())?.id,
         turn, background: options.background,
         question,
@@ -1085,6 +1114,12 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       preparationRef,
       speakingStyleMode: naturalMode ? speechStylesRef.current?.mode : undefined,
       latencyContext: { ...latencySeed, origin: 'live-answer', asrMode: settings.asr.mode }
+    }
+    const activeGroupSession = currentSession(useAppStore.getState())
+    const activeGroupNode = options.groupNode ?? (groupLastNodeRef.current?.question === question ? groupLastNodeRef.current : undefined)
+    if (activeGroupSession?.groupInterview && activeGroupNode) {
+      request.groupContext = buildGroupPromptContext(activeGroupSession, activeGroupNode)
+      if (stage === 'final') requestMetaRef.current[requestId].groupNode = activeGroupNode
     }
     if (stage === 'final' && reviewBeforeSend) {
       if (options.background) {
@@ -1282,6 +1317,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           contextPreparationIssue: '对比请求复用已完成的问题识别与资料检索。'
         }
       }
+      const active = currentSession(useAppStore.getState())
+      if (active?.groupInterview && groupLastNodeRef.current) request.groupContext = buildGroupPromptContext(active, groupLastNodeRef.current)
       void window.interviewApi.llm.generate(request)
     }
   }
@@ -1292,6 +1329,17 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     if (event.utteranceId) groupIdentitiesRef.current.set(event.utteranceId, event)
     if (groupIdentitiesRef.current.size > 100) groupIdentitiesRef.current.delete(groupIdentitiesRef.current.keys().next().value!)
     current.registerGroupIdentity(event, phoneAudioMode ? 'mixed' : 'system')
+    const updated = currentSession(useAppStore.getState())
+    const segment = updated?.transcripts.find((item) => item.utteranceId === event.utteranceId)
+    if (updated?.groupInterview && segment && (segment.speaker === 'candidate' || updated.groupInterview.config.mode === 'panel' && resolvedParticipant(updated.groupInterview, segment.participantId)?.role === 'peer')) {
+      const key = groupRoutingRef.current.get(event.utteranceId)
+      if (key) groupMachinesRef.current.get(key)?.stop()
+      for (const [requestId, meta] of Object.entries(requestMetaRef.current)) if (meta.groupNode && shouldRetractGroupAdvice(updated, meta.groupNode)) {
+        void window.interviewApi.llm.cancel(requestId)
+        delete requestMetaRef.current[requestId]
+        if (finalRequestRef.current === requestId) { finalRequestRef.current = ''; setStatus('listening'); setAsrConfirmationNotice('身份更新：这段属于本人或其他候选人，已停止把它作为面试问题继续生成。已保存请求仍保留当时快照。') }
+      }
+    }
   }
 
   const commitAsrMessage = (message: AsrMessage): void => {
@@ -1322,7 +1370,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     message = { ...message, text }
     reportLocalAsrLatency(message)
     const now = Date.now()
-    if (message.speaker === 'interviewer') {
+    if (message.speaker === 'interviewer' || activeSession?.groupInterview) {
       const knownTurn = message.utteranceId && asrTurnsRef.current.hasTurnForUtterance(message.utteranceId)
       asrTurnsRef.current.observe(message, now)
       if (!knownTurn && turnLatencyRef.current.questionFinalizedAt) {
@@ -1380,7 +1428,9 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     }
     if (message.final) store.appendTranscript(segment)
     else store.upsertPartialTranscript(segment)
-    if (message.speaker === 'interviewer' && !autoGeneratePausedRef.current) {
+    if (activeSession?.groupInterview && !autoGeneratePausedRef.current) {
+      routeGroupSegment(segment)
+    } else if (message.speaker === 'interviewer' && !autoGeneratePausedRef.current) {
       machineRef.current?.push(message.text, message.final, dialogueContext(), message.utteranceId)
     }
   }
@@ -1401,10 +1451,22 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     commitAsrMessage(message)
   }
 
-  const createMachine = (): QuestionMachine => new QuestionMachine(settings.triggerMode, {
-    onState: setStatus,
+  const groupNodeForTurn = (question: string, turn: QuestionTurn): GroupAdviceNode | undefined => {
+    const active = currentSession(useAppStore.getState())
+    if (!active?.groupInterview) return undefined
+    const segments = active.transcripts.filter((segment) => segment.utteranceId && turn.utteranceIds.includes(segment.utteranceId))
+    const node = groupAdviceNode(active, segments[0], 'panel-question')
+    return { ...node, question, segmentIds: segments.map((segment) => segment.id), utteranceIds: turn.utteranceIds }
+  }
+  const createMachine = (groupKey?: string): QuestionMachine => new QuestionMachine(settings.triggerMode, {
+    onState: (state) => { if (!groupKey || groupMachinesRef.current.get(groupKey) === machineRef.current) setStatus(state) },
     onPrepare: (question, dialogue) => { prepare(question, dialogue.mode, dialogue) },
-    onOutline: (question, dialogue) => { void generate('outline', question, dialogue.mode, dialogue) },
+    onOutline: (question, dialogue) => {
+      const active = currentSession(useAppStore.getState())
+      const segment = active?.transcripts.find((item) => item.text === question)
+      const groupNode = active?.groupInterview ? { ...groupAdviceNode(active, segment, 'panel-question'), question } : undefined
+      void generate('outline', question, dialogue.mode, dialogue, { groupNode })
+    },
     onFinal: (question, dialogue, turn) => {
       activeTurnRef.current = turn
       turnLatencyRef.current.questionFinalizedAt = Date.now()
@@ -1414,11 +1476,13 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       asrTurnsRef.current.register(turn, question, turnLatencyRef.current)
       turnContextRef.current.set(turn.id, transcriptContext())
       setAsrConfirmationNotice(turn.stable ? '' : '基于实时文字准备建议；语音校正后再确认保存。')
-      void generate('final', question, dialogue.mode, dialogue, { turn })
+      const groupNode = groupNodeForTurn(question, turn)
+      if (groupNode) groupLastNodeRef.current = groupNode
+      void generate('final', question, dialogue.mode, dialogue, { turn, groupNode })
     },
     onRevision: (question, dialogue, turn, changed) => {
       const confirmed = asrTurnsRef.current.revise(turn, question, changed)
-      const visible = machineRef.current?.isCurrentTurn(turn.id) === true
+      const visible = (!groupKey || activeTurnRef.current?.id === turn.id) && (groupKey ? groupMachinesRef.current.get(groupKey) : machineRef.current)?.isCurrentTurn(turn.id) === true
       if (confirmed) {
         useAppStore.getState().addAnswer(confirmed)
         if (visible) {
@@ -1454,15 +1518,56 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         }
         return
       }
-      void generate('final', question, dialogue.mode, dialogue, { turn, background: !visible, latencySeed })
+      void generate('final', question, dialogue.mode, dialogue, { turn, background: !visible, latencySeed, groupNode: groupNodeForTurn(question, turn) })
     },
     onConfidence: (_question, confidence) => setDetectedQuestionConfidence(confidence),
     onDialogue: (dialogue) => {
       setActiveInteractionMode(dialogue.mode)
       setActiveDialogue(dialogue)
     },
-    onSpeechResumed: () => cancelActiveGeneration(true)
-  }, { mergeGapMs: settings.turnMergeGapMs })
+    onSpeechResumed: () => {
+      if (!groupKey || requestMetaRef.current[finalRequestRef.current]?.turn && groupMachinesRef.current.get(groupKey)?.isCurrentTurn(requestMetaRef.current[finalRequestRef.current].turn!.id)) cancelActiveGeneration(true)
+    }
+  }, { mergeGapMs: settings.turnMergeGapMs, ...(groupKey ? { turnPrefix: groupKey } : {}) })
+
+  const routeGroupSegment = (segment: TranscriptSegment): void => {
+    const active = currentSession(useAppStore.getState())
+    if (!active?.groupInterview || segment.speaker === 'candidate') return
+    if (active.groupInterview.config.mode === 'discussion') {
+      const node = detectDiscussionNode(active, segment, groupLastNodeRef.current)
+      if (node) {
+        groupLastNodeRef.current = node
+        setActiveInteractionMode('chat')
+        setStatus('generating')
+        void generate('final', node.question, 'chat', undefined, { groupNode: node })
+      }
+      return
+    }
+    const participant = resolvedParticipant(active.groupInterview, segment.participantId)
+    if (participant?.role === 'peer' || participant?.role === 'self') return
+    const classification = classifyInterviewerTurn(segment.text, dialogueContext())
+    if (participant?.role !== 'interviewer' && participant?.role !== 'facilitator' && (classification.mode === 'chat' || !classification.shouldGenerate)) return
+    const routingId = segment.utteranceId ?? segment.id
+    const key = groupRoutingRef.current.get(routingId) ?? participant?.id ?? routingId
+    groupRoutingRef.current.set(routingId, key)
+    if (groupRoutingRef.current.size > 200) groupRoutingRef.current.delete(groupRoutingRef.current.keys().next().value!)
+    let machine = groupMachinesRef.current.get(key)
+    if (!machine) {
+      if (groupMachinesRef.current.size >= 64) { const oldest = groupMachinesRef.current.keys().next().value!; groupMachinesRef.current.get(oldest)?.stop(); groupMachinesRef.current.delete(oldest) }
+      machine = createMachine(key); groupMachinesRef.current.set(key, machine); machine.start()
+    }
+    machineRef.current = machine
+    machine.push(segment.text, segment.kind === 'final', dialogueContext(), segment.utteranceId)
+  }
+
+  const requestGroupAdvice = (segment?: TranscriptSegment, explicitQuestion?: string): void => {
+    const active = currentSession(useAppStore.getState())
+    if (!active?.groupInterview) return
+    const node = { ...groupAdviceNode(active, segment, 'manual'), ...(explicitQuestion || segment ? { question: explicitQuestion || segment!.text } : {}) }
+    groupLastNodeRef.current = node
+    setActiveInteractionMode('chat'); setStatus('generating')
+    void generate('final', node.question, 'chat', undefined, { groupNode: node })
+  }
 
   const applyPauseState = (pauseTranscription: boolean, pauseGeneration: boolean): void => {
     if (!running) return
@@ -1470,6 +1575,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       for (const record of asrTurnsRef.current.drainUnconfirmed()) useAppStore.getState().addAnswer(record)
       setAsrConfirmationNotice('已暂停；未收到最终语音的建议会在复盘中标为“语音未确认”。')
       machineRef.current?.stop()
+      for (const machine of groupMachinesRef.current.values()) machine.stop()
       for (const requestId of Object.keys(requestMetaRef.current)) {
         void window.interviewApi.llm.cancel(requestId)
         delete requestMetaRef.current[requestId]
@@ -1478,6 +1584,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       setStatus(pauseTranscription ? 'transcription-paused' : 'generation-paused')
     } else {
       machineRef.current?.start()
+      for (const machine of groupMachinesRef.current.values()) machine.start()
     }
   }
 
@@ -1637,6 +1744,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     turnLatencyRef.current = { origin: 'live-answer', asrMode: settings.asr.mode }
     asrTurnsRef.current.reset()
     groupIdentitiesRef.current.clear()
+    for (const machine of groupMachinesRef.current.values()) machine.stop()
+    groupMachinesRef.current.clear(); groupRoutingRef.current.clear(); groupLastNodeRef.current = undefined
     activeTurnRef.current = undefined
     turnContextRef.current.clear()
     setAsrConfirmationNotice('')
@@ -1829,6 +1938,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     const cleanupTasks = runtimesRef.current.splice(0).map((runtime) => settleCleanup(runtime.stop()))
     machineRef.current?.stop()
     machineRef.current = null
+    for (const machine of groupMachinesRef.current.values()) machine.stop()
+    groupMachinesRef.current.clear(); groupRoutingRef.current.clear()
     for (const record of asrTurnsRef.current.drainUnconfirmed()) useAppStore.getState().addAnswer(record)
     for (const requestId of Object.keys(requestMetaRef.current)) {
       void window.interviewApi.llm.cancel(requestId)
@@ -1859,6 +1970,11 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
 
   const submitManual = (): void => {
     const question = manualQuestion.trim()
+    if (question && running && currentSession(useAppStore.getState())?.groupInterview) {
+      if (!autoGeneratePausedRef.current) requestGroupAdvice(undefined, question)
+      setManualQuestion('')
+      return
+    }
     if (!question) return
     if (!running) {
       setError('请先开始一场面试，再输入测试问题。')
@@ -1917,7 +2033,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           <div className="live-presence">
             <span className="listening-mark"><Volume2 size={15} /></span>
             <div>
-              <strong>{transcriptionPaused ? '实时转写已暂停' : autoGeneratePaused ? 'AI 建议已暂停' : '正在聆听面试官'}</strong>
+              <strong>{transcriptionPaused ? '实时转写已暂停' : autoGeneratePaused ? 'AI 建议已暂停' : session?.groupInterview ? '正在聆听多人发言' : '正在聆听面试官'}</strong>
               <div className="presence-detail"><SignalFlow mode={signalMode} level={audioFrame.level} spectrum={audioFrame.spectrum} /><small>{settings.asr.mode === 'demo' ? '演示音轨正在驱动信号；真实面试会读取系统音频' : interviewerInputNeedsAttention ? `未检测到${phoneAudioMode ? '手机通话音频' : '系统音频'}，请查看音频链路提示` : audioInputLabel(phoneAudioMode ? 'phone' : 'interviewer', phoneAudioMode ? audioInputs.phone : audioInputs.interviewer)}</small></div>
             </div>
           </div>
@@ -1956,7 +2072,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         onAnalyze={() => void analyzeBinding()}
       />}
 
-      {running && session?.groupInterview && <div className="live-speaking-controls"><strong><UsersRound size={15} />{session.groupInterview.config.mode === 'discussion' ? '无领导小组讨论' : '多人面试我'}</strong><span>文字先显示，身份稍后更新</span><button className="secondary-button" onClick={() => setGroupParticipantsOpen(true)}>参与者与发言归属</button></div>}
+      {running && session?.groupInterview && <div className="live-speaking-controls"><strong><UsersRound size={15} />{session.groupInterview.config.mode === 'discussion' ? '无领导小组讨论' : '多人面试我'}</strong><span>{groupLastNodeRef.current ? `当前节点：${GROUP_NODE_LABELS[groupLastNodeRef.current.kind]}` : '文字先显示，身份稍后更新'}</span><button className="secondary-button" onClick={() => setGroupParticipantsOpen(true)}>参与者与发言归属</button><button className="secondary-button" disabled={autoGeneratePaused || transcriptionPaused} onClick={() => requestGroupAdvice()}>给我一条建议</button></div>}
       {!running && phoneVoiceprintRequired && <PhoneVoiceprintSetup
         state={phoneVoiceprint}
         registered={Boolean(phoneVoiceprintProfile)}
@@ -2004,7 +2120,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
                     ? segment.speaker === 'candidate' ? '我 · 声纹匹配' : segment.speaker === 'interviewer' ? '面试官 · 声纹排除' : '待确认 · 声纹不足'
                     : speakerRouteLabel(segment.speaker)}</span>
                   <p>{segment.text}{segment.kind === 'partial' && <span className="typing-caret" />}</p>
-                  {segment.speaker === 'mixed' && segment.kind === 'final' && <button className="mixed-question-button" onClick={() => markMixedAsInterviewerQuestion(segment.text)}><MessageCircleQuestion size={13} />作为面试官问题</button>}
+                  {segment.speaker === 'mixed' && segment.kind === 'final' && <button className="mixed-question-button" disabled={autoGeneratePaused || transcriptionPaused} onClick={() => session?.groupInterview ? requestGroupAdvice(segment) : markMixedAsInterviewerQuestion(segment.text)}><MessageCircleQuestion size={13} />{session?.groupInterview ? '围绕此发言给建议' : '作为面试官问题'}</button>}
                 </div>
               )
             })}
@@ -2014,19 +2130,19 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
 
         <section className="answer-panel panel">
           <div className="panel-header"><div><BrainCircuit size={16} />{isChatAssistance ? 'AI 聊天辅助' : 'AI 回答建议'}</div><div className="panel-actions">{(naturalMode || speechSupport) && <span className="speech-candidate-badge">候选稿 · 待核实</span>}{activePromptTrace && <button className="icon-button" title="查看 AI 实际收到的内容" onClick={() => setPromptTraceDialogOpen(true)}><Eye size={14} /></button>}{!running && <><span className="model-badge">{activeProvider.name}</span><button className="icon-button" title={detailsCollapsed ? '展开回答详情' : '收起回答详情'} onClick={() => setDetailsCollapsed((value) => !value)}>{detailsCollapsed ? <ChevronsDown size={14} /> : <ChevronsUp size={14} />}</button></>}</div></div>
-          <div className="status-strip" data-signal={signalMode}><span className={`status-icon ${running ? 'active' : ''}`}>{status === 'generating' || status === 'preparing' ? <LoaderCircle size={14} className="spin" /> : status === 'listening' || status === 'chatting' ? <Mic size={14} /> : <CheckCircle2 size={14} />}</span><span>{STATUS_LABELS[status]}</span></div>
+          <div className="status-strip" data-signal={signalMode}><span className={`status-icon ${running ? 'active' : ''}`}>{status === 'generating' || status === 'preparing' ? <LoaderCircle size={14} className="spin" /> : status === 'listening' || status === 'chatting' ? <Mic size={14} /> : <CheckCircle2 size={14} />}</span><span>{session?.groupInterview && status === 'listening' ? '正在聆听多人发言，等待建议节点' : STATUS_LABELS[status]}</span></div>
           <div className="answer-content">
             {running && asrConfirmationNotice && <div className="notice" role="status" aria-live="polite">{asrConfirmationNotice}</div>}
-            {running && (!naturalMode || (groundingFeedback && groundingFeedback.state !== 'ready')) && <div className={`grounding-live-feedback ${groundingFeedback?.state ?? 'ready'}`} role="status" aria-live="polite">
+            {running && ((!naturalMode && !session?.groupInterview) || (groundingFeedback && groundingFeedback.state !== 'ready')) && <div className={`grounding-live-feedback ${groundingFeedback?.state ?? 'ready'}`} role="status" aria-live="polite">
               <strong>{naturalMode ? '表达档位' : '资料约束'}已生效：{settings.groundingLevel}/10 · {grounding.shortLabel}</strong>
               <span>{groundingFeedback?.message ?? grounding.description}</span>
             </div>}
-            {running && (!naturalMode || (answerLengthFeedback && answerLengthFeedback.state !== 'ready')) && <div className={`answer-length-live-feedback ${answerLengthFeedback?.state ?? 'ready'}`} role="status" aria-live="polite">
+            {running && ((!naturalMode && !session?.groupInterview) || (answerLengthFeedback && answerLengthFeedback.state !== 'ready')) && <div className={`answer-length-live-feedback ${answerLengthFeedback?.state ?? 'ready'}`} role="status" aria-live="polite">
               <strong>回答种类已生效：{answerLengthLabel(settings.answerLength)}</strong>
               <span>{answerLengthFeedback?.message ?? `可在顶部切换${answerLengthLabel(settings.answerLength)}。`}</span>
             </div>}
             {!currentQuestion && <div className="panel-placeholder"><Sparkles size={28} /><p>识别到问题后会提前检索资料并准备回答；聊天交流会给出需本人核实的表达建议。</p></div>}
-            {currentQuestion && <div className="question-card"><div className="question-meta"><span>{isChatAssistance ? '当前聊天话题' : '当前问题 · 实时更新'}</span><span><Languages size={12} />{questionLanguageStatus}</span><span>{activeDialogue?.label ?? (isChatAssistance ? '聊天交流' : '问题判断')} {Math.round(detectedQuestionConfidence * 100)}%</span></div><strong aria-live="polite">{currentQuestion}</strong>{isChatAssistance && <p className="chat-assistance-notice"><AlertCircle size={14} />聊天辅助仅组织可由已绑定简历和 JD 支持的表达建议；不会发送、播放或代替你发言。</p>}{(answer || outline) && <div className="answer-badges"><div className={`basis-badge ${evidence.length ? 'documents' : 'general'}`}>{evidence.length ? evidenceSourceLabel(evidence[0].documentType) : isChatAssistance ? '需本人核实的通用表达' : '通用参考答案'}</div><div className={`framework-badge ${answerFramework}`}><BadgeCheck size={12} />{frameworkLabel(answerFramework, answerLanguage)}</div></div>}</div>}
+{currentQuestion && <div className="question-card"><div className="question-meta"><span>{isChatAssistance ? '当前聊天话题' : '当前问题 · 实时更新'}</span><span><Languages size={12} />{questionLanguageStatus}</span><span>{session?.groupInterview ? GROUP_NODE_LABELS[groupLastNodeRef.current?.kind ?? 'manual'] : <>{activeDialogue?.label ?? (isChatAssistance ? '聊天交流' : '问题判断')} {Math.round(detectedQuestionConfidence * 100)}%</>}</span></div><strong aria-live="polite">{currentQuestion}</strong>{isChatAssistance && <p className="chat-assistance-notice"><AlertCircle size={14} />聊天辅助仅组织可由已绑定简历和 JD 支持的表达建议；不会发送、播放或代替你发言。</p>}{(answer || outline) && <div className="answer-badges"><div className={`basis-badge ${evidence.length ? 'documents' : 'general'}`}>{evidence.length ? evidenceSourceLabel(evidence[0].documentType) : isChatAssistance ? '需本人核实的通用表达' : '通用参考答案'}</div><div className={`framework-badge ${answerFramework}`}><BadgeCheck size={12} />{frameworkLabel(answerFramework, answerLanguage)}</div></div>}</div>}
             {(answer || outline) && !currentQuestion && <div className="answer-badges"><div className={`basis-badge ${evidence.length ? 'documents' : 'general'}`}>{evidence.length ? evidenceSourceLabel(evidence[0].documentType) : '通用参考答案'}</div><div className={`framework-badge ${answerFramework}`}><BadgeCheck size={12} />{frameworkLabel(answerFramework, answerLanguage)}</div></div>}
             {outline && !detailsCollapsed && (!naturalMode || !answer) && <div className="outline-card"><div className="content-label"><FileSearch size={14} />{isChatAssistance ? '聊天表达要点' : '回答骨架'}</div><div className="generated-text">{outline}</div></div>}
             {answer && <div className="final-answer"><div className="content-label"><Sparkles size={14} />{isChatAssistance ? '聊天辅助建议（请核实后自行表达）' : '完整回答'}</div><div className="generated-text answer-text">{answer}</div></div>}

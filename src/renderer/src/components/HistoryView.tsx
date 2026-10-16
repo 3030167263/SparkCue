@@ -18,6 +18,8 @@ import { useAppStore } from '../store/appStore'
 import { PromptTraceDialog } from './PromptTraceDialog'
 import { SpeechSupportCard } from './SpeechSupportCard'
 import { navigateSparkCue } from '../services/navigation'
+import { GroupParticipantsDialog } from './GroupInterviewControls'
+import { participantLabel } from '../../../shared/groupInterview'
 
 export function HistoryView(): JSX.Element {
   const sessions = useAppStore((state) => state.sessions)
@@ -30,6 +32,7 @@ export function HistoryView(): JSX.Element {
   const [exporting, setExporting] = useState('')
   const [detailSection, setDetailSection] = useState<'overview' | 'rounds' | 'chat' | 'transcripts'>('overview')
   const [traceView, setTraceView] = useState<{ trace: PromptExecutionTrace; title: string }>()
+  const [groupCorrectionOpen, setGroupCorrectionOpen] = useState(false)
 
   const filteredSessions = useMemo(() => {
     const keyword = search.trim().toLowerCase()
@@ -147,10 +150,11 @@ export function HistoryView(): JSX.Element {
               </div>
             </header>
             {message && <div className="notice history-notice">{message}</div>}
+            {selected.groupInterview && <div className="live-speaking-controls"><strong>{selected.groupInterview.config.mode === 'discussion' ? '无领导小组讨论' : '多人面试我'}</strong><span>身份可以更正；旧 AI 请求保留当时快照。</span><button className="secondary-button" onClick={() => setGroupCorrectionOpen(true)}>参与者与发言归属</button></div>}
 
             <div className="page-section-tabs history-section-tabs" role="tablist" aria-label="本场复盘入口">
               <button role="tab" aria-selected={detailSection === 'overview'} className={detailSection === 'overview' ? 'active' : ''} onClick={() => setDetailSection('overview')}>复盘概览</button>
-              <button role="tab" aria-selected={detailSection === 'rounds'} className={detailSection === 'rounds' ? 'active' : ''} onClick={() => setDetailSection('rounds')}>问答回合（{displayedRounds.length}）</button>
+              <button role="tab" aria-selected={detailSection === 'rounds'} className={detailSection === 'rounds' ? 'active' : ''} onClick={() => setDetailSection('rounds')}>{selected.groupInterview ? '多人回合 / 节点' : '问答回合'}（{displayedRounds.length}）</button>
               <button role="tab" aria-selected={detailSection === 'chat'} className={detailSection === 'chat' ? 'active' : ''} onClick={() => setDetailSection('chat')}>聊天辅助（{chatSuggestions.length}）</button>
               <button role="tab" aria-selected={detailSection === 'transcripts'} className={detailSection === 'transcripts' ? 'active' : ''} onClick={() => setDetailSection('transcripts')}>未归档转写（{unassignedTranscripts.length}）</button>
             </div>
@@ -172,12 +176,13 @@ export function HistoryView(): JSX.Element {
             </section></>}
 
             {detailSection === 'rounds' && <section className="history-section">
-              <div className="history-section-title"><MessageSquareText size={17} /><div><h2>面试问答回合</h2><p>按“面试官提问 → AI 回答建议 → 我的实际回答”组织；实际回答仅使用已确认的本人转写。</p></div></div>
+              <div className="history-section-title"><MessageSquareText size={17} /><div><h2>{selected.groupInterview ? '多人发言与建议节点' : '面试问答回合'}</h2><p>按“触发发言 → AI 建议 → 我的实际回答”组织；他人观点不作为本人经历，身份待确认内容可核对。</p></div></div>
               <div className="history-answer-list">
                 {displayedRounds.length ? displayedRounds.map((round, index) => (
                   <HistoryRound
                     key={round.id}
                     round={round}
+                    session={selected}
                     review={roundReviewById.get(round.id)}
                     index={index}
                     onToggleImportant={() => round.aiAnswer && toggleAnswerImportant(selected.id, round.aiAnswer.id)}
@@ -203,7 +208,7 @@ export function HistoryView(): JSX.Element {
               <div className="history-section-title"><FileText size={17} /><div><h2>未归档转写</h2><p>未能可靠归入问答回合的文本保留在这里，供手动核对。</p></div></div>
               <div className="panel history-transcript">
                 {unassignedTranscripts.map((segment) => (
-                  <div key={segment.id}><span>{new Date(segment.timestamp).toLocaleTimeString()} · {segment.speaker === 'candidate' ? '我' : segment.speaker === 'interviewer' ? '面试官 · 聊天交流' : '手机通话 · 未分角色'}</span><p>{segment.text}</p></div>
+                  <div key={segment.id}><span>{new Date(segment.timestamp).toLocaleTimeString()} · {participantLabel(selected, segment)}</span><p>{segment.text}</p></div>
                 ))}
               </div>
             </section> : <section className="panel history-empty-section">本场所有可识别转写都已归入问答或聊天记录。</section>)}
@@ -212,6 +217,7 @@ export function HistoryView(): JSX.Element {
       </main>
     </div>
     {traceView && <PromptTraceDialog trace={traceView.trace} title={traceView.title} onClose={() => setTraceView(undefined)} />}
+    {groupCorrectionOpen && selected?.groupInterview && <GroupParticipantsDialog sessionId={selected.id} onClose={() => setGroupCorrectionOpen(false)} />}
     </>
   )
 }
@@ -221,12 +227,14 @@ function ReviewMetric({ label, value }: { label: string; value: number }): JSX.E
 }
 
 function HistoryRound({
+  session,
   round,
   review,
   index,
   onToggleImportant,
   onViewTrace
 }: {
+  session: InterviewSession
   round: SessionInterviewRound
   review?: SessionRoundReview
   index: number
@@ -237,7 +245,7 @@ function HistoryRound({
   return (
     <article className={`panel history-answer ${answer?.important ? 'important' : ''}`}>
       <header><div><span>回合 {index + 1}</span><strong>{round.question}</strong></div><div className="history-answer-header-actions">{answer?.promptTrace && <button className="secondary-button history-trace-button" onClick={() => onViewTrace(answer.promptTrace!, `回合 ${index + 1} · ${round.question}`)}><Eye size={13} />查看 AI 请求</button>}{answer && <button className={`icon-button ${answer.important ? 'starred' : ''}`} title={answer.important ? '取消重点' : '标记为重点'} onClick={onToggleImportant}><Star size={15} fill={answer.important ? 'currentColor' : 'none'} /></button>}</div></header>
-      <div className="history-turn-block interviewer"><span>面试官提问</span><p>{round.question}</p></div>
+      <div className="history-turn-block interviewer"><span>{round.groupNodeLabel ? `触发节点 · ${round.groupNodeLabel}` : '面试官提问'}</span>{round.identityNotice && <p className="notice">{round.identityNotice}</p>}{round.groupSources?.length ? round.groupSources.map((segment) => <p key={segment.id}><strong>{participantLabel(session, segment)}</strong>：{segment.text}</p>) : <p>{round.question}</p>}</div>
       <div className="history-turn-block ai">
         <span>AI 回答建议</span>
         {answer?.asrConfirmation === 'unconfirmed' && <p className="notice">语音未确认：暂停或结束前未收到本轮最终校正文。这是当时已显示的临时建议，请对照转写核实，不代表识别已完成。</p>}

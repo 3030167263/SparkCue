@@ -1580,6 +1580,7 @@ export interface EvidenceItem {
 }
 
 export interface AnswerRecord {
+  groupNode?: import('./groupAssistance').GroupAdviceNode
   /** Candidate suggestions remain unconfirmed; never import these as personal facts. */
   speechSupport?: SpeechAnswerSupport
   /** Missing on legacy/manual answers. A provisional suggestion is never silently treated as stable ASR. */
@@ -1795,6 +1796,7 @@ export interface DataOperationResult {
 }
 
 export interface GenerateAnswerRequest {
+  groupContext?: import('./groupAssistance').GroupPromptContext
   speakingStyleMode?: SpeechStyleMode
   /** Hydrated by main process only; raw renderer content is discarded. */
   resolvedSpeakingStyle?: { versionId?: string; content: string; available: boolean; notice: string }

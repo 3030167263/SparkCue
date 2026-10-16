@@ -1,6 +1,7 @@
-import { copyFile, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, open, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { atomicRenameWithRetry } from './atomicRename'
 
 export type DurableWriteStage = 'after-temp-write' | 'before-rename' | 'after-rename'
 
@@ -258,7 +259,7 @@ export class DurableJsonStore<T> {
     try {
       if (notify) await this.options.onWriteStage?.('after-temp-write')
       if (notify) await this.options.onWriteStage?.('before-rename')
-      await rename(temporary, filePath)
+      await atomicRenameWithRetry(temporary, filePath)
       if (notify) await this.options.onWriteStage?.('after-rename')
     } catch (error) {
       await rm(temporary, { force: true }).catch(() => undefined)

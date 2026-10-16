@@ -3,7 +3,7 @@ import type { InterviewSession, Speaker, TranscriptSegment } from './types'
 export type GroupInterviewMode = 'panel' | 'discussion'
 export type ParticipantRole = 'self' | 'interviewer' | 'peer' | 'facilitator' | 'unknown'
 export type SpeakerIdentityStatus = 'provisional' | 'confirmed' | 'unknown' | 'overlap'
-export interface GroupInterviewConfig { enabled: boolean; mode: GroupInterviewMode; topic: string; durationMinutes: number }
+export interface GroupInterviewConfig { enabled: boolean; mode: GroupInterviewMode; topic: string; durationMinutes: number; panelRules?: string; discussionRules?: string }
 export interface GroupParticipant { id: string; name: string; role: ParticipantRole; source: 'system' | 'microphone' | 'mixed'; confirmedBy?: 'channel' | 'voiceprint' | 'user' | 'simulation'; createdAt: number; mergedIntoId?: string }
 export interface GroupIdentityEvent { sessionId: string; utteranceId: string; participantId?: string; identityStatus: SpeakerIdentityStatus; similarity?: number; isSelf?: boolean; message?: string }
 export interface GroupInterviewState { config: GroupInterviewConfig; participants: GroupParticipant[]; identityNotes: string[] }
@@ -12,6 +12,7 @@ export const PARTICIPANT_ROLE_LABELS: Record<ParticipantRole, string> = { self: 
 
 export function validateGroupConfig(config: GroupInterviewConfig): void {
   if (!config || typeof config.enabled !== 'boolean' || !['panel', 'discussion'].includes(config.mode) || typeof config.topic !== 'string' || config.topic.length > 3000 || !Number.isFinite(config.durationMinutes) || config.durationMinutes < 1 || config.durationMinutes > 180) throw new Error('多人面试设置无效。')
+  for (const rules of [config.panelRules, config.discussionRules]) if (rules !== undefined && (typeof rules !== 'string' || rules.length > 10_000)) throw new Error('多人回答规则无效。')
 }
 export function validateGroupInterview(session: InterviewSession): void {
   const group = session.groupInterview
@@ -98,7 +99,7 @@ export function mergeGroupParticipants(session: InterviewSession, fromId: string
   if (!from || !into || from.id === into.id) throw new Error('请选择两个不同的发言者进行合并。')
   if (from.role === 'self' && into.role !== 'self') throw new Error('不能将本人合并到其他身份；请反向合并到本人。')
   from.mergedIntoId = into.id
-  next.transcripts = next.transcripts.map((segment) => segment.participantId === from.id ? { ...segment, participantId: into.id, speaker: participantSpeaker(into.role), speakerIdentity: into.confirmedBy ? 'confirmed' : 'provisional' } : segment)
+  next.transcripts = next.transcripts.map((segment) => segment.participantId === from.id ? { ...segment, participantId: into.id, speaker: participantSpeaker(into.role), speakerIdentity: 'confirmed', speakerAssignment: 'user', speakerVerification: into.role === 'self' ? 'user-confirmed' : 'unknown' } : segment)
   return next
 }
 export function assignGroupSegment(session: InterviewSession, segmentId: string, participantId: string): InterviewSession {

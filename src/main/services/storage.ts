@@ -5,6 +5,7 @@ import path from 'node:path'
 import { createDefaultState, PERSISTED_STATE_SCHEMA_VERSION } from '../../shared/defaults'
 import { normalizeCaptureProtection } from '../../shared/captureProtection'
 import { validateGroupConfig, validateGroupInterview } from '../../shared/groupInterview'
+import { validateGroupAdviceNode } from '../../shared/groupAssistance'
 import { fingerprintContent, formatDocumentShortId } from '../../shared/documentIdentity'
 import { inferJobDescriptionMetadata, structureForDocument } from '../../shared/documentStructure'
 import { createEmptyUserProfile, refreshUserProfile } from '../../shared/userProfile'
@@ -241,6 +242,7 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
   const sessions = Array.isArray(stored.sessions) ? stored.sessions : []
   if (stored.settings?.groupInterview !== undefined) validateGroupConfig(stored.settings.groupInterview)
   sessions.forEach(validateGroupInterview)
+  sessions.forEach((session) => session.answers?.forEach((answer) => { if (answer.groupNode !== undefined) validateGroupAdviceNode(answer.groupNode) }))
   const baseProfile = { ...createEmptyUserProfile(), ...stored.userProfile, revisions: stored.userProfile?.revisions ?? [] }
   const userProfile = stored.userProfile ? baseProfile : documents.some((document) => document.type === 'resume')
     ? refreshUserProfile(baseProfile, documents, sessions, 'resume')

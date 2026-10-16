@@ -47,6 +47,22 @@ const session: InterviewSession = {
 }
 
 describe('session review and export', () => {
+  it('links group suggestions by source IDs, keeps my actual contribution distinct, and preserves post-correction trace provenance', () => {
+    const group: InterviewSession = { ...structuredClone(session), groupInterview: { config: { enabled: true, mode: 'discussion', topic: '产品留存', durationMinutes: 30 }, participants: [{ id: 'p', name: '候选人 A', role: 'peer', source: 'mixed', createdAt: 1 }], identityNotes: [] }, transcripts: [
+      { id: 'source', utteranceId: 'u', participantId: 'p', speaker: 'mixed', text: '先总结一下目前的方案。', kind: 'final', timestamp: 1 },
+      { id: 'peer', participantId: 'p', speaker: 'mixed', text: '我曾经做过销售。', kind: 'final', timestamp: 3 },
+      { id: 'mine', speaker: 'candidate', text: '我建议先验证新用户的首日使用路径。', kind: 'final', timestamp: 4 }
+    ], answers: [{ ...session.answers[0], interactionMode: 'chat', question: '先总结一下目前的方案。', framework: 'direct', groupNode: { kind: 'summary', segmentIds: ['source'], utteranceIds: ['u'], participantId: 'p', question: '先总结一下目前的方案。', triggeredAt: 1 } }] }
+    const rounds = buildSessionRounds(group)
+    expect(rounds).toHaveLength(1)
+    expect(rounds[0].groupSources?.map((item) => item.id)).toEqual(['source'])
+    expect(rounds[0].candidateResponses.map((item) => item.id)).toEqual(['mine'])
+    expect(unassignedReviewTranscripts(group).map((item) => item.id)).toEqual(['peer'])
+    expect(reviewSession(group).coverageScore).toBe(100)
+    expect(formatSessionMarkdown(group)).toContain('候选人 A')
+    group.answers[0].groupNode!.kind = 'panel-question'
+    expect(buildSessionRounds(group)[0].identityNotice).toContain('后来更正')
+  })
   it('preserves unconfirmed suggestions but does not score them as completed answer coverage', () => {
     const unconfirmed: InterviewSession = { ...session, answers: session.answers.map((item) => ({ ...item, asrConfirmation: 'unconfirmed' })) }
     const review = reviewSession(unconfirmed)

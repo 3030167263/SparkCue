@@ -34,6 +34,18 @@ function fixture(): { workspace: ReturnType<typeof createPromptWorkspaceFromStat
 }
 
 describe('unified Prompt assembler', () => {
+  it('sends transparent group rules and attributed context, honors empty overrides, and does not change scheme versions', () => {
+    const { workspace, request } = fixture()
+    const before = JSON.stringify(workspace)
+    request.groupContext = { sessionId: 'g', mode: 'discussion', node: { kind: 'summary', segmentIds: ['t'], utteranceIds: ['u'], question: '总结一下。', triggeredAt: 10 }, rules: '区分观点，不捏造全组共识。', ruleSource: 'user-custom', context: '其他候选人：先考虑成本。\n本人实际发言：我建议小范围验证。' }
+    const assembled = assemblePrompt(workspace, request)
+    expect(assembled.modules.find((item) => item.id === 'group-behavior')).toMatchObject({ included: true, editable: true, origin: 'user-custom' })
+    expect(assembled.messages.find((message) => message.role === 'system')?.content).toContain(request.groupContext.rules)
+    expect(assembled.messages.find((message) => message.role === 'user')?.content).toContain('本人实际发言')
+    request.groupContext.rules = ''
+    expect(assemblePrompt(workspace, request).modules.find((item) => item.id === 'group-behavior')?.included).toBe(false)
+    expect(JSON.stringify(workspace)).toBe(before)
+  })
   it('uses ten distinct full grounding prompts', () => {
     const { workspace, request } = fixture()
     const contents = Array.from({ length: 10 }, (_, index) => {

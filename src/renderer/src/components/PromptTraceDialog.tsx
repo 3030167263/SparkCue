@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { PromptExecutionTrace } from '../../../shared/types'
 import { latencyStageRows, validateRuntimeLatencyTrace } from '../../../shared/runtimeTelemetry'
+import { useModalFocus } from '../services/useModalFocus'
 
 export function PromptTraceViewer({ trace }: { trace: PromptExecutionTrace }): JSX.Element {
   const [view, setView] = useState<'modules' | 'timing' | 'raw'>('modules')
@@ -70,9 +71,10 @@ export function PromptTraceDialog({
   title: string
   onClose(): void
 }): JSX.Element {
+  const modal = useModalFocus(onClose)
   return createPortal(
     <div className="document-preview-layer prompt-trace-dialog-layer" role="dialog" aria-modal="true" aria-label={title}>
-      <section className="prompt-trace-dialog">
+      <section className="prompt-trace-dialog" ref={modal}>
         <header><div><span className="eyebrow">AI 实际收到什么</span><h2>{title}</h2></div><button className="icon-button" aria-label="关闭 AI 请求详情" onClick={onClose}><X size={18} /></button></header>
         <PromptTraceViewer trace={trace} />
       </section>
