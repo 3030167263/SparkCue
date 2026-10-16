@@ -1,5 +1,6 @@
 """Validate real grouping source without torch downloads. Not audio-quality evidence."""
 import ast
+import asyncio
 import math
 import time
 import uuid
@@ -8,8 +9,8 @@ from pathlib import Path
 
 SOURCE = Path(__file__).with_name("funasr-server.py")
 tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
-nodes = [node for node in tree.body if isinstance(node, (ast.ClassDef, ast.FunctionDef)) and node.name in {"SpeakerClusters", "acquire_group_room", "release_group_room"}]
-namespace = {"math": math, "time": time, "uuid": uuid, "group_rooms": {}}
+nodes = [node for node in tree.body if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in {"SpeakerClusters", "acquire_group_room", "release_group_room", "classify_group_speaker", "schedule_group_identity"}]
+namespace = {"math": math, "time": time, "uuid": uuid, "asyncio": asyncio, "group_rooms": {}, "voiceprint_profiles": {}, "ConnectionClosed": RuntimeError}
 exec(compile(ast.Module(body=nodes, type_ignores=[]), str(SOURCE), "exec"), namespace)
 
 class SpeakerGroupsTest(unittest.TestCase):
@@ -47,5 +48,31 @@ class SpeakerGroupsTest(unittest.TestCase):
         namespace["acquire_group_room"]("room")
         self.assertNotEqual(namespace["group_rooms"]["room"]["generation"], first["generation"])
         namespace["release_group_room"]("room")
+
+class GroupBoundaryTest(unittest.IsolatedAsyncioTestCase):
+    async def test_short_window_does_not_force_a_voice_identity(self):
+        state = {"group_pending": False, "group_closed": False}
+        namespace["schedule_group_identity"](None, state, bytes(3200), "short")
+        self.assertFalse(state["group_pending"])
+
+    async def test_different_speakers_within_one_utterance_remain_unassigned(self):
+        class Embedding(list):
+            def tolist(self): return list(self)
+        captured = []
+        async def send_json(socket, payload): captured.append(payload)
+        namespace["send_json"] = send_json
+        namespace["acquire_group_room"]("boundary")
+        state = {"group_session": "boundary", "group_closed": False, "voiceprint_profile_id": "", "group_utterance_speakers": {}, "group_pending": True}
+        try:
+            namespace["extract_voiceprint_embedding"] = lambda pcm: Embedding([1, 0])
+            await namespace["classify_group_speaker"](None, state, b"first", "shared-utterance")
+            namespace["extract_voiceprint_embedding"] = lambda pcm: Embedding([0, 1])
+            await namespace["classify_group_speaker"](None, state, b"second", "shared-utterance")
+            self.assertEqual(captured[0]["identity_status"], "provisional")
+            self.assertEqual(captured[1]["identity_status"], "unknown")
+            self.assertIsNone(captured[1]["participant_id"])
+            self.assertFalse(captured[1]["is_self"])
+        finally:
+            namespace["release_group_room"]("boundary")
 
 if __name__ == "__main__": unittest.main()

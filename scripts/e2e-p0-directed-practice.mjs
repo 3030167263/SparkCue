@@ -410,18 +410,31 @@ try {
           const channel = value / 255
           return sum + (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][index]
         }, 0)
+        const surfaces = (node) => {
+          const layers = []
+          for (let parent = node; parent; parent = parent.parentElement) {
+            const channels = getComputedStyle(parent).backgroundColor.match(/[\d.]+/g)?.map(Number)
+            if (channels?.length >= 3) layers.unshift([...channels.slice(0, 3), channels[3] ?? 1])
+          }
+          // Bound the animated ink behind the glass with black and white rather
+          // than assuming the dark theme that preceded the current light UI.
+          return [0, 255].map((base) => layers.reduce((rgb, layer) => rgb.map((value, index) => layer[index] * layer[3] + value * (1 - layer[3])), [base, base, base]))
+        }
         return [
-          ['.practice-previous-card strong', [255, 255, 255]],
-          ['.practice-previous-card small', [255, 255, 255]],
-          ['.practice-config-card > label:not(.practice-toggle)', [8, 16, 35]],
-          ['.practice-setup-footer > div span', [255, 255, 255]]
-        ].flatMap(([selector, background]) => [...element.querySelectorAll(selector)].map((node) => {
+          '.practice-previous-card strong',
+          '.practice-previous-card small',
+          '.practice-config-card > label:not(.practice-toggle)',
+          '.practice-setup-footer > div span'
+        ].flatMap((selector) => [...element.querySelectorAll(selector)].map((node) => {
           const style = getComputedStyle(node)
           const fill = style.webkitTextFillColor === 'currentcolor' ? style.color : style.webkitTextFillColor
           const rgb = fill.match(/[\d.]+/g)?.slice(0, 3).map(Number) ?? []
           const ink = luminance(rgb)
-          const surface = luminance(background)
-          return { selector, fill, fontSize: parseFloat(style.fontSize), contrast: (Math.max(ink, surface) + 0.05) / (Math.min(ink, surface) + 0.05) }
+          const contrast = Math.min(...surfaces(node).map((background) => {
+            const surface = luminance(background)
+            return (Math.max(ink, surface) + 0.05) / (Math.min(ink, surface) + 0.05)
+          }))
+          return { selector, fill, fontSize: parseFloat(style.fontSize), contrast }
         }))
       })
       assert(readability.length >= 5 && readability.every((item) => item.contrast >= 4.5 && item.fontSize >= 13), `练习摘要/标签在所属玻璃表面不可读：${JSON.stringify(readability)}`)

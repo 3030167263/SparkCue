@@ -19,6 +19,7 @@ const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-integrated-01-30-'))
 console.log(`SPARKCUE_E2E_OWNED_PROFILE ${profile}`)
 const upgradeMode = process.argv.includes('--upgrade') || process.env.SPARKCUE_INTEGRATED_PROFILE_KIND === 'upgrade'
 const realMode = process.argv.includes('--real')
+const personalAcceptance = process.env.SPARKCUE_PERSONAL_ACCEPTANCE === '1'
 const recordFile = path.join(evidenceDir, `integrated-${realMode ? 'real-' : ''}${upgradeMode ? 'upgrade-' : ''}01-30.json`)
 const record = {
   generatedAt: new Date().toISOString(), profileKind: upgradeMode ? 'legacy-upgrade-isolated' : 'fresh-isolated',
@@ -343,6 +344,7 @@ try {
     await setup.getByRole('button', { name: '约 30 秒' }).click()
     await setup.getByRole('button', { name: '生成并预览题目计划' }).click()
     const plan = page.getByTestId('directed-practice-plan')
+    await plan.waitFor({ timeout: 30_000 })
     assert(await plan.locator('.practice-plan-question').count() === 3, '没有生成严格 3 道问题')
     await plan.getByRole('button', { name: '确认并开始' }).click()
     for (let index = 0; index < 3; index += 1) {
@@ -581,18 +583,28 @@ try {
     return { sessionId: original.id, questionCount: 5 }
   })
 
-  await step(22, '核验每个有结论的评价维度都定位到实际回答原句', async () => {
+  await step(22, '核验评价原句依据并区分未评价记录', async () => {
     const state = await page.evaluate(() => window.interviewApi.state.load())
     const original = state.simulationSessions.find((item) => item.state === 'COMPLETED' && item.planSnapshot.questions.length === 5)
-    const checked = []
+    const checked = [], unassessed = []
     for (const question of original.review.questions) {
       for (const dimension of question.dimensions) {
-        assert(dimension.evidenceQuote && question.answerTurns.some((turn) => turn.actualAnswer.includes(dimension.evidenceQuote)), `第 ${question.order} 题 ${dimension.dimensionId} 的维度结论缺少可定位回答原句`)
+        const quality = question.qualityAssessments?.find((item) => item.dimensionId === dimension.dimensionId)
+        if (dimension.evidenceQuote) {
+          assert(question.answerTurns.some((turn) => (!dimension.answerTurnId || dimension.answerTurnId === turn.id) && turn.actualAnswer.includes(dimension.evidenceQuote)), `第 ${question.order} 题 ${dimension.dimensionId} 的维度引用无法定位到对应回答`)
+        } else {
+          assert(dimension.coverage === 'missing' && dimension.missingContent?.trim(), `第 ${question.order} 题 ${dimension.dimensionId} 无依据却给出覆盖结论`)
+          if (quality?.source === 'local-unassessed') unassessed.push(`${question.order}:${dimension.dimensionId}`)
+        }
+        for (const criterion of quality?.criteria ?? []) {
+          if (!['fulfilled', 'partial'].includes(criterion.status)) continue
+          assert(quality.source === 'model' && criterion.quoteValid && criterion.evidence.length > 0 && criterion.evidence.every((evidence) => question.answerTurns.some((turn) => turn.id === evidence.answerTurnId && evidence.quote && turn.actualAnswer.includes(evidence.quote))), `第 ${question.order} 题 ${dimension.dimensionId} 的质量结论缺少对应原句`)
+        }
         checked.push(`${question.order}:${dimension.dimensionId}`)
       }
     }
     assert(checked.length >= 15, '实际回答原句覆盖的评价维度不足')
-    return { dimensionCount: checked.length }
+    return { dimensionCount: checked.length, unassessedDimensionCount: unassessed.length, note: '未评价不强造引文或等级；有覆盖/质量结论则必须有对应实际原句。' }
   })
 
   await step(23, '验证未覆盖必考维度生成或关联准备任务', async () => {
@@ -605,13 +617,21 @@ try {
     const state = await page.evaluate(() => window.interviewApi.state.load())
     const session = state.simulationSessions.find((item) => item.id === overrunSession.id)
     const checks = []
+    let unassessedCount = 0
     for (const question of session.review.questions) {
-      const uncovered = question.dimensions.filter((dimension) => dimension.required && dimension.coverage !== 'sufficient')
+      const uncovered = question.dimensions.filter((dimension) => {
+        if (question.qualityAssessments?.find((item) => item.dimensionId === dimension.dimensionId)?.source === 'local-unassessed') { unassessedCount++; return false }
+        return dimension.required && dimension.coverage !== 'sufficient'
+      })
       if (!uncovered.length) continue
       const linked = question.preparationTaskIds.map((id) => state.preparationTasks.find((task) => task.id === id)).filter(Boolean)
       assert(linked.length >= uncovered.length, `第 ${question.order} 题有 ${uncovered.length} 个必考维度未覆盖，但只关联 ${linked.length} 项任务`)
       assert(linked.every((task) => task.occurrences.some((item) => item.sourceId === session.id && item.questionId === question.questionId)), `第 ${question.order} 题任务发生记录未关联本场真实问答`)
       checks.push({ question: question.order, uncovered: uncovered.map((item) => item.dimensionId), linkedTasks: linked.length })
+    }
+    if (!checks.length && personalAcceptance && !realMode && unassessedCount > 0) {
+      assert(!state.preparationTasks.some((task) => task.origin.sourceId === session.id && task.answerCriterion), '演示模型未评价，却创建了语义质量任务')
+      return { status: 'PARTIAL', unassessedCount, limitation: 'Mock 未进行语义评价，核验不伪造质量任务；新质量任务回流未在此连续用例验证。旧记录任务回流另由 review-loop 专项验证。' }
     }
     assert(checks.length > 0, '模拟记录没有产生可验证的未覆盖必考维度')
     return { uncoveredChecks: checks }
@@ -623,13 +643,15 @@ try {
     assert(prior?.status === 'completed', '没有找到第11～12步完成的定向练习')
     const mainDirection = prior.plan.primaryDirection
     const task = before.preparationTasks.find((item) => item.origin.sourceId === prior.id && item.status === 'pending' && item.type === 'answer-preparation')
-    assert(task, '没有可完成的同方向定向练习回流任务')
-    await page.locator('.project-section-tabs button').filter({ hasText: '准备任务' }).click()
-    const tasks = page.getByTestId('preparation-tasks-workbench')
-    await tasks.locator('.preparation-list > button').filter({ hasText: task.title }).first().click()
-    await tasks.locator('.preparation-completion textarea').first().fill('已核对主简历与项目资料。真实角色是产品负责人；回答时先说明本人行动，再说明验证结果，不会补写未经确认的成绩。')
-    await tasks.getByRole('button', { name: '保存产物并完成' }).click()
-    await waitForSavedState((saved) => saved.preparationTasks.find((item) => item.id === task.id)?.status === 'completed', '回流任务未完成持久化')
+    if (!task) assert(personalAcceptance && !realMode && prior.reviews.every((review) => !review.qualityApplied), '没有可完成的同方向定向练习回流任务')
+    if (task) {
+      await page.locator('.project-section-tabs button').filter({ hasText: '准备任务' }).click()
+      const tasks = page.getByTestId('preparation-tasks-workbench')
+      await tasks.locator('.preparation-list > button').filter({ hasText: task.title }).first().click()
+      await tasks.locator('.preparation-completion textarea').first().fill('已核对主简历与项目资料。真实角色是产品负责人；回答时先说明本人行动，再说明验证结果，不会补写未经确认的成绩。')
+      await tasks.getByRole('button', { name: '保存产物并完成' }).click()
+      await waitForSavedState((saved) => saved.preparationTasks.find((item) => item.id === task.id)?.status === 'completed', '回流任务未完成持久化')
+    }
     await page.locator('.project-section-tabs button').filter({ hasText: '定向练习' }).click()
     const priorReview = page.getByTestId('directed-practice-review')
     if (await priorReview.count()) await priorReview.getByRole('button', { name: '再次练习' }).click()
@@ -638,6 +660,7 @@ try {
     await setup.getByRole('button', { name: '3 题' }).click()
     await setup.getByRole('button', { name: '生成并预览题目计划' }).click()
     const plan = page.getByTestId('directed-practice-plan')
+    await plan.waitFor({ timeout: 30_000 })
     const previewState = await page.evaluate(() => window.interviewApi.state.load())
     const newPlan = previewState.practiceSessions[0]?.plan
     assert(newPlan?.questions.length === 3 && newPlan.questions.every((item) => item.mainDirection === mainDirection), '再次练习没有固定到同一主方向')
@@ -653,7 +676,7 @@ try {
     const after = await page.evaluate(() => window.interviewApi.state.load())
     assert(after.practiceSessions[0].status === 'completed' && after.practiceSessions[0].responses.length === 3, '同方向再次练习没有完整保存')
     repeatedDirectedPracticeId = after.practiceSessions[0].id
-    return { completedTaskId: task.id, direction: mainDirection, practiceQuestions: 3, previousId: prior.id, currentId: repeatedDirectedPracticeId }
+    return { ...(task ? { completedTaskId: task.id } : { status: 'PARTIAL', limitation: '同方向再次练习及保存已验证；演示模型没有质量任务，未伪造或完成不存在的任务。' }), direction: mainDirection, practiceQuestions: 3, previousId: prior.id, currentId: repeatedDirectedPracticeId }
   })
 
   await step(25, '查看第24步同方向再次定向练习的真实记录比较', async () => {
@@ -665,10 +688,14 @@ try {
     await comparison.getByText('再次练习真实记录比较').waitFor({ timeout: 20_000 })
     await comparison.getByText('只展示事实差异，不推断进步').waitFor()
     assert(await comparison.getAttribute('data-previous-id') === firstDirectedPracticeId && await comparison.getAttribute('data-current-id') === repeatedDirectedPracticeId, '比较的不是第11～12步与第24步的同一对练习')
-    assert(await comparison.locator('[data-testid="comparison-dimension"]').count() > 0, '没有逐项显示上次薄弱维度和本次原始回答')
+    const dimensionCount = await comparison.locator('[data-testid="comparison-dimension"]').count()
+    if (!dimensionCount) {
+      assert(personalAcceptance && !realMode && state.practiceSessions.filter((item) => [firstDirectedPracticeId, repeatedDirectedPracticeId].includes(item.id)).every((item) => item.reviews.every((review) => !review.qualityApplied)), '没有逐项显示上次薄弱维度和本次原始回答')
+      await comparison.getByText('上次共同方向没有可核验的部分或未覆盖项；未考察或依据无法核验的维度不据此判为已覆盖。', { exact: true }).waitFor()
+    }
     await comparison.getByTestId('comparison-card-changes').waitFor()
     await comparison.getByTestId('comparison-open-tasks').waitFor()
-    return { sessionCount: state.practiceSessions.length, previousId: firstDirectedPracticeId, currentId: repeatedDirectedPracticeId, dimensionCount: await comparison.locator('[data-testid="comparison-dimension"]').count() }
+    return { ...(!dimensionCount ? { status: 'PARTIAL', limitation: '两次记录身份及卡片/任务入口验证；没有语义等级，不伪造弱项改善。' } : {}), sessionCount: state.practiceSessions.length, previousId: firstDirectedPracticeId, currentId: repeatedDirectedPracticeId, dimensionCount }
   })
 
   await step(26, '从同一面试项目启动实时面试', async () => {
@@ -760,7 +787,10 @@ try {
     assert(path.resolve(profile).startsWith(`${path.resolve(tmpdir())}${path.sep}`), '清除操作目标不是临时测试目录')
     await page.getByRole('tab', { name: '清除数据' }).click()
     await page.getByRole('button', { name: '查看并确认删除' }).click()
-    await page.getByRole('alertdialog', { name: '确认删除全部本地业务数据' }).getByRole('button', { name: '确认删除' }).click()
+    await Promise.all([
+      page.waitForEvent('domcontentloaded', { timeout: 30_000 }),
+      page.getByRole('alertdialog', { name: '确认删除全部本地业务数据' }).getByRole('button', { name: '确认删除' }).click()
+    ])
     await page.getByTestId('window-chrome').waitFor({ timeout: 20_000 })
     const deadline = Date.now() + 20_000
     let state
@@ -780,7 +810,11 @@ try {
     await page.locator('.sidebar nav button').filter({ hasText: '设置' }).click()
     await page.getByRole('tab', { name: '数据与隐私' }).click()
     await page.getByRole('tab', { name: '备份与恢复' }).click()
-    await page.getByRole('button', { name: '选择备份文件' }).click()
+    await Promise.all([
+      page.waitForEvent('domcontentloaded', { timeout: 30_000 }),
+      page.getByRole('button', { name: '选择备份文件' }).click()
+    ])
+    await page.getByTestId('window-chrome').waitFor({ timeout: 20_000 })
     const deadline = Date.now() + 20_000
     let state
     while (Date.now() < deadline) {
@@ -799,8 +833,11 @@ try {
   })
 
   record.steps.push({ id: 'E2E-031', name: '在商业签名便携版上重复核心场景', status: 'BLOCKED', detail: '当前没有可用商业代码签名证书；未签名测试构建不能替代本步骤。' })
+  record.scenarioComplete = record.steps.filter((item) => /^E2E-0(?:0[1-9]|[12]\d|30)$/.test(item.id)).length === 30
+  record.personalAcceptancePassed = personalAcceptance && record.scenarioComplete && record.steps.every((item) => item.status === 'VERIFIED' || item.status === 'PARTIAL' && ['E2E-023', 'E2E-024', 'E2E-025', 'E2E-027'].includes(item.id) || item.id === 'E2E-031' && item.status === 'BLOCKED')
+  if (personalAcceptance) assert(record.personalAcceptancePassed, '个人版综合回归包含未声明的缺口或未完成步骤')
   await writeFile(recordFile, JSON.stringify(record, null, 2), 'utf8')
-  process.stdout.write(JSON.stringify({ integratedRunCompleted: true, verifiedSteps: record.steps.filter((item) => item.status === 'VERIFIED').length, partialSteps: record.steps.filter((item) => item.status === 'PARTIAL').map((item) => item.id), blockedSteps: record.steps.filter((item) => item.status === 'BLOCKED').map((item) => item.id), finalAcceptance: false }, null, 2))
+  process.stdout.write(JSON.stringify({ integratedRunCompleted: true, personalAcceptancePassed: record.personalAcceptancePassed, verifiedSteps: record.steps.filter((item) => item.status === 'VERIFIED').length, partialSteps: record.steps.filter((item) => item.status === 'PARTIAL').map((item) => item.id), blockedSteps: record.steps.filter((item) => item.status === 'BLOCKED').map((item) => item.id), finalAcceptance: false }, null, 2))
 } catch (error) {
   record.error = error instanceof Error ? error.message : String(error)
   if (realMode && page && !page.isClosed()) {

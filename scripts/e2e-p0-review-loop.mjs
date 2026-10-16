@@ -144,7 +144,10 @@ try {
   await review.getByText('不提供不可解释的综合分数').waitFor()
   await review.getByText('完整问答环节').waitFor()
   await review.getByText('我的实际回答', { exact: false }).first().waitFor()
-  await review.getByText('评价维度').waitFor()
+  // These controlled legacy records have coverage observations, not modern
+  // model quality grades. Keep the distinction explicit in the UI assertion.
+  await review.getByRole('heading', { name: '旧版覆盖提示 · 非质量等级', exact: true }).waitFor()
+  assert(await review.locator('.structured-review-dimensions article').count() === 3, '旧记录缺少三个维度的覆盖与证据提示')
   await review.getByText('能力卡片事实使用情况').waitFor()
   await review.getByText('准备任务回流').waitFor()
   const firstGeometry = await review.evaluate((root) => {
@@ -186,7 +189,9 @@ try {
   assert((await roleDimension.innerText()).includes('依据原句：我担任项目负责人'), '比较未展示可定位原句')
   await comparison.getByText('上次：session-review-old', { exact: false }).waitFor()
   await comparison.getByText('本次：session-review-new', { exact: false }).waitFor()
-  await comparison.getByText('能力卡片字段变化尚未接入完整历史快照', { exact: false }).waitFor()
+  const cardChanges = comparison.getByTestId('comparison-card-changes')
+  await cardChanges.getByText('至少一次历史记录没有保存卡片字段快照；无法核验新增或完成字段，不使用当前卡片倒推过去。', { exact: true }).waitFor()
+  assert(await cardChanges.locator('article').count() === 0, '旧记录没有卡片快照，却倒推了历史字段变化')
   const comparisonGeometry = await comparison.evaluate((root) => ({
     outerRadius: getComputedStyle(root).borderRadius,
     nestedRadius: getComputedStyle(root.querySelector('.comparison-dimension')).borderRadius,

@@ -5739,7 +5739,7 @@ body,
   background: rgba(23, 94, 90, .14);
   color: var(--sc-ink);
 }
-.practice-previous-card { padding: 14px 16px; }
+.practice-previous-card { padding: 14px 16px; background: rgba(255, 255, 255, .94); }
 .practice-previous-card > div { min-width: 0; overflow-wrap: anywhere; }
 .practice-previous-card svg { color: var(--sc-copy); margin-top: 2px; }
 .practice-previous-card p { margin: 3px 0; font-size: 13px; }
@@ -5940,8 +5940,7 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
   -webkit-text-fill-color: currentColor !important;
 }
 
-/* Keep ink tied to the actual surface: the history and footer sit on light
-   glass, while the direction labels sit inside the dark configuration cards. */
+/* Keep dark ink on the light glass used by history, footer, and config cards. */
 body .app-shell .projects-workbench .project-detail-panel [data-testid='directed-practice-setup'] .practice-previous-card strong {
   color: var(--sc-ink) !important;
   -webkit-text-fill-color: var(--sc-ink) !important;
