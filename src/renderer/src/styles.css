@@ -1105,11 +1105,11 @@ select { appearance: none; }
 .view-frame-documents .ocr-runtime-card,
 .view-frame-documents .empty-panel,
 .view-frame-documents .document-grid {
-  animation: section-rise .46s cubic-bezier(.2, .8, .2, 1) both;
+  animation: none;
 }
 .view-frame-documents .ocr-runtime-card { animation-delay: .05s; }
 .view-frame-documents .document-grid, .view-frame-documents .empty-panel { animation-delay: .1s; }
-.document-card { animation: row-enter .42s cubic-bezier(.2, .8, .2, 1) both; }
+.document-card { animation: none; }
 .document-card:nth-child(2) { animation-delay: .04s; }
 .document-card:nth-child(3) { animation-delay: .08s; }
 .document-card:nth-child(4) { animation-delay: .12s; }
@@ -1123,15 +1123,15 @@ select { appearance: none; }
 .runtime-status.ready, .runtime-status.running { animation: status-confirm .48s cubic-bezier(.2, .8, .2, 1) both; }
 .ingest-progress progress { animation: progress-arrive .4s ease-out both; }
 
-.view-frame-history .history-list-panel { animation: history-list-in .42s cubic-bezier(.2, .8, .2, 1) both; }
-.history-detail-content { animation: history-detail-in .5s cubic-bezier(.2, .8, .2, 1) both; }
+.view-frame-history .history-list-panel { animation: none; }
+.history-detail-content { animation: none; }
 .history-session-list > button { transition: transform .22s cubic-bezier(.2, .8, .2, 1), border-color .22s ease, background-color .22s ease, box-shadow .22s ease; }
 .history-session-list > button:hover { transform: translateX(3px); }
 .history-session-list > button.selected { animation: session-select .42s cubic-bezier(.2, .8, .2, 1) both; }
-.review-hero, .review-columns, .history-section { animation: section-rise .5s cubic-bezier(.2, .8, .2, 1) both; }
+.review-hero, .review-columns, .history-section { animation: none; }
 .review-columns { animation-delay: .06s; }
 .history-section { animation-delay: .1s; }
-.history-answer { animation: row-enter .4s cubic-bezier(.2, .8, .2, 1) both; }
+.history-answer { animation: none; }
 .history-answer:nth-child(2) { animation-delay: .04s; }
 .history-answer:nth-child(3) { animation-delay: .08s; }
 .history-answer:nth-child(4) { animation-delay: .12s; }
@@ -1142,7 +1142,7 @@ select { appearance: none; }
 .review-metrics b, .score i { transform-origin: left center; animation: metric-fill .65s cubic-bezier(.2, .8, .2, 1) both; }
 
 .view-frame-settings .page-header, .view-frame-settings .settings-section {
-  animation: section-rise .46s cubic-bezier(.2, .8, .2, 1) both;
+  animation: none;
 }
 .view-frame-settings .settings-section:nth-of-type(2) { animation-delay: .05s; }
 .view-frame-settings .settings-section:nth-of-type(3) { animation-delay: .1s; }
@@ -1705,7 +1705,7 @@ select { appearance: none; }
 
 /* P0 Phase 1 · local data health, backup, recovery and destructive-action
    confirmation. Reuses the existing white-purple glass system and motion. */
-.data-privacy-workspace { display: grid; gap: 16px; animation: section-rise .36s var(--sc-ease-out) both; }
+.data-privacy-workspace { display: grid; gap: 16px; }
 .data-privacy-workspace .settings-section { margin-bottom: 0; }
 .data-section-tabs { margin-top: 0; }
 .privacy-current-services { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-top: 16px; }
@@ -2298,7 +2298,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .prompt-scheme-create-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; border-top: 1px solid var(--sc-line); }
 .prompt-scheme-create-actions button { min-width: 0; padding: 0 8px; }
 
-.prompt-scheme-overview { animation: section-rise .36s cubic-bezier(.2, .8, .2, 1) both; }
+.prompt-scheme-overview { animation: none; }
 .prompt-scheme-runtime { display: flex; align-items: flex-start; gap: 10px; margin-top: 15px; padding: 11px 12px; border: 1px solid; border-radius: 11px; background: rgba(250, 246, 255, .34); transition: border-color .22s ease, background-color .22s ease, box-shadow .22s ease; }
 .prompt-scheme-runtime > div { display: grid; gap: 3px; }
 .prompt-scheme-runtime strong { font-size: 13px; }
@@ -2357,7 +2357,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .prompt-version-nav-actions { display: grid; gap: 6px; padding: 10px; border-top: 1px solid var(--sc-line); }
 .prompt-version-nav-actions button { display: inline-flex; width: 100%; min-width: 0; align-items: center; justify-content: center; gap: 6px; }
 
-.prompt-version-overview { animation: section-rise .36s cubic-bezier(.2, .8, .2, 1) both; }
+.prompt-version-overview { animation: none; }
 .prompt-version-meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 15px; }
 .prompt-version-meta-grid > div { display: grid; min-width: 0; gap: 5px; padding: 11px 12px; border: 1px solid var(--sc-line); border-radius: 11px; background: rgba(250, 248, 255, .50); backdrop-filter: blur(14px) saturate(1.04); -webkit-backdrop-filter: blur(14px) saturate(1.04); }
 .prompt-version-meta-grid span { color: var(--sc-muted); font-size: 13px; }
@@ -3010,7 +3010,7 @@ nav button:active:not(:disabled) { transform: translateX(1px) scale(.988) !impor
 nav button.active { animation: sc-nav-select var(--sc-motion-base) var(--sc-ease-out) both !important; }
 
 .view-frame:not(.view-frame-live),
-.view-frame-live.is-current { animation: sc-view-settle var(--sc-motion-page) var(--sc-ease-out) both !important; }
+.view-frame-live.is-current { animation: none !important; }
 
 @keyframes sc-view-settle {
   from { transform: translate3d(0, 5px, 0); }
@@ -4454,7 +4454,7 @@ body,
    own, and the underlying fluid field stays responsible for ambient life.
    -------------------------------------------------------------------------- */
 .app-shell .view-frame-live.is-current .live-page.live-ready .interview-binding-setup {
-  animation: sc-ready-surface-enter 240ms cubic-bezier(.2, .8, .2, 1) both;
+  animation: none;
 }
 
 .app-shell .live-ready :is(.binding-fields input, .role-input, .toolbar-select, .answer-length-control) {
@@ -5120,7 +5120,7 @@ body,
    border radius, typography and restrained motion as the existing Prompt UI. */
 .prompt-preview-nav-note { display: flex; align-items: center; gap: 7px; margin: 10px; padding: 10px; color: #6548d7; border: 1px solid rgba(131, 101, 229, .26); border-radius: 10px; background: rgba(241, 236, 255, .52); font-size: 13px; line-height: 1.45; }
 .prompt-preview-source-list button:disabled { opacity: .46; cursor: default; }
-.prompt-preview-workspace { animation: section-rise .36s cubic-bezier(.2, .8, .2, 1) both; }
+.prompt-preview-workspace { animation: none; }
 .prompt-preview-warning, .prompt-preview-error { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 10px 12px; color: #986315; border: 1px solid rgba(220, 165, 78, .34); border-radius: 11px; background: rgba(255, 247, 229, .56); font-size: 13px; line-height: 1.55; }
 .prompt-preview-error { color: #b43c52; border-color: rgba(222, 112, 140, .32); background: rgba(255, 235, 241, .56); }
 .prompt-preview-scope-note { display: flex; align-items: flex-start; gap: 9px; margin-top: 12px; padding: 11px 12px; color: #5d46c8; border: 1px solid rgba(131, 101, 229, .24); border-radius: 12px; background: rgba(241, 236, 255, .47); font-size: 13px; line-height: 1.55; }
@@ -5150,7 +5150,7 @@ body,
 
 /* Phase 8 · Prompt test sandbox. The workbench uses the same neutral glass
    surfaces and restrained motion as preview/version management. */
-.prompt-test-workspace { display: grid; min-width: 0; gap: 14px; animation: section-rise .36s cubic-bezier(.2, .8, .2, 1) both; }
+.prompt-test-workspace { display: grid; min-width: 0; gap: 14px; }
 .prompt-test-safety-note { display: flex; align-items: flex-start; gap: 9px; padding: 11px 12px; color: #775019; border: 1px solid rgba(220, 165, 78, .34); border-radius: 12px; background: rgba(255, 247, 229, .56); font-size: 13px; line-height: 1.55; }
 .prompt-test-safety-note > svg { flex: 0 0 auto; margin-top: 1px; }
 .prompt-test-safety-note > div { display: grid; gap: 2px; }
@@ -6334,7 +6334,7 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid='structur
 .structured-review-question-head > div:last-child { display: flex; align-items: center; gap: 6px; }
 .structured-review-question-head em { padding: 4px 6px; color: var(--sc-copy); border-radius: 8px; background: rgba(71,58,157,.15); font-size: 13px; font-style: normal; }
 .structured-review-question-head > div:last-child strong { color: var(--sc-purple); font-size: 13px; }
-.structured-review-question-body { display: grid; gap: 9px; padding: 0 14px 14px; border-top: 1px solid rgba(151,165,222,.10); animation: panel-arrive .22s ease both; }
+.structured-review-question-body { display: grid; gap: 9px; padding: 0 14px 14px; border-top: 1px solid rgba(151,165,222,.10); }
 .structured-review-question-body > section { min-width: 0; padding: 11px; border: 1px solid rgba(145,160,214,.13); border-radius: 14px; background: rgba(255,255,255,.92); }
 .structured-review-question-body section > header { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
 .structured-review-question-body section > header svg { color: var(--sc-purple); }

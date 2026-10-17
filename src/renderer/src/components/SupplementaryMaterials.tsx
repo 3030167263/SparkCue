@@ -23,6 +23,8 @@ export function SupplementaryMaterials({ documents, appliedIds, jobDescriptionId
   const savingRef = useRef(false), results = useRef<HTMLDivElement>(null)
   const keyFor = (ids: string[]): string => `materials-${fingerprintContent(JSON.stringify([ids.slice().sort(), jobDescriptionId, documents.filter((item) => ids.includes(item.id) || item.id === jobDescriptionId).map((item) => [item.id, item.content]), role, model, provider?.endpoint, provider?.temperature, provider?.maxOutputTokens]))}`
   const signature = keyFor(appliedIds)
+  const keyRef = useRef(keyFor); keyRef.current = keyFor
+  const applySequence = useRef(0)
   const operationRef = useRef(operation); operationRef.current = operation
   const input = useMemo<MaterialPreparationInput>(() => operation?.key === signature ? operation.input : ({ requestId: signature, documentIds: appliedIds, jobDescriptionId, role }), [signature, operation])
   const currentId = useRef(input.requestId); currentId.current = input.requestId
@@ -51,12 +53,15 @@ export function SupplementaryMaterials({ documents, appliedIds, jobDescriptionId
     if (savingRef.current) return
     if (!selected.length && !appliedIds.length) { setFeedback('尚未选择补充材料；可先勾选材料，也可以不使用补充材料直接开始面试。'); return }
     const ids = [...selected], key = keyFor(ids)
+    const sequence = ++applySequence.current
+    let applied = false
     const next: MaterialPreparationInput = { requestId: `${key}-${crypto.randomUUID().slice(0, 8)}`, documentIds: ids, jobDescriptionId, role, force }
     savingRef.current = true; setSaving(true); setFeedback('正在保存并应用材料选择，尚未发送分析请求…')
     try {
       await useAppStore.getState().persist(true)
+      if (keyRef.current(ids) !== key) { setFeedback('岗位、材料或模型在保存期间改变；本次未应用旧配置，请重新应用。'); return }
       if (operationRef.current) void window.interviewApi.materials.cancel(operationRef.current.input.requestId).catch(() => undefined)
-      onApply(ids); setDetailsOpen(false)
+      onApply(ids); applied = true; setDetailsOpen(false)
       if (!ids.length) { setOperation(undefined); setStatus(undefined); setFeedback('已移除全部补充材料；本次未调用 AI。'); return }
       const op = { key, input: next }; operationRef.current = op; setOperation(op); currentId.current = next.requestId
       setStatus({ requestId: next.requestId, phase: 'preparing', completedChunks: 0, totalChunks: 0, message: '材料已应用，正在检查缓存或分析；原文可检索，可先开始面试。' })
@@ -68,9 +73,10 @@ export function SupplementaryMaterials({ documents, appliedIds, jobDescriptionId
         setFeedback(result.phase === 'ready' ? `已应用 ${ids.length} 份材料；${result.cacheHit ? '复用有效准备结果，本次未新调用 AI。' : '准备完成，下一次回答可采用。'}` : `已应用 ${ids.length} 份材料；${result.message}`)
       }
     } catch (error) {
+      if (sequence !== applySequence.current || (applied && currentId.current !== next.requestId)) return
       setFeedback(`${operationRef.current?.input.requestId === next.requestId ? '材料已应用，但分析未完成' : '应用失败，保留之前选择'}：${String(error)}。可重试，面试不受阻止。`)
       if (currentId.current === next.requestId) setStatus({ requestId: next.requestId, phase: 'failed', completedChunks: 0, totalChunks: 0, message: `分析失败：${String(error)}；材料原文仍可检索。` })
-    } finally { savingRef.current = false; setSaving(false) }
+    } finally { if (sequence === applySequence.current) { savingRef.current = false; setSaving(false) } }
   }
   const changed = JSON.stringify(selected.slice().sort()) !== JSON.stringify(appliedIds.slice().sort()), busy = saving || status?.phase === 'preparing'
   if (compact) return <div className="materials-live-status" role="status"><strong>补充材料 {appliedIds.length} 份 · {status ? PHASES[status.phase] : '原文检索可用'}</strong><span>{status?.message ?? '准备不阻塞本场回答。'} {status?.completedChunks ?? 0}/{status?.totalChunks ?? 0} 块</span></div>
@@ -83,7 +89,7 @@ export function SupplementaryMaterials({ documents, appliedIds, jobDescriptionId
       <AiTaskPanel purpose="materials" compact requestId={input.requestId} />
     </div>
     <label className="field"><span>搜索补充材料</span><input aria-label="搜索补充材料" placeholder="搜索资料库中的材料名称或内容" value={query} onChange={(event) => setQuery(event.target.value)} /><small>只显示非简历、非 JD 的资料；勾选后仍须点击应用。</small></label>
-    <div className="supplementary-material-list">{available.filter((item) => `${item.name} ${item.content}`.toLowerCase().includes(query.toLowerCase())).map((item) => <div className="supplementary-material-option" key={item.id}><label><input type="checkbox" checked={selected.includes(item.id)} onChange={(event) => setSelected((old) => event.target.checked ? [...old, item.id] : old.filter((id) => id !== item.id))} /><span>{item.name} · {item.content.length} 字符</span></label><button className="text-button" onClick={() => setPreview(item)}>查看材料</button></div>)}{!available.length && <p>资料库暂无补充材料，请先导入项目、作品或其他资料。</p>}</div>
+    <div className="supplementary-material-list">{available.filter((item) => `${item.name} ${item.content}`.toLowerCase().includes(query.toLowerCase())).map((item) => <div className="supplementary-material-option" key={item.id}><label><input type="checkbox" disabled={saving} checked={selected.includes(item.id)} onChange={(event) => setSelected((old) => event.target.checked ? [...old, item.id] : old.filter((id) => id !== item.id))} /><span>{item.name} · {item.content.length} 字符</span></label><button className="text-button" onClick={() => setPreview(item)}>查看材料</button></div>)}{!available.length && <p>资料库暂无补充材料，请先导入项目、作品或其他资料。</p>}</div>
     <div ref={results}>{status?.plan && <details open={detailsOpen} onToggle={(event) => setDetailsOpen(event.currentTarget.open)}><summary>准备结果、需核实内容与实际请求</summary>{status.plan.analyses.map((item, index) => <article key={index}><strong>{documents.find((document) => document.id === item.documentId)?.name} · 字符 {item.start + 1}～{item.end} · {KIND_LABELS[item.kind]}</strong><p>{item.summary}</p><p>考察方向：{item.directions.join('；')}</p><p>需核实：{item.uncertainties.join('；')}</p><blockquote>{item.quote}</blockquote></article>)}<pre>{JSON.stringify(status.plan.requests, null, 2)}</pre></details>}</div>
     {preview && createPortal(<div className="document-preview-layer" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreview(undefined) }}><aside className="profile-revision-dialog" role="dialog" aria-modal="true" aria-label="补充材料详情"><header><h2>{preview.name}</h2><button className="text-button" autoFocus onClick={() => setPreview(undefined)}>关闭</button></header><pre>{preview.content}</pre></aside></div>, document.body)}
   </section>

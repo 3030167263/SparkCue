@@ -1,5 +1,5 @@
 import { AlertTriangle, ArrowUpRight, BriefcaseBusiness, Download, FileText, History, LoaderCircle, Maximize2, Minimize2, Minus, Radio, RotateCcw, Settings, Upload, UserRound, Volume2, X } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DocumentsView, type DocumentPreviewRequest } from './components/DocumentsView'
 import { FluidInkBackdrop } from './components/FluidInkBackdrop'
 import { LiveView } from './components/LiveView'
@@ -61,6 +61,13 @@ export default function App(): JSX.Element {
   const [largeSurface, setLargeSurface] = useState(false)
   const [windowMaximized, setWindowMaximized] = useState(false)
   const [windowModeError, setWindowModeError] = useState('')
+  const navigationEpoch = useRef(0)
+  const routeFrame = useRef<HTMLDivElement>(null)
+  const routeScroll = useRef(new Map<View, number>())
+  useLayoutEffect(() => {
+    const frame = routeFrame.current
+    if (frame) frame.scrollTop = routeScroll.current.get(view) ?? 0
+  }, [view])
   const hydrated = useAppStore((state) => state.hydrated)
   const hydrate = useAppStore((state) => state.hydrate)
   const compactMode = useAppStore((state) => state.settings.compactMode)
@@ -72,18 +79,20 @@ export default function App(): JSX.Element {
     void window.interviewApi.media.setCompactInterview(transparentInterview).catch((error) => setWindowModeError(String(error)))
   }, [transparentInterview])
   const changeView = useCallback((nextView: View): void => {
-    if (nextView === view) return
+    const epoch = ++navigationEpoch.current
     if (compactMode) {
       void window.interviewApi.media.setCompactMode(nextView === 'live').then(() => {
+        if (epoch !== navigationEpoch.current) return
         setWindowModeError('')
         setView(nextView)
       }).catch((error: unknown) => {
+        if (epoch !== navigationEpoch.current) return
         setWindowModeError(error instanceof Error ? error.message : '窗口模式未能切换，请重试页面入口。')
       })
       return
     }
     setView(nextView)
-  }, [compactMode, view])
+  }, [compactMode])
 
   useEffect(() => {
     const navigate = (event: Event): void => {
@@ -254,7 +263,7 @@ export default function App(): JSX.Element {
         <div className={`view-frame view-frame-live ${view === 'live' ? 'is-current' : 'is-parked'}`} aria-hidden={view !== 'live'}>
           <LiveView isForeground={view === 'live'} />
         </div>
-        {view !== 'live' && <div className={`view-frame view-frame-${view}`} key={view}>
+        {view !== 'live' && <div ref={routeFrame} className={`view-frame view-frame-${view}`} key={view} onScroll={(event) => { if (event.target === event.currentTarget) routeScroll.current.set(view, event.currentTarget.scrollTop) }}>
           {view === 'documents' && <DocumentsView previewRequest={documentPreviewRequest} onPreviewRequestHandled={() => setDocumentPreviewRequest(undefined)} />}
           {view === 'projects' && <InterviewProjectsView onStartInterview={startProjectInterview} onOpenHistory={openProjectHistory} />}
           {view === 'history' && <HistoryView />}

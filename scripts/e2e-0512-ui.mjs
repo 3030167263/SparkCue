@@ -16,7 +16,7 @@ await writeFile(stateFile, JSON.stringify({ documents: [
   { id: 'mat', name: '他人案例与准备方向', type: 'other', content: '他人案例，仅参考解决问题的方法，不是候选人的经历。'.repeat(240), createdAt: 1 }
 ], sessions: [], importFeedback: [] }))
 let app, page, held = false
-const checks = [], errors = [], geometry = []
+const checks = [], errors = [], geometry = [], motion = []
 async function until(read, test, message) { const deadline = Date.now() + 20000; while (Date.now() < deadline) { const result = await read(); if (test(result)) return result; await new Promise((resolve) => setTimeout(resolve, 100)) } throw new Error(message) }
 async function shot(name) { await page.screenshot({ path: path.join(artifacts, `${name}.png`), scale: 'css' }) }
 async function nav(name) { await page.locator('.sidebar nav button').filter({ hasText: name }).click() }
@@ -28,6 +28,24 @@ async function inspect(name) {
   assert.equal(result.overflow, false, `${name}: horizontal overflow`)
   assert.equal(result.workspaceScrollable, false, `${name}: global scroll must not conceal page controls`)
   geometry.push({ name, ...result }); await shot(name)
+}
+async function inspectMotion(name, selector, text) {
+  const frames = await page.evaluate(async ({ selector, text }) => {
+    const target = [...document.querySelectorAll(selector)].find((element) => element.textContent.trim() === text || element.textContent.includes(text))
+    if (!target) throw new Error(`Missing navigation control: ${text}`)
+    target.click()
+    const samples = [], boundaries = '.view-frame,.page,.page-header,.settings-section,.user-profile-panel,.document-card,.history-detail-content,.history-list-panel,.prompt-preview-workspace,.prompt-test-workspace,.interview-binding-setup'
+    for(let i=0;i<12;i++) {
+      await new Promise(requestAnimationFrame)
+      const frame = document.querySelector('.view-frame:not(.is-parked)')
+      const rect = frame.getBoundingClientRect()
+      samples.push({ width: rect.width, height: rect.height, top: rect.top, animations: document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.target instanceof Element && a.effect.target.matches(boundaries)).map((a) => a.animationName) })
+    }
+    return samples
+  }, {selector,text})
+  assert.equal(frames.flatMap((row)=>row.animations).length, 0, `${name}: content boundary still animates`)
+  assert.ok(frames.every((row)=>Math.abs(row.width-frames[0].width)<1 && Math.abs(row.height-frames[0].height)<1 && Math.abs(row.top-frames[0].top)<1), `${name}: frame changes geometry during transition`)
+  motion.push({name,frames}); await shot(`切换-${name}`)
 }
 try {
   app = await electron.launch({ executablePath: process.env.E2E_EXECUTABLE || createRequire(import.meta.url)('electron'), args: process.env.E2E_EXECUTABLE ? [`--user-data-dir=${profile}`] : [root], cwd: root,
@@ -100,18 +118,25 @@ try {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setFullScreen(false))
   if (!process.argv.includes('--layout-only')) {
     for (const name of ['面试准备','资料库','历史复盘','设置','个人中心','实时面试']) {
-      const frames = await page.evaluate(async (label) => {
-        [...document.querySelectorAll('.sidebar nav button')].find((button) => button.textContent.includes(label)).click()
-        const samples=[]
-        for(let i=0;i<12;i++) { await new Promise(requestAnimationFrame); samples.push(document.getAnimations().filter((a)=>a.playState==='running' && /view-enter|section-rise|row-enter|history-list-in|history-detail-in|sc-view-settle|sc-ready-surface-enter/.test(a.animationName || '')).map((a)=>a.animationName)) }
-        return samples
-      }, name)
-      assert.equal(frames.flat().length, 0, `${name} retains a page entrance animation`)
+      await inspectMotion(name, '.sidebar nav button', name)
     }
-    checks.push('all-main-navigation-frame-samples-have-no-page-or-staggered-fill-animation')
+    await nav('设置')
+    for(const name of ['模型连接','AI 回答','实时控制','数据与隐私','语音与设备']) await inspectMotion(`设置-${name}`, '[aria-label="设置入口"] [role=tab]', name)
+    await page.getByRole('tab',{name:'AI 回答',exact:true}).click()
+    for(const name of ['常用设置','AI 帮我写规则','十档规则','上下文与输出','预览与测试','历史版本']) await inspectMotion(`AI-${name}`, '[aria-label="AI 回答分区"] button', name)
+    await nav('实时面试')
+    for(const name of ['简历与 JD','补充材料','声音与后台准备']) await inspectMotion(`准备-${name}`, '[aria-label="本场准备分区"] button', name)
+    // Exercise the asynchronous native-window route branch, including a final
+    // request back to the currently visible route (the old early-return bug).
+    await page.getByRole('button',{name:'极简面板',exact:true}).click()
+    await page.evaluate(()=>['settings','documents','history'].forEach(destination=>window.dispatchEvent(new CustomEvent('sparkcue-navigate',{detail:{destination}}))))
+    await until(()=>page.locator('.sidebar nav button[aria-current=page]').textContent(),text=>text.includes('历史复盘'),'last rapid route lost')
+    await page.evaluate(()=>['settings','documents','history'].forEach(destination=>window.dispatchEvent(new CustomEvent('sparkcue-navigate',{detail:{destination}}))))
+    await until(()=>page.locator('.sidebar nav button[aria-current=page]').textContent(),text=>text.includes('历史复盘'),'current route cannot supersede earlier navigation')
+    checks.push('twenty-navigation-and-section-frame-samples-stable-and-latest-native-route-wins')
   }
   assert.deepEqual(errors, [])
-  await writeFile(path.join(artifacts,'result.json'),JSON.stringify({passed:true,checks,geometry,errors,scope:'isolated desktop; local demo and protocol only; no paid cloud or physical ASR quality claim'},null,2))
+  await writeFile(path.join(artifacts,'result.json'),JSON.stringify({passed:true,checks,geometry,motion,errors,scope:'isolated desktop; local demo and protocol only; no paid cloud or physical ASR quality claim'},null,2))
   console.log(JSON.stringify({passed:true,checks,scenes:geometry.length,artifacts}))
 } catch(error) {
   await writeFile(path.join(artifacts,'failure.json'),JSON.stringify({checks,errors,message:String(error)},null,2))
