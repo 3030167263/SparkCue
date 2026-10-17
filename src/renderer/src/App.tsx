@@ -12,6 +12,7 @@ import type { AppNavigationRequest } from './services/navigation'
 import { type InterviewRuntimeUi, useAppStore } from './store/appStore'
 import sparkCueLogo from './assets/sparkcue-logo.png'
 import type { DataRecoveryState } from '../../shared/types'
+import type { WindowPrivacyStatus } from '../../shared/windowPrivacy'
 
 type View = AppNavigationRequest['destination']
 
@@ -51,6 +52,17 @@ function InterviewDock({ runtime, onResume }: { runtime: InterviewRuntimeUi; onR
 }
 
 export default function App(): JSX.Element {
+  const [privacyStatus, setPrivacyStatus] = useState<WindowPrivacyStatus>()
+  useEffect(() => {
+    let active = true
+    const offStatus = window.interviewApi.windowPrivacy.onStatus((value) => { if (active) setPrivacyStatus(value) })
+    void window.interviewApi.windowPrivacy.status().then((value) => { if (active) setPrivacyStatus(value) }).catch(() => undefined)
+    const offQuit = window.interviewApi.window.onBeforeQuit(async () => {
+      if (!useAppStore.getState().hydrated) return
+      await useAppStore.getState().flushBeforeQuit()
+    })
+    return () => { active = false; offStatus(); offQuit() }
+  }, [])
   const [view, setView] = useState<View>('live')
   const [navigationRequest, setNavigationRequest] = useState<AppNavigationRequest>()
   const [bootError, setBootError] = useState('')
@@ -222,12 +234,13 @@ export default function App(): JSX.Element {
           <strong>SparkCue</strong><span className="window-chrome-divider" aria-hidden="true">·</span><span>面试思路助手</span>
         </div>
         <div className="window-chrome-controls" role="toolbar" aria-label="窗口控制">
-          <button className="window-control" type="button" aria-label="最小化窗口" title="最小化" onClick={() => { void window.interviewApi.window.minimize() }}><Minus size={15} strokeWidth={1.8} /></button>
+          <button className="window-control" type="button" aria-label="最小化窗口" title={`隐藏到后台；${privacyStatus?.activeShortcut ?? 'Ctrl+Alt+Shift+Q'} 唤起`} onClick={() => { void window.interviewApi.window.minimize() }}><Minus size={15} strokeWidth={1.8} /></button>
           <button className="window-control" type="button" aria-label={windowMaximized ? '还原窗口' : '最大化窗口'} title={windowMaximized ? '还原' : '最大化'} onClick={() => { void window.interviewApi.window.toggleMaximize() }}>{windowMaximized ? <Minimize2 size={14} strokeWidth={1.8} /> : <Maximize2 size={14} strokeWidth={1.8} />}</button>
-          <button className="window-control window-control-close" type="button" aria-label="关闭窗口" title="关闭" onClick={() => { void window.interviewApi.window.close() }}><X size={15} strokeWidth={1.8} /></button>
+          <button className="window-control window-control-close" type="button" aria-label="关闭窗口" title={privacyStatus?.settings.closeToBackground === false ? '保存并退出' : '隐藏到后台，不结束面试'} onClick={() => { void window.interviewApi.window.close() }}><X size={15} strokeWidth={1.8} /></button>
         </div>
       </header>
-      <FluidInkBackdrop quiet={interviewRuntime.isRunning} />
+      <FluidInkBackdrop quiet={interviewRuntime.isRunning} suspended={privacyStatus?.visible === false} />
+      {privacyStatus?.recoveryMode && <div className="window-privacy-recovery" role="alert"><strong>全局快捷键未就绪，窗口入口已保留。</strong><span>{privacyStatus.message}</span><button className="secondary-button" onClick={() => changeView('settings')}>打开设置修复</button><button className="secondary-button" onClick={() => void window.interviewApi.windowPrivacy.retryShortcut().then(setPrivacyStatus)}>重新注册</button></div>}
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-mark"><img src={sparkCueLogo} alt="SparkCue 标志" /></span>

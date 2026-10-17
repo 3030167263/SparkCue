@@ -10,7 +10,7 @@ import { normalizeProviderProfile } from '../../shared/providerNormalization'
 import { redactCredentialText } from '../../shared/sourceQuality'
 import { providerErrorMessage } from '../../shared/providerPrivacy'
 import { recordProviderResponse } from '../../shared/providerUsage'
-import { naturalPreparationPrompt, parseNaturalPreparation, preparationContext, preparationSignature } from '../../shared/naturalPreparation'
+import { naturalPreparationPrompt, parseNaturalPreparation, preparationContext, preparationSignature, PreparationResultError } from '../../shared/naturalPreparation'
 import type { NaturalPreparationInput, NaturalPreparationPlan, NaturalPreparationStatus } from '../../shared/naturalPreparation'
 import type { GenerateAnswerRequest, KnowledgeDocument, PersistedState, PromptWorkspace, ProviderProfile } from '../../shared/types'
 
@@ -69,6 +69,8 @@ function requestBody(provider: ProviderProfile, documents: KnowledgeDocument[], 
   else built.body.max_tokens = provider.maxOutputTokens
   if (provider.kind === 'gemini') { built.endpoint = built.endpoint.replace(':streamGenerateContent?alt=sse', ':generateContent'); delete built.body.stream }
   if (provider.id === 'deepseek') { built.body.thinking = { type: 'enabled' }; built.body.reasoning_effort = 'high' }
+  if (provider.id === 'deepseek' || provider.id === 'openai') built.body.response_format = { type: 'json_object' }
+  if (provider.kind === 'gemini') (built.body.generationConfig as Record<string, unknown>).responseMimeType = 'application/json'
   return built
 }
 
@@ -81,6 +83,7 @@ async function invoke(provider: ProviderProfile, built: ReturnType<typeof reques
   if (!response.ok) throw new Error(`后台准备失败（${response.status}）：${providerErrorMessage(await response.text(), { apiKey, endpoint: built.endpoint })}`)
   const value = await response.json() as { choices?: Array<{ message?: { content?: string } }>; content?: Array<{ text?: string }>; candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> }
   recordProviderResponse(metadata, value, provider.kind === 'anthropic' ? 'anthropic' : provider.kind === 'gemini' ? 'gemini' : 'openai')
+  if (metadata.finishReason === 'length' || metadata.finishReason === 'max_tokens' || metadata.finishReason === 'MAX_TOKENS') throw new PreparationResultError('output-limit', '模型达到准备输出空间上限，返回内容不完整。请提高准备输出上限或选择其他准备模型，再重试。')
   return provider.kind === 'anthropic' ? value.content?.map((item) => item.text ?? '').join('') ?? '' : provider.kind === 'gemini' ? value.candidates?.[0]?.content?.parts?.map((item) => item.text ?? '').join('') ?? '' : value.choices?.[0]?.message?.content ?? ''
 }
 
@@ -113,7 +116,8 @@ export function startNaturalPreparation(input: NaturalPreparationInput): Promise
   }
   const job = (async () => {
     let apiKey = '', endpoint = ''
-    const timeout = setTimeout(() => controller.abort(), 120000)
+    let timedOut = false
+    const timeout = setTimeout(() => { timedOut = true; controller.abort() }, 120000)
     try {
       update('checking', '检查绑定资料、已发布规则与本地缓存…')
       const [state, workspace] = await Promise.all([loadState(), loadPromptWorkspace()])
@@ -131,10 +135,24 @@ export function startNaturalPreparation(input: NaturalPreparationInput): Promise
       apiKey = context.provider.kind === 'mock' ? '' : await getSecret(context.provider.id)
       if (context.provider.kind !== 'mock' && !apiKey) throw new Error('后台准备模型缺少API Key。')
       const metadata: Partial<NaturalPreparationPlan> = {}
-      const raw = context.provider.kind === 'mock' ? JSON.stringify({ facts: context.documents.filter((doc) => doc.type === 'resume').slice(0, 2).map((doc) => ({ documentId: doc.id, quote: doc.content.slice(0, 500) })), directions: ['先回应问题，再用已确认资料说明个人行动；未知事实使用未来处理思路。'] }) : await invoke(context.provider, built, apiKey, controller.signal, metadata)
+      let raw = context.provider.kind === 'mock' ? JSON.stringify({ facts: context.documents.filter((doc) => doc.type === 'resume').slice(0, 2).map((doc) => ({ documentId: doc.id, quote: doc.content.slice(0, 500) })), directions: ['先回应问题，再用已确认资料说明个人行动；未知事实使用未来处理思路。'] }) : await invoke(context.provider, built, apiKey, controller.signal, metadata)
       if (controller.signal.aborted) return update('cancelled', '准备已取消，实时回答不受影响。')
       update('validating', '逐项核对准备内容的原文锚点…')
-      const parsed = parseNaturalPreparation(raw, context.documents)
+      let parsed: ReturnType<typeof parseNaturalPreparation>
+      try { parsed = parseNaturalPreparation(raw, context.documents) }
+      catch (error) {
+        // Only one format retry; never repair invented facts into accepted facts.
+        if (!(error instanceof PreparationResultError) || error.code !== 'invalid-json' || context.provider.kind === 'mock') throw error
+        controller.signal.throwIfAborted()
+        update('generating', '模型已返回，但准备格式未通过；正在进行唯一一次格式重试。原资料与当前答案保持不变。')
+        const messages = built.body.messages as Array<{ role: string; content: string }> | undefined
+        if (messages) messages.push({ role: 'user', content: '上次返回未通过 JSON 结构检查。请重新按照上述已展示的准备规则返回一个完整 JSON 对象，正确转义引号和换行，不添加 JSON 之外的说明；引用仍须逐字来自资料。' })
+        else if (context.provider.kind === 'gemini') (built.body.contents as Array<{ parts: Array<{ text: string }> }>)[0].parts.push({ text: '上次返回未通过 JSON 结构检查，请按上述规则重新返回完整 JSON 对象；引用仍须逐字来自资料。' })
+        raw = await invoke(context.provider, built, apiKey, controller.signal, metadata)
+        controller.signal.throwIfAborted()
+        update('validating', '格式重试已返回，重新核对结构及原文引用…')
+        parsed = parseNaturalPreparation(raw, context.documents)
+      }
       const [latestState, latestWorkspace] = await Promise.all([loadState(), loadPromptWorkspace()])
       if (inputContext(input, latestState, latestWorkspace).cacheKey !== context.cacheKey) throw new Error('资料或规则已变化，旧准备结果未采用。')
       const result: NaturalPreparationPlan = { ...metadata, id: randomUUID(), cacheKey: context.cacheKey, createdAt: Date.now(), documentIds: context.documents.map((doc) => doc.id), model: context.model, ...parsed,
@@ -149,7 +167,9 @@ export function startNaturalPreparation(input: NaturalPreparationInput): Promise
       await write
       return controller.signal.aborted ? update('cancelled', '准备已取消。') : update('ready', '准备已完成；仅从下一次生成开始采用。', { cacheHit: false, plan: result })
     } catch (error) {
-      return controller.signal.aborted ? update('cancelled', '准备已取消或超时，实时回答仍使用原始资料。') : update('failed', providerErrorMessage(error, { apiKey, endpoint }, '后台准备失败；实时回答不受影响。'))
+      if (timedOut) return update('failed', '准备请求超过 120 秒，已停止等待；可重试或更换准备模型。实时回答仍可使用原始资料。', { failure: { code: 'timeout', action: '检查连接，或选择更快的准备模型后重试。' } })
+      if (controller.signal.aborted) return update('cancelled', '准备已取消，实时回答仍使用原始资料。')
+      return update('failed', providerErrorMessage(error, { apiKey, endpoint }, '后台准备失败；实时回答不受影响。'), { failure: { code: error instanceof PreparationResultError ? error.code : 'request-failed', action: error instanceof PreparationResultError && error.code === 'invalid-source' ? '模型引用与原文不一致；请重试或更换准备模型，不要放宽事实校验。' : error instanceof PreparationResultError && error.code === 'output-limit' ? '在 AI 回答设置中提高准备输出上限，或更换准备模型。' : '点击“重试准备”重新发起请求；也可先检查或更换准备模型。' } })
     } finally { clearTimeout(timeout); tasks.delete(input.requestId); jobs.delete(input.requestId) }
   })()
   jobs.set(input.requestId, job)

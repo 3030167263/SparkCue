@@ -5,6 +5,7 @@ import { FramePresentationMetrics } from '../services/framePresentationMetrics'
 type FluidInkBackdropProps = {
   /** The active interview keeps the same field and eases into a calmer flow. */
   quiet?: boolean
+  suspended?: boolean
 }
 
 type RandomSource = { readonly seed: string; next: () => number }
@@ -554,10 +555,12 @@ function createCanvasRenderer(canvas: HTMLCanvasElement): FluidRenderer {
 
 /** Persistent full-window stable-fluid canvas. App mounts it once, so route
  * changes only replace glass content above it and never reset the ink. */
-export function FluidInkBackdrop({ quiet = false }: FluidInkBackdropProps): JSX.Element {
+export function FluidInkBackdrop({ quiet = false, suspended = false }: FluidInkBackdropProps): JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const quietRef = useRef(quiet)
   useEffect(() => { quietRef.current = quiet }, [quiet])
+  const suspendedRef = useRef(suspended)
+  useEffect(() => { suspendedRef.current = suspended; window.dispatchEvent(new Event('sparkcue-native-visibility')) }, [suspended])
 
   useEffect(() => {
     const initialCanvas = canvasRef.current
@@ -703,7 +706,7 @@ export function FluidInkBackdrop({ quiet = false }: FluidInkBackdropProps): JSX.
       animationFrame = window.requestAnimationFrame(tick)
     }
     const start = (): void => {
-      if (destroyed || media?.matches || document.hidden || running) return
+      if (destroyed || media?.matches || document.hidden || suspendedRef.current || running) return
       running = true
       lastFrameAt = 0
       frameAccumulator = 0
@@ -713,7 +716,7 @@ export function FluidInkBackdrop({ quiet = false }: FluidInkBackdropProps): JSX.
     const syncMotion = (): void => {
       if (media?.matches) { stop(); canvas.dataset.motion = 'reduced' } else { canvas.dataset.motion = 'active'; start() }
     }
-    const syncVisibility = (): void => { if (document.hidden) stop(); else syncMotion() }
+    const syncVisibility = (): void => { if (document.hidden || suspendedRef.current) { stop(); canvas.dataset.motion = 'background-paused' } else syncMotion() }
     const handleReferenceReady = (): void => { if (media?.matches) paint(performance.now(), .016) }
     const handleQualityRequest = (event: Event): void => {
       const requestedQuality = (event as CustomEvent<FluidQualityTier>).detail
@@ -746,6 +749,7 @@ export function FluidInkBackdrop({ quiet = false }: FluidInkBackdropProps): JSX.
     resizeObserver.observe(canvas)
     window.addEventListener('resize', resize)
     document.addEventListener('visibilitychange', syncVisibility)
+    window.addEventListener('sparkcue-native-visibility', syncVisibility)
     canvas.addEventListener('fluid-reference-ready', handleReferenceReady)
     canvas.addEventListener('webglcontextlost', handleContextLost)
     canvas.addEventListener('fluid-quality-request', handleQualityRequest)
@@ -756,6 +760,7 @@ export function FluidInkBackdrop({ quiet = false }: FluidInkBackdropProps): JSX.
       destroyed = true; stop(); resizeObserver.disconnect()
       window.removeEventListener('resize', resize)
       document.removeEventListener('visibilitychange', syncVisibility)
+      window.removeEventListener('sparkcue-native-visibility', syncVisibility)
       canvas.removeEventListener('fluid-reference-ready', handleReferenceReady)
       canvas.removeEventListener('webglcontextlost', handleContextLost)
       canvas.removeEventListener('fluid-quality-request', handleQualityRequest)

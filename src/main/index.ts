@@ -1,4 +1,5 @@
-import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell } from 'electron'
+import { app, BrowserWindow, desktopCapturer, globalShortcut, ipcMain, screen, session, shell } from 'electron'
+import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { appendFile, mkdir } from 'node:fs/promises'
@@ -22,6 +23,11 @@ import { CompactWindowController } from './services/compactWindow'
 import { TransparentPanelController } from './services/transparentPanel'
 import { CaptureProtectionController } from './services/captureProtection'
 import { createDisplayAffinityBackend } from './services/windowsDisplayAffinity'
+import { WindowPrivacyController } from './services/windowPrivacy'
+import { createToolWindowBackend } from './services/windowsToolWindow'
+import { windowPrivacyStore } from './services/windowPrivacyStorage'
+import { DEFAULT_WINDOW_PRIVACY } from '../shared/windowPrivacy'
+import windowsIdentity from '../../build/windows-identity.json'
 import { exportSession } from './services/sessionExport'
 import {
   deleteAllBusinessData,
@@ -32,12 +38,13 @@ import {
 } from './services/dataManagement'
 import { RealtimeAsrManager } from './services/realtimeAsr'
 import { sendWindowEvent } from './services/windowEvents'
-import { configurePromptSnapshot, ensurePromptWorkspace, loadPromptWorkspace, savePromptWorkspace } from './services/promptStorage'
+import { configurePromptSnapshot, ensurePromptWorkspace, flushPromptWrites, loadPromptWorkspace, savePromptWorkspace } from './services/promptStorage'
 import { invalidateModelCatalog, loadModelCatalog, refreshModelCatalog } from './services/modelCatalog'
-import { listAiTasks, onAiTaskUpdated, runAiOperation } from './services/aiTasks'
+import { flushAiTaskWrites, listAiTasks, onAiTaskUpdated, runAiOperation } from './services/aiTasks'
 import { cancelMaterialPreparation, materialPreparationStatus, startMaterialPreparation } from './services/materialPreparation'
 import {
   hasSecret,
+  flushStateWrites,
   getDataRecoveryState,
   loadState,
   onStateSaved,
@@ -54,16 +61,26 @@ if (process.env.INTERVIEW_COPILOT_USER_DATA) {
 } else {
   app.setPath('userData', path.join(app.getPath('appData'), 'interview-copilot-mvp'))
 }
+// The lock is scoped to the stable userData directory, not the EXE filename.
+// A renamed/new portable build therefore restores the existing instance.
+const primaryInstance = app.requestSingleInstanceLock()
+if (!primaryInstance) app.quit()
+app.setName(windowsIdentity.productName)
 
 function applicationIconPath(): string {
   return app.isPackaged
-    ? path.join(process.resourcesPath, 'assets', 'sparkcue.png')
+    ? path.join(process.resourcesPath, 'assets', 'windows-application.ico')
     : path.join(currentDirectory, '../../assets/sparkcue.png')
 }
 let mainWindow: BrowserWindow | null = null
 let selectedSourceId = ''
 let compactWindow: CompactWindowController | null = null
 let transparentPanel: TransparentPanelController | null = null
+let privacy: WindowPrivacyController | null = null
+let quitting: Promise<void> | null = null
+let quitAllowed = false
+let flushReceipt: { id: string; resolve(ok: boolean): void } | null = null
+let flushPromise: Promise<void> | null = null
 const realtimeAsr = new RealtimeAsrManager((event) => sendWindowEvent(mainWindow, 'asr:realtimeEvent', event))
 const localAsr = new LocalAsrManager((status) => sendWindowEvent(mainWindow, 'localAsr:statusEvent', status))
 const ocr = new OcrManager((status) => sendWindowEvent(mainWindow, 'documents:ocrStatusEvent', status))
@@ -75,11 +92,15 @@ function logCaptureProtection(message: string): void {
     .then(() => appendFile(path.join(directory, 'capture-protection.log'), `${new Date().toISOString()} ${message}\n`))
     .catch(() => undefined) // Logging failure must not stop the application.
 }
+function logPrivacy(message: string): void {
+  console.error(message)
+  void mkdir(app.getPath('userData'), { recursive: true }).then(() => appendFile(path.join(app.getPath('userData'), 'window-privacy.log'), `${new Date().toISOString()} ${message}\n`)).catch(() => undefined)
+}
 const captureProtection = new CaptureProtectionController(createDisplayAffinityBackend(), (status) => {
   for (const window of BrowserWindow.getAllWindows()) sendWindowEvent(window, 'capture-protection:status', status)
 }, logCaptureProtection)
 // Register before constructing any window, so its HWND is protected before show.
-app.on('browser-window-created', (_event, window) => captureProtection.track(window))
+app.on('browser-window-created', (_event, window) => { captureProtection.track(window); privacy?.track(window) })
 const unsubscribeCaptureSettings = onStateSaved((state) => captureProtection.setEnabled(state.settings.captureProtection))
 const unsubscribeSpeechLearning = onStateSaved((state) => { void learnSpeechFromState(state).catch((error) => console.error('Personal expression learning failed without changing interview data:', error instanceof Error ? error.name : 'unavailable')) })
 const unsubscribeSpeechEvents = onSpeechStyleSaved((workspace) => { for (const window of BrowserWindow.getAllWindows()) sendWindowEvent(window, 'speech-style:updated', workspace) })
@@ -123,6 +144,16 @@ async function configureDisplayCapture(): Promise<void> {
 }
 
 function registerIpc(): void {
+  ipcMain.handle('window-privacy:status', (event) => privacy ? { ...privacy.status(), visible: Boolean(BrowserWindow.fromWebContents(event.sender)?.isVisible()) } : undefined)
+  ipcMain.handle('window-privacy:configure', (event, patch) => {
+    if (event.sender.id !== mainWindow?.webContents.id) throw new Error('只能从主窗口修改后台设置。')
+    return privacy?.configure(patch)
+  })
+  ipcMain.handle('window-privacy:retry', () => privacy?.retryShortcut())
+  ipcMain.handle('window:quit', (event) => { if (event.sender.id === mainWindow?.webContents.id) app.quit() })
+  ipcMain.on('window:flush-receipt', (event, id: string, ok: boolean) => {
+    if (event.sender.id === mainWindow?.webContents.id && flushReceipt?.id === id) flushReceipt.resolve(ok === true)
+  })
   registerQuestionGenerationIpc(ipcMain)
   registerQuestionBankIpc(ipcMain)
   ipcMain.handle('state:load', () => loadState())
@@ -226,7 +257,7 @@ function registerIpc(): void {
   ipcMain.handle('transparent:command', (event, command) => { if (transparentPanel?.isPanel(event.sender.id)) transparentPanel.command(command) })
   ipcMain.handle('display:isLargeSurface', () => isLargeSurface())
   ipcMain.handle('window:minimize', () => {
-    mainWindow?.minimize()
+    privacy?.hide()
   })
   ipcMain.handle('window:toggleMaximize', () => {
     if (!mainWindow) return false
@@ -286,6 +317,13 @@ function createWindow(): void {
     else void window.loadFile(path.join(currentDirectory, '../renderer/index.html'), { query: { surface: 'overlay' } }).catch(() => window.destroy())
   })
   mainWindow.on('closed', () => { transparentPanel?.dispose(); transparentPanel = null })
+  mainWindow.on('close', (event) => {
+    if (!quitAllowed && privacy && !privacy.status().settings.closeToBackground) { event.preventDefault(); app.quit() }
+  })
+  // Windows owns logoff/shutdown. Ask for the same save handshake without
+  // vetoing the OS session-ending event or running a second cleanup path.
+  mainWindow.on('query-session-end', () => { void requestRendererFlush().catch((error) => logPrivacy(`注销前保存未确认：${String(error)}`)) })
+  mainWindow.on('session-end', () => { void Promise.allSettled([flushStateWrites(), flushPromptWrites(), flushAiTaskWrites()]) })
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show()
     publishWindowState()
@@ -326,7 +364,43 @@ function createWindow(): void {
   }
 }
 
+async function requestRendererFlush(): Promise<void> {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  if (flushPromise) return flushPromise
+  const id = randomUUID()
+  flushPromise = new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => { flushReceipt = null; reject(new Error('保存确认超时；未静默丢弃尚未保存的数据，请检查窗口后重试退出。')) }, 5000)
+    flushReceipt = { id, resolve: (ok) => { clearTimeout(timer); flushReceipt = null; if (ok) resolve(); else reject(new Error('本地保存失败；已保留窗口和业务状态，请检查存储后重试退出。')) } }
+    sendWindowEvent(mainWindow, 'window:prepare-quit', id)
+  })
+  try { await flushPromise } finally { flushPromise = null }
+}
+
+async function quitApplication(): Promise<void> {
+  await requestRendererFlush()
+  privacy?.beginQuit()
+  await Promise.allSettled([flushStateWrites(), flushPromptWrites(), flushAiTaskWrites()])
+  // Bounded cleanup; hide/close-to-background never reaches this path.
+  let timeout: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([Promise.allSettled([realtimeAsr.closeAll(), localAsr.stop()]), new Promise<void>((resolve) => { timeout = setTimeout(resolve, 5000) })])
+  if (timeout) clearTimeout(timeout)
+  quitAllowed = true
+  app.quit()
+}
+
+app.on('second-instance', () => { if (!privacy?.reveal() && mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.focus() } })
+
 app.whenReady().then(async () => {
+  if (!primaryInstance) return
+  if (process.platform === 'win32') app.setAppUserModelId('com.interviewcopilot.mvp')
+  const privacyStore = windowPrivacyStore()
+  let privacySettings = { ...DEFAULT_WINDOW_PRIVACY }
+  try { const loaded = await privacyStore.load(); privacySettings = loaded?.value ?? privacySettings; if (!loaded) await privacyStore.save(privacySettings) }
+  catch (error) { logPrivacy(`窗口配置加载失败，保留原文件，使用安全默认值：${String(error)}`) }
+  privacy = new WindowPrivacyController(globalShortcut, createToolWindowBackend(), () => transparentPanel?.activeSurface() ?? mainWindow,
+    (settings) => privacyStore.save(settings), (status) => { for (const window of BrowserWindow.getAllWindows()) sendWindowEvent(window, 'window-privacy:status', { ...status, visible: window.isVisible() }) }, logPrivacy,
+    (bounds) => { const area = screen.getDisplayMatching(bounds).workArea; return { width: Math.min(bounds.width, area.width), height: Math.min(bounds.height, area.height), x: Math.max(area.x, Math.min(bounds.x, area.x + area.width - Math.min(bounds.width, area.width))), y: Math.max(area.y, Math.min(bounds.y, area.y + area.height - Math.min(bounds.height, area.height))) } })
+  privacy.initialize(privacySettings)
   try { captureProtection.setEnabled((await loadState()).settings.captureProtection) }
   catch (error) { console.error('Unable to read capture setting; using enabled default:', error) }
   captureProtection.start()
@@ -344,20 +418,26 @@ app.whenReady().then(async () => {
   void prewarmLocalAsrOnLaunch().catch((error) => console.error('Unable to schedule Local FunASR prewarm:', error))
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    else privacy?.reveal()
   })
 })
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
+  if (!privacy?.status().settings.closeToBackground && process.platform !== 'darwin') app.quit()
 })
 
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
+  if (!primaryInstance) return
+  if (!quitAllowed) {
+    event.preventDefault()
+    if (!quitting) quitting = quitApplication().catch((error) => { privacy?.reportError(`退出保存失败，未静默退出：${String(error)}`); quitting = null })
+    return
+  }
+  privacy?.dispose()
   transparentPanel?.dispose()
   unsubscribeCaptureSettings()
   unsubscribeSpeechLearning()
   unsubscribeSpeechEvents()
   captureProtection.dispose()
-  void realtimeAsr.closeAll()
-  void localAsr.stop()
 })
 import { startPromptDesign, promptDesignStatus, cancelPromptDesign, applyPromptDesign } from './services/promptDesign'

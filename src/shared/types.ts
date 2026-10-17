@@ -2034,6 +2034,8 @@ export interface AppApi {
     onLargeSurface(callback: (large: boolean) => void): () => void
   }
   window: {
+    quit(): Promise<void>
+    onBeforeQuit(callback: () => Promise<void>): () => void
     minimize(): Promise<void>
     toggleMaximize(): Promise<boolean>
     close(): Promise<void>
@@ -2044,6 +2046,12 @@ export interface AppApi {
     status(): Promise<import('./captureProtection').CaptureProtectionStatus>
     retry(): Promise<import('./captureProtection').CaptureProtectionStatus>
     onStatus(callback: (status: import('./captureProtection').CaptureProtectionStatus) => void): () => void
+  }
+  windowPrivacy: {
+    status(): Promise<import('./windowPrivacy').WindowPrivacyStatus>
+    configure(patch: Partial<import('./windowPrivacy').WindowPrivacySettings>): Promise<import('./windowPrivacy').WindowPrivacyStatus>
+    retryShortcut(): Promise<import('./windowPrivacy').WindowPrivacyStatus>
+    onStatus(callback: (status: import('./windowPrivacy').WindowPrivacyStatus) => void): () => void
   }
   asr: {
     transcribeCloud(input: {

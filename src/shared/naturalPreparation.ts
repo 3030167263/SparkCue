@@ -28,6 +28,11 @@ export interface NaturalPreparationStatus {
   message: string
   cacheHit?: boolean
   plan?: NaturalPreparationPlan
+  failure?: { code: 'invalid-json' | 'invalid-source' | 'output-limit' | 'timeout' | 'request-failed'; action: string }
+}
+
+export class PreparationResultError extends Error {
+  constructor(readonly code: 'invalid-json' | 'invalid-source' | 'output-limit', message: string) { super(message); this.name = 'PreparationResultError' }
 }
 
 export function preparationSignature(snapshot: PromptSchemeSnapshot): string {
@@ -55,16 +60,18 @@ export function naturalPreparationPrompt(documents: KnowledgeDocument[], role: s
 }
 
 export function parseNaturalPreparation(text: string, documents: KnowledgeDocument[]): Pick<NaturalPreparationPlan, 'facts' | 'directions'> {
-  const raw = JSON.parse(text.trim().replace(/^```(?:json)?\s*/iu, '').replace(/\s*```$/u, '')) as Record<string, unknown>
-  if (!raw || !Array.isArray(raw.facts) || !Array.isArray(raw.directions) || raw.facts.length > 4 || raw.directions.length > 4) throw new Error('准备响应结构不完整，实时回答仍使用原始资料。')
+  let raw: Record<string, unknown>
+  try { raw = JSON.parse(text.trim().replace(/^```(?:json)?\s*/iu, '').replace(/\s*```$/u, '')) as Record<string, unknown> }
+  catch { throw new PreparationResultError('invalid-json', '模型返回的准备结果不是完整、合法的 JSON，未采用该结果。') }
+  if (!raw || !Array.isArray(raw.facts) || !Array.isArray(raw.directions) || raw.facts.length > 4 || raw.directions.length > 4) throw new PreparationResultError('invalid-json', '模型返回的准备结构不完整，未采用该结果。')
   const facts = raw.facts.map((value) => {
     const item = value as { documentId?: string; quote?: string }
     const document = documents.find((entry) => entry.id === item?.documentId && ['resume', 'project', 'portfolio'].includes(entry.type))
-    if (!document || typeof item.quote !== 'string' || item.quote.trim().length < 6 || item.quote.length > 600 || !document.content.includes(item.quote)) throw new Error('准备内容无法定位到真实资料，未采用该结果。')
+    if (!document || typeof item.quote !== 'string' || item.quote.trim().length < 6 || item.quote.length > 600 || !document.content.includes(item.quote)) throw new PreparationResultError('invalid-source', '准备内容无法逐字定位到真实资料，未采用该结果。')
     return { documentId: document.id, quote: item.quote }
   })
   const directions = raw.directions.map((value) => {
-    if (typeof value !== 'string' || !value.trim() || value.length > 200) throw new Error('准备方向格式无效。')
+    if (typeof value !== 'string' || !value.trim() || value.length > 200) throw new PreparationResultError('invalid-json', '模型返回的准备方向格式无效，未采用该结果。')
     return value.trim()
   })
   return { facts, directions }

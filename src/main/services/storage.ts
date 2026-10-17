@@ -350,6 +350,8 @@ export async function saveState(state: PersistedState): Promise<void> {
   notifyStateSaved(normalized.state)
 }
 
+export async function flushStateWrites(): Promise<void> { await store().waitForIdle() }
+
 export async function replaceStateForRecovery(state: PersistedState): Promise<void> {
   const normalized = migratePersistedState(state)
   await store().save(normalized.state, true)

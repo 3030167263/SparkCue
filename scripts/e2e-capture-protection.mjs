@@ -102,12 +102,14 @@ try {
   const ownSurface = await application.evaluate(async ({ BrowserWindow }, id) => (await BrowserWindow.fromId(id).webContents.capturePage()).toPNG().toString('base64'), testWindow.id)
   await writeFile(path.join(artifacts, 'local-window-surface.png'), Buffer.from(ownSurface, 'base64'))
   report.checks.push('independent top-level window; external desktop capture off/on; local content still renders')
-  await application.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).close(), testWindow.id)
+  // X/close deliberately means background now. Destroy only this synthetic
+  // marker to verify actual HWND teardown rather than the new close behavior.
+  await application.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).destroy(), testWindow.id)
   assert(!(await status()).windows.some((window) => window.windowId === testWindow.id), 'closed HWND retained')
   const recreated = await marker()
   const recreatedStatus = await status()
   assert(recreatedStatus.windows.some((window) => window.windowId === recreated.id && window.actualAffinity === 17), 'recreated top-level not protected')
-  await application.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).close(), recreated.id)
+  await application.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).destroy(), recreated.id)
   report.checks.push('closed-window cleanup and automatically protected newly created HWND')
   const mainProcessId = await application.evaluate(() => process.pid)
   report.mainProcessId = mainProcessId

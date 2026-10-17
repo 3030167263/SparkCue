@@ -14,6 +14,7 @@ const context = new AsyncLocalStorage<AiTaskRecord>()
 const live = new Map<string, AiTaskRecord>()
 const listeners = new Set<(task: AiTaskRecord) => void>()
 let writeQueue: Promise<unknown> = Promise.resolve()
+export async function flushAiTaskWrites(): Promise<void> { await writeQueue }
 let epoch = 0
 const taskEpochs = new WeakMap<AiTaskRecord, number>()
 const destinations: Record<ModelPurpose, string> = {

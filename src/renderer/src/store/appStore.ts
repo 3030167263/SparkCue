@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { StateCheckpoint } from './stateCheckpoint'
 import { createDefaultState } from '../../../shared/defaults'
 import { effectivePromptSnapshot } from '../../../shared/promptConfiguration'
 import { redactCredentialText } from '../../../shared/sourceQuality'
@@ -71,6 +72,7 @@ interface AppStore extends PersistedState {
   interviewRuntime: InterviewRuntimeUi
   hydrate(): Promise<void>
   persist(throwOnError?: boolean): Promise<void>
+  flushBeforeQuit(): Promise<void>
   setPromptWorkspace(workspace: PromptWorkspace): void
   savePromptWorkspace(workspace?: PromptWorkspace): Promise<void>
   applyPromptWorkspace(workspace: PromptWorkspace, schemeId?: string, clearLegacyInstructions?: boolean): Promise<void>
@@ -123,6 +125,11 @@ interface AppStore extends PersistedState {
 }
 
 const defaults = createDefaultState()
+const stateCheckpoint = new StateCheckpoint<PersistedState>((snapshot) => window.interviewApi.state.save(snapshot))
+function persistedSnapshot(state: PersistedState): PersistedState {
+  const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, simulationPlans, simulationSessions, sessions, userProfile } = state
+  return { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, simulationPlans, simulationSessions, sessions, userProfile }
+}
 
 export const useAppStore = create<AppStore>((set, get) => ({
   ...defaults,
@@ -165,11 +172,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
       promptWorkspaceLoading: false,
       promptWorkspaceError: 'error' in promptResult ? promptResult.error : undefined
     })
+    stateCheckpoint.initialize(persistedSnapshot(normalizedState))
     await window.interviewApi.media.setAlwaysOnTop(normalizedState.settings.alwaysOnTop)
     await window.interviewApi.media.setOpacity(1)
     await window.interviewApi.media.setCompactMode(normalizedState.settings.compactMode)
     if (state.settings.panelOpacity !== 1 || runtimeRecovered || !state.settings.modelBindings) {
-      await window.interviewApi.state.save(normalizedState)
+      await stateCheckpoint.save(persistedSnapshot(normalizedState))
     }
     if (normalizedState.settings.asr.mode === 'local-funasr' && normalizedState.settings.asr.localAutoStart) {
       void window.interviewApi.localAsr.start({
@@ -183,13 +191,17 @@ export const useAppStore = create<AppStore>((set, get) => ({
   async persist(throwOnError = false) {
     const { schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, simulationPlans, simulationSessions, sessions, userProfile } = get()
     try {
-      await window.interviewApi.state.save({ schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, simulationPlans, simulationSessions, sessions, userProfile })
+      await stateCheckpoint.save({ schemaVersion, settings, providers, documents, importFeedback, projects, capabilityCards, jobCapabilities, preparationTasks, practiceSessions, simulationPlans, simulationSessions, sessions, userProfile })
       set({ storageError: undefined })
     } catch (error) {
       const message = error instanceof Error ? error.message : '本地数据保存失败，请立即检查数据与隐私设置。'
       set({ storageError: message })
       if (throwOnError) throw new Error(message)
     }
+  },
+
+  async flushBeforeQuit() {
+    await stateCheckpoint.flush(() => persistedSnapshot(get()))
   },
 
   setPromptWorkspace(workspace) {
@@ -246,7 +258,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
     await window.interviewApi.prompts.save(activation.workspace)
     try {
-      await window.interviewApi.state.save(nextState)
+      await stateCheckpoint.save(nextState)
     } catch (error) {
       await window.interviewApi.prompts.save(previousWorkspace).catch(() => undefined)
       throw error

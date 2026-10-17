@@ -11,6 +11,12 @@ import type {
 } from '../shared/types'
 
 const api: AppApi = {
+  windowPrivacy: {
+    status: () => ipcRenderer.invoke('window-privacy:status'),
+    configure: (patch) => ipcRenderer.invoke('window-privacy:configure', patch),
+    retryShortcut: () => ipcRenderer.invoke('window-privacy:retry'),
+    onStatus: (callback) => { const listener = (_event: Electron.IpcRendererEvent, status: Parameters<typeof callback>[0]): void => callback(status); ipcRenderer.on('window-privacy:status', listener); return () => ipcRenderer.removeListener('window-privacy:status', listener) }
+  },
   transparent: {
     publish: (state) => ipcRenderer.invoke('transparent:publish', state),
     current: () => ipcRenderer.invoke('transparent:current'),
@@ -178,6 +184,12 @@ const api: AppApi = {
     }
   },
   window: {
+    quit: () => ipcRenderer.invoke('window:quit'),
+    onBeforeQuit: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, id: string): void => { void callback().then(() => ipcRenderer.send('window:flush-receipt', id, true), () => ipcRenderer.send('window:flush-receipt', id, false)) }
+      ipcRenderer.on('window:prepare-quit', listener)
+      return () => ipcRenderer.removeListener('window:prepare-quit', listener)
+    },
     minimize: () => ipcRenderer.invoke('window:minimize'),
     toggleMaximize: () => ipcRenderer.invoke('window:toggleMaximize'),
     close: () => ipcRenderer.invoke('window:close'),

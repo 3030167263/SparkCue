@@ -8,9 +8,11 @@ import path from 'node:path'
 // Never invoke real-provider, installation, cloud-budget or physical-ASR scripts.
 const root = path.resolve(import.meta.dirname, '..')
 const source = process.argv.includes('--source')
-const executable = source ? undefined : path.join(root, 'dist/win-unpacked/SparkCue.exe')
+const identity = JSON.parse(await readFile(path.join(root, 'build/windows-identity.json'), 'utf8'))
+const version = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).version
+const executable = source ? undefined : process.env.E2E_EXECUTABLE || path.join(root, 'dist/win-unpacked', identity.originalFilename)
 if (executable) await access(executable)
-const artifacts = path.join(root, `work/0.5.12/${source ? 'source-regression' : 'release-regression'}`)
+const artifacts = path.join(root, `work/${version}/${source ? 'source-regression' : 'release-regression'}`)
 await mkdir(artifacts, { recursive: true })
 const sha = (value) => createHash('sha256').update(value).digest('hex')
 const packageSha256 = source ? sha(await readFile(path.join(root, 'out/main/index.js'))) : sha(await readFile(path.join(root, 'dist/win-unpacked/resources/app.asar')))

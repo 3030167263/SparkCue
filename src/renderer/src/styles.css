@@ -6812,3 +6812,9 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .supplementary-materials progress { width: 100%; accent-color: #8270db; }
 .supplementary-materials pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .materials-live-status { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 0 22px 8px; font-size: 13px; line-height: 1.5; padding: 8px 12px; border: 1px solid rgba(255,255,255,.7); border-radius: 14px; background: rgba(255,255,255,.7); }
+.window-privacy-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block: 14px; }
+.window-privacy-settings { min-width: 0; border-radius: 20px; }
+.window-privacy-settings small { display: block; line-height: 1.65; overflow-wrap: anywhere; }
+.window-privacy-recovery { position: fixed; z-index: 5000; top: 46px; left: 20px; right: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 18px; border: 1px solid #d6b35f; border-radius: 16px; background: #fff9eaff; color: #60461e; box-shadow: 0 8px 28px #38295020; }
+.window-privacy-recovery span { flex: 1 1 280px; line-height: 1.5; }
+.natural-preparation-card .speech-support-header { flex-wrap: wrap; gap: 10px; }

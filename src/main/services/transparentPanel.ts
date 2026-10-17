@@ -11,6 +11,7 @@ export class TransparentPanelController {
   constructor(private main: BrowserWindow, private preload: string, private load: (window: BrowserWindow) => void) {}
   update(state: TransparentPanelState): void { this.state = state; if (this.window && !this.window.isDestroyed()) this.window.webContents.send('transparent:state', state) }
   current(): TransparentPanelState | null { return this.state }
+  activeSurface(): BrowserWindow { return this.active && this.window && !this.window.isDestroyed() ? this.window : this.main }
   isPanel(senderId: number): boolean { return Boolean(this.window && !this.window.isDestroyed() && this.window.webContents.id === senderId) }
   setAlwaysOnTop(value: boolean): void { if (this.window && !this.window.isDestroyed()) this.window.setAlwaysOnTop(value, 'floating') }
   command(command: TransparentPanelCommand): void {
@@ -32,7 +33,7 @@ export class TransparentPanelController {
       this.window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
       this.window.webContents.on('will-navigate', (event) => event.preventDefault())
       this.window.once('ready-to-show', () => { if (this.active && this.window && !this.window.isDestroyed()) { this.window.show(); this.main.hide(); if (this.state) this.window.webContents.send('transparent:state', this.state) } })
-      this.window.on('close', (event) => { if (!this.disposed) { event.preventDefault(); this.command({ action: 'restore' }) } })
+      this.window.on('close', (event) => { if (!this.disposed && !event.defaultPrevented) { event.preventDefault(); this.command({ action: 'restore' }) } })
       const panel = this.window
       panel.on('closed', () => { if (this.window === panel) this.window = null; if (this.active && !this.disposed) { this.main.show(); this.command({ action: 'restore' }) } })
       panel.webContents.on('render-process-gone', () => { if (!panel.isDestroyed()) panel.destroy() })

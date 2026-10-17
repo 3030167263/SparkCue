@@ -1,0 +1,20 @@
+const { identity, prepareIcon, edit } = require('./scripts/windows-identity.cjs')
+const path = require('node:path')
+const base = require('./package.json').build
+prepareIcon()
+module.exports = {
+  ...base,
+  productName: identity.productName,
+  executableName: identity.executableName,
+  copyright: identity.copyright,
+  icon: identity.icon,
+  artifactName: identity.originalFilename,
+  extraResources: [...base.extraResources, { from: identity.icon, to: 'assets/windows-application.ico' }],
+  // Our resource hook writes all four requested identity strings, including
+  // OriginalFilename, which the standard builder deliberately leaves empty.
+  win: { ...base.win, executableName: identity.executableName, icon: identity.icon, signAndEditExecutable: false },
+  afterPack: async (context) => { if (context.electronPlatformName === 'win32') await edit(path.join(context.appOutDir, identity.originalFilename)) },
+  afterAllArtifactBuild: async (context) => {
+    for (const file of context.artifactPaths) if (file.toLowerCase().endsWith('.exe')) await edit(file)
+  }
+}

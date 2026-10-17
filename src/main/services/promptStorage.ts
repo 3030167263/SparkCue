@@ -15,6 +15,7 @@ import { containsCredentialText } from '../../shared/sourceQuality'
 
 const promptWorkspacePath = (): string => path.join(app.getPath('userData'), 'prompt-workspace.json')
 let promptWriteQueue: Promise<void> = Promise.resolve()
+export async function flushPromptWrites(): Promise<void> { await promptWriteQueue }
 
 async function ensureUserData(): Promise<void> {
   await mkdir(app.getPath('userData'), { recursive: true })

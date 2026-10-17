@@ -1,6 +1,6 @@
 {
   "name": "interview-copilot-mvp",
-  "version": "0.5.12",
+  "version": "0.5.13",
   "description": "SparkCue · Windows AI 面试思路助手",
   "main": "./out/main/index.js",
   "author": "Interview Copilot Contributors",
@@ -50,7 +50,7 @@
     "test:portable-startup": "node scripts/portable-startup-smoke.mjs",
     "release:verify": "powershell -NoProfile -File scripts/verify-windows-artifact.ps1",
     "test:windows-acceptance": "node scripts/run-windows-acceptance.mjs",
-    "dist:win": "npm run build && electron-builder --win portable --x64"
+    "dist:win": "node scripts/windows-identity.cjs && npm run build && electron-builder --config electron-builder.config.cjs --win portable --x64"
   },
   "dependencies": {
     "koffi": "3.3.2",
