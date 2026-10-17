@@ -4,13 +4,23 @@ import { mkdir, mkdtemp, readFile, rename, rmdir, writeFile } from 'node:fs/prom
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import assert from 'node:assert/strict'
+import http from 'node:http'
 
 const root = path.resolve(import.meta.dirname, '..')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-0512-ui-'))
 const artifacts = process.env.SPARKCUE_E2E_ARTIFACT_DIR || path.join(root, 'work/0.5.12/ui')
 await mkdir(artifacts, { recursive: true })
+let transportMode = 'hold'
+const transports = [], heldResponses = []
+const respond = (res) => { if (!res.destroyed) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ summary: '协议准备成功：核对案例方法与岗位关联。', directions: ['核对问题与验证方法'], uncertainties: ['他人案例不是本人经历'], quote: '仅参考解决问题的方法', kind: 'third-party-example' }) } }] })) } }
+const server = http.createServer(async (req, res) => {
+  let raw = ''; for await (const chunk of req) raw += chunk
+  transports.push(JSON.parse(raw))
+  if (transportMode === 'hold') heldResponses.push(res); else respond(res)
+})
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
 const stateFile = path.join(profile, 'interview-state.json'), heldFile = `${stateFile}.probe-held`
-await writeFile(stateFile, JSON.stringify({ documents: [
+await writeFile(stateFile, JSON.stringify({ providers: [{ id: 'custom', name: '本机材料协议夹具', kind: 'openai-compatible', endpoint: `http://127.0.0.1:${server.address().port}/v1/chat/completions`, model: 'fixture-material', enabled: true, temperature: 0, maxOutputTokens: 1800 }], documents: [
   { id: 'cv', shortId: 'CV-UI', name: '合成候选人简历', type: 'resume', content: '姓名：合成候选人\n项目经历\n负责用户访谈、需求分析、功能验收，与研发协作验证产品。\n教育经历\n测试大学，本科。', createdAt: 1 },
   { id: 'jd', shortId: 'JD-UI', name: '合成产品岗位', type: 'job-description', content: '公司名称：合成科技\n岗位名称：产品经理\n岗位职责：负责用户访谈、需求分析、验证与协作。', metadata: { jobDescription: { companyName: '合成科技', jobTitle: '产品经理', jobRequirements: '' } }, createdAt: 1 },
   { id: 'mat', name: '他人案例与准备方向', type: 'other', content: '他人案例，仅参考解决问题的方法，不是候选人的经历。'.repeat(240), createdAt: 1 }
@@ -52,6 +62,7 @@ try {
     env: { ...process.env, APPDATA: profile, LOCALAPPDATA: profile, INTERVIEW_COPILOT_USER_DATA: profile }, timeout: 45000 })
   page = await app.firstWindow(); page.on('pageerror', (error) => errors.push(error.message))
   await page.getByTestId('window-chrome').waitFor()
+  await page.evaluate(() => window.interviewApi.secrets.set('custom', 'fixture-local-protocol-not-cloud'))
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1366, 768))
   await page.getByLabel('主简历编号', { exact: true }).fill('CV-UI'); await page.getByLabel('JD 编号', { exact: true }).fill('JD-UI')
   await page.getByRole('button', { name: '识别并校验资料', exact: true }).click(); await page.getByText('资料已准备就绪', { exact: true }).waitFor()
@@ -85,6 +96,38 @@ try {
   await materials.getByRole('checkbox').uncheck(); await materials.getByRole('button', { name: '移除全部补充材料', exact: true }).click()
   await until(() => materials.locator('.preparation-feedback').textContent(), (text) => /已移除全部/.test(text), 'remove not acknowledged')
   checks.push('empty-selection-save-failure-retry-cache-force-remove-and-current-task-feedback')
+
+  await materials.locator('.ai-task-compact-trigger').click()
+  await page.getByRole('button', { name: '补充材料准备厂商', exact: true }).click()
+  await page.getByRole('option', { name: '本机材料协议夹具', exact: true }).click()
+  const modelDialog = page.getByRole('dialog', { name: '补充材料准备与调用记录', exact: true })
+  await until(() => modelDialog.textContent(), (text) => /已保存|已生效/.test(text), 'protocol model not saved')
+  await modelDialog.getByRole('button', { name: '关闭', exact: true }).click()
+  await materials.getByRole('checkbox').check(); await materials.getByRole('button', { name: '应用材料并准备', exact: true }).click()
+  await until(() => Promise.resolve(transports.length), (count) => count > 0, 'no local transport')
+  await materials.getByRole('button', { name: '取消本次准备', exact: true }).click()
+  await until(() => materials.locator('.preparation-feedback').textContent(), (text) => /已取消/.test(text), 'cancellation not visible')
+  await shot('04-protocol-cancelled')
+  transportMode = 'normal'; heldResponses.splice(0).forEach(respond)
+  await materials.getByRole('button', { name: '重新分析材料', exact: true }).click()
+  await until(() => materials.locator('.preparation-feedback').textContent(), (text) => /准备完成/.test(text), 'protocol retry not ready')
+  const protocol = (await page.evaluate(() => window.interviewApi.aiTasks.list())).find((row) => row.purpose === 'materials')
+  assert.ok(protocol.actualCalls >= 2); assert.equal(protocol.phase, 'complete')
+  const beforeStale = transports.length; transportMode = 'hold'
+  await materials.getByRole('button', { name: '重新分析材料', exact: true }).click()
+  await until(() => Promise.resolve(transports.length), (count) => count > beforeStale, 'stale probe never sent')
+  await materials.locator('.ai-task-compact-trigger').click()
+  await page.getByRole('button', { name: '补充材料准备厂商', exact: true }).click()
+  await page.getByRole('option', { name: '演示模型（无需密钥）', exact: true }).click()
+  await modelDialog.getByRole('button', { name: '关闭', exact: true }).click()
+  transportMode = 'normal'; heldResponses.splice(0).forEach(respond)
+  await until(() => materials.locator('.preparation-feedback').textContent(), (text) => /旧分析不再采用/.test(text), 'model change not marked stale')
+  assert.equal((await materials.locator('.preparation-feedback').textContent()).includes('协议准备成功'), false)
+  await until(() => materials.getByRole('checkbox').isEnabled(), Boolean, 'selection locked after stale task')
+  await materials.getByRole('checkbox').uncheck()
+  await materials.getByRole('button', { name: '移除全部补充材料', exact: true }).click()
+  await until(() => materials.locator('.preparation-feedback').textContent(), (text) => /已移除全部/.test(text), 'stale preparation blocks removal')
+  checks.push('local-http-wait-cancel-retry-and-late-response-isolation-after-model-change')
 
   await nav('设置'); await page.getByRole('tab', { name: 'AI 回答', exact: true }).click()
   await page.getByRole('navigation', { name: 'AI 回答分区' }).getByRole('button', { name: '常用设置', exact: true }).click()
@@ -145,4 +188,5 @@ try {
 } finally {
   if(held) { await rmdir(stateFile); await rename(heldFile,stateFile) }
   if(app) await app.close().catch(()=>{})
+  server.closeAllConnections(); await new Promise((resolve) => server.close(resolve))
 }
