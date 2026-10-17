@@ -1,6 +1,6 @@
 import type { EvidenceItem, KnowledgeDocument, PromptProviderRequestSnapshot } from './types'
 import type { ModelRef } from './modelCatalog'
-export interface MaterialPreparationInput { requestId: string; documentIds: string[]; jobDescriptionId: string; role: string }
+export interface MaterialPreparationInput { requestId: string; documentIds: string[]; jobDescriptionId: string; role: string; force?: boolean }
 export interface MaterialChunk { documentId: string; documentName: string; start: number; end: number; text: string }
 export type MaterialKind = 'question-prediction' | 'industry' | 'third-party-example' | 'unverified-personal' | 'other'
 export interface MaterialChunkAnalysis {

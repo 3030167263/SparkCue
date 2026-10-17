@@ -51,6 +51,7 @@ export function startMaterialPreparation(input: MaterialPreparationInput): Promi
   const existing = jobs.get(input.requestId)
   if (existing) return existing
   cancelled.delete(input.requestId)
+  statuses.set(input.requestId, { requestId: input.requestId, phase: 'preparing', completedChunks: 0, totalChunks: 0, message: '正在检查已应用材料、模型与缓存；尚未发送模型请求。' })
   const job = runAiOperation('materials', async () => {
     const controller = new AbortController(); controllers.set(input.requestId, controller)
     if (cancelled.has(input.requestId)) controller.abort()
@@ -61,6 +62,11 @@ export function startMaterialPreparation(input: MaterialPreparationInput): Promi
       const state = await loadState(), current = context(input, state)
       const chunks = materialChunks(current.documents); totalChunks = chunks.length
       if (!chunks.length || chunks.length > 80 || current.jd.content.length > 24_000) throw new Error('材料为空、超过 80 块或 JD 超过 24000 字符；请缩小范围。未截断并冒称全部读完。')
+      if (!input.force) {
+        const cached = (await repository().load())?.value.find((item) => item.cacheKey === current.cacheKey)
+        controller.signal.throwIfAborted()
+        if (cached) return update({ requestId: input.requestId, phase: 'ready', completedChunks: cached.completedChunks, totalChunks: cached.totalChunks, plan: cached, cacheHit: true, message: '材料已应用，复用与当前材料、JD 和模型一致的准备结果；本次未新调用 AI。' })
+      }
       endpoint = current.provider.endpoint
       key = current.provider.kind === 'mock' ? '' : await getSecret(current.provider.id)
       if (current.provider.kind !== 'mock' && !key) throw new Error('材料准备模型缺少可用密钥；原文仍可检索，面试不受阻止。')

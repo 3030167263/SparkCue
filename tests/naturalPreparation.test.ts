@@ -44,6 +44,17 @@ const input = (id: string) => ({ requestId: id, schemeId: NATURAL_SCHEME_ID, ver
 const request = (ref?: { id: string; documentIds: string[] }): GenerateAnswerRequest => ({ requestId: 'live', providerId: 'deepseek', question: '请说个人贡献', role: '产品经理', stage: 'final', groundingLevel: 1, answerLength: 'standard', transcriptContext: '', evidence: [], language: 'zh', framework: 'direct', customInstructions: '', promptScheme: { schemeId: NATURAL_SCHEME_ID, versionId: NATURAL_VERSION_ID }, preparationRef: ref })
 
 describe('independent background preparation and validated cache', () => {
+  it('keeps cache reuse explicit and bypasses it for manual preparation retry', async () => {
+    const first = await startNaturalPreparation(input('force-first'))
+    const cached = await startNaturalPreparation(input('force-cache'))
+    expect(cached.cacheHit).toBe(true)
+    expect(cached.plan!.id).toBe(first.plan!.id)
+    expect(fetchCount).toBe(1)
+    const forced = await startNaturalPreparation({ ...input('force-manual'), force: true })
+    expect(forced.phase).toBe('ready')
+    expect(forced.plan!.id).not.toBe(first.plan!.id)
+    expect(fetchCount).toBe(2)
+  })
   it('uses Pro thinking only for preparation, persists a redacted real request and keeps Flash live', async () => {
     const ready = await startNaturalPreparation(input('ready'))
     expect(ready.phase).toBe('ready')

@@ -6,6 +6,7 @@ export interface NaturalPreparationInput {
   versionId: string
   documentIds: string[]
   role: string
+  force?: boolean
 }
 export interface NaturalPreparationPlan {
   tokenUsage?: ProviderTokenUsage

@@ -7,8 +7,8 @@ import { useAppStore } from '../store/appStore'
 import { navigateSparkCue } from '../services/navigation'
 import { currentPromptConfiguration, effectivePromptSnapshot } from '../../../shared/promptConfiguration'
 
-export function ModelPicker({ label, value, providers, onChange, fixedProvider = false }: {
-  label: string; value: ModelRef; providers: ProviderProfile[]; onChange(value: ModelRef): void; fixedProvider?: boolean
+export function ModelPicker({ label, value, providers, onChange, fixedProvider = false, description }: {
+  label: string; value: ModelRef; providers: ProviderProfile[]; onChange(value: ModelRef): void; fixedProvider?: boolean; description?: string
 }): JSX.Element {
   const id = useId()
   const provider = providers.find((item) => item.id === value.providerId)
@@ -50,6 +50,7 @@ export function ModelPicker({ label, value, providers, onChange, fixedProvider =
   const items = matching.some((item) => item.id === value.modelId) ? matching : [{ id: value.modelId, name: `${value.modelId}（目录未列出 · 待验证）` }, ...matching]
   return <div className="model-picker" role="group" aria-label={label} aria-describedby={`${id}-help`}>
     <strong>{label}</strong>
+    {description && <p className="model-purpose-description">{description}</p>}
     {!fixedProvider && <GlassSelect label="厂商" ariaLabel={`${label}厂商`} value={value.providerId} options={providers.map((item) => ({ value: item.id, label: `${item.name}${!item.enabled ? ' · 未启用' : ''}` }))} onChange={(providerId) => {
       const next = providers.find((item) => item.id === providerId)
       if (next) onChange({ providerId, modelId: next.connectionModel ?? next.model })
@@ -102,7 +103,7 @@ export function PurposeModelPicker({ purpose }: { purpose: ModelPurpose }): JSX.
     try { await store.persist(true); setUnsaved(undefined); setStatus('已保存，下次请求使用') }
     catch { setSaveFailed(true); setStatus('保存失败，选择仍保留在页面，请重试') }
   }
-  return <div className="purpose-model-picker"><ModelPicker label={MODEL_PURPOSE_LABELS[purpose]} providers={providers} value={unsaved?.value ?? ref} onChange={(value) => void save(value)} />
+  return <div className="purpose-model-picker"><ModelPicker label={MODEL_PURPOSE_LABELS[purpose]} description={purpose === 'preparation' ? '提前整理简历、JD 和答题方向，帮助实时回答模型更快作答。不是语音识别模型，不直接生成当前答案。其他准备功能默认跟随此模型；单独选择的功能除外。选模型只保存设置，本场有效资料绑定后自动后台准备。' : purpose === 'materials' ? '分析补充材料与岗位的关联、可能考察方向和待核实信息。点击“应用材料并准备”才启动；选择模型或刷新目录不会发起分析。' : undefined} providers={providers} value={unsaved?.value ?? ref} onChange={(value) => void save(value)} />
     {saveFailed && <button className="text-button" onClick={() => void save(unsaved?.value)}>重试保存模型选择</button>}
     {purpose !== 'answer' && purpose !== 'preparation' && <button type="button" className="text-button" onClick={() => void save(undefined)}>跟随{purpose === 'prompt-test' ? '面试回答' : '面试准备'}模型</button>}
     <small role="status">{status || '配置用于下一次请求，不打断当前任务。'}</small></div>

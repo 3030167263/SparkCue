@@ -121,7 +121,7 @@ export function startNaturalPreparation(input: NaturalPreparationInput): Promise
       const cached = (await cacheStore().load())?.value ?? { schemaVersion: 1 as const, plans: [] }
       const plan = cached.plans.find((item) => item.cacheKey === context.cacheKey)
       if (controller.signal.aborted) return update('cancelled', '准备已取消，实时回答不受影响。')
-      if (plan) {
+      if (plan && !input.force) {
         parseNaturalPreparation(JSON.stringify(plan), context.documents)
         return update('ready', '已复用同一资料与规则的本地准备结果。', { cacheHit: true, plan })
       }

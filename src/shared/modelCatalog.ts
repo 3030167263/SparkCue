@@ -3,7 +3,7 @@ import type { PersistedState, ProviderProfile } from './types'
 export interface ModelRef { providerId: string; modelId: string }
 export type ModelPurpose = 'answer' | 'preparation' | 'capabilities' | 'job-analysis' | 'questions' | 'simulation' | 'practice' | 'speech-style' | 'prompt-test' | 'materials' | 'prompt-design'
 export const MODEL_PURPOSE_LABELS: Record<ModelPurpose, string> = {
-  answer: '面试回答模型', preparation: '面试准备模型', capabilities: '能力识别', 'job-analysis': 'JD 深度分析',
+  answer: '面试回答模型', preparation: '资料整理模型（后台准备）', capabilities: '能力识别', 'job-analysis': 'JD 深度分析',
   questions: '结构化出题', simulation: '模拟追问与评价', practice: '练习点评', 'speech-style': '表达学习',
   'prompt-test': 'Prompt 测试', materials: '补充材料准备', 'prompt-design': 'AI 写规则模型'
 }

@@ -14,6 +14,18 @@ import { listAiTasks } from '../src/main/services/aiTasks'
 const input = { requestId: 'material-unit', documentIds: ['material'], jobDescriptionId: 'jd', role: '产品经理' }
 const request: GenerateAnswerRequest = { requestId: 'answer-material', providerId: 'mock', stage: 'final', question: '谈谈留存分析', role: '产品经理', answerLength: 'standard', groundingLevel: 4, transcriptContext: '', evidence: [], customInstructions: '', language: 'zh', framework: 'direct', materialContext: { documentIds: ['material'], jobDescriptionId: 'jd' } }
 describe('supplementary material coverage and factual separation', () => {
+  it('acknowledges immediately, reuses valid results and only force regenerates on explicit request', async () => {
+    const pending = startMaterialPreparation({ ...input, requestId: 'feedback-first' })
+    expect((await materialPreparationStatus({ ...input, requestId: 'feedback-first' })).phase).toBe('preparing')
+    const first = await pending
+    const cached = await startMaterialPreparation({ ...input, requestId: 'feedback-cached' })
+    expect(cached.cacheHit).toBe(true)
+    expect(cached.plan!.id).toBe(first.plan!.id)
+    const forced = await startMaterialPreparation({ ...input, requestId: 'feedback-forced', force: true })
+    expect(forced.phase).toBe('ready')
+    expect(forced.plan!.id).not.toBe(first.plan!.id)
+    expect((await listAiTasks()).find((row) => row.id === 'feedback-cached')?.actualCalls).toBe(0)
+  })
   beforeEach(async () => {
     runtime.root = await mkdtemp(path.join(tmpdir(), 'sparkcue-materials-'))
     runtime.state = createDefaultState()

@@ -5,7 +5,7 @@ import { MODEL_PURPOSE_LABELS, purposeModel, type ModelPurpose } from '../../../
 import { PurposeModelPicker } from './ModelPicker'
 import { useAppStore } from '../store/appStore'
 
-export function AiTaskPanel({ purpose, selectModel = true, compact = false }: { purpose: ModelPurpose; selectModel?: boolean; compact?: boolean }): JSX.Element {
+export function AiTaskPanel({ purpose, selectModel = true, compact = false, requestId }: { purpose: ModelPurpose; selectModel?: boolean; compact?: boolean; requestId?: string }): JSX.Element {
   const [rows, setRows] = useState<AiTaskRecord[]>([])
   const [now, setNow] = useState(Date.now())
   const [error, setError] = useState('')
@@ -33,12 +33,12 @@ export function AiTaskPanel({ purpose, selectModel = true, compact = false }: { 
     const timer = window.setInterval(() => setNow(Date.now()), 500)
     return () => { active = false; remove(); window.clearInterval(timer) }
   }, [])
-  const latest = rows.find((row) => row.purpose === purpose)
+  const latest = rows.find((row) => row.purpose === purpose && (!requestId || row.id === requestId))
   const body = <section className="ai-operation-controls" aria-label={`${MODEL_PURPOSE_LABELS[purpose]}与任务反馈`}>
     {selectModel && <PurposeModelPicker purpose={purpose} />}
     {error && <p role="alert">{error}</p>}
     {latest && <div className={`ai-task-status ${latest.phase}`} role="status">
-      <small>本功能最近一次任务{latest.scopeId ? ` · 所属：${latest.scopeId}` : '（跨页面保留）'}</small><strong>{AI_TASK_PHASE_LABELS[latest.phase]} · {latest.providerId} / {latest.model}</strong>
+      <small>{requestId ? '本次任务' : '本功能最近一次任务'}{latest.scopeId ? ` · 所属：${latest.scopeId}` : '（跨页面保留）'}</small><strong>{AI_TASK_PHASE_LABELS[latest.phase]} · {latest.providerId} / {latest.model}</strong>
       <span>{Math.max(0, (latest.finishedAt ?? now) - latest.startedAt) / 1000 >= 0 ? `${(Math.max(0, (latest.finishedAt ?? now) - latest.startedAt) / 1000).toFixed(1)} 秒` : ''} · 实际传输 {latest.actualCalls} 次{latest.cacheHit ? ' · 复用缓存' : ''}</span>
       {!latest.finishedAt && <progress aria-label="任务进行中，完成比例未知" />}
       {latest.totalChunks !== undefined && <small>实际分块覆盖 {latest.completedChunks ?? 0}/{latest.totalChunks}</small>}

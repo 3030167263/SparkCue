@@ -17,6 +17,13 @@
 .settings-page .security-note { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--sc-line); border-radius: 14px; padding: 10px 12px; line-height: 1.6; }
 .settings-page .security-note svg { flex-shrink: 0; margin-top: 3px; }
 .model-picker { min-width: 0; }
+.model-purpose-description { margin: 0; line-height: 1.7; color: var(--sc-copy); overflow-wrap: anywhere; }
+.preparation-action-bar { display: grid; gap: 10px; padding: 12px; margin-bottom: 16px; border: 1px solid var(--sc-line); border-radius: 14px; background: var(--sc-glass-row); }
+.preparation-action-bar .prompt-flat-actions { margin: 0; }
+.preparation-feedback { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; line-height: 1.65; }
+.preparation-feedback progress, .natural-preparation-card > progress { width: 100%; accent-color: var(--sc-purple); }
+.supplementary-materials pre, .supplementary-materials blockquote { white-space: pre-wrap; overflow-wrap: anywhere; }
+.supplementary-materials article { padding-block: 12px; border-bottom: 1px solid var(--sc-line); }
 .model-picker > strong { display: block; line-height: 1.6; }
 .model-picker-directory { min-width: 0; }
 .model-picker-directory input { min-width: 0; }
