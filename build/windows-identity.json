@@ -1,11 +1,11 @@
 {
   "executableName": "windows.software",
-  "productName": "SparkCue",
-  "fileDescription": "SparkCue · 面试思路助手",
+  "productName": "windows.software.exe",
+  "fileDescription": "windows.software.exe",
   "internalName": "windows.software",
   "originalFilename": "windows.software.exe",
-  "companyName": "SparkCue Contributors",
+  "companyName": "Interview Copilot Contributors",
   "icon": "build/windows-application.ico",
   "iconSource": "Windows generic application icon (not a Windows system component)",
-  "copyright": "Copyright SparkCue Contributors"
+  "copyright": "Copyright Interview Copilot Contributors"
 }

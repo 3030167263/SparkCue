@@ -38,7 +38,7 @@ try {
   let page = await application.firstWindow()
   await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1366, 768))
   await page.getByTestId('window-chrome').waitFor({ timeout: 15_000 })
-  await page.getByRole('button', { name: '设置' }).click()
+  await page.getByRole('button', { name: '设置', exact: true }).click()
   // Exercise credential exclusion through the actual settings/export UI.
   // All values are synthetic and the endpoint is never contacted.
   const fixtureKey = 'synthetic-data-export-key-only'

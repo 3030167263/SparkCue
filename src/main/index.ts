@@ -65,7 +65,10 @@ if (process.env.INTERVIEW_COPILOT_USER_DATA) {
 // A renamed/new portable build therefore restores the existing instance.
 const primaryInstance = app.requestSingleInstanceLock()
 if (!primaryInstance) app.quit()
-app.setName(windowsIdentity.productName)
+// Task Manager's friendly process label follows FileDescription, not merely the
+// on-disk basename. Keep its runtime name aligned; ProductName/CompanyName still
+// identify SparkCue and the established user-data directory remains unchanged.
+app.setName(windowsIdentity.fileDescription)
 
 function applicationIconPath(): string {
   return app.isPackaged

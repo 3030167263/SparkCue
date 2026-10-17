@@ -11,6 +11,10 @@ import assert from 'node:assert/strict'
 const root = path.resolve(import.meta.dirname, '..'), require = createRequire(import.meta.url)
 const executable = process.env.E2E_EXECUTABLE || require('electron')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-0513-privacy-'))
+// An already-running user installation may own Q. Override only the isolated
+// test profile, never stop that installation or change its configuration.
+const testShortcut=process.env.SPARKCUE_PRIVACY_TEST_KEY||'Control+Alt+Shift+Q'
+if(testShortcut!=='Control+Alt+Shift+Q') await writeFile(path.join(profile,'window-privacy.json'),JSON.stringify({shortcut:testShortcut}))
 const artifacts = process.env.SPARKCUE_E2E_ARTIFACT_DIR || path.join(root, 'work/0.5.13', process.env.E2E_EXECUTABLE ? 'packaged' : 'source')
 await mkdir(artifacts, { recursive: true })
 const bundled = await build({ stdin: { contents: `export { createDefaultState } from './src/shared/defaults'; export { createPromptWorkspaceFromState } from './src/shared/promptWorkspace'; export { installNaturalAnswerScheme, NATURAL_SCHEME_ID } from './src/shared/prompts/naturalAnswerPrompts'`, resolveDir: root }, bundle: true, write: false, format: 'esm', platform: 'node' })
@@ -95,10 +99,11 @@ try {
   await controls.getByRole('button',{name:'保存快捷键',exact:true}).click()
   await until(()=>page.evaluate(()=>window.interviewApi.windowPrivacy.status()),s=>s.activeShortcut==='Control+Alt+Shift+W','shortcut change did not apply')
   await until(async()=>JSON.parse(await readFile(path.join(profile,'window-privacy.json'),'utf8')).shortcut,key=>key==='Control+Alt+Shift+W','shortcut registration did not converge to durable configuration')
-  await controls.getByLabel('全局唤起快捷键',{exact:true}).fill('Control+Alt+Shift+Q');await controls.getByRole('button',{name:'保存快捷键',exact:true}).click()
-  await until(()=>page.evaluate(()=>window.interviewApi.windowPrivacy.status()),s=>s.activeShortcut==='Control+Alt+Shift+Q','default shortcut did not restore')
+  await controls.getByLabel('全局唤起快捷键',{exact:true}).fill(testShortcut);await controls.getByRole('button',{name:'保存快捷键',exact:true}).click()
+  await until(()=>page.evaluate(()=>window.interviewApi.windowPrivacy.status()),s=>s.activeShortcut===testShortcut,'configured test shortcut did not restore')
   checks.push('settings responsive at 1366x768 and small window; shortcut configuration durably saved and restored')
   const conflictProfile=await mkdtemp(path.join(tmpdir(),'sparkcue-0513-conflict-'))
+  if(testShortcut!=='Control+Alt+Shift+Q') await writeFile(path.join(conflictProfile,'window-privacy.json'),JSON.stringify({shortcut:testShortcut}))
   const conflictApp=await electron.launch({executablePath:executable,args:process.env.E2E_EXECUTABLE?[`--user-data-dir=${conflictProfile}`]:[root],cwd:root,env:{...env,INTERVIEW_COPILOT_USER_DATA:conflictProfile,APPDATA:conflictProfile,LOCALAPPDATA:conflictProfile},timeout:45000})
   const conflictProcess=conflictApp.process()
   try {
