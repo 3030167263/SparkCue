@@ -2021,8 +2021,9 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       </header>
       {modelPickerOpen && createPortal(<div className="document-preview-layer" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModelPickerOpen(false) }}><aside className="profile-revision-dialog" role="dialog" aria-modal="true" aria-label="选择面试回答模型"><header><h2>下一次回答使用的模型</h2><button autoFocus className="text-button" onClick={() => setModelPickerOpen(false)}>关闭</button></header><AiTaskPanel purpose="answer" /><p>不会停止或重写当前答案。需要时请点击“按新设置重写”。</p></aside></div>, document.body)}
 
-      {!running && activeProject && <div className="project-live-context"><BriefcaseBusiness size={15} /><div><strong>来自面试项目：{activeProject.name}</strong><span>本场会保存项目 ID 和当前资料快照，后续复盘不会与其他岗位混合。</span></div><button className="text-button" onClick={() => setActiveProjectId('')}>改为独立面试</button></div>}
       {!running && <nav className="live-setup-tabs" aria-label="本场准备分区"><button className={setupSection === 'binding' ? 'selected' : ''} onClick={() => setSetupSection('binding')}>简历与 JD · {bindingReady ? '已校验' : '必填'}</button><button className={setupSection === 'materials' ? 'selected' : ''} onClick={() => setSetupSection('materials')}>补充材料 · {supplementaryMaterialIds.length} 份</button><button className={setupSection === 'preparation' ? 'selected' : ''} onClick={() => setSetupSection('preparation')}>声音与后台准备{phoneVoiceprintRequired && !phoneVoiceprintProfile ? ' · 需注册声纹' : ''}</button></nav>}
+      <div className={running ? 'live-runtime-context' : 'live-setup-body'} data-testid={running ? 'live-runtime-context' : 'live-setup-body'}>
+      {!running && activeProject && <div className="project-live-context"><BriefcaseBusiness size={15} /><div><strong>来自面试项目：{activeProject.name}</strong><span>本场会保存项目 ID 和当前资料快照，后续复盘不会与其他岗位混合。</span></div><button className="text-button" onClick={() => setActiveProjectId('')}>改为独立面试</button></div>}
       {!running && <div className="live-setup-section" hidden={setupSection !== 'binding'}><InterviewBindingSetup
         resumes={resumes}
         jobDescriptions={jobDescriptions}
@@ -2063,6 +2064,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       </div>}
 
       {!running && !phoneVoiceprintRequired && !naturalPreparationInput && <p className="notice">本场无需声纹注册或后台准备；完成简历与 JD 校验后可直接开始。</p>}
+      </div>
       </div>
 
       {error && <div className="error-banner"><AlertCircle size={16} />{error}<button onClick={() => setError('')}>关闭</button></div>}

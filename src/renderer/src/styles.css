@@ -111,8 +111,8 @@ nav button svg { transition: color .22s ease, transform .28s cubic-bezier(.2, .8
 .app-shell.compact { grid-template-columns: 1fr; }
 .app-shell.compact .sidebar { display: none; }
 
-.workspace { position: relative; z-index: 1; min-width: 0; height: 100%; overflow: auto; }
-.view-frame { min-height: 100%; height: 100%; animation: view-enter .46s cubic-bezier(.2, .8, .2, 1) both; }
+.workspace { position: relative; z-index: 1; min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
+.view-frame { min-height: 0; height: 100%; overflow: auto; }
 .view-frame-live.is-parked { display: none; }
 
 .global-hud {
@@ -566,7 +566,7 @@ select { appearance: none; }
 .language-mode-block > div:first-child strong { color: #edf2ff; font-size: 14px; }
 .language-mode-block > div:first-child span { color: #aebdd7; font-size: 13px; line-height: 1.55; }
 
-.live-page { height: 100%; min-height: 620px; display: flex; flex-direction: column; overflow: hidden; }
+.live-page { height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .live-toolbar { z-index: 1; display: flex; flex: 0 0 auto; flex-wrap: wrap; min-height: 64px; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: rgba(7, 12, 25, .52); backdrop-filter: blur(18px); -webkit-app-region: drag; }
 .live-toolbar > * { -webkit-app-region: no-drag; }
 .role-input { display: flex; align-items: center; gap: 8px; min-width: 236px; height: 40px; padding-left: 12px; color: var(--text-muted); background: rgba(12, 19, 38, .78); border: 1px solid var(--line); border-radius: 11px; font-size: 13px; }
@@ -6784,7 +6784,7 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .model-picker .glass-select-trigger .glass-select-label { font-size: 13px; color: var(--sc-muted); flex: 0 0 auto; }
 .model-picker .glass-select-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .model-picker .glass-select-trigger:hover, .model-picker .glass-select-trigger.is-open { background: rgba(248,244,255,.94); border-color: #9b83ed; }
-.live-setup-section { display: contents; }
+.live-setup-section { display: block; min-width: 0; }
 .live-setup-section[hidden] { display: none; }
 .live-setup-tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 20px; flex: 0 0 auto; }
 .live-setup-tabs button { padding: 9px 14px; border: 1px solid var(--sc-line); border-radius: 14px; background: rgba(255,255,255,.5); color: var(--sc-text); font: inherit; transition: background 160ms ease; }
