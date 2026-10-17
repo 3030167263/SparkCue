@@ -21,6 +21,7 @@ const regression = await readJson(path.join(artifacts, 'release-regression/resul
 assert.equal(regression.complete, true); assert.equal(regression.passed, true)
 assert.equal(regression.results.length, 29)
 assert.ok(regression.results.every((item) => item.passed && item.exitCode === 0))
+for (const item of regression.results) assert.equal(sha(await readFile(path.join(root, 'scripts', item.script))), item.scriptSha256, `Test changed after its evidence: ${item.script}`)
 const asarPath = path.join(root, 'dist/win-unpacked/resources/app.asar')
 const asarSha256 = sha(await readFile(asarPath))
 assert.equal(regression.packageSha256, asarSha256, 'Desktop evidence belongs to a different ASAR')

@@ -37,6 +37,7 @@ try {
   await page.getByTestId('window-chrome').waitFor()
   await page.evaluate(() => window.interviewApi.secrets.set('custom', 'fixture-only-not-a-cloud-key'))
   await page.getByRole('button', { name: '设置', exact: true }).click(); await page.getByRole('tab', { name: 'AI 回答', exact: true }).click()
+  await page.getByLabel('默认回答种类', { exact: true }).waitFor()
   assert.equal(await page.getByLabel('默认回答种类', { exact: true }).locator('option').count(), 6)
   for (const value of ['one-line', 'deep', 'adaptive']) {
     await page.getByLabel('默认回答种类', { exact: true }).selectOption(value)

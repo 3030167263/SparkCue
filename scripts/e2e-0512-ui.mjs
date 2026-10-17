@@ -49,7 +49,9 @@ async function inspectMotion(name, selector, text) {
       await new Promise(requestAnimationFrame)
       const frame = document.querySelector('.view-frame:not(.is-parked)')
       const rect = frame.getBoundingClientRect()
-      samples.push({ width: rect.width, height: rect.height, top: rect.top, animations: document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.target instanceof Element && a.effect.target.matches(boundaries)).map((a) => a.animationName) })
+      // Card hover CSSTransitions are intentional micro-feedback, not page
+      // entrance CSSAnimations. Root geometry is independently checked below.
+      samples.push({ width: rect.width, height: rect.height, top: rect.top, animations: document.getAnimations().filter((a) => a instanceof CSSAnimation && a.playState === 'running' && a.effect?.target instanceof Element && a.effect.target.matches(boundaries)).map((a) => a.animationName) })
     }
     return samples
   }, {selector,text})
@@ -154,6 +156,18 @@ try {
     assert.ok(metrics.height > 100 && metrics.max - metrics.top < 4, 'setup footer is not reachable by wheel')
     await inspect(`声音与后台准备-${width}-${zoom}`)
     for (const name of ['面试准备','资料库','历史复盘','设置','个人中心']) { await nav(name); await inspect(`${name}-${width}-${zoom}`) }
+    if (width === 900) {
+      await nav('设置'); await page.getByRole('tab', { name: 'AI 回答', exact: true }).click()
+      for (const name of ['常用设置','AI 帮我写规则','十档规则','上下文与输出','预览与测试','历史版本']) {
+        await page.getByRole('navigation', { name: 'AI 回答分区' }).getByRole('button', { name, exact: true }).click()
+        const content = page.locator('.prompt-flat-content')
+        await content.hover(); for (let i=0;i<5;i++) await page.mouse.wheel(0,800)
+        await page.waitForTimeout(100)
+        const metrics = await content.evaluate((element)=>({height:element.clientHeight,top:element.scrollTop,max:element.scrollHeight-element.clientHeight}))
+        assert.ok(metrics.height > 90 && metrics.max-metrics.top < 4, `900px AI ${name}: controls unreachable`)
+        await inspect(`AI-${name}-900`)
+      }
+    }
   }
   checks.push('six-roots-at-five-viewports-no-global-overflow-and-setup-bottom-reached-by-wheel')
   await app.evaluate(({ BrowserWindow }) => { const w=BrowserWindow.getAllWindows()[0]; w.webContents.setZoomFactor(1); w.setContentSize(1366,768); w.setFullScreen(true) })
