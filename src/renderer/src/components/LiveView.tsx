@@ -1949,6 +1949,9 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     }
     // A manually submitted test question is a deliberate new turn. It must
     // not be concatenated with an unfinished ASR fragment from the demo feed.
+    // Supersede immediately, not after the stitching/turn-finalization delay:
+    // a fast old stream can otherwise finish and be saved during that gap.
+    cancelActiveGeneration(true)
     machineRef.current?.beginNewTurn()
     onAsrMessage({ speaker: 'interviewer', text: question, final: true })
     setManualQuestion('')

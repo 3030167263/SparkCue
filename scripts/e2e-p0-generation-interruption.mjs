@@ -149,7 +149,7 @@ try {
     hotEvidence.requests.push(captureControls(original))
     const lengthControl = page.getByRole('button', { name: '实时回答种类' })
     await lengthControl.click()
-    await page.getByRole('listbox', { name: '实时回答种类' }).getByRole('option', { name: '简短提示', exact: true }).click()
+    await page.getByRole('listbox', { name: '实时回答种类' }).getByRole('option', { name: '要点提示', exact: true }).click()
     await page.getByLabel('资料约束强度').fill('7')
     await page.locator('.grounding-live-feedback.ready').waitFor({ timeout: 5_000 })
     await checkFeedbackReadability(page, 'next-request-ready')
@@ -165,7 +165,7 @@ try {
     hotEvidence.requests.push(captureControls(next))
     assert(next.groundingLevel === 7 && next.answerLength === 'brief' && next.promptTrace?.groundingLevel === 7 && next.promptTrace?.answerLength === 'brief', `当前建议更新后，下一轮仍使用旧参数：${JSON.stringify(captureControls(next))}`)
     await lengthControl.click()
-    await page.getByRole('listbox', { name: '实时回答种类' }).getByRole('option', { name: '详细 · 60 秒', exact: true }).click()
+    await page.getByRole('listbox', { name: '实时回答种类' }).getByRole('option', { name: '展开说明', exact: true }).click()
     await page.getByLabel('资料约束强度').fill('1')
     await page.getByRole('button', { name: '按新设置重写', exact: true }).click()
     await savedAnswer(page, second, (record) => record.groundingLevel === 1 && record.answerLength === 'detailed')
@@ -181,7 +181,7 @@ try {
     // The old-turn refresh must never replace or cancel that new question.
     const fourth = '你如何排定下一版本的需求优先级？'
     await lengthControl.click()
-    await page.getByRole('listbox', { name: '实时回答种类' }).getByRole('option', { name: '简短提示', exact: true }).click()
+    await page.getByRole('listbox', { name: '实时回答种类' }).getByRole('option', { name: '要点提示', exact: true }).click()
     await input.fill(fourth)
     await input.press('Enter')
     const immediate = await savedAnswer(page, fourth)
