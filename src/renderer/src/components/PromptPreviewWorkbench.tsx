@@ -44,7 +44,7 @@ export function PromptPreviewWorkbench({ workspace }: { workspace: PromptWorkspa
       <Field label="对话模式" help="提问模式生成直接答案；聊天模式提供自然交流建议。"><select aria-label="预览对话模式" value={mode} onChange={(event) => setMode(event.target.value as InteractionMode)}><option value="question">提问</option><option value="chat">聊天</option></select></Field>
     </div><h4>回答控制</h4><div className="form-grid">
       <Field label="本次档位" help={`${snapshot.groundingPrompts[level].description} 只改变本次资料使用与表达边界，不确认新的个人事实。`}><select aria-label="预览资料约束" value={level} onChange={(event) => setLevel(Number(event.target.value) as GroundingLevel)}>{Object.values(snapshot.groundingPrompts).map((item) => <option key={item.level} value={item.level}>{item.level} · {item.name}</option>)}</select></Field>
-      <Field label="回答种类" help="控制简短提示、约 30 秒或约 60 秒口述稿的长度，不代表生成耗时。"><select aria-label="预览回答种类" value={length} onChange={(event) => setLength(event.target.value as AnswerLength)}><option value="brief">简短提示</option><option value="standard">约 30 秒</option><option value="detailed">约 60 秒</option></select></Field>
+      <Field label="回答种类" help="控制信息覆盖与展开方式：一句直答、要点、自然作答、展开、深度或自适应；不改变事实权限。"><select aria-label="预览回答种类" value={length} onChange={(event) => setLength(event.target.value as AnswerLength)}>{ANSWER_DETAIL_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
       <Field label="输出阶段" help="骨架用于快速浏览回答方向；完整回答提供可参考的口述稿。"><select aria-label="预览输出阶段" value={stage} onChange={(event) => setStage(event.target.value as typeof stage)}><option value="outline">骨架</option><option value="final">完整回答</option></select></Field>
       <Field label="语言" help="仅控制回答语言，不修改或翻译原始资料。"><select aria-label="预览语言" value={language} onChange={(event) => setLanguage(event.target.value as AnswerLanguage)}><option value="zh">中文</option><option value="en">英文</option></select></Field>
       <Field label="回答结构" help="直接回答采用结论优先；STAR 用于经历型问题，强调情境、行动和结果。"><select aria-label="预览回答结构" value={framework} onChange={(event) => setFramework(event.target.value as AnswerFramework)}><option value="direct">直接回答</option><option value="star">STAR</option></select></Field>
@@ -55,3 +55,4 @@ export function PromptPreviewWorkbench({ workspace }: { workspace: PromptWorkspa
     </div><button className="primary-button" disabled={busy || !question.trim()} onClick={() => void preview()}>{busy ? '正在组装（不联网）' : '查看 AI 将收到的内容'}</button>{error && <p role="alert">{error}</p>}{trace && <PromptTraceViewer trace={trace} />}
   </div>
 }
+import { ANSWER_DETAIL_OPTIONS } from "../../../shared/answerDetail"

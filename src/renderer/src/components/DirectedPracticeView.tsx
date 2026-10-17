@@ -48,7 +48,7 @@ import { answerEvaluationContextKey, practiceAnswerEvidence } from '../../../sha
 import { applyPracticeQualityReview, currentAnswerAssessments } from '../../../shared/answerEvaluationReview'
 import { AnswerEvaluationTraceButton, AnswerQualityDetails } from './AnswerEvaluationDetails'
 
-const LENGTH_LABELS: Record<AnswerLength, string> = { brief: '简短提示', standard: '约 30 秒', detailed: '约 60 秒' }
+const LENGTH_LABELS: Record<AnswerLength, string> = { 'one-line': '一句直答', deep: '深度方案', adaptive: '按需自适应', brief: '简短提示', standard: '约 30 秒', detailed: '约 60 秒' }
 const SOURCE_LABELS = {
   'jd-explicit': 'JD 原句',
   'capability-card': '能力卡片',

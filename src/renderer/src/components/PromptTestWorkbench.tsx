@@ -203,6 +203,7 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
       groundingLevel,
       transcriptContext: transcriptContext.trim(),
       evidence,
+      materialContext: { documentIds: supplementary.filter((doc) => !['resume', 'job-description'].includes(doc.type)).map((doc) => doc.id), jobDescriptionId: jobDescription?.id ?? '' },
       candidateContext,
       customInstructions: '',
       language,
@@ -302,7 +303,7 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
           <label className="field"><span>目标岗位</span><input aria-label="Prompt 测试目标岗位" aria-describedby="prompt-test-role-help" value={role} onChange={(event) => setRole(event.target.value)} placeholder="例如：AI 产品经理" /><small id="prompt-test-role-help">影响术语、侧重点和岗位匹配表达。</small></label>
           <label className="field"><span>对话模式</span><select aria-label="Prompt 测试对话模式" aria-describedby="prompt-test-mode-help" value={mode} onChange={(event) => setMode(event.target.value as InteractionMode)}><option value="question">提问 / 追问</option><option value="chat">聊天交流</option></select><small id="prompt-test-mode-help">{mode === 'question' ? '按面试答题规则生成直接答案。' : '按聊天辅助规则生成自然回应。'}</small></label>
           <label className="field"><span>资料约束</span><select aria-label="Prompt 测试资料约束" aria-describedby="prompt-test-grounding-help" value={groundingLevel} onChange={(event) => setGroundingLevel(Number(event.target.value) as GroundingLevel)}>{Array.from({ length: 10 }, (_, index) => (index + 1) as GroundingLevel).map((level) => <option key={level} value={level}>{level}/10 · {snapshot.groundingPrompts[level].name}</option>)}</select><small id="prompt-test-grounding-help">{snapshot.groundingPrompts[groundingLevel].description}</small></label>
-          <label className="field"><span>回答种类</span><select aria-label="Prompt 测试回答种类" aria-describedby="prompt-test-length-help" value={answerLength} onChange={(event) => setAnswerLength(event.target.value as AnswerLength)}><option value="brief">简短提示</option><option value="standard">标准 · 30 秒</option><option value="detailed">详细 · 60 秒</option></select><small id="prompt-test-length-help">控制回答的可读时长和展开程度。</small></label>
+          <label className="field"><span>回答种类</span><select aria-label="Prompt 测试回答种类" aria-describedby="prompt-test-length-help" value={answerLength} onChange={(event) => setAnswerLength(event.target.value as AnswerLength)}>{ANSWER_DETAIL_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><small id="prompt-test-length-help">控制信息覆盖和表达结构，不代表生成耗时；深度方案仍受输出空间上限限制。</small></label>
           <label className="field"><span>输出阶段</span><select aria-label="Prompt 测试输出阶段" aria-describedby="prompt-test-stage-help" value={stage} onChange={(event) => setStage(event.target.value as 'outline' | 'final')}><option value="outline">回答骨架</option><option value="final">完整回答</option></select><small id="prompt-test-stage-help">{stage === 'outline' ? '只生成快速浏览的要点。' : '生成可直接参考的口述稿。'}</small></label>
           <label className="field"><span>语言</span><select aria-label="Prompt 测试语言" aria-describedby="prompt-test-language-help" value={language} onChange={(event) => setLanguage(event.target.value as AnswerLanguage)}><option value="zh">中文</option><option value="en">英文</option></select><small id="prompt-test-language-help">只改变回答表达语言，不修改资料原文。</small></label>
           <label className="field"><span>回答结构</span><select aria-label="Prompt 测试回答结构" aria-describedby="prompt-test-framework-help" value={framework} onChange={(event) => setFramework(event.target.value as AnswerFramework)}><option value="direct">直接回答</option><option value="star">STAR</option></select><small id="prompt-test-framework-help">{framework === 'direct' ? '先结论，再给依据和岗位关联。' : '按情境、任务、行动、结果组织。'}</small></label>
@@ -362,3 +363,4 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
 }
 import { AiTaskPanel } from './AiTaskPanel'
 import { currentPromptConfiguration } from '../../../shared/promptConfiguration'
+import { ANSWER_DETAIL_OPTIONS } from "../../../shared/answerDetail"

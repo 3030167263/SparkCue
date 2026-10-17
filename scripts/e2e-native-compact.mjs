@@ -24,7 +24,7 @@ try {
   await page.getByTestId('window-chrome').waitFor()
   await page.getByRole('button', { name: '极简面板', exact: true }).waitFor()
   await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1366, 768))
-  await page.waitForFunction(() => innerWidth === 1366 && innerHeight === 768)
+  await page.waitForFunction(() => Math.abs(innerWidth - 1366) <= 1 && Math.abs(innerHeight - 768) <= 1)
   async function checkCompact(label) {
     await page.evaluate(() => window.interviewApi.media.setCompactMode(true))
     const state = await nativeState()

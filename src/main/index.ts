@@ -19,6 +19,7 @@ import { evaluateSimulationAnswer } from './services/simulationEvaluation'
 import { registerQuestionGenerationIpc } from './services/questionGenerationIpc'
 import { registerQuestionBankIpc } from './services/questionBankIpc'
 import { CompactWindowController } from './services/compactWindow'
+import { TransparentPanelController } from './services/transparentPanel'
 import { CaptureProtectionController } from './services/captureProtection'
 import { createDisplayAffinityBackend } from './services/windowsDisplayAffinity'
 import { exportSession } from './services/sessionExport'
@@ -62,6 +63,7 @@ function applicationIconPath(): string {
 let mainWindow: BrowserWindow | null = null
 let selectedSourceId = ''
 let compactWindow: CompactWindowController | null = null
+let transparentPanel: TransparentPanelController | null = null
 const realtimeAsr = new RealtimeAsrManager((event) => sendWindowEvent(mainWindow, 'asr:realtimeEvent', event))
 const localAsr = new LocalAsrManager((status) => sendWindowEvent(mainWindow, 'localAsr:statusEvent', status))
 const ocr = new OcrManager((status) => sendWindowEvent(mainWindow, 'documents:ocrStatusEvent', status))
@@ -143,6 +145,10 @@ function registerIpc(): void {
   })
   ipcMain.handle('data:deleteAll', () => deleteAllBusinessData())
   ipcMain.handle('prompts:load', () => loadPromptWorkspace())
+  ipcMain.handle('prompts:design', (_event, input) => startPromptDesign(input))
+  ipcMain.handle('prompts:design-status', (_event, id: string) => promptDesignStatus(id))
+  ipcMain.handle('prompts:cancel-design', (_event, id: string) => cancelPromptDesign(id))
+  ipcMain.handle('prompts:apply-design', (_event, input) => applyPromptDesign(input))
   ipcMain.handle('prompts:configure', (_event, input) => configurePromptSnapshot(input))
   ipcMain.handle('prompts:save', (_event, workspace: PromptWorkspace) => savePromptWorkspace(workspace))
   ipcMain.handle('models:catalog', (_event, id: string) => loadModelCatalog(id))
@@ -203,6 +209,7 @@ function registerIpc(): void {
   })
   ipcMain.handle('media:setAlwaysOnTop', (_event, value: boolean) => {
     mainWindow?.setAlwaysOnTop(value, 'floating')
+    transparentPanel?.setAlwaysOnTop(value)
   })
   ipcMain.handle('media:setOpacity', (_event, value: number) => {
     // SparkCue uses an opaque white canvas so text never becomes washed out by
@@ -213,6 +220,10 @@ function registerIpc(): void {
   ipcMain.handle('media:setCompactMode', (_event, value: boolean) => {
     return compactWindow?.setCompact(Boolean(value))
   })
+  ipcMain.handle('media:setCompactInterview', (event, value: boolean) => { if (event.sender.id === mainWindow?.webContents.id) transparentPanel?.show(Boolean(value)) })
+  ipcMain.handle('transparent:publish', (event, state) => { if (event.sender.id === mainWindow?.webContents.id) transparentPanel?.update(state) })
+  ipcMain.handle('transparent:current', (event) => transparentPanel?.isPanel(event.sender.id) ? transparentPanel.current() : null)
+  ipcMain.handle('transparent:command', (event, command) => { if (transparentPanel?.isPanel(event.sender.id)) transparentPanel.command(command) })
   ipcMain.handle('display:isLargeSurface', () => isLargeSurface())
   ipcMain.handle('window:minimize', () => {
     mainWindow?.minimize()
@@ -262,11 +273,19 @@ function createWindow(): void {
       preload: path.join(currentDirectory, '../preload/index.cjs'),
       contextIsolation: true,
       sandbox: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      // The display-only overlay hides this window; audio and live generation
+      // must keep their existing timing rather than background-tab throttling.
+      backgroundThrottling: false
     }
   })
 
   compactWindow = new CompactWindowController(mainWindow)
+  transparentPanel = new TransparentPanelController(mainWindow, path.join(currentDirectory, '../preload/index.cjs'), (window) => {
+    if (process.env.ELECTRON_RENDERER_URL) void window.loadURL(`${process.env.ELECTRON_RENDERER_URL}?surface=overlay`).catch(() => window.destroy())
+    else void window.loadFile(path.join(currentDirectory, '../renderer/index.html'), { query: { surface: 'overlay' } }).catch(() => window.destroy())
+  })
+  mainWindow.on('closed', () => { transparentPanel?.dispose(); transparentPanel = null })
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show()
     publishWindowState()
@@ -333,6 +352,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  transparentPanel?.dispose()
   unsubscribeCaptureSettings()
   unsubscribeSpeechLearning()
   unsubscribeSpeechEvents()
@@ -340,3 +360,4 @@ app.on('before-quit', () => {
   void realtimeAsr.closeAll()
   void localAsr.stop()
 })
+import { startPromptDesign, promptDesignStatus, cancelPromptDesign, applyPromptDesign } from './services/promptDesign'

@@ -11,6 +11,7 @@ import { localQuestionGeneration } from './questionGenerationStorage'
 import { clearNaturalPreparationCache } from './naturalPreparation'
 import { clearAiTasks } from './aiTasks'
 import { clearMaterialPreparations } from './materialPreparation'
+import { clearPromptDesign } from './promptDesign'
 import { loadSpeechStyle, replaceSpeechStyle, clearSpeechStyle, withSpeechStyleMaintenance } from './speechStyle'
 import type { SpeechStyleWorkspace } from '../../shared/speechStyle'
 import {
@@ -129,6 +130,7 @@ export async function deleteAllBusinessData(): Promise<DataOperationResult> {
     await replaceBusinessData(state, workspace, createQuestionBank())
     await clearNaturalPreparationCache()
     await clearMaterialPreparations()
+    await clearPromptDesign()
     await clearAiTasks()
     // These dedicated diagnostic copies may contain source text too. Clear
     // only the two new stores' exact recovery-file prefixes on explicit erase;

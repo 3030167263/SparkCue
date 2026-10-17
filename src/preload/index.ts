@@ -11,6 +11,13 @@ import type {
 } from '../shared/types'
 
 const api: AppApi = {
+  transparent: {
+    publish: (state) => ipcRenderer.invoke('transparent:publish', state),
+    current: () => ipcRenderer.invoke('transparent:current'),
+    command: (command) => ipcRenderer.invoke('transparent:command', command),
+    onState: (callback) => { const listener = (_event: Electron.IpcRendererEvent, value: Parameters<typeof callback>[0]) => callback(value); ipcRenderer.on('transparent:state', listener); return () => ipcRenderer.removeListener('transparent:state', listener) },
+    onCommand: (callback) => { const listener = (_event: Electron.IpcRendererEvent, value: Parameters<typeof callback>[0]) => callback(value); ipcRenderer.on('transparent:command', listener); return () => ipcRenderer.removeListener('transparent:command', listener) }
+  },
   materials: {
     start: (input) => ipcRenderer.invoke('materials:start', input),
     status: (input) => ipcRenderer.invoke('materials:status', input),
@@ -75,6 +82,10 @@ const api: AppApi = {
     deleteAll: () => ipcRenderer.invoke('data:deleteAll')
   },
   prompts: {
+    design: (input) => ipcRenderer.invoke('prompts:design', input),
+    designStatus: (id) => ipcRenderer.invoke('prompts:design-status', id),
+    cancelDesign: (id) => ipcRenderer.invoke('prompts:cancel-design', id),
+    applyDesign: (input) => ipcRenderer.invoke('prompts:apply-design', input),
     configure: (input) => ipcRenderer.invoke('prompts:configure', input),
     load: () => ipcRenderer.invoke('prompts:load'),
     save: (workspace: PromptWorkspace) => ipcRenderer.invoke('prompts:save', workspace)
@@ -155,7 +166,8 @@ const api: AppApi = {
     selectSystemSource: () => ipcRenderer.invoke('media:selectSystemSource'),
     setAlwaysOnTop: (value) => ipcRenderer.invoke('media:setAlwaysOnTop', value),
     setOpacity: (value) => ipcRenderer.invoke('media:setOpacity', value),
-    setCompactMode: (value) => ipcRenderer.invoke('media:setCompactMode', value)
+    setCompactMode: (value) => ipcRenderer.invoke('media:setCompactMode', value),
+    setCompactInterview: (value) => ipcRenderer.invoke('media:setCompactInterview', value)
   },
   display: {
     isLargeSurface: () => ipcRenderer.invoke('display:isLargeSurface'),
@@ -204,3 +216,4 @@ const api: AppApi = {
 }
 
 contextBridge.exposeInMainWorld('interviewApi', api)
+// The native surface remains alpha-capable; opaque page styles are restored outside live compact mode.

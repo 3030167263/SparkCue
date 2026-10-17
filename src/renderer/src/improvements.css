@@ -1,0 +1,77 @@
+/* Scoped corrections preserve the existing material, tokens and motion. */
+.prompt-flat-content > .form-grid > .field:first-child { grid-column: 1 / -1; }
+.prompt-flat-content > .form-grid > .model-picker { grid-column: 1 / -1; }
+.prompt-flat-content .form-grid { gap: 20px; align-items: start; }
+.prompt-flat-content .field { min-width: 0; align-content: start; }
+.prompt-flat-content .field > :is(input,select,textarea) { width: 100%; min-width: 0; }
+.prompt-flat-nav { overflow-y: auto; min-height: 0; }
+.prompt-flat-module > .toggle-row { border: 1px solid var(--sc-line); border-radius: 14px; padding: 12px; }
+.user-profile-panel { border-radius: 20px; }
+.user-profile-panel .profile-notes { border: 1px solid var(--sc-line); border-radius: 14px; padding: 12px; min-width: 0; }
+.user-profile-panel .profile-notes :is(label,small) { min-width: 0; color: var(--sc-copy); }
+.user-profile-panel .profile-version { border: 1px solid var(--sc-line); border-radius: 14px; padding: 8px 10px; color: var(--sc-copy); }
+.user-profile-panel .profile-version b { color: var(--sc-purple); }
+.prompt-flat-actions input { flex: 1 1 240px; min-width: 0; border: 1px solid var(--sc-line); border-radius: 14px; padding: 10px 12px; background: rgba(255,255,255,.8); color: var(--sc-text); }
+.live-page.live-ready > .live-setup-tabs { display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; padding: 10px 18px; }
+.live-page.live-ready > .live-setup-tabs > button { flex: 0 1 auto; width: auto; min-height: 40px; }
+.settings-page .security-note { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--sc-line); border-radius: 14px; padding: 10px 12px; line-height: 1.6; }
+.settings-page .security-note svg { flex-shrink: 0; margin-top: 3px; }
+.model-picker { min-width: 0; }
+.model-picker > strong { display: block; line-height: 1.6; }
+.model-picker-directory { min-width: 0; }
+.model-picker-directory input { min-width: 0; }
+.settings-page .model-connection-grid { align-items: start; }
+.settings-page .model-connection-grid > .field { margin-top: 0; align-content: start; }
+.settings-page .field > span, .settings-page .connection-test > span { color: var(--sc-copy); }
+.prompt-design-workbench { min-width: 0; }
+.prompt-design-workbench > p { line-height: 1.7; }
+.prompt-design-workbench > .purpose-model-picker { margin-block: 20px; }
+.prompt-design-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; align-items: start; }
+.prompt-design-documents { border: 1px solid var(--sc-line); border-radius: 14px; margin: 18px 0; padding: 14px; min-width: 0; }
+.prompt-design-document { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; }
+.prompt-design-document input { flex: 0 0 auto; margin-top: 4px; }
+.prompt-design-document span { min-width: 0; overflow-wrap: anywhere; }
+.prompt-design-document small { display: block; color: var(--sc-copy); }
+.prompt-design-result { padding: 16px; border: 1px solid var(--sc-line); border-radius: 14px; background: rgba(255,255,255,.5); line-height: 1.8; }
+.prompt-design-workbench progress { width: 100%; accent-color: var(--sc-purple); }
+@media(max-width:1000px) { .prompt-design-fields { grid-template-columns: minmax(0,1fr); } }
+
+/* Real native alpha, not window opacity. No filled cards in the live overlay. */
+html.transparent-interview-surface, html.transparent-interview-surface body, html.transparent-interview-surface #root,
+html.transparent-interview-surface .app-shell, html.transparent-interview-surface .workspace,
+html.transparent-interview-surface .view-frame-live, html.transparent-interview-surface .window-chrome {
+  background: transparent !important; background-image: none !important; backdrop-filter: none !important; box-shadow: none !important; border: 0 !important;
+}
+html.transparent-interview-surface :is(.app-shell,.workspace,.view-frame-live,.window-chrome)::before,
+html.transparent-interview-surface :is(.app-shell,.workspace,.view-frame-live,.window-chrome)::after { display: none !important; }
+html.transparent-interview-surface :is(.fluid-ink-backdrop,.sidebar,.global-hud) { display: none !important; }
+html.transparent-interview-surface .workspace { padding: 0 !important; overflow: hidden; }
+html.transparent-interview-surface .window-chrome { color: #7952d3; }
+html.transparent-interview-surface .window-chrome button { background: transparent !important; color: #7952d3 !important; }
+.transparent-interview { height: 100%; min-height: 0; display: flex; flex-direction: column; padding: 6px 14px 12px; color: #683ebc; background: transparent; text-shadow: 0 1px 2px rgba(255,255,255,.9); }
+.transparent-interview > .transparent-controls { padding-top: 6px; }
+.transparent-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; -webkit-app-region: drag; }
+.transparent-controls :is(button,label,select) { -webkit-app-region: no-drag; }
+.transparent-interview .transparent-controls :is(button,select) { color: #6840bc !important; background: transparent !important; border: 0 !important; border-radius: 8px; box-shadow: none !important; padding: 6px 2px; cursor: pointer; font-weight: 700; }
+.transparent-controls select option { background: #faf8ff; color: #39235d; }
+.transparent-interview button:focus-visible,.transparent-interview select:focus-visible,.transparent-feed:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.transparent-status { margin: 5px 0 10px; font-size: 13px; }
+.transparent-columns { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr); gap: 22px; flex: 1; min-height: 0; }
+.transparent-column { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.transparent-column.interviewer { color: #256aa5; }
+.transparent-column.ai { color: #7549c0; }
+.transparent-column.candidate { color: #158475; }
+.transparent-interview .transparent-column :is(h2,p,small,summary) { color: inherit !important; -webkit-text-fill-color: currentColor !important; background: transparent !important; }
+.transparent-column h2 { font-size: 16px; margin: 0 0 10px; flex: 0 0 auto; }
+.transparent-feed { overflow-y: auto; overscroll-behavior: contain; min-height: 0; flex: 1; scrollbar-width: thin; scrollbar-color: currentColor transparent; padding-right: 6px; }
+.transparent-feed article { padding: 0 0 20px; margin: 0 0 8px; background: transparent; border: 0; }
+.transparent-feed p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; font-size: 16px; line-height: 1.8; }
+.transparent-feed small { font-size: 12px; line-height: 1.6; }
+.transparent-interview :is(article,section,details,summary,label) { background: transparent !important; box-shadow: none !important; backdrop-filter: none !important; border: 0 !important; }
+.transparent-interview .transparent-column * { color: inherit !important; -webkit-text-fill-color: currentColor !important; }
+html.transparent-on-dark .transparent-interview { color: #c4a8ff; text-shadow: 0 1px 2px rgba(0,0,0,.9); }
+html.transparent-on-dark .transparent-column.interviewer { color: #7cc8ff; }
+html.transparent-on-dark .transparent-column.ai { color: #d0b6ff; }
+html.transparent-on-dark .transparent-column.candidate { color: #73e5c7; }
+html.transparent-on-dark .transparent-interview .transparent-controls :is(button,select) { color: #c4a8ff !important; }
+@media(prefers-reduced-motion:reduce) { .transparent-feed { scroll-behavior: auto; } }

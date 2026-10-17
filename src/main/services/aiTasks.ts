@@ -19,7 +19,7 @@ const taskEpochs = new WeakMap<AiTaskRecord, number>()
 const destinations: Record<ModelPurpose, string> = {
   answer: '本场回答；正式记录由面试页面保存', preparation: '后台准备，下一次回答采用', capabilities: '能力卡片候选，待确认',
   'job-analysis': '岗位分析候选，待审核采用', questions: '新题目计划，待使用', simulation: '模拟复盘', practice: '练习复盘',
-  'speech-style': '表达学习候选', 'prompt-test': '仅测试结果，不写正式面试', materials: '材料准备摘要，下一次回答采用'
+  'speech-style': '表达学习候选', 'prompt-test': '仅测试结果，不写正式面试', materials: '材料准备摘要，下一次回答采用', 'prompt-design': 'AI 规则候选，预览后明确采用'
 }
 function repo(): DurableJsonStore<AiTaskRecord[]> {
   return new DurableJsonStore({ filePath: path.join(app.getPath('userData'), 'ai-tasks.json'), backupDirectory: path.join(app.getPath('userData'), 'ai-task-backups'), backupPrefix: 'ai-tasks',
@@ -105,6 +105,7 @@ export async function runAiOperation<T>(purpose: ModelPurpose, operation: () => 
     try {
       const result = await operation()
       const detail = result && typeof result === 'object' ? result as Record<string, unknown> : {}
+      if (purpose === 'prompt-design' && detail.result) task.result = JSON.parse(redactCredentialText(JSON.stringify(detail)))
       if (purpose === 'job-analysis' && Array.isArray(detail.capabilities)) task.result = JSON.parse(redactCredentialText(JSON.stringify({ capabilities: detail.capabilities })))
       task.cacheHit = detail.fromCache === true || detail.cacheHit === true
       if (detail.phase === 'failed') { task.phase = 'failed'; task.message = typeof detail.message === 'string' ? redactCredentialText(detail.message) : '结果核验失败，原结果保留。' }

@@ -40,8 +40,9 @@ export function validateCurrentPromptSnapshot(snapshot: PromptSchemeSnapshot): v
   if (!Number.isFinite(snapshot.model.temperature) || snapshot.model.temperature < 0 || snapshot.model.temperature > 2) throw new Error('温度必须为 0～2；未完整输入的值不会覆盖现有设置。')
   if (!Number.isInteger(snapshot.model.maxOutputTokens) || snapshot.model.maxOutputTokens < 64 || snapshot.model.maxOutputTokens > 8192) throw new Error('输出上限必须为 64～8192 的整数。')
   if (!Number.isInteger(snapshot.groundingLevel) || snapshot.groundingLevel < 1 || snapshot.groundingLevel > 10) throw new Error('请选择 1～10 档。')
-  if (!['brief', 'standard', 'detailed'].includes(snapshot.answerLength)) throw new Error('回答种类无效。')
+  if (!['one-line', 'brief', 'standard', 'detailed', 'deep', 'adaptive'].includes(snapshot.answerLength)) throw new Error('回答种类无效。')
   if (!Array.isArray(snapshot.modules) || new Set(snapshot.modules.map((item) => item.id)).size !== snapshot.modules.length) throw new Error('回答模块必须具有唯一编号。')
+  for (const module of snapshot.modules) if (module.sourceScope && (typeof module.sourceScope.jobDescriptionId !== 'string' || !Array.isArray(module.sourceScope.resumeIds) || !Array.isArray(module.sourceScope.materialIds) || [...module.sourceScope.resumeIds, ...module.sourceScope.materialIds].some((id) => typeof id !== 'string'))) throw new Error('AI 策略的资料绑定范围无效。')
   for (let level = 1; level <= 10; level++) if (typeof snapshot.groundingPrompts?.[level as keyof typeof snapshot.groundingPrompts]?.prompt !== 'string') throw new Error('必须保留十档规则，内容可编辑为空但不能丢失档位。')
   if (snapshot.naturalAnswer) {
     const preparation = snapshot.naturalAnswer.preparationModel

@@ -176,6 +176,9 @@ export function mockGroundingLead(request: GenerateAnswerRequest): string {
 
 function applyMockAnswerLength(text: string, request: GenerateAnswerRequest): string {
   if (request.stage !== 'final') return text
+  if (request.answerLength === 'one-line') return text.split(/[。！？\n]/u).filter(Boolean).slice(0, 2).join('。') + '。'
+  if (request.answerLength === 'adaptive') return text
+  if (request.answerLength === 'deep') return `${text}\n\n具体方案是先确认约束，选择小范围试点，设置可观察的验收条件；比较反馈与风险后再决定是否扩大。以上是通用处理思路，不是新增亲历。`
   if (request.answerLength === 'brief') {
     const points = text.split(/[。！？\n]+/u).map((item) => item.trim()).filter(Boolean).slice(0, 3)
     return points.map((item) => `• ${item}`).join('\n')

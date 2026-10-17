@@ -67,6 +67,10 @@ export default function App(): JSX.Element {
   const interviewRuntime = useAppStore((state) => state.interviewRuntime)
   const storageError = useAppStore((state) => state.storageError)
   const retryPersist = useAppStore((state) => state.persist)
+  const transparentInterview = compactMode && view === 'live' && interviewRuntime.isRunning
+  useEffect(() => {
+    void window.interviewApi.media.setCompactInterview(transparentInterview).catch((error) => setWindowModeError(String(error)))
+  }, [transparentInterview])
   const changeView = useCallback((nextView: View): void => {
     if (nextView === view) return
     if (compactMode) {

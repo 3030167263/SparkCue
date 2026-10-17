@@ -257,6 +257,9 @@ export function reviewSession(session: InterviewSession): SessionReview {
 }
 
 function answerLengthLabel(answer: AnswerRecord): string {
+  if (answer.answerLength === 'one-line') return '一句直答'
+  if (answer.answerLength === 'deep') return '深度方案'
+  if (answer.answerLength === 'adaptive') return '按需自适应'
   if (answer.answerLength === 'brief') return '简短'
   if (answer.answerLength === 'standard') return '标准'
   return '详细'

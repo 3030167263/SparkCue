@@ -13,6 +13,7 @@ export interface PromptVersionChange {
 }
 
 const answerLengthLabels: Record<PromptSchemeSnapshot['answerLength'], string> = {
+  'one-line': '一句直答', deep: '深度方案', adaptive: '按需自适应',
   brief: '简短提示',
   standard: '标准 · 30 秒',
   detailed: '详细 · 60 秒'

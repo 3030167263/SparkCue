@@ -293,7 +293,7 @@ export function SettingsView({ initialSection }: { initialSection?: string }): J
         </div>
         {settings.asr.mode === 'local-funasr' && (
           <div className="local-runtime-card funasr-runtime-card">
-            <div className="form-grid">
+            <div className="form-grid model-connection-grid">
               <label className="field"><span>FunASR WebSocket 地址</span><input value={settings.asr.localEndpoint} onChange={(event) => setAsrSettings({ localEndpoint: event.target.value })} /></label>
               <label className="field"><span>运行设备</span><select value={settings.asr.localDevice} onChange={(event) => setAsrSettings({ localDevice: event.target.value as 'cpu' | 'gpu' })}><option value="gpu">GPU · RTX 4060 推荐</option><option value="cpu">CPU · 兼容模式</option></select></label>
             </div>
@@ -313,7 +313,7 @@ export function SettingsView({ initialSection }: { initialSection?: string }): J
         {settings.asr.mode === 'cloud-realtime' && (
           <div className="local-runtime-card">
             <div className="realtime-note"><Zap size={16} /><div><strong>{currentRealtimePreset?.name ?? '自定义双向实时流'}</strong><span>{currentRealtimePreset?.description ?? '持续发送 PCM 音频帧，服务端返回临时稿和最终稿；断线时自动重连并保留最近 2 秒音频。'}</span></div></div>
-            <div className="form-grid">
+            <div className="form-grid model-connection-grid">
               <label className="field wide"><span>实时转写预设</span><select aria-label="实时转写预设" value={settings.asr.realtimePresetId} onChange={(event) => selectRealtimePreset(event.target.value as RealtimeAsrPresetId)}>{REALTIME_ASR_PRESETS.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}<option value="custom">自定义 WebSocket</option></select></label>
               <label className="field"><span>流式协议</span><select value={settings.asr.realtimeProtocol} onChange={(event) => setAsrSettings({ realtimePresetId: 'custom', realtimeProtocol: event.target.value as StreamingAsrProtocol })}><option value="openai-realtime">OpenAI Realtime</option><option value="dashscope-paraformer">阿里云 Paraformer</option><option value="custom-json">自定义 JSON WebSocket</option></select></label>
               <label className="field"><span>模型</span><input value={settings.asr.realtimeModel} onChange={(event) => setAsrSettings({ realtimePresetId: 'custom', realtimeModel: event.target.value })} /></label>
@@ -328,7 +328,7 @@ export function SettingsView({ initialSection }: { initialSection?: string }): J
         {settings.asr.mode === 'cloud' && (
           <div className="local-runtime-card">
             <div className="realtime-note"><Cloud size={16} /><div><strong>{currentCloudPreset?.name ?? '自定义分片转写'}</strong><span>{currentCloudPreset?.description ?? '使用 OpenAI 兼容的 multipart/form-data 音频上传接口。'}</span></div></div>
-            <div className="form-grid">
+            <div className="form-grid model-connection-grid">
               <label className="field wide"><span>分片转写预设</span><select aria-label="分片转写预设" value={settings.asr.cloudPresetId} onChange={(event) => selectCloudPreset(event.target.value as CloudAsrPresetId)}>{CLOUD_ASR_PRESETS.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}<option value="custom">自定义 OpenAI 兼容接口</option></select></label>
               <label className="field"><span>转写接口</span><input value={settings.asr.cloudEndpoint} onChange={(event) => setAsrSettings({ cloudPresetId: 'custom', cloudEndpoint: event.target.value })} /></label>
               <label className="field"><span>模型</span><input value={settings.asr.cloudModel} onChange={(event) => setAsrSettings({ cloudPresetId: 'custom', cloudModel: event.target.value })} /></label>
@@ -376,7 +376,7 @@ export function SettingsView({ initialSection }: { initialSection?: string }): J
 
       {settingsSection === 'model' && <><section className="settings-section panel">
         <div className="section-title"><KeyRound size={19} /><div><h2>模型连接</h2><p>管理接口、密钥与连接测试。回答模型和生成参数在“AI 回答”设置；切换这里的提供商不会改变正在面试的模型。</p></div></div>
-        <div className="form-grid">
+        <div className="form-grid model-connection-grid">
           <label className="field"><span>配置的提供商</span><select aria-label="配置的提供商" value={provider.id} onChange={(event) => { setConnectionProviderId(event.target.value); setApiKey(''); setTestResult(null); setKeyError(''); setSaved(false) }}>{providers.map((item) => <option key={item.id} value={item.id}>{item.name}{item.hasApiKey ? ' · 已配置' : ''}</option>)}</select></label>
           <ModelPicker label="连接默认模型" fixedProvider value={{ providerId: provider.id, modelId: provider.connectionModel ?? provider.model }} providers={providers} onChange={(value) => updateProvider(provider.id, { connectionModel: value.modelId })} />
           {provider.kind !== 'mock' && <details className="field wide"><summary>高级连接设置（区域、自建网关）</summary><label className="field"><span>API 地址</span><input aria-label="API 地址" value={provider.endpoint} onChange={(event) => updateProvider(provider.id, { endpoint: event.target.value })} onBlur={() => { const normalized = normalizeProviderProfile(provider); if (normalized.changes.length) updateProvider(provider.id, { endpoint: normalized.provider.endpoint }) }} /><small>默认使用官方地址。更换地址后目录待重新获取；密钥只交给此地址，不会跨厂商试探。</small></label></details>}
@@ -391,7 +391,7 @@ export function SettingsView({ initialSection }: { initialSection?: string }): J
         {keyError && <div className="inline-error">{keyError}</div>}
         {!provider.enabled && <div className="notice" role="status"><p>此厂商以前已停用，连接和模型仍可编辑。实际调用前请重新启用；不会自动替换成演示模型。</p><button className="secondary-button" onClick={() => updateProvider(provider.id, { enabled: true })}>启用此厂商连接</button></div>}
         <div className="security-note"><ShieldCheck size={16} />API Key 通过 Windows safeStorage 加密，页面无法读取已保存的明文。</div>
-        <div className="form-grid"><PurposeModelPicker purpose="answer" /><PurposeModelPicker purpose="preparation" /></div>
+        <div className="form-grid model-connection-grid"><PurposeModelPicker purpose="answer" /><PurposeModelPicker purpose="preparation" /></div>
       </section>
 
       <section className="settings-section panel"><div className="section-title"><SlidersHorizontal size={19} /><div><h2>回答规则已集中管理</h2><p>默认档位、回答种类、温度、输出空间和补充要求，都在 AI 回答中编辑，不再维护两套配置。</p></div></div><button className="secondary-button" onClick={() => setSettingsSection('ai')}>打开 AI 回答设置</button></section></>}
@@ -416,7 +416,7 @@ export function SettingsView({ initialSection }: { initialSection?: string }): J
           <div className="range-control"><input aria-label="发言自动拼接间隔" type="range" min="250" max="1500" step="50" value={settings.turnMergeGapMs} onChange={(event) => setSettings({ turnMergeGapMs: normalizeMergeGap(Number(event.target.value)) })} /><strong>{(settings.turnMergeGapMs / 1000).toFixed(settings.turnMergeGapMs % 1000 ? 2 : 0)} 秒</strong></div>
         </label>
         <label className="toggle-row"><div><strong>窗口始终置顶</strong><span>方便在会议窗口旁查看实时提示</span></div><input type="checkbox" checked={settings.alwaysOnTop} onChange={(event) => toggleAlwaysOnTop(event.target.checked)} /></label>
-        <label className="toggle-row"><div><strong><Minimize2 size={14} />极简面板</strong><span>只保留当前问题、状态和完整回答；Ctrl+Shift+M 可随时切换</span></div><input type="checkbox" checked={settings.compactMode} onChange={(event) => toggleCompactMode(event.target.checked)} /></label>
+        <label className="toggle-row"><div><strong><Minimize2 size={14} />极简面板</strong><span>非面试时保持原面板；面试中为透明三列：左提问、中AI建议、右实际转写，各自跟随最新内容。Ctrl+Shift+M切换</span></div><input type="checkbox" checked={settings.compactMode} onChange={(event) => toggleCompactMode(event.target.checked)} /></label>
         <label className="range-setting"><div><strong><Eye size={14} />窗口透明度</strong><span>沉浸式白底固定为 100%，避免整窗透明造成文字雾化。</span></div><div className="range-control"><input aria-label="窗口透明度" type="range" min="100" max="100" step="5" value={100} disabled onChange={(event) => updateOpacity(Number(event.target.value) / 100)} /><strong>100%</strong></div></label>
         <CaptureProtectionSettings />
       </section>}

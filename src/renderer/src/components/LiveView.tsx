@@ -1967,6 +1967,25 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const interviewerInputNeedsAttention = (phoneAudioMode ? audioInputs.phone : audioInputs.interviewer) === 'no-signal'
   const candidateInputEnabled = !phoneAudioMode && settings.asr.transcribeCandidate
 
+  const overlayHandler = useRef<(command: import("../../../shared/transparentPanel").TransparentPanelCommand) => void>(() => {})
+  overlayHandler.current = (command) => {
+    if (!running || !settings.compactMode) return
+    if (command.action === "restore") toggleCompactMode()
+    else if (command.action === "model") { toggleCompactMode(); setModelPickerOpen(true) }
+    else if (command.action === "stop") void stop()
+    else if (command.action === "transcription") void toggleTranscriptionPause()
+    else if (command.action === "generation") toggleAutoGeneratePause()
+    else if (command.action === "detail") store.setSettings({ answerLength: command.value })
+    else if (command.action === "level") store.setSettings({ groundingLevel: command.value })
+    else if (command.action === "rewrite" && currentQuestion) void generate("final", currentQuestion, activeInteractionMode, activeDialogue ?? undefined, { explicitRefresh: true, priorAnswer: answer })
+  }
+  useEffect(() => window.interviewApi.transparent.onCommand((command) => overlayHandler.current(command)), [])
+  useEffect(() => {
+    if (!running || !settings.compactMode) return
+    void window.interviewApi.transparent.publish({ transcripts, records: (session?.answers ?? []).map((record) => ({ ...record, promptTrace: undefined, comparisons: undefined })), question: currentQuestion, answer, outline, status: STATUS_LABELS[status], error,
+      answerLength: settings.answerLength, groundingLevel: settings.groundingLevel, transcriptionPaused, generationPaused: autoGeneratePaused }).catch((error) => setError(String(error)))
+  }, [running, settings.compactMode, transcripts, session?.answers, currentQuestion, answer, outline, status, error, settings.answerLength, settings.groundingLevel, transcriptionPaused, autoGeneratePaused])
+
   return (
     <div className={`live-page ${running ? 'live-running' : 'live-ready'} ${naturalMode ? 'natural-answer' : ''} ${!isForeground ? 'live-backgrounded' : ''}`} data-signal={signalMode}>
       <header className="live-toolbar">
@@ -2185,11 +2204,7 @@ function PromptSendReviewDialog({
   )
 }
 
-const ANSWER_LENGTH_OPTIONS: Array<{ value: AnswerLength; label: string }> = [
-  { value: 'brief', label: '简短提示' },
-  { value: 'standard', label: '标准 · 30 秒' },
-  { value: 'detailed', label: '详细 · 60 秒' }
-]
+const ANSWER_LENGTH_OPTIONS = ANSWER_DETAIL_OPTIONS
 
 function answerLengthLabel(value: AnswerLength): string {
   return ANSWER_LENGTH_OPTIONS.find((item) => item.value === value)?.label ?? '详细 · 60 秒'
@@ -2203,7 +2218,7 @@ function AnswerLengthControl({ value, onChange, compact = false }: { value: Answ
     value={value}
     options={ANSWER_LENGTH_OPTIONS}
     onChange={onChange}
-    title="面试中切换会更新当前建议，后续回答也会使用该长度。"
+    title={ANSWER_DETAIL[value].description + ' 切换只影响下一次请求，不中断当前答案；可点击按新设置重写。'}
   />
 }
 
@@ -2342,3 +2357,5 @@ import { AiTaskPanel } from './AiTaskPanel'
 import { currentPromptConfiguration } from '../../../shared/promptConfiguration'
 import { SupplementaryMaterials } from './SupplementaryMaterials'
 import type { MaterialPreparationStatus } from '../../../shared/materialPreparation'
+import { ANSWER_DETAIL, ANSWER_DETAIL_OPTIONS } from '../../../shared/answerDetail'
+import { TransparentInterviewPanel } from './TransparentInterviewPanel'

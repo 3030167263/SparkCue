@@ -1,4 +1,5 @@
 import { assemblePrompt } from '../../shared/promptAssembler'
+import { ANSWER_DETAIL } from '../../shared/answerDetail'
 import { providerForModel } from '../../shared/modelCatalog'
 import { setAiTaskModel } from './aiTasks'
 import { normalizeProviderProfile } from '../../shared/providerNormalization'
@@ -33,8 +34,7 @@ function clampMaxTokens(value: number): number {
 export function outputTokens(provider: ProviderProfile, request: GenerateAnswerRequest, naturalFinal = false): number {
   const configured = clampMaxTokens(provider.maxOutputTokens)
   if (request.stage === 'outline') return Math.min(250, configured)
-  const cap = request.interactionMode === 'chat' ? (request.answerLength === 'brief' ? 180 : 320)
-    : request.answerLength === 'brief' ? 240 : request.answerLength === 'standard' ? 520 : 900
+  const cap = ANSWER_DETAIL[request.answerLength]?.tokens ?? 520
   // A separate tail budget prevents the verification JSON from displacing prose.
   // Never override the user's maximum, or change legacy/outline budgets.
   return Math.min(cap + (naturalFinal ? 384 : 0), configured)

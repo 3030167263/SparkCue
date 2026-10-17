@@ -1,4 +1,5 @@
 import { redactCredentialText } from './sourceQuality'
+import { answerDetailRule } from './answerDetail'
 import type {
   GenerateAnswerRequest,
   GroundingLevel,
@@ -88,23 +89,7 @@ function contentBlock(label: string, content: string): string {
 }
 
 function answerLengthRule(request: GenerateAnswerRequest): string {
-  if (request.stage === 'outline') {
-    return request.interactionMode === 'chat'
-      ? '当前输出为聊天回应骨架：只输出 2 到 4 条短要点，每条一句话。'
-      : '当前输出为回答骨架：最多 6 条短要点，每条一句话，不输出完整口述稿。'
-  }
-  if (request.interactionMode === 'chat') {
-    return request.answerLength === 'brief'
-      ? '当前回答种类为简短提示：输出 2 到 4 条自然、可快速扫读的聊天回应建议。'
-      : request.answerLength === 'standard'
-        ? '当前回答种类为标准回答：输出约 30 秒可口述的聊天回应。'
-        : '当前回答种类为详细回答：输出约 60 秒可口述的聊天回应，并提供一个可选追问方向。'
-  }
-  return request.answerLength === 'brief'
-    ? '当前回答种类为简短提示：只输出 3 到 5 条可快速扫读的要点，不写长段落。'
-    : request.answerLength === 'standard'
-      ? '当前回答种类为标准回答：输出约 30 秒可口述答案，分成 2 个自然段。'
-      : '当前回答种类为详细回答：输出约 60 秒可口述答案，分成 3 个自然段并保留一个可核实的细节。'
+  return answerDetailRule(request)
 }
 
 function languageAndStructureRule(request: GenerateAnswerRequest, snapshot?: PromptSchemeSnapshot): string {
@@ -162,7 +147,8 @@ function latestSystemModules(workspace: PromptWorkspace, snapshot?: PromptScheme
 function resolvedStaticModules(
   workspace: PromptWorkspace,
   snapshot: PromptSchemeSnapshot,
-  interactionMode: GenerateAnswerRequest['interactionMode']
+  interactionMode: GenerateAnswerRequest['interactionMode'],
+  request?: GenerateAnswerRequest
 ): PromptResolvedModule[] {
   const defaults = latestSystemModules(workspace, snapshot)
   const ids = new Set([...defaults.map((item) => item.id), ...snapshot.modules.map((item) => item.id)])
@@ -176,7 +162,9 @@ function resolvedStaticModules(
       : id === 'chat-behavior'
         ? interactionMode === 'chat'
         : id !== 'preparation-rules'
-    const included = Boolean(module?.enabled && module.content.trim() && appliesToMode)
+    const scope = module?.sourceScope
+    const appliesToSources = !scope || Boolean(request?.materialContext?.jobDescriptionId === scope.jobDescriptionId && request?.candidateContext?.sourceDocumentIds.length && request.candidateContext.sourceDocumentIds.every((id) => scope.resumeIds.includes(id)) && scope.materialIds.every((id) => request?.materialContext?.documentIds.includes(id)))
+    const included = Boolean(module?.enabled && module.content.trim() && appliesToMode && appliesToSources)
     const inclusionReason = !module
       ? '已从当前方案删除，未发送。'
       : !module.enabled
@@ -185,7 +173,7 @@ function resolvedStaticModules(
           ? '模块内容为空，未发送。'
           : !appliesToMode
             ? id === 'preparation-rules' ? '仅用于强模型后台准备，不发送给实时回答模型。' : interactionMode === 'chat' ? '本轮为聊天模式，仅发送聊天规则。' : '本轮为提问模式，仅发送提问规则。'
-            : '当前方案已启用并发送。'
+            : !appliesToSources ? '本场绑定资料与 AI 策略来源不匹配，未发送；请为本场资料重新生成或绑定相同材料。' : '当前方案已启用并发送。'
     return {
       id,
       label: definition.label,
@@ -261,7 +249,7 @@ export function assemblePrompt(
   const preset = resolved.snapshot.groundingPrompts[request.groundingLevel as GroundingLevel]
   if (!preset) throw new Error(`当前方案没有定义 ${request.groundingLevel} 档资料约束 Prompt。`)
 
-  const modules = resolvedStaticModules(workspace, resolved.snapshot, interactionMode)
+  const modules = resolvedStaticModules(workspace, resolved.snapshot, interactionMode, request)
   if (request.groupContext) {
     validateGroupPromptContext(request.groupContext)
     modules.push({ id: 'group-behavior', label: '本场多人建议规则', description: '来自开始前面试形式设置；可编辑、清空和恢复默认，不改写已发布 AI 方案。', category: 'answer', content: request.groupContext.rules, origin: request.groupContext.ruleSource, editable: true, included: Boolean(request.groupContext.rules.trim()), inclusionReason: request.groupContext.rules.trim() ? '本场多人回答规则已发送。' : '本场规则已清空，未发送。', order: 45 })

@@ -11,7 +11,7 @@ import type { GroupInterviewConfig, GroupInterviewState, SpeakerIdentityStatus }
  * Its speakers are intentionally not guessed. */
 export type Speaker = 'interviewer' | 'candidate' | 'mixed'
 export type TranscriptKind = 'partial' | 'final'
-export type AnswerLength = 'brief' | 'standard' | 'detailed'
+export type AnswerLength = 'one-line' | 'brief' | 'standard' | 'detailed' | 'deep' | 'adaptive'
 export type TriggerMode = 'fast' | 'balanced' | 'stable'
 /** The local, explainable dialogue classification used to choose an assistance flow. */
 export type DialogueAct = 'question' | 'directive' | 'follow-up' | 'challenge' | 'clarification' | 'chat' | 'feedback'
@@ -185,6 +185,8 @@ export interface PromptValidationWarning {
 }
 
 export interface PromptModule {
+  /** AI-generated strategies are scoped to the selected interview sources, never silently reused for another role. */
+  sourceScope?: { jobDescriptionId: string; resumeIds: string[]; materialIds: string[] }
   id: string
   key: string
   label: string
@@ -1906,6 +1908,13 @@ export interface IngestResult {
 }
 
 export interface AppApi {
+  transparent: {
+    publish(state: import('./transparentPanel').TransparentPanelState): Promise<void>
+    current(): Promise<import('./transparentPanel').TransparentPanelState | null>
+    command(command: import('./transparentPanel').TransparentPanelCommand): Promise<void>
+    onState(callback: (state: import('./transparentPanel').TransparentPanelState) => void): () => void
+    onCommand(callback: (command: import('./transparentPanel').TransparentPanelCommand) => void): () => void
+  }
   materials: {
     start(input: import('./materialPreparation').MaterialPreparationInput): Promise<import('./materialPreparation').MaterialPreparationStatus>
     status(input: import('./materialPreparation').MaterialPreparationInput): Promise<import('./materialPreparation').MaterialPreparationStatus>
@@ -1932,6 +1941,10 @@ export interface AppApi {
     deleteAll(): Promise<DataOperationResult>
   }
   prompts: {
+    design(input: import('./promptDesign').PromptDesignInput): Promise<import('./promptDesign').PromptDesignStatus>
+    designStatus(requestId: string): Promise<import('./promptDesign').PromptDesignStatus>
+    cancelDesign(requestId: string): Promise<void>
+    applyDesign(input: import('./promptDesign').PromptDesignInput): Promise<{ workspace: PromptWorkspace; settings: AppSettings }>
     configure(input: { schemeId: string; baseRevision?: string; snapshot: PromptSchemeSnapshot; notes?: string }): Promise<{ workspace: PromptWorkspace; settings: AppSettings }>
     load(): Promise<PromptWorkspace>
     save(workspace: PromptWorkspace): Promise<void>
@@ -2014,6 +2027,7 @@ export interface AppApi {
     setAlwaysOnTop(value: boolean): Promise<void>
     setOpacity(value: number): Promise<void>
     setCompactMode(value: boolean): Promise<void>
+    setCompactInterview(value: boolean): Promise<void>
   }
   display: {
     isLargeSurface(): Promise<boolean>
