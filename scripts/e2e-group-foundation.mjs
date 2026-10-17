@@ -117,6 +117,7 @@ try {
   await page.getByRole('tab', { name: '收音与说话人', exact: true }).click()
   await page.getByRole('button', { name: /手机\/电话 · 单麦克风/ }).click()
   await page.getByRole('button', { name: '实时面试', exact: true }).click()
+  await page.getByRole('navigation', { name: '本场准备分区' }).getByRole('button', { name: /声音与后台准备/ }).click()
   await page.getByRole('button', { name: '开始注册', exact: true }).click()
   await page.getByRole('button', { name: '重新注册', exact: true }).waitFor()
   await page.getByRole('button', { name: '开始面试', exact: true }).click()

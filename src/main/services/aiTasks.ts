@@ -14,6 +14,8 @@ const context = new AsyncLocalStorage<AiTaskRecord>()
 const live = new Map<string, AiTaskRecord>()
 const listeners = new Set<(task: AiTaskRecord) => void>()
 let writeQueue: Promise<unknown> = Promise.resolve()
+let epoch = 0
+const taskEpochs = new WeakMap<AiTaskRecord, number>()
 const destinations: Record<ModelPurpose, string> = {
   answer: '本场回答；正式记录由面试页面保存', preparation: '后台准备，下一次回答采用', capabilities: '能力卡片候选，待确认',
   'job-analysis': '岗位分析候选，待审核采用', questions: '新题目计划，待使用', simulation: '模拟复盘', practice: '练习复盘',
@@ -27,9 +29,10 @@ function repo(): DurableJsonStore<AiTaskRecord[]> {
     }, serialize: (value) => JSON.stringify(value) })
 }
 function notify(task: AiTaskRecord): void {
+  if (taskEpochs.get(task) !== epoch) return
   task.updatedAt = Date.now()
   live.set(task.id, task)
-  for (const listener of listeners) listener(structuredClone(task))
+  for (const listener of listeners) { try { listener(structuredClone(task)) } catch { /* Closing views must not fail a business operation. */ } }
 }
 export function onAiTaskUpdated(listener: (task: AiTaskRecord) => void): () => void { listeners.add(listener); return () => listeners.delete(listener) }
 export async function listAiTasks(): Promise<AiTaskRecord[]> {
@@ -40,10 +43,11 @@ export async function listAiTasks(): Promise<AiTaskRecord[]> {
     ? { ...task, phase: 'cancelled', finishedAt: task.updatedAt, message: '应用退出前未完成；未冒称成功，原结果保留。' } : task)
 }
 async function persist(task: AiTaskRecord): Promise<void> {
+  const generation = taskEpochs.get(task)
   const root = app.getPath('userData')
   const copy = structuredClone(task)
   const write = writeQueue.then(async () => {
-    if (app.getPath('userData') !== root) return
+    if (app.getPath('userData') !== root || generation !== epoch) return
     const store = repo()
     const rows = (await store.load())?.value ?? []
     await store.save([copy, ...rows.filter((row) => row.id !== copy.id)].slice(0, 100))
@@ -95,6 +99,7 @@ export async function runAiOperation<T>(purpose: ModelPurpose, operation: () => 
   const state = await loadState()
   const ref = purposeModel(state, purpose)
   const task: AiTaskRecord = { id, purpose, scopeId, providerId: ref.providerId, model: ref.modelId, phase: 'preparing', startedAt: Date.now(), updatedAt: Date.now(), cacheHit: false, actualCalls: 0, requests: [], destination: destinations[purpose], message: '准备资料；尚未提交模型请求。' }
+  taskEpochs.set(task, epoch)
   notify(task)
   return context.run(task, async () => {
     try {
@@ -104,6 +109,7 @@ export async function runAiOperation<T>(purpose: ModelPurpose, operation: () => 
       task.cacheHit = detail.fromCache === true || detail.cacheHit === true
       if (detail.phase === 'failed') { task.phase = 'failed'; task.message = typeof detail.message === 'string' ? redactCredentialText(detail.message) : '结果核验失败，原结果保留。' }
       else if (detail.cancelled || detail.phase === 'cancelled') { task.phase = 'cancelled'; task.message = '任务已取消；原有效结果保留。' }
+      else if (detail.usedModel === false && task.actualCalls > 0) { task.phase = 'failed'; task.message = '已收到模型响应，但没有通过核验的 AI 结果；原结果及本地候选保留，请查看该功能的核验说明。' }
       else if (!['failed', 'cancelled'].includes(task.phase)) {
         task.phase = 'validating'; notify(task)
         task.phase = 'complete'; task.message = task.cacheHit ? '复用已有结果，本次没有新模型调用。' : task.actualCalls ? `处理完成 · ${task.destination}` : `本地处理完成，没有云端调用 · ${task.destination}`
@@ -120,4 +126,12 @@ export async function runAiOperation<T>(purpose: ModelPurpose, operation: () => 
       if (live.size > 100) for (const [key, row] of live) if (row.finishedAt) { live.delete(key); break }
     }
   })
+}
+
+/** Called only by the user's explicit delete-all operation. In-flight receipts
+ * are retired so late completions cannot recreate deleted personal context. */
+export async function clearAiTasks(): Promise<void> {
+  epoch += 1; live.clear()
+  await writeQueue
+  const store = repo(); await store.save([], true); await store.clearBackups()
 }

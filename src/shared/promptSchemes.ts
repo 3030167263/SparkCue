@@ -153,6 +153,11 @@ export function deletePromptScheme(workspace: PromptWorkspace, schemeId: string,
   if (scheme.source === 'system-default') throw new Error('系统默认方案不能删除。')
   next.schemes = next.schemes.filter((item) => item.id !== schemeId)
   next.versions = next.versions.filter((item) => item.schemeId !== schemeId)
+  if (next.configuration) {
+    delete next.configuration.current[schemeId]
+    next.configuration.revisions = next.configuration.revisions.filter((item) => item.schemeId !== schemeId)
+    next.configuration.archivedDrafts = next.configuration.archivedDrafts.filter((item) => item.schemeId !== schemeId)
+  }
   if (next.currentSchemeId === schemeId) next.currentSchemeId = SYSTEM_PROMPT_SCHEME_ID
   next.updatedAt = now
   return next

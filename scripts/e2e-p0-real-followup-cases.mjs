@@ -94,7 +94,7 @@ try {
   await selects.nth(0).selectOption('professional')
   await selects.nth(1).selectOption('deep')
   await setup.getByRole('button', { name: '30 分钟' }).click()
-  await setup.getByRole('button', { name: '生成并预览模拟计划' }).click()
+  await setup.locator('.simulation-setup-footer > button').click()
   const preview = page.getByTestId('simulation-plan-preview')
   await preview.getByRole('button', { name: '确认并保存计划' }).click()
   const plan = (await state(page)).simulationPlans.at(-1)

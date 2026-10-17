@@ -33,6 +33,7 @@ import type {
 import { rankEvidence } from '../services/knowledge'
 import { useAppStore } from '../store/appStore'
 import { PromptTraceViewer } from './PromptTraceDialog'
+import { purposeModel } from '../../../shared/modelCatalog'
 
 type PromptSource = 'published' | 'draft'
 type TestState = 'idle' | 'assembling' | 'streaming' | 'done' | 'cancelled' | 'error'
@@ -93,6 +94,9 @@ function testRequestId(): string {
 
 export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTestWorkbenchProps): JSX.Element {
   const documents = useAppStore((state) => state.documents)
+  const settings = useAppStore((state) => state.settings)
+  const providers = useAppStore((state) => state.providers)
+  const testModel = purposeModel({ settings, providers }, 'prompt-test')
   const snapshot = source === 'draft' && scheme.draft ? scheme.draft.snapshot : activeVersion?.snapshot
   const resumes = useMemo(() => documents.filter((document) => document.type === 'resume'), [documents])
   const jobDescriptions = useMemo(() => documents.filter((document) => document.type === 'job-description'), [documents])
@@ -188,7 +192,8 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
     const preparedAt = Date.now()
     return {
       requestId,
-      providerId: snapshot.model.providerId,
+      providerId: testModel.providerId,
+      modelSelection: { ...testModel },
       stage,
       interactionMode: mode,
       dialogueAct: mode === 'chat' ? 'chat' : 'question',
@@ -277,7 +282,7 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
   }
 
   if (!snapshot || !activeVersion) {
-    return <div className="prompt-test-unavailable"><AlertTriangle size={20} /><div><strong>当前方案没有可测试版本</strong><span>请先发布一个方案版本，再进入 Prompt 测试。</span></div></div>
+    return <div className="prompt-test-unavailable"><AlertTriangle size={20} /><div><strong>当前方案没有可测试版本</strong><span>请先完成当前设置的自动保存，再进入测试。</span></div></div>
   }
 
   return (
@@ -285,13 +290,13 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
       <AiTaskPanel purpose="prompt-test" />
       <header className="prompt-editor-heading">
         <div><span>安全沙盒</span><h3>Prompt 测试</h3><p>使用真实组装器和当前模型生成测试回答；结果只留在本页，不会写入面试记录或历史复盘。</p></div>
-        <span className={`prompt-origin-badge ${source === 'draft' ? 'custom' : 'system'}`}>{source === 'draft' ? '测试草稿' : `测试 V${activeVersion.version}`}</span>
+        <span className={`prompt-origin-badge ${source === 'draft' ? 'custom' : 'system'}`}>{source === 'draft' ? '历史草稿测试' : '测试当前已保存设置'}</span>
       </header>
 
       <div className="prompt-test-safety-note"><FlaskConical size={16} /><div><strong>点击生成会真实调用模型</strong><span>会消耗所选模型的 API 配额；API Key 不会进入 Prompt、测试结果或请求快照。</span></div></div>
 
       <section className="prompt-test-section" aria-labelledby="prompt-test-question-heading">
-        <header><div><span className="eyebrow">测试输入</span><h4 id="prompt-test-question-heading">模拟本轮面试</h4></div><small>{snapshot.model.providerId} · {snapshot.model.model}</small></header>
+        <header><div><span className="eyebrow">测试输入</span><h4 id="prompt-test-question-heading">模拟本轮面试</h4></div><small>{testModel.providerId} · {testModel.modelId}</small></header>
         <div className="prompt-test-grid">
           <label className="field wide"><span>测试问题或聊天内容</span><textarea aria-label="Prompt 测试问题" aria-describedby="prompt-test-question-help" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="例如：请介绍一次你推动跨部门项目的经历。" /><small id="prompt-test-question-help">决定本次测试回答的核心内容；不会添加到正式转写。</small></label>
           <label className="field"><span>目标岗位</span><input aria-label="Prompt 测试目标岗位" aria-describedby="prompt-test-role-help" value={role} onChange={(event) => setRole(event.target.value)} placeholder="例如：AI 产品经理" /><small id="prompt-test-role-help">影响术语、侧重点和岗位匹配表达。</small></label>
@@ -338,7 +343,7 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
         <header>
           <div>
             {state === 'assembling' || state === 'streaming' ? <LoaderCircle className="spin" size={17} /> : state === 'done' ? <Check size={17} /> : state === 'error' ? <AlertTriangle size={17} /> : state === 'cancelled' ? <Square size={15} /> : <FlaskConical size={17} />}
-            <span><strong>{state === 'idle' ? '等待开始测试' : state === 'assembling' ? '正在准备真实请求' : state === 'streaming' ? '模型正在流式生成' : state === 'done' ? '测试回答已完成' : state === 'cancelled' ? '测试生成已停止' : '测试失败'}</strong><small>{elapsedMs ? `用时 ${(elapsedMs / 1000).toFixed(1)} 秒` : source === 'draft' ? '本次将测试未发布草稿。' : '本次将测试当前正式版本。'}</small></span>
+            <span><strong>{state === 'idle' ? '等待开始测试' : state === 'assembling' ? '正在准备真实请求' : state === 'streaming' ? '模型正在流式生成' : state === 'done' ? '测试回答已完成' : state === 'cancelled' ? '测试生成已停止' : '测试失败'}</strong><small>{elapsedMs ? `用时 ${(elapsedMs / 1000).toFixed(1)} 秒` : source === 'draft' ? '本次将测试未发布草稿。' : '本次将测试当前已保存的设置。'}</small></span>
           </div>
           <div className="prompt-test-result-actions">
             {answer && <button className="secondary-button" onClick={() => void copyAnswer()}><Clipboard size={13} />复制回答</button>}

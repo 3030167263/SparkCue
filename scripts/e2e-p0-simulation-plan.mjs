@@ -113,7 +113,7 @@ try {
   assert(!setupGeometry.rootOverflow, '1366×768 模拟设置产生根页面横向溢出')
   await setup.screenshot({ path: path.join(artifactDir, 'simulation-setup-1366x768.png') })
 
-  await setup.getByRole('button', { name: '生成并预览模拟计划' }).click()
+  await setup.locator('.simulation-setup-footer > button').click()
   const preview = page.getByTestId('simulation-plan-preview')
   await preview.getByRole('heading', { name: '结构化模拟计划' }).waitFor()
   const questionCount = await preview.locator('.simulation-question-plan').count()

@@ -41,6 +41,12 @@ export async function materialPreparationStatus(input: MaterialPreparationInput)
   return { requestId: input.requestId, phase: old?.plan ? 'stale' : 'idle', completedChunks: 0, totalChunks: materialChunks(current.documents).length, message: old?.plan ? '材料、JD 或模型已改变，旧准备已过期；原文仍可检索，请重新准备。' : '尚未进行本次材料分析；可先开始面试，原文仍可检索。' }
 }
 export function cancelMaterialPreparation(id: string): void { if (jobs.has(id) || controllers.has(id)) cancelled.add(id); controllers.get(id)?.abort() }
+export async function clearMaterialPreparations(): Promise<void> {
+  for (const id of jobs.keys()) cancelMaterialPreparation(id)
+  await Promise.allSettled([...jobs.values()]); await writes
+  statuses.clear(); cancelled.clear()
+  const store = repository(); await store.save([], true); await store.clearBackups()
+}
 export function startMaterialPreparation(input: MaterialPreparationInput): Promise<MaterialPreparationStatus> {
   const existing = jobs.get(input.requestId)
   if (existing) return existing

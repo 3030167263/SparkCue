@@ -84,6 +84,10 @@ describe('full local backup lifecycle', () => {
     await prompts.savePromptWorkspace(workspace)
     await storage.setSecret('deepseek', 'never-export-this-secret')
     const now = Date.now()
+    const { runAiOperation, listAiTasks } = await import('../src/main/services/aiTasks')
+    await runAiOperation('job-analysis', async () => ({ capabilities: [{ text: '诊断记录中的私人内容' }] }), 'delete-audit-fixture')
+    await writeFile(path.join(runtime.userData, 'material-preparations.json'), JSON.stringify([{ id: 'delete-material-fixture', analyses: [{ quote: '私人材料缓存' }] }]))
+    for (const name of ['ai-tasks.json.corrupt-fixture.json', 'material-preparations.json.corrupt-fixture.json', 'unrelated-user-file.json']) await writeFile(path.join(runtime.userData, name), '保留范围测试')
     const bankEntry: QuestionBankEntry = { id: 'bank-saved', text: '请说明一段真实经历中的个人贡献。', questionType: 'behavioral', direction: '本人行动', dimensionLabels: ['本人行动'], scope: 'general', company: '', role: '', origins: [{ kind: 'manual', company: '', role: '' }], favorite: true, createdAt: now, updatedAt: now }
     await localQuestionBank().add([bankEntry])
 
@@ -100,6 +104,10 @@ describe('full local backup lifecycle', () => {
     expect((await prompts.loadPromptWorkspace()).mode).toBe('basic')
     expect(await storage.hasSecret('deepseek')).toBe(true)
     expect((await localQuestionBank().load()).entries).toEqual([])
+    expect(await listAiTasks()).toEqual([])
+    expect(JSON.parse(await readFile(path.join(runtime.userData, 'material-preparations.json'), 'utf8'))).toEqual([])
+    for (const name of ['ai-tasks.json.corrupt-fixture.json', 'material-preparations.json.corrupt-fixture.json']) await expect(readFile(path.join(runtime.userData, name), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    expect(await readFile(path.join(runtime.userData, 'unrelated-user-file.json'), 'utf8')).toBe('保留范围测试')
 
     const imported = await management.importFullDataBackup({} as never)
     expect(imported.ok).toBe(true)

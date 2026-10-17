@@ -8,7 +8,7 @@ import http from 'node:http'
 
 const root = path.resolve(import.meta.dirname, '..')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-0510-settings-'))
-const artifacts = path.join(root, 'work', '0.5.10', 'settings')
+const artifacts = process.env.SPARKCUE_E2E_ARTIFACT_DIR || path.join(root, 'work', '0.5.10', 'settings')
 await mkdir(artifacts, { recursive: true })
 const requests = []
 let httpStatus = 200
@@ -78,6 +78,17 @@ try {
   await page.getByText('预览不会联网。', { exact: false }).last().waitFor()
   assert.equal(requests.length, count)
   checks.push('preview-with-visible-purpose-help-and-no-network')
+  const sessionsBeforeTest = (await page.evaluate(() => window.interviewApi.state.load())).sessions
+  await page.getByRole('button', { name: '实际模型测试（可能收费）', exact: true }).click()
+  await page.getByLabel('Prompt 测试问题', { exact: true }).fill('请说明如何验证项目需求，本轮仅为演示测试。')
+  await page.getByRole('button', { name: '生成测试回答', exact: true }).click()
+  await page.getByText('测试回答已完成', { exact: true }).waitFor()
+  assert.ok((await page.locator('.prompt-test-result pre').textContent()).length > 30)
+  assert.deepEqual((await page.evaluate(() => window.interviewApi.state.load())).sessions, sessionsBeforeTest)
+  assert.equal(requests.length, count)
+  await page.getByRole('button', { name: '查看本次 AI 请求', exact: true }).click()
+  assert.ok((await page.locator('.prompt-test-trace').textContent()).includes('本轮桌面验收'))
+  checks.push('mock-prompt-test-shared-assembler-stream-trace-and-no-formal-session-pollution')
   for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(size[0], size[1]), [width, height])
     await page.getByRole('button', { name: '常用设置', exact: true }).click()
@@ -106,6 +117,15 @@ try {
   assert.equal((await page.evaluate(() => window.interviewApi.state.load())).settings.activeProviderId, 'mock')
   await page.screenshot({ path: path.join(artifacts, 'models-fallback.png') })
   checks.push('save-key-fetch-catalog-and-unverified-history-on-auth-failure-without-mock-switch')
+  await page.evaluate(async () => { const state = await window.interviewApi.state.load(); state.providers.find((item) => item.id === 'custom-openai').enabled = false; await window.interviewApi.state.save(state) })
+  await page.reload(); await page.getByTestId('window-chrome').waitFor()
+  await page.getByRole('button', { name: '设置', exact: true }).click()
+  await page.getByRole('tab', { name: '模型连接', exact: true }).click()
+  await page.getByLabel('配置的提供商', { exact: true }).selectOption('custom-openai')
+  assert.equal(await page.getByRole('button', { name: '连接默认模型', exact: true }).isEnabled(), true)
+  await page.getByRole('button', { name: '启用此厂商连接', exact: true }).click()
+  await until(() => page.evaluate(() => window.interviewApi.state.load()), (state) => state.providers.find((item) => item.id === 'custom-openai').enabled, 'disabled provider has no recovery path')
+  checks.push('previously-disabled-provider-remains-editable-and-can-be-enabled-without-mock-fallback')
   await app.close(); app = undefined
   page = await launch()
   assert.equal(await page.getByLabel('默认回答种类', { exact: true }).inputValue(), 'brief')
@@ -115,6 +135,13 @@ try {
   assert.equal(raw.includes('fixture-local-key-not-cloud'), false)
   assert.deepEqual(failures, [])
   checks.push('restart-preserves-effective-settings-no-keys-in-versions')
+  await page.getByRole('button', { name: '历史版本', exact: true }).click()
+  const old = page.locator('.prompt-history-row').filter({ hasText: '旧版 V' }).first()
+  await old.getByRole('button', { name: '恢复为新设置' }).click()
+  const restored = await until(() => configuration(page), (value) => value.current.notes.includes('恢复历史设置'), 'history restoration did not save a new checkpoint')
+  assert.deepEqual(restored.workspace.versions.slice(0, original.workspace.versions.length), original.workspace.versions)
+  assert.ok(restored.workspace.configuration.revisions.some((row) => row.id === applied.current.id && row.snapshot.groundingPrompts[8].prompt.endsWith('不修改历史原件。')))
+  checks.push('history-restore-creates-new-checkpoint-and-keeps-prior-revisions-and-originals')
   await writeFile(path.join(artifacts, 'result.json'), JSON.stringify({ ok: true, profile, checks, requests, rendererErrors: failures }, null, 2))
   console.log(JSON.stringify({ ok: true, checks, artifacts }))
 } catch (error) {

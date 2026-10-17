@@ -45,9 +45,10 @@ try {
   const fixtureEndpoint = 'https://fixture-user:fixture-password@example.invalid/chat/completions?key=fixture-query-key&vendor_secret=fixture-vendor&model=fixture'
   await page.getByRole('tab', { name: '模型连接', exact: true }).click()
   await page.getByLabel('配置的提供商').selectOption('custom-openai')
+  await page.getByText('高级连接设置（区域、自建网关）', { exact: true }).click()
   await page.getByLabel('API 地址', { exact: true }).fill(fixtureEndpoint)
-  await page.getByPlaceholder('输入 API Key', { exact: true }).fill(fixtureKey)
-  await page.getByRole('button', { name: '保存密钥', exact: true }).click()
+  await page.getByLabel('模型 API Key', { exact: true }).fill(fixtureKey)
+  await page.getByRole('button', { name: '保存并获取模型', exact: true }).click()
   await page.waitForFunction(() => window.interviewApi.secrets.has('custom-openai'))
   await page.getByLabel('配置的提供商').selectOption('mock')
   await page.getByRole('tab', { name: /数据与隐私/ }).click()

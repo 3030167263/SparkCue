@@ -254,7 +254,7 @@ try {
   await setup.getByRole('button', { name: '10 分钟' }).click()
   const directionChecks = setup.locator('.simulation-direction-list input[type="checkbox"]')
   for (let index = 1; index < await directionChecks.count(); index += 1) await directionChecks.nth(index).uncheck()
-  await setup.getByRole('button', { name: '生成并预览模拟计划' }).click()
+  await setup.locator('.simulation-setup-footer > button').click()
   const preview = page.getByTestId('simulation-plan-preview')
   await preview.getByRole('button', { name: '确认并保存计划' }).click()
   await preview.getByRole('button', { name: '开始模拟' }).click()
@@ -262,6 +262,12 @@ try {
 
   let runtime = page.getByTestId('simulation-runtime')
   await runtime.getByRole('heading', { name: '面试官提问' }).waitFor({ timeout: 15_000 })
+  await runtime.getByRole('button', { name: /模拟追问与评价/ }).click()
+  const modelDialog = page.getByRole('dialog', { name: '模拟追问与评价与调用记录', exact: true })
+  await modelDialog.waitFor()
+  assert(await modelDialog.getByRole('button', { name: '模拟追问与评价厂商', exact: true }).isEnabled(), '运行中模型选择器被锁定')
+  await modelDialog.getByRole('button', { name: '关闭', exact: true }).click()
+  await modelDialog.waitFor({ state: 'detached' })
   if (uiChecks) {
     const question = (await page.evaluate(() => window.interviewApi.state.load())).simulationSessions[0].planSnapshot.questions[0]
     const standards = runtime.getByTestId('observation-standards')

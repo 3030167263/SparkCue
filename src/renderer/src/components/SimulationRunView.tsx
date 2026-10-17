@@ -467,8 +467,8 @@ export function SimulationRunView({ session, project, cards, sessions, onSelectS
   }
 
   return <div className="simulation-workbench simulation-runtime" data-testid="simulation-runtime">
-    <AiTaskPanel purpose="simulation" />
     <header className="simulation-runtime-header" title={`${session.planSnapshot.settings.round} · ${session.planSnapshot.settings.difficulty} · 计划快照已锁定`}>
+      <AiTaskPanel purpose="simulation" compact />
       <div><span className="eyebrow">结构化模拟进行中</span><h2>{SIMULATION_RUNTIME_STATE_LABELS[session.state]}</h2><p>{session.planSnapshot.settings.round.toUpperCase()} · {session.planSnapshot.settings.difficulty} · 计划快照已锁定</p></div>
       <div className="simulation-runtime-clocks"><article><Clock3 size={15} /><span>全场剩余</span><strong>{formatDuration(timers.remainingMs)}</strong></article><article><TimerReset size={15} /><span>本题用时</span><strong>{formatDuration(timers.currentQuestionElapsedMs)}</strong></article><article><Sparkles size={15} /><span>追问轮数</span><strong>{run?.followUpCount ?? 0}/{question?.followUpRule.maxRounds ?? 0}</strong></article></div>
     </header>

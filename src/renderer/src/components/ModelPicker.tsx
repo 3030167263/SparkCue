@@ -47,7 +47,7 @@ export function ModelPicker({ label, value, providers, onChange, fixedProvider =
   }
   const directory = catalog ?? (provider ? fallbackCatalog(provider) : undefined)
   const matching = (directory?.models ?? []).filter((item) => `${item.id} ${item.name}`.toLowerCase().includes(search.toLowerCase()))
-  const items = matching.some((item) => item.id === value.modelId) ? matching : [{ id: value.modelId, name: `${value.modelId}（当前选择）` }, ...matching]
+  const items = matching.some((item) => item.id === value.modelId) ? matching : [{ id: value.modelId, name: `${value.modelId}（目录未列出 · 待验证）` }, ...matching]
   return <div className="model-picker" role="group" aria-label={label} aria-describedby={`${id}-help`}>
     <strong>{label}</strong>
     {!fixedProvider && <GlassSelect label="厂商" ariaLabel={`${label}厂商`} value={value.providerId} options={providers.map((item) => ({ value: item.id, label: `${item.name}${!item.enabled ? ' · 未启用' : ''}` }))} onChange={(providerId) => {
@@ -60,6 +60,7 @@ export function ModelPicker({ label, value, providers, onChange, fixedProvider =
     </div>
     <GlassSelect label="模型" ariaLabel={label} title={value.modelId} value={value.modelId} options={items.map((item) => ({ value: item.id, label: item.name }))} onChange={(modelId) => onChange({ ...value, modelId })} />
     <small id={`${id}-help`} role="status">{error || directory?.message} {directory?.source === 'remote' ? '来源：厂商目录' : directory?.source === 'history' ? '来源：历史目录 · 待验证' : directory?.source === 'local' ? '' : '来源：内置/旧配置 · 待验证'}{directory?.fetchedAt ? ` · ${new Date(directory.fetchedAt).toLocaleString()}` : ''}</small>
+    {provider && !provider.enabled && <button type="button" className="text-button" onClick={() => navigateSparkCue('settings', 'model')}>此厂商未启用，前往模型连接启用（仍可编辑选择）</button>}
     {provider?.kind !== 'mock' && !provider?.hasApiKey && <button type="button" className="text-button" onClick={() => navigateSparkCue('settings', 'model')}>未配置密钥，前往模型连接（仍可选择，调用前需配置）</button>}
   </div>
 }
@@ -68,8 +69,12 @@ export function PurposeModelPicker({ purpose }: { purpose: ModelPurpose }): JSX.
   const providers = useAppStore((state) => state.providers)
   const settings = useAppStore((state) => state.settings)
   const [status, setStatus] = useState('')
+  const [unsaved, setUnsaved] = useState<{ value: ModelRef }>()
+  const [saveFailed, setSaveFailed] = useState(false)
   const ref = purposeModel({ settings, providers }, purpose)
   const save = async (value: ModelRef | undefined): Promise<void> => {
+    setSaveFailed(false)
+    if (value) setUnsaved({ value })
     const store = useAppStore.getState()
     if ((purpose === 'answer' || purpose === 'preparation') && value && store.promptWorkspace) {
       setStatus('正在保存…')
@@ -80,12 +85,13 @@ export function PurposeModelPicker({ purpose }: { purpose: ModelPurpose }): JSX.
         else if (snapshot.naturalAnswer) snapshot.naturalAnswer.preparationModel = { ...snapshot.naturalAnswer.preparationModel, providerId: value.providerId, model: value.modelId }
         else {
           store.setSettings({ modelBindings: { ...store.settings.modelBindings, preparation: value } })
-          await store.persist(true); setStatus('已保存，下次请求使用'); return
+          await store.persist(true); setUnsaved(undefined); setStatus('已保存，下次请求使用'); return
         }
         const result = await window.interviewApi.prompts.configure({ schemeId: workspace.currentSchemeId, baseRevision: currentPromptConfiguration(workspace)?.id, snapshot })
         useAppStore.setState({ promptWorkspace: result.workspace, settings: result.settings })
+        setUnsaved(undefined)
         setStatus('已生效，下次请求使用')
-      } catch { setStatus('保存失败，原配置不变；请重新选择或重试。') }
+      } catch { setSaveFailed(true); setStatus('保存失败，选择仍保留，实际请求仍用已保存设置；请重试。') }
       return
     }
     const bindings = store.settings.modelBindings ?? {}
@@ -93,10 +99,11 @@ export function PurposeModelPicker({ purpose }: { purpose: ModelPurpose }): JSX.
       ? { ...bindings, [purpose]: value }
       : { ...bindings, overrides: { ...bindings.overrides, [purpose]: value } } })
     setStatus('正在保存…')
-    try { await store.persist(true); setStatus('已保存，下次请求使用') }
-    catch { setStatus('保存失败，选择仍保留在页面，请重试') }
+    try { await store.persist(true); setUnsaved(undefined); setStatus('已保存，下次请求使用') }
+    catch { setSaveFailed(true); setStatus('保存失败，选择仍保留在页面，请重试') }
   }
-  return <div className="purpose-model-picker"><ModelPicker label={MODEL_PURPOSE_LABELS[purpose]} providers={providers} value={ref} onChange={(value) => void save(value)} />
+  return <div className="purpose-model-picker"><ModelPicker label={MODEL_PURPOSE_LABELS[purpose]} providers={providers} value={unsaved?.value ?? ref} onChange={(value) => void save(value)} />
+    {saveFailed && <button className="text-button" onClick={() => void save(unsaved?.value)}>重试保存模型选择</button>}
     {purpose !== 'answer' && purpose !== 'preparation' && <button type="button" className="text-button" onClick={() => void save(undefined)}>跟随{purpose === 'prompt-test' ? '面试回答' : '面试准备'}模型</button>}
     <small role="status">{status || '配置用于下一次请求，不打断当前任务。'}</small></div>
 }

@@ -342,7 +342,7 @@ try {
     const setup = page.getByTestId('directed-practice-setup')
     await setup.getByRole('button', { name: '3 题' }).click()
     await setup.getByRole('button', { name: '约 30 秒' }).click()
-    await setup.getByRole('button', { name: '生成并预览题目计划' }).click()
+    await setup.locator('.practice-setup-footer > button').click()
     const plan = page.getByTestId('directed-practice-plan')
     await plan.waitFor({ timeout: 30_000 })
     assert(await plan.locator('.practice-plan-question').count() === 3, '没有生成严格 3 道问题')
@@ -383,13 +383,13 @@ try {
     await selects.nth(0).selectOption('professional')
     await selects.nth(1).selectOption('deep')
     await setup.getByRole('button', { name: '30 分钟' }).click()
-    assert(await setup.getByRole('button', { name: '生成并预览模拟计划' }).isEnabled(), '模拟配置没有可用计划入口')
+    assert(await setup.locator('.simulation-setup-footer > button').isEnabled(), '模拟配置没有可用计划入口')
   })
 
   await step(14, '多选考察方向并预览计划', async () => {
     const setup = page.getByTestId('simulation-plan-setup')
     assert(await setup.locator('.simulation-direction-list input[type="checkbox"]:checked').count() >= 2, '没有选中多个考察方向')
-    await setup.getByRole('button', { name: '生成并预览模拟计划' }).click()
+    await setup.locator('.simulation-setup-footer > button').click()
     await page.getByTestId('simulation-plan-preview').getByRole('heading', { name: '结构化模拟计划' }).waitFor()
   })
 
@@ -518,7 +518,7 @@ try {
     }
     await setup.locator('.simulation-field-pair select').nth(1).selectOption('deep')
     await setup.getByRole('button', { name: '30 分钟' }).click()
-    await setup.getByRole('button', { name: '生成并预览模拟计划' }).click()
+    await setup.locator('.simulation-setup-footer > button').click()
     const preview = page.getByTestId('simulation-plan-preview')
     await preview.getByRole('button', { name: '确认并保存计划' }).click()
     await preview.getByText('计划已锁定').waitFor()
@@ -658,7 +658,7 @@ try {
     const setup = page.getByTestId('directed-practice-setup')
     await setup.getByPlaceholder('例如：跨团队项目推进').fill(mainDirection)
     await setup.getByRole('button', { name: '3 题' }).click()
-    await setup.getByRole('button', { name: '生成并预览题目计划' }).click()
+    await setup.locator('.practice-setup-footer > button').click()
     const plan = page.getByTestId('directed-practice-plan')
     await plan.waitFor({ timeout: 30_000 })
     const previewState = await page.evaluate(() => window.interviewApi.state.load())

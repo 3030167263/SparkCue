@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { promisify } from 'node:util'
+import { createHash } from 'node:crypto'
 
 const execFileAsync = promisify(execFile)
 const projectDir = path.resolve(import.meta.dirname, '..')
@@ -45,7 +46,7 @@ public static class SparkCueWindowProbe {
 }
 '@;
 $items = @(Get-CimInstance Win32_Process -Filter "Name = 'SparkCue.exe'" | Where-Object { $_.CommandLine -like '*${escapedProfile}*' });
-$result = @($items | ForEach-Object { [pscustomobject]@{ processId = $_.ProcessId; title = [SparkCueWindowProbe]::Title($_.ProcessId); commandLine = $_.CommandLine } }); $result | ConvertTo-Json -Compress`
+$result = @($items | ForEach-Object { [pscustomobject]@{ processId = $_.ProcessId; executablePath = $_.ExecutablePath; title = [SparkCueWindowProbe]::Title($_.ProcessId); commandLine = $_.CommandLine } }); $result | ConvertTo-Json -Compress`
 const deadline = Date.now() + 120_000
 let processes = []
 
@@ -62,12 +63,19 @@ try {
 
   const windows = processes.filter((item) => item.title?.includes('SparkCue'))
   if (!processes.length || !windows.length) throw new Error(`便携版未在 120 秒内创建 SparkCue 主窗口：${JSON.stringify(processes)}`)
+  const sha = (data) => createHash('sha256').update(data).digest('hex')
+  const unpackedAsarSha256 = process.env.SPARKCUE_EXPECTED_ASAR_SHA256?.toLowerCase() || sha(await readFile(path.join(projectDir, 'dist/win-unpacked/resources/app.asar')))
+  const portableAsarSha256 = sha(await readFile(path.join(path.dirname(windows[0].executablePath), 'resources/app.asar')))
+  if (portableAsarSha256 !== unpackedAsarSha256) throw new Error('便携版解包后的 ASAR 与已验收展开包不同。')
   const result = {
     passed: true,
     generatedAt: new Date().toISOString(),
     executable,
     isolatedProfile: true,
     nativeWindowValidated: true,
+    unpackedAsarSha256,
+    portableAsarSha256,
+    identicalPayloadValidated: true,
     windowVisibilityValidated: false,
     processCount: processes.length,
     windowTitles: windows.map((item) => item.title),

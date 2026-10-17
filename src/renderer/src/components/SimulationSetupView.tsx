@@ -182,7 +182,7 @@ export function SimulationSetupView({ project, onStart }: { project: InterviewPr
 
     <div className="simulation-config-grid">
       <section className="simulation-config-card"><header><span>01</span><div><h3>面试场景</h3><p>轮次只调整题型比例；难度控制深度、追问上限和单题预算。</p></div></header>
-        <label>面试项目<input value={`${project.companyName} · ${project.targetRole}`} readOnly /></label>
+        <label>面试项目<output className="simulation-project-label">{project.companyName} · {project.targetRole}</output><small>本场所属项目；需要更正公司或岗位时，在项目概览编辑，不改写历史计划。</small></label>
         <div className="simulation-field-pair">
           <label>面试轮次<select value={settings.round} onChange={(event) => updateSettings({ round: event.target.value as SimulationRound })}>{(Object.keys(SIMULATION_ROUND_LABELS) as SimulationRound[]).map((round) => <option key={round} value={round}>{SIMULATION_ROUND_LABELS[round]}</option>)}</select><small>只改变动机、业务、专业或管理类题目的占比。</small></label>
           <label>模拟难度<select value={settings.difficulty} onChange={(event) => updateSettings({ difficulty: event.target.value as SimulationDifficulty })}>{(Object.keys(SIMULATION_DIFFICULTY_LABELS) as SimulationDifficulty[]).map((difficulty) => <option key={difficulty} value={difficulty}>{SIMULATION_DIFFICULTY_LABELS[difficulty]}</option>)}</select><small>当前档位最多追问 {{ beginner: 1, standard: 2, deep: 3, stress: 4 }[settings.difficulty]} 轮，不要求问满。</small></label>

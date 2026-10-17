@@ -389,6 +389,7 @@ export function SettingsView({ initialSection }: { initialSection?: string }): J
           {deepSeekConfigurationHint(provider) && <small className="provider-hint">{deepSeekConfigurationHint(provider)}</small>}
         </div>
         {keyError && <div className="inline-error">{keyError}</div>}
+        {!provider.enabled && <div className="notice" role="status"><p>此厂商以前已停用，连接和模型仍可编辑。实际调用前请重新启用；不会自动替换成演示模型。</p><button className="secondary-button" onClick={() => updateProvider(provider.id, { enabled: true })}>启用此厂商连接</button></div>}
         <div className="security-note"><ShieldCheck size={16} />API Key 通过 Windows safeStorage 加密，页面无法读取已保存的明文。</div>
         <div className="form-grid"><PurposeModelPicker purpose="answer" /><PurposeModelPicker purpose="preparation" /></div>
       </section>

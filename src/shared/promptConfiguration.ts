@@ -14,15 +14,19 @@ export function effectivePromptSnapshot(workspace: PromptWorkspace, schemeId = w
   return structuredClone(version.snapshot)
 }
 export function migratePromptConfiguration(workspace: PromptWorkspace, now = Date.now()): { workspace: PromptWorkspace; changed: boolean } {
-  if (workspace.configuration) return { workspace, changed: false }
+  if (workspace.configuration && workspace.schemes.every((scheme) => workspace.configuration!.current[scheme.id])) return { workspace, changed: false }
   const next = structuredClone(workspace)
-  const configuration: NonNullable<PromptWorkspace['configuration']> = { schemaVersion: 1, current: {}, revisions: [], archivedDrafts: [] }
+  const configuration: NonNullable<PromptWorkspace['configuration']> = next.configuration ?? { schemaVersion: 1, current: {}, revisions: [], archivedDrafts: [] }
   for (const scheme of next.schemes) {
+    // Newly installed/copied schemes need a baseline too. Do not recreate or
+    // switch any existing effective revision, and never treat activation as edit.
+    if (configuration.current[scheme.id]) continue
     const version = next.versions.find((item) => item.id === scheme.activeVersionId && item.schemeId === scheme.id)
     if (!version) throw new Error('不能迁移缺失基线的方案。')
-    const id = `configuration:${scheme.id}:1`
+    const revision = Math.max(0, ...configuration.revisions.filter((item) => item.schemeId === scheme.id).map((item) => item.revision)) + 1
+    const id = `configuration:${scheme.id}:${revision}`
     configuration.current[scheme.id] = id
-    configuration.revisions.push({ id, schemeId: scheme.id, revision: 1, checkpointId: id, createdAt: now, notes: '升级为即时配置：保留原已应用内容。', snapshot: structuredClone(version.snapshot) })
+    configuration.revisions.push({ id, schemeId: scheme.id, revision, checkpointId: id, createdAt: now, notes: '升级为即时配置：保留原已应用内容。', snapshot: structuredClone(version.snapshot) })
     if (scheme.draft) {
       configuration.archivedDrafts.push({ schemeId: scheme.id, archivedAt: now, label: '升级前未应用修改', draft: structuredClone(scheme.draft) })
       delete scheme.draft
@@ -52,6 +56,8 @@ export function revisePromptConfiguration(workspace: PromptWorkspace, input: { s
   if (!original) throw new Error('要修改的方案不存在。')
   const previous = currentPromptConfiguration(next, input.schemeId)
   if (input.baseRevision && input.baseRevision !== previous?.id) throw new Error('设置已在另一处更新。输入仍保留，请重新加载最新配置后重试。')
+  // Configuration can target a non-current scheme without a separate UI write.
+  if (next.currentSchemeId !== input.schemeId) next = { ...next, currentSchemeId: input.schemeId, updatedAt: now }
   if (previous && JSON.stringify(previous.snapshot) === JSON.stringify(input.snapshot)) return next
   next = structuredClone(next)
   next.currentSchemeId = input.schemeId
@@ -64,7 +70,7 @@ export function revisePromptConfiguration(workspace: PromptWorkspace, input: { s
   const last = revisions.at(-1)
   const revision = (last?.revision ?? 0) + 1
   const id = `configuration:${schemeId}:${revision}`
-  const checkpointId = last && now - last.createdAt < 10_000 && last.notes !== '升级为即时配置：保留原已应用内容。' ? last.checkpointId : id
+  const checkpointId = last && !input.notes?.trim() && now - last.createdAt < 10_000 && last.notes === '即时修改回答设置' ? last.checkpointId : id
   next.configuration!.revisions.push({ id, schemeId, revision, checkpointId, createdAt: now, notes: input.notes?.trim() || '即时修改回答设置', snapshot: structuredClone(input.snapshot) })
   next.configuration!.current[schemeId] = id
   next.schemes.find((item) => item.id === schemeId)!.updatedAt = now

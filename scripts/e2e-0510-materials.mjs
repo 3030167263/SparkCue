@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import assert from 'node:assert/strict'
 const root = path.resolve(import.meta.dirname, '..'), profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-0510-materials-'))
-const artifacts = path.join(root, 'work', '0.5.10', 'materials')
+const artifacts = process.env.SPARKCUE_E2E_ARTIFACT_DIR || path.join(root, 'work', '0.5.10', 'materials')
 await mkdir(artifacts, { recursive: true })
 const resume = '姓名：合成候选人\n项目经历\n我负责用户访谈，整理需求，制定验收标准，与研发协作验证功能。\n教育经历\n测试大学，本科。\n技能\n需求分析、数据分析、跨团队协作。'
 const material = '这是他人案例，仅用于准备留存分析的考察方向，不能当成本人经历。\n'.repeat(400)
@@ -27,6 +27,7 @@ try {
   await page.getByLabel('JD 编号', { exact: true }).fill('JD-UI')
   await page.getByRole('button', { name: '识别并校验资料', exact: true }).click()
   await page.getByText('资料已准备就绪', { exact: true }).waitFor()
+  await page.getByRole('navigation', { name: '本场准备分区' }).getByRole('button', { name: /补充材料/ }).click()
   const materials = page.getByRole('region', { name: '补充材料', exact: true })
   assert.equal(await materials.getByRole('checkbox').count(), 1)
   await materials.getByRole('checkbox').check()
@@ -56,6 +57,7 @@ try {
   await page.getByRole('button', { name: '结束面试', exact: true }).click()
   await until(() => page.evaluate(() => window.interviewApi.state.load()), (state) => state.sessions.every((session) => session.endedAt), 'interview end did not persist')
   await page.getByRole('button', { name: '实时面试', exact: true }).click()
+  await page.getByRole('navigation', { name: '本场准备分区' }).getByRole('button', { name: /补充材料/ }).click()
   await page.getByRole('button', { name: '补充材料准备厂商', exact: true }).click()
   await page.getByRole('option', { name: 'DeepSeek', exact: true }).click()
   await materials.getByRole('button', { name: '应用材料并准备', exact: true }).click()

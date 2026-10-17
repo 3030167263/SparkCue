@@ -32,6 +32,7 @@ import {
   type AsrRuntime
 } from '../services/audio'
 import { useAppStore } from '../store/appStore'
+import { purposeModel } from '../../../shared/modelCatalog'
 import { answerEvaluationFailureFromError, recordPracticeEvaluationFailure, unwrapAnswerEvaluationReply } from '../../../shared/answerEvaluationFailure'
 import { AnswerEvaluationFailures } from './AnswerEvaluationDetails'
 import { selectPreviousDirectedComparison } from '../../../shared/practiceComparison'
@@ -458,8 +459,9 @@ function PracticeReview({ session, sessions, cards, message, onSelect, onNew }: 
   const saveSession = useAppStore((state) => state.savePracticeSession)
   const tasks = useAppStore((state) => state.preparationTasks)
   const comparison = useMemo(() => selectPreviousDirectedComparison(session, sessions, tasks), [session, sessions, tasks])
-  const activeProviderId = useAppStore((state) => state.settings.activeProviderId)
-  const provider = useAppStore((state) => state.providers.find((item) => item.id === activeProviderId))
+  const settings = useAppStore((state) => state.settings)
+  const providers = useAppStore((state) => state.providers)
+  const provider = providers.find((item) => item.id === purposeModel({ settings, providers }, 'practice').providerId)
   const [loadingReviewId, setLoadingReviewId] = useState('')
   const [coachError, setCoachError] = useState('')
   const [pendingFailure, setPendingFailure] = useState<{ sessionId: string; questionId: string; failure: AnswerEvaluationFailure }>()

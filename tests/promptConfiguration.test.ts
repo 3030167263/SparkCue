@@ -6,8 +6,22 @@ import { currentPromptConfiguration, effectivePromptSnapshot, migratePromptConfi
 import { preparePromptExecution } from '../src/main/services/promptRuntime'
 import type { GenerateAnswerRequest } from '../src/shared/types'
 import { copyCurrentPromptScheme } from '../src/shared/promptSchemes'
+import { installNaturalAnswerScheme, NATURAL_SCHEME_ID } from '../src/shared/prompts/naturalAnswerPrompts'
 
 describe('immediate Prompt configurations', () => {
+  it('initializes newly installed defaults without treating activation as a custom edit', () => {
+    const existing = migratePromptConfiguration(createPromptWorkspaceFromState(createDefaultState(), 1), 2).workspace
+    const originalRevision = structuredClone(currentPromptConfiguration(existing))
+    const installed = installNaturalAnswerScheme(existing, effectivePromptSnapshot(existing).model, undefined, 3)
+    const migrated = migratePromptConfiguration(installed, 4).workspace
+    expect(currentPromptConfiguration(migrated, existing.currentSchemeId)).toEqual(originalRevision)
+    const activated = revisePromptConfiguration(migrated, { schemeId: NATURAL_SCHEME_ID, snapshot: effectivePromptSnapshot(migrated, NATURAL_SCHEME_ID) }, 5)
+    expect(activated.currentSchemeId).toBe(NATURAL_SCHEME_ID)
+    expect(activated.schemes).toHaveLength(installed.schemes.length)
+    expect(currentPromptConfiguration(activated)?.snapshot.naturalAnswer).toBeDefined()
+    expect(migratePromptConfiguration(activated, 6).changed).toBe(false)
+    expect(activated.versions).toEqual(installed.versions)
+  })
   it('archives old unapplied changes without activating or losing them; migration is idempotent', () => {
     const workspace = ensureEditablePromptDraft(createPromptWorkspaceFromState(createDefaultState(), 1), 2)
     const scheme = workspace.schemes.find((item) => item.id === workspace.currentSchemeId)!
@@ -37,6 +51,9 @@ describe('immediate Prompt configurations', () => {
     const copied = copyCurrentPromptScheme(three, '复制当前有效配置', 21_000)
     expect(effectivePromptSnapshot(copied).model.temperature).toBe(.8)
     expect(effectivePromptSnapshot(copied).groundingPrompts[5].prompt).toBe('第二处修改')
+    const restored = revisePromptConfiguration(two, { schemeId: two.currentSchemeId, snapshot: first.snapshot, notes: '恢复历史设置' }, 600)
+    expect(currentPromptConfiguration(restored)!.checkpointId).not.toBe(first.checkpointId)
+    expect(restored.configuration!.revisions.find((item) => item.id === first.id)).toEqual(first)
   })
   it('rejects incomplete values and stale revision writes without overwriting saved values', () => {
     const workspace = migratePromptConfiguration(createPromptWorkspaceFromState(createDefaultState())).workspace

@@ -101,6 +101,8 @@ export function createDataBackup(
       'Authorization Header',
       '离线 FunASR/OCR 运行环境与模型',
       '可重新生成的强模型后台准备缓存',
+        '可重新生成的材料准备缓存与模型目录',
+        '操作调用诊断列表（正式答案的完整请求 Trace 已随历史记录备份）',
       '资料原始文件'
     ]
   }

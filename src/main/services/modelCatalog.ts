@@ -112,6 +112,7 @@ export async function loadModelCatalog(providerId: string): Promise<ModelCatalog
 
 export async function invalidateModelCatalog(providerId: string): Promise<void> {
   generations.set(providerId, (generations.get(providerId) ?? 0) + 1)
+  inFlight.delete(providerId)
   const catalog = await loadModelCatalog(providerId)
   await saveCatalog({ ...catalog, source: catalog.source === 'local' ? 'local' : 'history', status: catalog.status === 'local' ? 'local' : 'pending', message: '密钥或连接已改变，请重新获取目录；原模型保留待验证。' })
 }
@@ -139,7 +140,7 @@ export async function refreshModelCatalog(providerId: string): Promise<ModelCata
     if ((generations.get(providerId) ?? 0) !== generation || current?.endpoint !== provider.endpoint) return loadModelCatalog(providerId)
     await saveCatalog(result)
     return result
-  })().finally(() => inFlight.delete(providerId))
+  })().finally(() => { if (inFlight.get(providerId) === task) inFlight.delete(providerId) })
   inFlight.set(providerId, task)
   return task
 }

@@ -344,6 +344,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const [phoneVoiceprintProfile, setPhoneVoiceprintProfile] = useState<LocalVoiceprintEnrollment | null>(null)
   const [audioFrame, setAudioFrame] = useState<AudioVisualFrame>(EMPTY_AUDIO_FRAME)
   const [groundingFeedback, setGroundingFeedback] = useState<GroundingFeedback | null>(null)
+  const [setupSection, setSetupSection] = useState<'binding' | 'materials' | 'preparation'>('binding')
   const [answerLengthFeedback, setAnswerLengthFeedback] = useState<AnswerLengthFeedback | null>(null)
   const [groundingDetailsOpen, setGroundingDetailsOpen] = useState(false)
   const [activePromptTrace, setActivePromptTrace] = useState<PromptExecutionTrace>()
@@ -1729,16 +1730,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     setAnswerLanguage(initialLanguage)
     setQuestionLanguageStatus(settings.asr.languageMode === 'auto' ? '自动 · 中文' : `锁定 · ${initialLanguage === 'en' ? 'English' : '中文'}`)
     setDetectedQuestionConfidence(0)
-    setGroundingFeedback({
-      level: settings.groundingLevel,
-      state: 'ready',
-      message: naturalMode ? '本场后续回答会按此表达档位生成；事实补充权限独立。' : '本场后续回答会按此资料约束策略生成。'
-    })
-    setAnswerLengthFeedback({
-      answerLength: settings.answerLength,
-      state: 'ready',
-      message: `本场默认使用${answerLengthLabel(settings.answerLength)}；可在顶部实时切换。`
-    })
+    setGroundingFeedback(null)
+    setAnswerLengthFeedback(null)
     transcriptionPausedRef.current = false
     autoGeneratePausedRef.current = false
     setTranscriptionPaused(false)
@@ -1978,7 +1971,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     <div className={`live-page ${running ? 'live-running' : 'live-ready'} ${naturalMode ? 'natural-answer' : ''} ${!isForeground ? 'live-backgrounded' : ''}`} data-signal={signalMode}>
       <header className="live-toolbar">
         {!running ? <>
-          <div className="live-scheme-pill" title="正式面试使用当前已发布版本"><span>AI 方案</span><strong>{livePromptScheme?.name ?? '正在加载'} · V{livePromptVersion?.version ?? '—'}</strong></div>
+          <div className="live-scheme-pill" title="使用已自动保存的当前设置；本次请求冻结修订"><span>AI 方案</span><strong>{livePromptScheme?.name ?? '正在加载'} · {livePromptVersion?.id.startsWith('configuration:') ? 'R' : 'V'}{livePromptVersion?.version ?? '—'}</strong></div>
           <label className="role-input"><span>目标岗位</span><input aria-label="目标岗位" value={role} placeholder="例如：产品经理" onChange={(event) => setRole(event.target.value)} /></label>
           <button className="compact-toggle mini-control" aria-label="回答模型" onClick={() => setModelPickerOpen(true)}>{activeProvider.name} · {activeProvider.model}</button>
           <AnswerLengthControl value={settings.answerLength} onChange={(answerLength) => store.setSettings({ answerLength })} />
@@ -1995,7 +1988,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             </div>
           </div>
           <div className="live-model-meta">
-            <span className="live-runtime-identity"><strong>{activeProvider.name}</strong><small>{livePromptScheme?.name ?? 'AI 方案加载中'} · V{livePromptVersion?.version ?? '—'}</small></span>
+            <button className="text-button live-runtime-identity" aria-label="更换下一次回答模型" onClick={() => setModelPickerOpen(true)}><strong>{activeProvider.name} · {activeProvider.model}</strong><small>{livePromptScheme?.name ?? 'AI 方案加载中'} · {livePromptVersion?.id.startsWith('configuration:') ? 'R' : 'V'}{livePromptVersion?.version ?? '—'}</small></button>
             {answer && <button className="icon-button" title="多模型回答对比" onClick={openComparison}><Columns3 size={14} /></button>}
             <button className="icon-button" title={detailsCollapsed ? '展开回答详情' : '收起回答详情'} onClick={() => setDetailsCollapsed((value) => !value)}>{detailsCollapsed ? <ChevronsDown size={14} /> : <ChevronsUp size={14} />}</button>
           </div>
@@ -2004,11 +1997,11 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           <button className="compact-toggle mini-control" title="Ctrl+Shift+M" onClick={toggleCompactMode}>{settings.compactMode ? <Maximize2 size={14} /> : <Minimize2 size={14} />}{settings.compactMode ? '完整面板' : '极简面板'}</button>
         </>}
       </header>
-      {running && <button className="text-button live-model-change" onClick={() => setModelPickerOpen(true)}>更换下一次回答模型 · {activeProvider.model}</button>}
       {modelPickerOpen && createPortal(<div className="document-preview-layer" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModelPickerOpen(false) }}><aside className="profile-revision-dialog" role="dialog" aria-modal="true" aria-label="选择面试回答模型"><header><h2>下一次回答使用的模型</h2><button autoFocus className="text-button" onClick={() => setModelPickerOpen(false)}>关闭</button></header><AiTaskPanel purpose="answer" /><p>不会停止或重写当前答案。需要时请点击“按新设置重写”。</p></aside></div>, document.body)}
 
       {!running && activeProject && <div className="project-live-context"><BriefcaseBusiness size={15} /><div><strong>来自面试项目：{activeProject.name}</strong><span>本场会保存项目 ID 和当前资料快照，后续复盘不会与其他岗位混合。</span></div><button className="text-button" onClick={() => setActiveProjectId('')}>改为独立面试</button></div>}
-      {!running && <InterviewBindingSetup
+      {!running && <nav className="live-setup-tabs" aria-label="本场准备分区"><button className={setupSection === 'binding' ? 'selected' : ''} onClick={() => setSetupSection('binding')}>简历与 JD · {bindingReady ? '已校验' : '必填'}</button><button className={setupSection === 'materials' ? 'selected' : ''} onClick={() => setSetupSection('materials')}>补充材料 · {supplementaryMaterialIds.length} 份</button><button className={setupSection === 'preparation' ? 'selected' : ''} onClick={() => setSetupSection('preparation')}>声音与后台准备{phoneVoiceprintRequired && !phoneVoiceprintProfile ? ' · 需注册声纹' : ''}</button></nav>}
+      {!running && <div className="live-setup-section" hidden={setupSection !== 'binding'}><InterviewBindingSetup
         resumes={resumes}
         jobDescriptions={jobDescriptions}
         primaryReference={primaryResumeReference}
@@ -2029,11 +2022,12 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         onJobDescriptionReferenceChange={(value) => { setActiveProjectId(''); setJobDescriptionReference(value) }}
         onToggleSupplementary={(id) => { setActiveProjectId(''); toggleSupplementaryResume(id) }}
         onAnalyze={() => void analyzeBinding()}
-      />}
+      /></div>}
 
-      {(!running || supplementaryMaterialIds.length > 0) && <SupplementaryMaterials documents={documents} appliedIds={supplementaryMaterialIds} jobDescriptionId={jobDescription?.id ?? ''} role={role} compact={running} onApply={setSupplementaryMaterialIds} onStatus={setMaterialPreparation} />}
+      {(!running || supplementaryMaterialIds.length > 0) && <div className="live-setup-section" hidden={!running && setupSection !== 'materials'}><SupplementaryMaterials documents={documents} appliedIds={supplementaryMaterialIds} jobDescriptionId={jobDescription?.id ?? ''} role={role} compact={running} onApply={setSupplementaryMaterialIds} onStatus={setMaterialPreparation} /></div>}
 
       {running && session?.groupInterview && <div className="live-speaking-controls"><strong><UsersRound size={15} />{session.groupInterview.config.mode === 'discussion' ? '无领导小组讨论' : '多人面试我'}</strong><span>{groupLastNodeRef.current ? `当前节点：${GROUP_NODE_LABELS[groupLastNodeRef.current.kind]}` : '文字先显示，身份稍后更新'}</span><button className="secondary-button" onClick={() => setGroupParticipantsOpen(true)}>参与者与发言归属</button><button className="secondary-button" disabled={autoGeneratePaused || transcriptionPaused} onClick={() => requestGroupAdvice()}>给我一条建议</button></div>}
+      <div className="live-setup-section" hidden={!running && setupSection !== 'preparation'}>
       {!running && phoneVoiceprintRequired && <PhoneVoiceprintSetup
         state={phoneVoiceprint}
         registered={Boolean(phoneVoiceprintProfile)}
@@ -2045,6 +2039,9 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         <label><span>本人当前表达</span><select aria-label="本轮表达来源" value={speechStyles.deliveryMode} onChange={(event) => { void window.interviewApi.speechStyle.configure({ deliveryMode: event.target.value as 'natural' | 'read-aloud' }).catch((error) => setError(String(error))) }}><option value="natural">自由表达／本人改写</option><option value="read-aloud">朗读AI稿（只学节奏）</option></select></label>
         <small role="status">{speechStyles.mode === 'personal' ? answerLanguage !== 'zh' ? '本轮为外语，不套用中文风格；使用通用口语。' : speechStyles.activeVersionId ? '个人版本已选择，下一次生成采用；不会重做后台准备。' : '本人样本不足，回退通用口语。' : '通用口语已生效。'} {speechStyles.autoLearn ? '仅学习开启后开始的非演示会话。' : '自动学习关闭。'}</small>
       </div>}
+
+      {!running && !phoneVoiceprintRequired && !naturalPreparationInput && <p className="notice">本场无需声纹注册或后台准备；完成简历与 JD 校验后可直接开始。</p>}
+      </div>
 
       {error && <div className="error-banner"><AlertCircle size={16} />{error}<button onClick={() => setError('')}>关闭</button></div>}
 

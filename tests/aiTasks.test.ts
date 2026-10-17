@@ -7,7 +7,7 @@ const runtime = vi.hoisted(() => ({ root: '' }))
 vi.mock('electron', () => ({ app: { getPath: () => runtime.root } }))
 vi.mock('../src/main/services/storage', () => ({ loadState: vi.fn(), getSecret: vi.fn() }))
 import { loadState, getSecret } from '../src/main/services/storage'
-import { aiFetch, listAiTasks, onAiTaskUpdated, runAiOperation } from '../src/main/services/aiTasks'
+import { aiFetch, clearAiTasks, listAiTasks, onAiTaskUpdated, runAiOperation } from '../src/main/services/aiTasks'
 
 describe('truthful AI task receipts', () => {
   beforeEach(async () => {
@@ -59,5 +59,21 @@ describe('truthful AI task receipts', () => {
     const task = (await listAiTasks()).find((item) => item.id === 'cancel-task')!
     expect(task.phase).toBe('cancelled'); expect(task.finishedAt).toBeDefined()
     expect(await readFile(path.join(runtime.root, 'ai-tasks.json'), 'utf8')).toContain('cancel-task')
+  })
+  it('does not let a closed view or rejected AI candidates report business success', async () => {
+    const remove = onAiTaskUpdated(() => { throw new Error('view closed') })
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response('{}')))
+    await runAiOperation('job-analysis', async () => { await aiFetch('https://example.com', {}); return { usedModel: false } }, 'rejected-candidates')
+    remove()
+    expect((await listAiTasks()).find((row) => row.id === 'rejected-candidates')?.phase).toBe('failed')
+  })
+  it('retires late task writes after explicit deletion', async () => {
+    let release!: () => void
+    const held = new Promise<void>((resolve) => { release = resolve })
+    const job = runAiOperation('questions', async () => { await held; return {} }, 'deleted-late')
+    await vi.waitFor(async () => expect((await listAiTasks()).some((row) => row.id === 'deleted-late')).toBe(true))
+    await clearAiTasks(); release(); await job
+    expect(await listAiTasks()).toEqual([])
+    expect(JSON.parse(await readFile(path.join(runtime.root, 'ai-tasks.json'), 'utf8'))).toEqual([])
   })
 })
