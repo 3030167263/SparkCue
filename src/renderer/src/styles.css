@@ -5228,7 +5228,10 @@ body,
 .app-shell .funasr-runtime-card .security-note { align-items: flex-start; margin-top: 12px; padding: 12px 13px; }
 .app-shell .funasr-runtime-card .security-note > svg { flex: 0 0 auto; margin-top: 1px; }
 
-.prompt-trace-viewer { display: grid; min-height: 0; gap: 11px; margin-top: 15px; }
+.prompt-trace-viewer { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 0; gap: 11px; margin-top: 15px; align-content: start; }
+.prompt-context-notice { display: grid; gap: 9px; min-width: 0; padding: 12px; border: 1px solid var(--sc-line); border-radius: 14px; background: rgba(250, 248, 255, .52); overflow-wrap: anywhere; }
+.prompt-context-notice p { margin: 4px 0 0; color: var(--sc-copy); font-size: 13px; line-height: 1.55; }
+.prompt-trace-dialog { min-width: 0; max-width: 100%; grid-template-columns: minmax(0, 1fr); }
 .prompt-trace-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); gap: 8px; }
 .prompt-trace-summary > div { display: grid; min-width: 0; gap: 4px; padding: 9px 10px; border: 1px solid var(--sc-line); border-radius: 10px; background: rgba(250, 248, 255, .52); }
 .prompt-trace-summary span { color: var(--sc-muted); font-size: 13px; }

@@ -60,7 +60,7 @@ export function detectDiscussionNode(session: InterviewSession, segment: Transcr
   return groupAdviceNode(session, segment, kind, now)
 }
 
-export function buildGroupPromptContext(session: InterviewSession, node: GroupAdviceNode, now = node.triggeredAt): GroupPromptContext | undefined {
+export function buildGroupPromptContext(session: InterviewSession, node: GroupAdviceNode, now = node.triggeredAt, dialogueInMemory = false): GroupPromptContext | undefined {
   const group = session.groupInterview
   if (!group) return undefined
   const mode = group.config.mode
@@ -94,7 +94,7 @@ export function buildGroupPromptContext(session: InterviewSession, node: GroupAd
     ...priorPositions.map((segment) => `[${segment.id}] ${participantLabel(session, segment)}：${segment.text.slice(0, 180)}`),
     '近期发言（包含他人观点，不能作为本人资料）：',
     ...final.map((segment) => `[${segment.id}] ${participantLabel(session, segment)}：${segment.text.slice(0, 220)}`)
-  ].join('\n').slice(0, 16_000)
+  ].filter((_line, index) => !dialogueInMemory || index < 4).join('\n').slice(0, 16_000)
   return { sessionId: session.id, mode, node: structuredClone(node), rules: rules.slice(0, 10_000), ruleSource: rules === defaultRules ? 'system-default' : 'user-custom', context }
 }
 

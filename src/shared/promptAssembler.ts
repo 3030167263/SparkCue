@@ -14,6 +14,7 @@ import { SYSTEM_PROMPT_SCHEME_ID } from './promptWorkspace'
 import { naturalDefaultSnapshot } from './prompts/naturalAnswerPrompts'
 import { validateGroupPromptContext } from './groupAssistance'
 import { currentPromptConfiguration } from './promptConfiguration'
+import { buildConversationMemory, dialogueExcerptText, estimateContextTokens, CONTEXT_INPUT_SOFT_LIMIT, type ConversationMemory, type ContextBudgetReport } from './conversationMemory'
 
 export interface ResolvedPromptSource {
   scheme: PromptScheme
@@ -27,6 +28,8 @@ export interface PromptAssembly {
   source: ResolvedPromptSource
   modules: PromptResolvedModule[]
   messages: PromptMessage[]
+  conversationMemory?: ConversationMemory
+  contextBudget: ContextBudgetReport
 }
 
 function clone<T>(value: T): T {
@@ -282,7 +285,9 @@ export function assemblePrompt(
     request.question.trim() || '未填写',
     110
   ))
-  modules.push(runtimeModule('runtime-transcript', '最近对话', '帮助模型理解追问、指代和上下文。', request.transcriptContext.trim() || '无', 120))
+  let conversationMemory = request.actualDialogue ? buildConversationMemory(request.actualDialogue, request.question) : undefined
+  modules.push(runtimeModule('runtime-transcript', '最近实际对话', '仅面试官与参与者实际转写；不包含 AI 建议。身份待确认的内容不会自动归入本人经历。', conversationMemory ? dialogueExcerptText(conversationMemory.recent) || '尚无最终转写；当前输入单独列示。' : request.transcriptContext.trim() || '无', 120))
+  if (conversationMemory) modules.push(runtimeModule('runtime-dialogue-memory', '较早实际对话 · 本地原文回忆', '按当前问题、纠正与限制从本场最终转写选取原文；不是模型推演，不保证涵盖所有旧发言，全文保存在本地复盘。', dialogueExcerptText(conversationMemory.recalled), 121, conversationMemory.recalled.length > 0))
   modules.push(runtimeModule('runtime-candidate-facts', '候选人简历事实', '来自本场已绑定简历的预扫描事实。', candidateFacts(request), 130))
   modules.push(runtimeModule('runtime-materials', '补充参考材料与准备摘要', '根据本轮相关性检索非简历/JD的补充资料，明确区分参考、预测、他人案例和待核实信息。', request.resolvedMaterials?.content ?? '', 131, Boolean(request.resolvedMaterials?.content), request.resolvedMaterials?.content ? '本次发送选中材料的相关原文与有效准备摘要。' : '没有选中补充材料，未发送。'))
   if (resolved.snapshot.naturalAnswer) modules.push(runtimeModule('runtime-preparation', '后台准备结果', '强模型预先整理的原文引用与通用方向；不是新增个人事实。', request.resolvedPreparation?.content ?? '', 132, Boolean(request.resolvedPreparation), request.resolvedPreparation ? '已校验资料与规则缓存；本次采用准备结果。' : '准备未就绪、无引用或已失效，直接使用原始资料。'))
@@ -301,8 +306,8 @@ export function assemblePrompt(
   const prior = request.priorAnswer?.trim()
   modules.push(runtimeModule(
     'runtime-prior-answer',
-    '上一版回答',
-    '仅在用户热切换回答策略并要求重写时提供。',
+    '上一版 AI 候选稿（并非用户已说内容）',
+    '仅供主动重写比较，不得作为用户实际回答、承诺或经历依据。',
     prior?.slice(0, 1600) ?? '',
     150,
     Boolean(prior),
@@ -316,7 +321,31 @@ export function assemblePrompt(
     module.content = safeContent
     module.label = redactCredentialText(module.label)
   }
-  return { source: resolved, modules, messages: resolved.snapshot.naturalAnswer ? buildNaturalMessages(modules) : buildMessages(modules) }
+  const render = () => resolved.snapshot.naturalAnswer ? buildNaturalMessages(modules) : buildMessages(modules)
+  const size = () => render().reduce((sum, item) => sum + estimateContextTokens(item.content) + 16, 0)
+  const beforeCompaction = size()
+  // Compact only source-labelled conversation; never silently cut current input, rules or personal evidence.
+  if (request.actualDialogue && beforeCompaction > CONTEXT_INPUT_SOFT_LIMIT) {
+    for (const [recentSize, recalledSize] of [[6000, 1800], [3000, 800], [1600, 0]]) {
+      conversationMemory = buildConversationMemory(request.actualDialogue, request.question, recentSize, recalledSize)
+      const recent = modules.find((item) => item.id === 'runtime-transcript')!
+      const memory = modules.find((item) => item.id === 'runtime-dialogue-memory')!
+      recent.content = redactCredentialText(dialogueExcerptText(conversationMemory.recent))
+      memory.content = redactCredentialText(dialogueExcerptText(conversationMemory.recalled))
+      memory.included = conversationMemory.recalled.length > 0
+      if (size() <= CONTEXT_INPUT_SOFT_LIMIT) break
+    }
+  }
+  if (conversationMemory) {
+    const memoryModule = modules.find((item) => item.id === 'runtime-dialogue-memory')!
+    memoryModule.inclusionReason = `从 ${conversationMemory.totalTurns} 条最终转写中保留近期 ${conversationMemory.recent.length} 条、回忆 ${conversationMemory.recalled.length} 条；省略 ${conversationMemory.omittedTurns} 条，${conversationMemory.truncatedTurns} 条为节选。未调用模型整理，原始记录不变。`
+  }
+  const estimatedInput = size()
+  if (estimatedInput > CONTEXT_INPUT_SOFT_LIMIT) throw new Error('回答规则、当前问题或资料超过本地上下文软预算；已尝试整理旧对话，但不会静默截断问题和事实。请缩短自定义规则或减少本次参考资料后重试，原始记录不变。')
+  return { source: resolved, modules, messages: render(), conversationMemory,
+    contextBudget: { estimator: 'utf8-byte-upper-estimate-v1', inputSoftLimit: CONTEXT_INPUT_SOFT_LIMIT, estimatedInput, beforeCompaction,
+      automaticallyCompacted: Boolean(conversationMemory && (conversationMemory.omittedTurns || conversationMemory.truncatedTurns || estimatedInput < beforeCompaction)), providerWindowKnown: false,
+      note: '按 UTF-8 字节作保守估计，不是供应商实际 Token 数或模型最大窗口。自动整理只影响本次发送，完整转写保存在本地；输出额度另行保留，模型实际限制仍以供应商为准。' } }
 }
 
 /** Stable instructions and facts precede turn-specific parameters and user input. */

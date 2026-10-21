@@ -412,6 +412,8 @@ export interface ProviderTokenUsage {
 }
 
 export interface PromptExecutionTrace {
+  conversationMemory?: import('./conversationMemory').ConversationMemory
+  contextBudget?: import('./conversationMemory').ContextBudgetReport
   /** Provider-reported values only; absent means not reported, never an estimate. */
   tokenUsage?: ProviderTokenUsage
   responseModel?: string
@@ -1832,6 +1834,8 @@ export interface DataOperationResult {
 }
 
 export interface GenerateAnswerRequest {
+  /** Request-time snapshot of final transcript records; excludes assistant suggestions. */
+  actualDialogue?: import('./conversationMemory').ActualDialogueSnapshot
   materialContext?: { documentIds: string[]; jobDescriptionId: string; preparationId?: string }
   /** Main-process hydrated from identifiers; renderer content is discarded. */
   resolvedMaterials?: { content: string }

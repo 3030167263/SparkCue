@@ -21,6 +21,10 @@ export function PromptTraceViewer({ trace }: { trace: PromptExecutionTrace }): J
         {trace.tokenUsage && <div><span>模型实际用量（供应商返回）</span><strong>输入 {trace.tokenUsage.inputTokens ?? '未报告'} · 输出 {trace.tokenUsage.outputTokens ?? '未报告'} · 缓存输入 {trace.tokenUsage.cachedInputTokens ?? '未报告'} Token</strong></div>}
         {trace.finishReason && <div><span>响应结束原因</span><strong>{trace.finishReason === 'length' ? '达到输出上限，回答或核实清单可能不完整' : trace.finishReason}{trace.responseModel ? ` · ${trace.responseModel}` : ''}</strong></div>}
       </div>
+      {(trace.contextBudget || trace.conversationMemory) && <section className="prompt-context-notice" aria-label="上下文整理说明">
+        {trace.contextBudget && <div><strong>输入保守估计 {trace.contextBudget.estimatedInput} / {trace.contextBudget.inputSoftLimit} · {trace.contextBudget.automaticallyCompacted ? '已自动整理旧对话' : '未触发整理'}</strong><p>{trace.contextBudget.note}</p></div>}
+        {trace.conversationMemory && <div><strong>真实对话记忆</strong><p>近期 {trace.conversationMemory.recent.length} 条 · 较早回忆 {trace.conversationMemory.recalled.length} 条 · 本次未发送 {trace.conversationMemory.omittedTurns} 条。仅实际最终转写；AI 建议不算作你说过的话。节选有原文位置，完整转写仍保存在复盘。</p></div>}
+      </section>}
       <div className="prompt-trace-tabs" role="tablist" aria-label="AI 请求查看方式">
         <button className={view === 'modules' ? 'active' : ''} onClick={() => setView('modules')}><Layers3 size={14} />结构化模块</button>
         <button className={view === 'timing' ? 'active' : ''} onClick={() => setView('timing')}><Clock3 size={14} />阶段时延</button>

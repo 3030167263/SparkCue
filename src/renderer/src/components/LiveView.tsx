@@ -29,6 +29,7 @@ import {
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { NaturalPreparationCard } from './NaturalPreparationCard'
 import { useAnswerPresentation } from '../services/useAnswerPresentation'
+import { captureActualDialogue, type ActualDialogueSnapshot } from '../../../shared/conversationMemory'
 import { GroupSetupDialog, GroupParticipantsDialog } from './GroupInterviewControls'
 import { DEFAULT_GROUP_CONFIG, createGroupInterview, participantLabel, participantSpeaker, resolvedParticipant, type GroupIdentityEvent } from '../../../shared/groupInterview'
 import { buildGroupPromptContext, detectDiscussionNode, groupAdviceNode, shouldRetractGroupAdvice, GROUP_NODE_LABELS, type GroupAdviceNode } from '../../../shared/groupAssistance'
@@ -372,7 +373,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const requestMetaRef = useRef<Record<string, RequestMeta>>({})
   const asrTurnsRef = useRef(new LiveAsrTurns())
   const activeTurnRef = useRef<QuestionTurn>()
-  const turnContextRef = useRef(new Map<string, string>())
+  const turnContextRef = useRef(new Map<string, ActualDialogueSnapshot | undefined>())
   const [asrConfirmationNotice, setAsrConfirmationNotice] = useState('')
   const turnLatencyRef = useRef<RuntimeLatencySeed>({ origin: 'live-answer', asrMode: settings.asr.mode })
   const comparisonRequestsRef = useRef<Record<string, ComparisonRequestMeta>>({})
@@ -750,10 +751,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     setSupplementaryResumeIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])
   }
 
-  const transcriptContext = (): string => {
-    const active = currentSession(useAppStore.getState())
-    return (active?.transcripts ?? []).slice(-10).map((item) => `${active?.groupInterview ? participantLabel(active, item) : item.speaker === 'interviewer' ? '面试官' : item.speaker === 'candidate' ? '我' : '手机通话未分角色'}：${item.text}`).join('\n')
-  }
+  const actualDialogue = (): ActualDialogueSnapshot | undefined => captureActualDialogue(currentSession(useAppStore.getState()))
 
   const dialogueContext = (): DialogueContext => {
     const active = currentSession(useAppStore.getState())
@@ -1087,7 +1085,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       answerLength: settings.answerLength,
       groundingLevel: settings.groundingLevel,
       priorAnswer: options.priorAnswer,
-      transcriptContext: turn ? turnContextRef.current.get(turn.id) ?? transcriptContext() : transcriptContext(),
+      transcriptContext: '',
+      actualDialogue: turn && turnContextRef.current.has(turn.id) ? turnContextRef.current.get(turn.id) : actualDialogue(),
       evidence: ranked,
       candidateContext: requestCandidateContext,
       capabilityContext,
@@ -1102,7 +1101,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     const activeGroupSession = currentSession(useAppStore.getState())
     const activeGroupNode = options.groupNode ?? (groupLastNodeRef.current?.question === question ? groupLastNodeRef.current : undefined)
     if (activeGroupSession?.groupInterview && activeGroupNode) {
-      request.groupContext = buildGroupPromptContext(activeGroupSession, activeGroupNode)
+      request.groupContext = buildGroupPromptContext(activeGroupSession, activeGroupNode, activeGroupNode.triggeredAt, Boolean(request.actualDialogue))
       if (stage === 'final') requestMetaRef.current[requestId].groupNode = activeGroupNode
     }
     if (stage === 'final' && reviewBeforeSend) {
@@ -1293,7 +1292,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         role,
         answerLength: settings.answerLength,
         groundingLevel: settings.groundingLevel,
-        transcriptContext: transcriptContext(),
+        transcriptContext: '',
+        actualDialogue: actualDialogue(),
         evidence: prepared.ranked,
         candidateContext: requestCandidateContext,
         capabilityContext,
@@ -1312,7 +1312,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         }
       }
       const active = currentSession(useAppStore.getState())
-      if (active?.groupInterview && groupLastNodeRef.current) request.groupContext = buildGroupPromptContext(active, groupLastNodeRef.current)
+      if (active?.groupInterview && groupLastNodeRef.current) request.groupContext = buildGroupPromptContext(active, groupLastNodeRef.current, groupLastNodeRef.current.triggeredAt, Boolean(request.actualDialogue))
       void window.interviewApi.llm.generate(request)
     }
   }
@@ -1468,7 +1468,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         turnLatencyRef.current.contextPreparationIssue = '问题确认前未完成资料预选，已在发送请求前同步补齐。'
       }
       asrTurnsRef.current.register(turn, question, turnLatencyRef.current)
-      turnContextRef.current.set(turn.id, transcriptContext())
+      turnContextRef.current.set(turn.id, actualDialogue())
       setAsrConfirmationNotice(turn.stable ? '' : '基于实时文字准备建议；语音校正后再确认保存。')
       const groupNode = groupNodeForTurn(question, turn)
       if (groupNode) groupLastNodeRef.current = groupNode

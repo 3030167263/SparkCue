@@ -158,6 +158,8 @@ export function preparePromptExecution(
     body: sanitizeRequestBody(built.body) as Record<string, unknown>
   }
   const trace: PromptExecutionTrace = {
+    contextBudget: assembly.contextBudget,
+    ...(assembly.conversationMemory ? { conversationMemory: sanitizeRequestBody(assembly.conversationMemory) as PromptExecutionTrace['conversationMemory'] } : {}),
     ...(request.resolvedPreparation ? { preparationVersionId: request.resolvedPreparation.id } : {}),
     ...(request.resolvedSpeakingStyle?.available ? { styleVersionId: request.resolvedSpeakingStyle.versionId } : {}),
     ...(assembly.source.snapshot.naturalAnswer ? { levelMeaning: 'specificity' as const, supplementPolicy: assembly.source.snapshot.naturalAnswer.supplementPolicy } : {}),

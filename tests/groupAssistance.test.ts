@@ -5,6 +5,13 @@ import type { InterviewSession, TranscriptSegment } from '../src/shared/types'
 const segment = (text: string, extra: Partial<TranscriptSegment> = {}): TranscriptSegment => ({ id: 't1', utteranceId: 'u1', speaker: 'mixed', kind: 'final', text, timestamp: 10000, ...extra })
 const session = (): InterviewSession => ({ id: 'g', title: '讨论', targetRole: '产品', startedAt: 1000, documentIds: [], answers: [], transcripts: [], groupInterview: createGroupInterview({ ...DEFAULT_GROUP_CONFIG, enabled: true, mode: 'discussion', topic: '提升留存' }) })
 describe('group discussion nodes and attributed context', () => {
+  it('uses only group metadata when transcript memory supplies attributed speech', () => {
+    const active = session(); active.transcripts = [segment('不应重复发送的旧发言。')]
+    const context = buildGroupPromptContext(active, groupAdviceNode(active, undefined, 'manual'), 10000, true)!
+    expect(context.context).toContain('提升留存')
+    expect(context.context).not.toContain('不应重复发送')
+    expect(context.rules).toBe(DEFAULT_DISCUSSION_RULES)
+  })
   it('retracts corrected automatic questions but keeps intentional manual advice and peer discussion nodes', () => {
     const active = session()
     active.groupInterview!.participants.push({ id: 'p', name: 'A', role: 'peer', source: 'mixed', createdAt: 1 })
