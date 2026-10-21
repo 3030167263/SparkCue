@@ -6674,6 +6674,16 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .natural-preparation-card { margin: 8px 18px; flex-shrink: 0; }
 .natural-preparation-card .speech-support-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .natural-preparation-card .speech-support-items { max-height: 220px; overflow: auto; padding: 8px; border-radius: 12px; }
+.natural-preparation-card:not(.compact) .speech-support-items { max-height: none; overflow: visible; }
+.natural-preparation-card:not(.compact) details { max-height: none; overflow: visible; }
+.natural-preparation-card .role-research-toggle { display: flex; align-items: center; gap: 16px; padding: 12px 14px; border: 1px solid var(--sc-line); border-radius: 14px; }
+.natural-preparation-card .role-research-toggle > div { min-width: 0; flex: 1; }
+.natural-preparation-card .role-research-toggle strong,
+.natural-preparation-card .role-research-toggle span { display: block; }
+.natural-preparation-card .role-research-toggle input { flex-shrink: 0; }
+.natural-preparation-card .speech-support-items blockquote { margin: 8px 0 16px; padding: 10px 14px; border: 1px solid var(--sc-line); border-radius: 14px; overflow-wrap: anywhere; }
+.natural-preparation-card .speech-support-items blockquote small { display: block; margin-top: 6px; }
+.public-company-source { margin-block: 12px; }
 .natural-preparation-card pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .natural-preparation-card.compact { display: flex; align-items: center; gap: 12px; padding: 8px 14px; }
 .natural-preparation-card.compact p { margin: 0; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

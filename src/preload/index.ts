@@ -34,6 +34,7 @@ const api: AppApi = {
     onCommand: (callback) => { const listener = (_event: Electron.IpcRendererEvent, value: Parameters<typeof callback>[0]) => callback(value); ipcRenderer.on('transparent:command', listener); return () => ipcRenderer.removeListener('transparent:command', listener) }
   },
   materials: {
+    importPublicSource: (url) => ipcRenderer.invoke('materials:public-source', url),
     start: (input) => ipcRenderer.invoke('materials:start', input),
     status: (input) => ipcRenderer.invoke('materials:status', input),
     cancel: (id) => ipcRenderer.invoke('materials:cancel', id)

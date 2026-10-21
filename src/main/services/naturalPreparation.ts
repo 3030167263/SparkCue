@@ -10,7 +10,8 @@ import { normalizeProviderProfile } from '../../shared/providerNormalization'
 import { redactCredentialText } from '../../shared/sourceQuality'
 import { providerErrorMessage } from '../../shared/providerPrivacy'
 import { recordProviderResponse } from '../../shared/providerUsage'
-import { naturalPreparationPrompt, parseNaturalPreparation, preparationContext, preparationSignature, PreparationResultError } from '../../shared/naturalPreparation'
+import { naturalPreparationPrompt, parseNaturalPreparation, preparationContext, preparationExcerpt, preparationSignature, PreparationResultError } from '../../shared/naturalPreparation'
+import { mockRoleBrief, rolePreparationSettings } from '../../shared/rolePreparation'
 import type { NaturalPreparationInput, NaturalPreparationPlan, NaturalPreparationStatus } from '../../shared/naturalPreparation'
 import type { GenerateAnswerRequest, KnowledgeDocument, PersistedState, PromptWorkspace, ProviderProfile } from '../../shared/types'
 
@@ -43,7 +44,7 @@ function inputContext(input: NaturalPreparationInput, state: PersistedState, wor
   if (!configuration) throw new Error('此方案未启用自然口语后台准备。')
   const rules = source.snapshot.modules.find((module) => module.id === 'preparation-rules' && module.enabled)?.content.trim()
   if (!rules) throw new Error('后台准备规则已关闭、删除或为空；不发送隐藏规则，实时回答不受影响。')
-  if (!Array.isArray(input.documentIds) || input.documentIds.length < 2 || input.documentIds.length > 20) throw new Error('请先绑定本场简历和JD。')
+  if (!Array.isArray(input.documentIds) || input.documentIds.length < 2 || input.documentIds.length > 40) throw new Error('请先绑定本场简历和JD，合计最多40份资料。')
   const ids = [...new Set(input.documentIds)].sort()
   const documents = ids.map((id) => state.documents.find((document) => document.id === id))
   if (documents.some((item) => !item) || !documents.some((item) => item?.type === 'resume') || documents.filter((item) => item?.type === 'job-description').length !== 1) throw new Error('准备必须使用当前存在的简历和唯一JD。')
@@ -51,13 +52,15 @@ function inputContext(input: NaturalPreparationInput, state: PersistedState, wor
   if (!configured && !state.settings.modelBindings?.preparation) throw new Error('后台准备模型未启用，实时回答仍使用快速模型。')
   const provider = normalizeProviderProfile(state.settings.modelBindings?.preparation ? { ...providerForModel(state, 'preparation'), temperature: configuration.preparationModel.temperature, maxOutputTokens: configuration.preparationModel.maxOutputTokens } : { ...configured!, ...configuration.preparationModel, id: configured!.id }).provider
   const valid = documents as KnowledgeDocument[]
+  const research = rolePreparationSettings(state.settings.rolePreparation)
+  const excerpt = preparationExcerpt(valid)
   const model = { providerId: provider.id, model: provider.model, temperature: provider.temperature, maxOutputTokens: provider.maxOutputTokens }
-  const cacheKey = createHash('sha256').update(JSON.stringify({ role: input.role.trim(), documents: valid.map((doc) => ({ id: doc.id, version: doc.version, type: doc.type, content: doc.content })), rules: preparationSignature(source.snapshot), model, endpoint: provider.endpoint })).digest('hex')
-  return { documents: valid, provider, cacheKey, model, rules }
+  const cacheKey = createHash('sha256').update(JSON.stringify({ schema: 'role-preparation-v1', role: input.role.trim(), documents: valid.map((doc) => ({ id: doc.id, version: doc.version, type: doc.type, content: doc.content, company: doc.metadata?.jobDescription?.companyName, source: doc.metadata?.publicSource })), rules: preparationSignature(source.snapshot), research, model, endpoint: provider.endpoint })).digest('hex')
+  return { documents: valid, excerpt, research, provider, cacheKey, model, rules }
 }
 
-function requestBody(provider: ProviderProfile, documents: KnowledgeDocument[], input: NaturalPreparationInput, rules: string) {
-  const prompt = redactCredentialText(naturalPreparationPrompt(documents, input.role, rules))
+function requestBody(provider: ProviderProfile, documents: KnowledgeDocument[], input: NaturalPreparationInput, rules: string, roleRules: string) {
+  const prompt = redactCredentialText(naturalPreparationPrompt(documents, input.role, rules, roleRules))
   const probe: GenerateAnswerRequest = { requestId: input.requestId, providerId: provider.id, question: '', role: input.role, groundingLevel: 5, answerLength: 'detailed', stage: 'final', transcriptContext: '', evidence: [], customInstructions: '', language: 'zh', framework: 'direct' }
   const built = buildProviderRequest(provider, probe, [{ role: 'user', content: prompt }])
   built.body.stream = false
@@ -126,20 +129,20 @@ export function startNaturalPreparation(input: NaturalPreparationInput): Promise
       const plan = cached.plans.find((item) => item.cacheKey === context.cacheKey)
       if (controller.signal.aborted) return update('cancelled', '准备已取消，实时回答不受影响。')
       if (plan && !input.force) {
-        parseNaturalPreparation(JSON.stringify(plan), context.documents)
+        parseNaturalPreparation(JSON.stringify(plan), context.excerpt.documents, context.research.enabled)
         return update('ready', '已复用同一资料与规则的本地准备结果。', { cacheHit: true, plan })
       }
-      const built = requestBody(context.provider, context.documents, input, context.rules)
+      const built = requestBody(context.provider, context.documents, input, context.rules, context.research.enabled ? context.research.instructions : '')
       endpoint = built.endpoint
-      update('generating', '强模型正在后台整理答题方向；不阻塞实时面试。')
+      update('generating', context.research.enabled ? '准备模型正在整理公司线索、岗位画像与经历匹配；不阻塞实时面试。' : '准备模型正在后台整理答题方向；不阻塞实时面试。')
       apiKey = context.provider.kind === 'mock' ? '' : await getSecret(context.provider.id)
       if (context.provider.kind !== 'mock' && !apiKey) throw new Error('后台准备模型缺少API Key。')
       const metadata: Partial<NaturalPreparationPlan> = {}
-      let raw = context.provider.kind === 'mock' ? JSON.stringify({ facts: context.documents.filter((doc) => doc.type === 'resume').slice(0, 2).map((doc) => ({ documentId: doc.id, quote: doc.content.slice(0, 500) })), directions: ['先回应问题，再用已确认资料说明个人行动；未知事实使用未来处理思路。'] }) : await invoke(context.provider, built, apiKey, controller.signal, metadata)
+      let raw = context.provider.kind === 'mock' ? JSON.stringify({ facts: context.excerpt.documents.filter((doc) => doc.type === 'resume' && doc.content.trim().length >= 6).slice(0, 2).map((doc) => ({ documentId: doc.id, quote: doc.content.slice(0, 500) })), directions: ['先回应问题，再用已确认资料说明个人行动；未知事实使用未来处理思路。'], ...(context.research.enabled ? { roleBrief: mockRoleBrief() } : {}) }) : await invoke(context.provider, built, apiKey, controller.signal, metadata)
       if (controller.signal.aborted) return update('cancelled', '准备已取消，实时回答不受影响。')
       update('validating', '逐项核对准备内容的原文锚点…')
       let parsed: ReturnType<typeof parseNaturalPreparation>
-      try { parsed = parseNaturalPreparation(raw, context.documents) }
+      try { parsed = parseNaturalPreparation(raw, context.excerpt.documents, context.research.enabled) }
       catch (error) {
         // Only one format retry; never repair invented facts into accepted facts.
         if (!(error instanceof PreparationResultError) || error.code !== 'invalid-json' || context.provider.kind === 'mock') throw error
@@ -151,11 +154,12 @@ export function startNaturalPreparation(input: NaturalPreparationInput): Promise
         raw = await invoke(context.provider, built, apiKey, controller.signal, metadata)
         controller.signal.throwIfAborted()
         update('validating', '格式重试已返回，重新核对结构及原文引用…')
-        parsed = parseNaturalPreparation(raw, context.documents)
+        parsed = parseNaturalPreparation(raw, context.excerpt.documents, context.research.enabled)
       }
       const [latestState, latestWorkspace] = await Promise.all([loadState(), loadPromptWorkspace()])
       if (inputContext(input, latestState, latestWorkspace).cacheKey !== context.cacheKey) throw new Error('资料或规则已变化，旧准备结果未采用。')
-      const result: NaturalPreparationPlan = { ...metadata, id: randomUUID(), cacheKey: context.cacheKey, createdAt: Date.now(), documentIds: context.documents.map((doc) => doc.id), model: context.model, ...parsed,
+      const result: NaturalPreparationPlan = { ...metadata, id: randomUUID(), cacheKey: context.cacheKey, createdAt: Date.now(), documentIds: context.documents.map((doc) => doc.id), coverage: context.excerpt.coverage, model: context.model, ...parsed,
+        publicSources: context.documents.flatMap((doc) => doc.metadata?.publicSource ? [{ documentId: doc.id, name: doc.name, url: doc.metadata.publicSource.url, retrievedAt: doc.metadata.publicSource.retrievedAt }] : []),
         providerRequest: { providerId: context.provider.id, providerKind: context.provider.kind, model: context.provider.model, endpoint: sanitizeEndpoint(endpoint), body: sanitizeRequestBody(built.body) as Record<string, unknown> } }
       // Reload before save to preserve concurrent, independent preparations.
       const write = cacheWriteQueue.then(async () => {
@@ -188,7 +192,7 @@ export async function hydrateNaturalPreparation(request: GenerateAnswerRequest, 
     const context = inputContext({ requestId: request.requestId, schemeId: source.scheme.id, versionId: source.versionId, documentIds: ref.documentIds, role: request.role }, state, workspace)
     const plan = (await cacheStore().load())?.value.plans.find((item) => item.id === ref.id && item.cacheKey === context.cacheKey)
     if (!plan) return clean
-    parseNaturalPreparation(JSON.stringify(plan), context.documents)
+    parseNaturalPreparation(JSON.stringify(plan), context.excerpt.documents, context.research.enabled)
     return { ...clean, resolvedPreparation: { id: plan.id, content: preparationContext(plan) } }
   } catch { return clean }
 }

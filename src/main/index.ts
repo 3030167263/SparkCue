@@ -10,6 +10,7 @@ import { LocalAsrManager } from './services/localAsrManager'
 import { OcrManager } from './services/ocrManager'
 import { acknowledgeAnswerPresentation, cancelAnswer, generateAnswer, generatePromptTest, previewPrompt, testProvider } from './services/llm'
 import { startNaturalPreparation, naturalPreparationStatus, cancelNaturalPreparation } from './services/naturalPreparation'
+import { fetchPublicCompanySource } from './services/publicCompanySource'
 import { loadSpeechStyle, configureSpeechStyle, saveSpeechSample, includeSpeechSample, relearnSpeechStyle, useSpeechStyleVersion, clearSpeechStyle, learnSpeechFromState, onSpeechStyleSaved, previewHistorySpeech, importHistorySpeech, editSpeechAnalysis } from './services/speechStyle'
 import { previewSpeechAnalysis, analyzeSpeechStyle, cancelSpeechAnalysis } from './services/speechAnalysis'
 import { cancelPreparationAnalysis, extractCapabilityCandidates } from './services/capabilityExtraction'
@@ -231,6 +232,7 @@ function registerIpc(): void {
   })
   ipcMain.handle('llm:test', (_event, provider) => testProvider(provider))
   ipcMain.handle('natural-preparation:start', (_event, input) => runAiOperation('preparation', () => startNaturalPreparation(input), input.requestId))
+  ipcMain.handle('materials:public-source', (_event, url: string) => fetchPublicCompanySource(url))
   ipcMain.handle('natural-preparation:status', (_event, id: string) => naturalPreparationStatus(id))
   ipcMain.handle('natural-preparation:cancel', (_event, id: string) => cancelNaturalPreparation(id))
   ipcMain.handle('speech-style:load', () => loadSpeechStyle())

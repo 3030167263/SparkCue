@@ -698,11 +698,11 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   }, [analyzedBinding?.analysis, boundDocuments])
   const naturalPreparationInput = useMemo(() => {
     if (!bindingReady || !naturalMode || !livePromptScheme || !livePromptVersion) return undefined
-    const documentIds = boundDocuments.filter((document) => ['resume', 'job-description'].includes(document.type)).map((document) => document.id)
+    const documentIds = [...new Set([...boundDocuments.filter((document) => ['resume', 'job-description'].includes(document.type)).map((document) => document.id), ...supplementaryMaterialIds])]
     const targetRole = role.trim() || analyzedBinding?.analysis?.jobTitle || jobDescription?.metadata?.jobDescription?.jobTitle || '未命名岗位'
-    const signature = fingerprintContent(JSON.stringify({ documentIds, content: boundDocuments.map((document) => document.content), rules: preparationSignature(livePromptVersion.snapshot), role: targetRole, preparationModel, preparationEndpoint: providers.find((item) => item.id === preparationModel.providerId)?.endpoint }))
+    const signature = fingerprintContent(JSON.stringify({ documentIds, content: documents.filter((document) => documentIds.includes(document.id)).map((document) => [document.content, document.metadata?.publicSource, document.metadata?.jobDescription?.companyName]), rules: preparationSignature(livePromptVersion.snapshot), research: settings.rolePreparation, role: targetRole, preparationModel, preparationEndpoint: providers.find((item) => item.id === preparationModel.providerId)?.endpoint }))
     return { requestId: `natural-prepare-${signature}`, schemeId: livePromptScheme.id, versionId: livePromptVersion.id, documentIds, role: targetRole }
-  }, [bindingReady, naturalMode, livePromptScheme, livePromptVersion, boundDocuments, role, analyzedBinding, jobDescription, preparationModel.providerId, preparationModel.modelId, providers])
+  }, [bindingReady, naturalMode, livePromptScheme, livePromptVersion, boundDocuments, documents, supplementaryMaterialIds, settings.rolePreparation, role, analyzedBinding, jobDescription, preparationModel.providerId, preparationModel.modelId, providers])
   const preparationRef = naturalPreparation?.phase === 'ready' && naturalPreparation.plan && naturalPreparation.requestId === naturalPreparationInput?.requestId
     ? { id: naturalPreparation.plan.id, documentIds: naturalPreparation.plan.documentIds } : undefined
   const candidateContextFor = (hasCapabilityContext: boolean): GenerateAnswerRequest['candidateContext'] => {

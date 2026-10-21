@@ -101,6 +101,7 @@ export interface JobDescriptionMetadata {
 }
 
 export interface DocumentMetadata {
+  publicSource?: { url: string; title: string; retrievedAt: number; originalCharacters: number; importedCharacters: number }
   displayName?: string
   jobDescription?: JobDescriptionMetadata
   structure?: DocumentStructure
@@ -535,6 +536,7 @@ export interface OcrProgress {
 }
 
 export interface AppSettings {
+  rolePreparation?: import('./rolePreparation').RolePreparationSettings
   modelBindings?: import('./modelCatalog').ModelBindings
   groupInterview?: GroupInterviewConfig
   activeProviderId: string
@@ -1939,6 +1941,7 @@ export interface AppApi {
     onCommand(callback: (command: import('./transparentPanel').TransparentPanelCommand) => void): () => void
   }
   materials: {
+    importPublicSource(url: string): Promise<KnowledgeDocument>
     start(input: import('./materialPreparation').MaterialPreparationInput): Promise<import('./materialPreparation').MaterialPreparationStatus>
     status(input: import('./materialPreparation').MaterialPreparationInput): Promise<import('./materialPreparation').MaterialPreparationStatus>
     cancel(requestId: string): Promise<void>

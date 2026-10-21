@@ -7,6 +7,7 @@ import { createDefaultState } from '../src/shared/defaults'
 import { createPromptWorkspaceFromState } from '../src/shared/promptWorkspace'
 import { installNaturalAnswerScheme, NATURAL_SCHEME_ID, NATURAL_VERSION_ID } from '../src/shared/prompts/naturalAnswerPrompts'
 import { parseNaturalPreparation, preparationSignature } from '../src/shared/naturalPreparation'
+import { DEFAULT_ROLE_PREPARATION_INSTRUCTIONS, mockRoleBrief } from '../src/shared/rolePreparation'
 
 const runtime = vi.hoisted(() => ({ directory: '', state: undefined as PersistedState | undefined, workspace: undefined as PromptWorkspace | undefined }))
 vi.mock('electron', () => ({ app: { getPath: () => runtime.directory } }))
@@ -32,7 +33,7 @@ beforeEach(async () => {
   fetchCount = 0; body = undefined
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, options) => {
     fetchCount += 1; body = JSON.parse(String(options?.body))
-    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ facts: [{ documentId: 'cv', quote }], directions: ['围绕用户反馈说明验证方法。'] }) } }] }), { status: 200 })
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ facts: [{ documentId: 'cv', quote }], directions: ['围绕用户反馈说明验证方法。'], roleBrief: mockRoleBrief() }) } }] }), { status: 200 })
   })
 })
 afterEach(async () => {
@@ -44,6 +45,43 @@ const input = (id: string) => ({ requestId: id, schemeId: NATURAL_SCHEME_ID, ver
 const request = (ref?: { id: string; documentIds: string[] }): GenerateAnswerRequest => ({ requestId: 'live', providerId: 'deepseek', question: '请说个人贡献', role: '产品经理', stage: 'final', groundingLevel: 1, answerLength: 'standard', transcriptContext: '', evidence: [], language: 'zh', framework: 'direct', customInstructions: '', promptScheme: { schemeId: NATURAL_SCHEME_ID, versionId: NATURAL_VERSION_ID }, preparationRef: ref })
 
 describe('independent background preparation and validated cache', () => {
+  it('carries sourced role analysis into the formal request and invalidates it when material or instructions change', async () => {
+    const jdQuote = runtime.state!.documents[1].content
+    runtime.state!.documents.push({ id: 'company', name: '公司介绍', type: 'other', content: '公司重视用户体验和跨团队的可靠交付。', createdAt: 1 })
+    const roleBrief = { ...mockRoleBrief(), matches: [{ text: '可以用需求验证经历回应用户调研要求。', sources: [{ documentId: 'cv', quote }, { documentId: 'jd', quote: jdQuote }] }] }
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ facts: [{ documentId: 'cv', quote }], directions: [], roleBrief }) } }] }), { status: 200 }))
+    const selection = { ...input('role-context'), documentIds: ['cv', 'jd', 'company'] }
+    const ready = await startNaturalPreparation(selection)
+    expect(ready.phase).toBe('ready')
+    expect(ready.plan!.coverage).toHaveLength(3)
+    expect(JSON.stringify(ready.plan!.providerRequest.body)).toContain('公司重视用户体验')
+    expect(JSON.stringify(ready.plan!.providerRequest.body)).toContain('当前明确问题 > 实际对话 > JD > 公司背景')
+    const live = request({ id: ready.plan!.id, documentIds: selection.documentIds })
+    const hydrated = await hydrateNaturalPreparation(live, runtime.state!, runtime.workspace!)
+    expect(hydrated.resolvedPreparation?.content).toContain('经历匹配 · 待核实分析')
+    expect(preparePromptExecution(runtime.workspace!, runtime.state!, hydrated).trace.modules.find((item) => item.id === 'runtime-preparation')?.content).toContain('需求验证经历')
+    runtime.state!.settings.rolePreparation = { enabled: true, instructions: DEFAULT_ROLE_PREPARATION_INSTRUCTIONS + '\n优先说明未知。' }
+    expect((await hydrateNaturalPreparation(live, runtime.state!, runtime.workspace!)).resolvedPreparation).toBeUndefined()
+    runtime.state!.settings.rolePreparation = undefined
+    runtime.state!.documents[2].content += '新的公司业务。'
+    expect((await hydrateNaturalPreparation(live, runtime.state!, runtime.workspace!)).resolvedPreparation).toBeUndefined()
+  })
+  it('honors disabled role preparation without adding undisclosed rules', async () => {
+    runtime.state!.settings.rolePreparation = { enabled: false, instructions: '关闭后不得发送这段规则' }
+    const ready = await startNaturalPreparation(input('role-disabled'))
+    expect(ready.phase).toBe('ready')
+    expect(ready.plan!.roleBrief).toBeUndefined()
+    expect(JSON.stringify(body)).not.toContain('关闭后不得发送这段规则')
+    expect(JSON.stringify(body)).not.toContain('talentProfile')
+  })
+  it('rejects malformed role research without a fabricated fallback or extra repair calls', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ facts: [], directions: [], roleBrief: { company: [] } }) } }] }), { status: 200 }))
+    const failed = await startNaturalPreparation(input('missing-role-profile'))
+    expect(failed.phase).toBe('failed')
+    expect(failed.plan).toBeUndefined()
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1)
+    expect(naturalPreparationStatus('missing-role-profile').failure?.code).toBe('invalid-source')
+  })
   it('keeps cache reuse explicit and bypasses it for manual preparation retry', async () => {
     const first = await startNaturalPreparation(input('force-first'))
     const cached = await startNaturalPreparation(input('force-cache'))

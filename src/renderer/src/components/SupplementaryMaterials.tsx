@@ -19,6 +19,22 @@ export function SupplementaryMaterials({ documents, appliedIds, jobDescriptionId
   const [status, setStatus] = useState<MaterialPreparationStatus>(), [saving, setSaving] = useState(false), [feedback, setFeedback] = useState('')
   const [operation, setOperation] = useState<{ key: string; input: MaterialPreparationInput }>()
   const [detailsOpen, setDetailsOpen] = useState(false)
+  const [publicUrl, setPublicUrl] = useState(''), [importingPublic, setImportingPublic] = useState(false), [publicFeedback, setPublicFeedback] = useState('')
+  const publicImportRef = useRef(false)
+  const importPublic = async (): Promise<void> => {
+    if (publicImportRef.current) return
+    publicImportRef.current = true; setImportingPublic(true); setPublicFeedback('正在读取指定公开页面；不调用模型，也不发送简历或密钥。')
+    let added = false
+    try {
+      const doc = await window.interviewApi.materials.importPublicSource(publicUrl)
+      useAppStore.getState().addDocuments([doc]); added = true
+      await useAppStore.getState().persist(true)
+      setSelected((old) => [...old, doc.id]); setPreview(doc)
+      const source = doc.metadata!.publicSource!
+      setPublicFeedback(`已导入并勾选 ${source.importedCharacters}/${source.originalCharacters} 字符${source.importedCharacters < source.originalCharacters ? '（仅前段，未声称全文）' : ''}。请核对公司、日期与正文，再点击“应用材料并准备”；尚未发送给 AI。`)
+    } catch (error) { setPublicFeedback(`${added ? '已加入当前资料库，但保存失败，请先保存资料；不要重复导入' : '网页未导入'}：${error instanceof Error ? error.message : String(error)}`) }
+    finally { publicImportRef.current = false; setImportingPublic(false) }
+  }
   const callback = useRef(onStatus); callback.current = onStatus
   const savingRef = useRef(false), results = useRef<HTMLDivElement>(null)
   const keyFor = (ids: string[]): string => `materials-${fingerprintContent(JSON.stringify([ids.slice().sort(), jobDescriptionId, documents.filter((item) => ids.includes(item.id) || item.id === jobDescriptionId).map((item) => [item.id, item.content]), role, model, provider?.endpoint, provider?.temperature, provider?.maxOutputTokens]))}`
@@ -88,9 +104,10 @@ export function SupplementaryMaterials({ documents, appliedIds, jobDescriptionId
       {!jobDescriptionId && <p>先在“简历与 JD”选择本场 JD，再分析材料。</p>}
       <AiTaskPanel purpose="materials" compact requestId={input.requestId} />
     </div>
+    <details className="public-company-source"><summary>添加公司官网、招聘页等公开资料</summary><p>优先使用目标公司官网或官方招聘页；软件不会仅凭域名认定内容权威。仅在点击后读取该链接，不携带简历、Cookie 或模型 Key；导入后请核对，应用时才用于本场准备。</p><label className="field"><span>公开页面 HTTPS 链接</span><input aria-label="公司公开资料网址" placeholder="https://公司官网/about" value={publicUrl} onChange={(event) => setPublicUrl(event.target.value)} /><small>不支持带查询参数、登录限制或纯脚本页面；这些页面可在资料库中导入有权使用的原文。无需重复填写已有材料。</small></label><button className="secondary-button" disabled={importingPublic} onClick={() => void importPublic()}>{importingPublic ? '读取公开网页…' : '读取网页并预览'}</button><p role="status">{publicFeedback}</p></details>
     <label className="field"><span>搜索补充材料</span><input aria-label="搜索补充材料" placeholder="搜索资料库中的材料名称或内容" value={query} onChange={(event) => setQuery(event.target.value)} /><small>只显示非简历、非 JD 的资料；勾选后仍须点击应用。</small></label>
     <div className="supplementary-material-list">{available.filter((item) => `${item.name} ${item.content}`.toLowerCase().includes(query.toLowerCase())).map((item) => <div className="supplementary-material-option" key={item.id}><label><input type="checkbox" disabled={saving} checked={selected.includes(item.id)} onChange={(event) => setSelected((old) => event.target.checked ? [...old, item.id] : old.filter((id) => id !== item.id))} /><span>{item.name} · {item.content.length} 字符</span></label><button className="text-button" onClick={() => setPreview(item)}>查看材料</button></div>)}{!available.length && <p>资料库暂无补充材料，请先导入项目、作品或其他资料。</p>}</div>
     <div ref={results}>{status?.plan && <details open={detailsOpen} onToggle={(event) => setDetailsOpen(event.currentTarget.open)}><summary>准备结果、需核实内容与实际请求</summary>{status.plan.analyses.map((item, index) => <article key={index}><strong>{documents.find((document) => document.id === item.documentId)?.name} · 字符 {item.start + 1}～{item.end} · {KIND_LABELS[item.kind]}</strong><p>{item.summary}</p><p>考察方向：{item.directions.join('；')}</p><p>需核实：{item.uncertainties.join('；')}</p><blockquote>{item.quote}</blockquote></article>)}<pre>{JSON.stringify(status.plan.requests, null, 2)}</pre></details>}</div>
-    {preview && createPortal(<div className="document-preview-layer" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreview(undefined) }}><aside className="profile-revision-dialog" role="dialog" aria-modal="true" aria-label="补充材料详情"><header><h2>{preview.name}</h2><button className="text-button" autoFocus onClick={() => setPreview(undefined)}>关闭</button></header><pre>{preview.content}</pre></aside></div>, document.body)}
+    {preview && createPortal(<div className="document-preview-layer" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreview(undefined) }}><aside className="profile-revision-dialog" role="dialog" aria-modal="true" aria-label="补充材料详情"><header><h2>{preview.name}</h2><button className="text-button" autoFocus onClick={() => setPreview(undefined)}>关闭</button></header>{preview.metadata?.publicSource && <p>来源：{preview.metadata.publicSource.url}<br />抓取时间：{new Date(preview.metadata.publicSource.retrievedAt).toLocaleString()} · 导入 {preview.metadata.publicSource.importedCharacters}/{preview.metadata.publicSource.originalCharacters} 字符。网页内容是来源主张，尚未独立核实；公司信息可能过时。</p>}<pre>{preview.content}</pre></aside></div>, document.body)}
   </section>
 }

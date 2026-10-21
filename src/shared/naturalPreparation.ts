@@ -1,4 +1,5 @@
 import type { KnowledgeDocument, PromptModelConfig, PromptSchemeSnapshot, PromptProviderRequestSnapshot, ProviderTokenUsage } from './types'
+import { parseRolePreparation, roleBriefContext, type RolePreparationBrief } from './rolePreparation'
 
 export interface NaturalPreparationInput {
   requestId: string
@@ -9,6 +10,9 @@ export interface NaturalPreparationInput {
   force?: boolean
 }
 export interface NaturalPreparationPlan {
+  roleBrief?: RolePreparationBrief
+  coverage?: PreparationCoverage[]
+  publicSources?: Array<{ documentId: string; name: string; url: string; retrievedAt: number }>
   tokenUsage?: ProviderTokenUsage
   responseModel?: string
   finishReason?: string
@@ -46,20 +50,31 @@ export const DEFAULT_NATURAL_PREPARATION_RULES = [
   'facts最多4项，只引用非JD的简历/项目资料；每段6至600字，不改写。directions最多4项，每项200字以内，只讲通用思路，不陈述用户做过什么。未知数字、身份、经历不补写。'
 ].join('\n')
 
-export function naturalPreparationPrompt(documents: KnowledgeDocument[], role: string, rules = DEFAULT_NATURAL_PREPARATION_RULES): string {
-  let remaining = 30000
-  const data = documents.map((document) => {
-    const content = document.content.slice(0, Math.min(10000, Math.max(0, remaining)))
-    remaining -= content.length
-    return `[${document.id}] ${document.type} ${document.name}\n${content || '正文超过本次准备预算，未发送；正式回答仍可检索原文。'}`
+export interface PreparationCoverage { documentId: string; name: string; sentCharacters: number; totalCharacters: number }
+export function preparationExcerpt(documents: KnowledgeDocument[]): { documents: KnowledgeDocument[]; coverage: PreparationCoverage[] } {
+  // Share a bounded payload across all selected sources, rather than silently
+  // starving the last material after a long CV. Full originals remain local.
+  const perDocument = Math.min(10000, Math.floor(30000 / Math.max(1, documents.length)))
+  const excerpts = documents.map((document) => ({ ...document, content: document.content.slice(0, perDocument) }))
+  return { documents: excerpts, coverage: excerpts.map((doc, index) => ({ documentId: doc.id, name: doc.name, sentCharacters: doc.content.length, totalCharacters: documents[index].content.length })) }
+}
+
+export function naturalPreparationPrompt(documents: KnowledgeDocument[], role: string, rules = DEFAULT_NATURAL_PREPARATION_RULES, roleRules = ''): string {
+  const excerpt = preparationExcerpt(documents)
+  const data = excerpt.documents.map((document, index) => {
+    const count = excerpt.coverage[index]
+    const source = document.metadata?.publicSource
+    return `[${document.id}] ${document.type} ${document.name}\n覆盖：已发送 ${count.sentCharacters}/${count.totalCharacters} 字符${count.sentCharacters < count.totalCharacters ? '；其余未分析，不得声称读完' : ''}${source ? `\n公开来源：${source.url}；抓取时间：${new Date(source.retrievedAt).toISOString()}；网页主张非独立核实事实` : ''}\n${document.content}`
   })
   return [rules,
+    roleRules,
     `目标岗位：${role.trim() || '未指定'}`,
+    `目标公司（用户绑定的JD信息）：${documents.find((doc) => doc.type === 'job-description')?.metadata?.jobDescription?.companyName || '未提供；不能把旧雇主当作目标公司'}`,
     ...data
   ].join('\n\n')
 }
 
-export function parseNaturalPreparation(text: string, documents: KnowledgeDocument[]): Pick<NaturalPreparationPlan, 'facts' | 'directions'> {
+export function parseNaturalPreparation(text: string, documents: KnowledgeDocument[], requireRoleBrief = false): Pick<NaturalPreparationPlan, 'facts' | 'directions' | 'roleBrief'> {
   let raw: Record<string, unknown>
   try { raw = JSON.parse(text.trim().replace(/^```(?:json)?\s*/iu, '').replace(/\s*```$/u, '')) as Record<string, unknown> }
   catch { throw new PreparationResultError('invalid-json', '模型返回的准备结果不是完整、合法的 JSON，未采用该结果。') }
@@ -74,13 +89,21 @@ export function parseNaturalPreparation(text: string, documents: KnowledgeDocume
     if (typeof value !== 'string' || !value.trim() || value.length > 200) throw new PreparationResultError('invalid-json', '模型返回的准备方向格式无效，未采用该结果。')
     return value.trim()
   })
-  return { facts, directions }
+  let roleBrief: RolePreparationBrief | undefined
+  if (requireRoleBrief) {
+    try { roleBrief = parseRolePreparation(raw.roleBrief, documents) }
+    catch (error) { throw new PreparationResultError('invalid-source', error instanceof Error ? error.message : '岗位准备依据无效。') }
+  }
+  return { facts, directions, ...(roleBrief ? { roleBrief } : {}) }
 }
 
 export function preparationContext(plan: NaturalPreparationPlan): string {
   return [
     '预先整理，不是新增事实；以下引用可定位，通用方向不代表候选人亲历。',
     ...plan.facts.map((fact) => `[原文 ${fact.documentId}] ${fact.quote}`),
-    ...plan.directions.map((direction) => `[通用准备思路，非个人事实] ${direction}`)
+    ...plan.directions.map((direction) => `[通用准备思路，非个人事实] ${direction}`),
+    ...(plan.roleBrief ? [roleBriefContext(plan.roleBrief)] : []),
+    ...(plan.publicSources ?? []).map((source) => `[公开来源 ${source.documentId} · ${source.name}] ${source.url}，抓取于 ${new Date(source.retrievedAt).toISOString()}。来源主张未独立核实，可能过时。`),
+    ...(plan.coverage?.some((item) => item.sentCharacters < item.totalCharacters) ? ['本次准备只分析了部分长资料；不能把未发送内容的缺席当成没有相关经历。'] : [])
   ].join('\n')
 }
