@@ -118,6 +118,7 @@ const STATUS_LABELS: Record<QuestionState, string> = {
 }
 
 interface RequestMeta {
+  readingTurnId?: string
   groupNode?: GroupAdviceNode
   explicitRefresh?: boolean
   buffer: string
@@ -317,6 +318,9 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const [answer, setAnswer] = useState('')
   const [speechSupport, setSpeechSupport] = useState<SpeechAnswerSupport>()
   const [currentQuestion, setCurrentQuestion] = useState('')
+  const [panelGeneration, setPanelGeneration] = useState<import('../../../shared/transparentPanel').TransparentPanelState['generation']>()
+  const panelGenerationRef = useRef<typeof panelGeneration>()
+  const panelTurnIds = useRef(new Map<string, string>())
   const [activeInteractionMode, setActiveInteractionMode] = useState<InteractionMode>('question')
   const [activeDialogue, setActiveDialogue] = useState<DialogueClassification | null>(null)
   const [evidence, setEvidence] = useState<EvidenceItem[]>([])
@@ -799,7 +803,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         outlineBufferRef.current += chunk.text
         setOutline(outlineBufferRef.current)
       }
-      if (chunk.done) outlineRequestRef.current = ''
+      if (chunk.done) { outlineRequestRef.current = ''; setPanelGeneration((current) => current?.revisionId === chunk.requestId ? { ...current, phase: chunk.error ? 'error' : 'complete' } : current) }
     }
     const finalMeta = requestMetaRef.current[chunk.requestId]
     if (finalMeta) {
@@ -839,6 +843,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           const score = scoreAnswerBasis(meta.evidence)
           const answerId = makeId('answer')
           const record: AnswerRecord = {
+            readingTurnId: meta.readingTurnId,
+            readingRevisionId: chunk.requestId,
             ...(meta.groupNode ? { groupNode: meta.groupNode } : {}),
             id: answerId,
             question: meta.question,
@@ -898,6 +904,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         }
         delete requestMetaRef.current[chunk.requestId]
         if (visible) {
+          setPanelGeneration((current) => current?.revisionId === chunk.requestId ? { ...current, phase: chunk.error ? 'error' : 'complete' } : current)
           finalRequestRef.current = ''
           machineRef.current?.markGenerationSettled()
           setStatus('listening')
@@ -991,6 +998,15 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       return
     }
     const requestId = makeId(stage)
+    const priorPanel = panelGenerationRef.current
+    const readingTurnId = (turn && panelTurnIds.current.get(turn.id))
+      || ((!options.background && (options.explicitRefresh || options.refreshKind || stage === 'final' && priorPanel?.stage === 'outline')) ? priorPanel?.turnId : undefined)
+      || makeId('reading-turn')
+    if (turn) panelTurnIds.current.set(turn.id, readingTurnId)
+    if (!options.background) {
+      const next = { turnId: readingTurnId, revisionId: requestId, question, stage, phase: 'generating' as const }
+      panelGenerationRef.current = next; setPanelGeneration(next)
+    }
     if (stage === 'outline') {
       if (outlineRequestRef.current) void window.interviewApi.llm.cancel(outlineRequestRef.current)
       outlineRequestRef.current = requestId
@@ -1034,6 +1050,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     }
     if (stage === 'final') {
       requestMetaRef.current[requestId] = {
+        readingTurnId,
         groupNode: options.groupNode,
         buffer: '', sessionId: currentSession(useAppStore.getState())?.id,
         turn, background: options.background,
@@ -1096,6 +1113,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         setPendingPromptReview(pending)
         setStatus('awaiting-review')
       } catch (previewError) {
+        setPanelGeneration((current) => current?.revisionId === requestId ? { ...current, phase: 'error' } : current)
         delete requestMetaRef.current[requestId]
         if (finalRequestRef.current === requestId) finalRequestRef.current = ''
         setStatus('listening')
@@ -1106,6 +1124,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     try {
       await window.interviewApi.llm.generate(request)
     } catch (generationError) {
+      setPanelGeneration((current) => current?.revisionId === requestId ? { ...current, phase: 'error' } : current)
       delete requestMetaRef.current[requestId]
       if (finalRequestRef.current === requestId) {
         finalRequestRef.current = ''
@@ -1126,6 +1145,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     try {
       await window.interviewApi.llm.generate(pending.request)
     } catch (sendError) {
+      setPanelGeneration((current) => current?.revisionId === pending.request.requestId ? { ...current, phase: 'error' } : current)
       delete requestMetaRef.current[pending.request.requestId]
       if (finalRequestRef.current === pending.request.requestId) finalRequestRef.current = ''
       setStatus('listening')
@@ -1138,6 +1158,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const cancelPromptReview = (): void => {
     const pending = pendingPromptReviewRef.current
     if (!pending) return
+    setPanelGeneration((current) => current?.revisionId === pending.request.requestId ? { ...current, phase: 'cancelled' } : current)
     delete requestMetaRef.current[pending.request.requestId]
     if (finalRequestRef.current === pending.request.requestId) finalRequestRef.current = ''
     pendingPromptReviewRef.current = undefined
@@ -1146,6 +1167,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   }
 
   const cancelActiveGeneration = (clearInterruptedAnswer = false): void => {
+    setPanelGeneration((current) => current?.phase === 'generating' ? { ...current, phase: 'cancelled' } : current)
     if (naturalMode && answerBufferRef.current.trim()) {
       useAppStore.getState().rememberAiDraft(answerBufferRef.current)
       const priorQuestion = requestMetaRef.current[finalRequestRef.current]?.question
@@ -1707,6 +1729,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     setSpeechSupport(undefined)
     setRetainedSpeech(undefined)
     setCurrentQuestion('')
+    setPanelGeneration(undefined); panelGenerationRef.current = undefined; panelTurnIds.current.clear()
     turnLatencyRef.current = { origin: 'live-answer', asrMode: settings.asr.mode }
     asrTurnsRef.current.reset()
     groupIdentitiesRef.current.clear()
@@ -1985,10 +2008,10 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   }
   useEffect(() => window.interviewApi.transparent.onCommand((command) => overlayHandler.current(command)), [])
   useEffect(() => {
-    if (!running || !settings.compactMode) return
-    void window.interviewApi.transparent.publish({ transcripts, records: (session?.answers ?? []).map((record) => ({ ...record, promptTrace: undefined, comparisons: undefined })), question: currentQuestion, answer, outline, status: STATUS_LABELS[status], error,
+    if (!running) return
+    void window.interviewApi.transparent.publish({ sessionId: session?.id, generation: panelGeneration, transcripts, records: (session?.answers ?? []).map((record) => ({ ...record, promptTrace: undefined, comparisons: undefined })), question: currentQuestion, answer, outline, status: STATUS_LABELS[status], error,
       answerLength: settings.answerLength, groundingLevel: settings.groundingLevel, transcriptionPaused, generationPaused: autoGeneratePaused }).catch((error) => setError(String(error)))
-  }, [running, settings.compactMode, transcripts, session?.answers, currentQuestion, answer, outline, status, error, settings.answerLength, settings.groundingLevel, transcriptionPaused, autoGeneratePaused])
+  }, [running, settings.compactMode, transcripts, session?.id, session?.answers, panelGeneration, currentQuestion, answer, outline, status, error, settings.answerLength, settings.groundingLevel, transcriptionPaused, autoGeneratePaused])
 
   return (
     <div className={`live-page ${running ? 'live-running' : 'live-ready'} ${naturalMode ? 'natural-answer' : ''} ${!isForeground ? 'live-backgrounded' : ''}`} data-signal={signalMode}>

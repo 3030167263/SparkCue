@@ -1601,6 +1601,8 @@ export interface EvidenceItem {
 }
 
 export interface AnswerRecord {
+  readingTurnId?: string
+  readingRevisionId?: string
   groupNode?: import('./groupAssistance').GroupAdviceNode
   /** Candidate suggestions remain unconfirmed; never import these as personal facts. */
   speechSupport?: SpeechAnswerSupport
@@ -1908,6 +1910,15 @@ export interface IngestResult {
 }
 
 export interface AppApi {
+  reading: {
+    status(): Promise<import('./reading').ReadingStatus>
+    configure(settings: import('./reading').ReadingSettings): Promise<import('./reading').ReadingStatus>
+    suspend(value: boolean): Promise<void>
+    onStatus(callback: (status: import('./reading').ReadingStatus) => void): () => void
+    onAction(callback: (action: import('./reading').ReadingAction) => void): () => void
+    select(id: string): Promise<void>
+    anchor(id: string, anchor: import('./reading').ReadingAnchor): Promise<void>
+  }
   transparent: {
     publish(state: import('./transparentPanel').TransparentPanelState): Promise<void>
     current(): Promise<import('./transparentPanel').TransparentPanelState | null>

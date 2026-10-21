@@ -11,6 +11,15 @@ import type {
 } from '../shared/types'
 
 const api: AppApi = {
+  reading: {
+    status: () => ipcRenderer.invoke('reading:status'),
+    configure: (settings) => ipcRenderer.invoke('reading:configure', settings),
+    suspend: (value) => ipcRenderer.invoke('reading:suspend', value),
+    select: (id) => ipcRenderer.invoke('reading:select', id),
+    anchor: (id, anchor) => ipcRenderer.invoke('reading:anchor', id, anchor),
+    onStatus: (callback) => { const listener = (_: Electron.IpcRendererEvent, value: Parameters<typeof callback>[0]) => callback(value); ipcRenderer.on('reading:status', listener); return () => ipcRenderer.removeListener('reading:status', listener) },
+    onAction: (callback) => { const listener = (_: Electron.IpcRendererEvent, value: Parameters<typeof callback>[0]) => callback(value); ipcRenderer.on('reading:action', listener); return () => ipcRenderer.removeListener('reading:action', listener) }
+  },
   windowPrivacy: {
     status: () => ipcRenderer.invoke('window-privacy:status'),
     configure: (patch) => ipcRenderer.invoke('window-privacy:configure', patch),

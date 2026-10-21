@@ -27,6 +27,9 @@ import { WindowPrivacyController } from './services/windowPrivacy'
 import { createToolWindowBackend } from './services/windowsToolWindow'
 import { windowPrivacyStore } from './services/windowPrivacyStorage'
 import { DEFAULT_WINDOW_PRIVACY } from '../shared/windowPrivacy'
+import { ReadingControl } from './services/readingControl'
+import { readingStore } from './services/readingStorage'
+import { DEFAULT_READING, normalizeReadingShortcut } from '../shared/reading'
 import windowsIdentity from '../../build/windows-identity.json'
 import { exportSession } from './services/sessionExport'
 import {
@@ -80,6 +83,7 @@ let selectedSourceId = ''
 let compactWindow: CompactWindowController | null = null
 let transparentPanel: TransparentPanelController | null = null
 let privacy: WindowPrivacyController | null = null
+let readingControl: ReadingControl | null = null
 let quitting: Promise<void> | null = null
 let quitAllowed = false
 let flushReceipt: { id: string; resolve(ok: boolean): void } | null = null
@@ -147,9 +151,15 @@ async function configureDisplayCapture(): Promise<void> {
 }
 
 function registerIpc(): void {
+  ipcMain.handle('reading:status', () => readingControl?.status())
+  ipcMain.handle('reading:configure', (event, settings) => { if (event.sender.id !== mainWindow?.webContents.id) throw new Error('请从设置页修改阅读设置。'); return readingControl?.configure(settings) })
+  ipcMain.handle('reading:suspend', (event, value) => { if (event.sender.id === mainWindow?.webContents.id) readingControl?.suspend(value === true) })
+  ipcMain.handle('reading:select', (event, id) => { if (transparentPanel?.isPanel(event.sender.id) && typeof id === 'string') transparentPanel.selectReading(id) })
+  ipcMain.handle('reading:anchor', (event, id, anchor) => { if (transparentPanel?.isPanel(event.sender.id) && typeof id === 'string') transparentPanel.saveReadingAnchor(id, anchor) })
   ipcMain.handle('window-privacy:status', (event) => privacy ? { ...privacy.status(), visible: Boolean(BrowserWindow.fromWebContents(event.sender)?.isVisible()) } : undefined)
   ipcMain.handle('window-privacy:configure', (event, patch) => {
     if (event.sender.id !== mainWindow?.webContents.id) throw new Error('只能从主窗口修改后台设置。')
+    if (patch?.shortcut && Object.values(readingControl?.status().settings.shortcuts ?? {}).includes(normalizeReadingShortcut(patch.shortcut))) throw new Error('此按键已用于连续阅读，请更换按键。')
     return privacy?.configure(patch)
   })
   ipcMain.handle('window-privacy:retry', () => privacy?.retryShortcut())
@@ -318,7 +328,7 @@ function createWindow(): void {
   transparentPanel = new TransparentPanelController(mainWindow, path.join(currentDirectory, '../preload/index.cjs'), (window) => {
     if (process.env.ELECTRON_RENDERER_URL) void window.loadURL(`${process.env.ELECTRON_RENDERER_URL}?surface=overlay`).catch(() => window.destroy())
     else void window.loadFile(path.join(currentDirectory, '../renderer/index.html'), { query: { surface: 'overlay' } }).catch(() => window.destroy())
-  })
+  }, (active) => readingControl?.setActive(active))
   mainWindow.on('closed', () => { transparentPanel?.dispose(); transparentPanel = null })
   mainWindow.on('close', (event) => {
     if (!quitAllowed && privacy && !privacy.status().settings.closeToBackground) { event.preventDefault(); app.quit() }
@@ -382,7 +392,7 @@ async function requestRendererFlush(): Promise<void> {
 async function quitApplication(): Promise<void> {
   await requestRendererFlush()
   privacy?.beginQuit()
-  await Promise.allSettled([flushStateWrites(), flushPromptWrites(), flushAiTaskWrites()])
+  await Promise.allSettled([flushStateWrites(), flushPromptWrites(), flushAiTaskWrites(), readingControl?.flush()])
   // Bounded cleanup; hide/close-to-background never reaches this path.
   let timeout: ReturnType<typeof setTimeout> | undefined
   await Promise.race([Promise.allSettled([realtimeAsr.closeAll(), localAsr.stop()]), new Promise<void>((resolve) => { timeout = setTimeout(resolve, 5000) })])
@@ -404,6 +414,12 @@ app.whenReady().then(async () => {
     (settings) => privacyStore.save(settings), (status) => { for (const window of BrowserWindow.getAllWindows()) sendWindowEvent(window, 'window-privacy:status', { ...status, visible: window.isVisible() }) }, logPrivacy,
     (bounds) => { const area = screen.getDisplayMatching(bounds).workArea; return { width: Math.min(bounds.width, area.width), height: Math.min(bounds.height, area.height), x: Math.max(area.x, Math.min(bounds.x, area.x + area.width - Math.min(bounds.width, area.width))), y: Math.max(area.y, Math.min(bounds.y, area.y + area.height - Math.min(bounds.height, area.height))) } })
   privacy.initialize(privacySettings)
+  const readerStore = readingStore()
+  readingControl = new ReadingControl(globalShortcut, (settings) => readerStore.save(settings),
+    (status) => { for (const window of BrowserWindow.getAllWindows()) sendWindowEvent(window, 'reading:status', status) },
+    (action) => transparentPanel?.readingAction(action), () => [privacy?.status().settings.shortcut ?? DEFAULT_WINDOW_PRIVACY.shortcut])
+  try { readingControl.initialize((await readerStore.load())?.value ?? DEFAULT_READING) }
+  catch (error) { logPrivacy(`阅读配置加载失败，保留原文件：${String(error)}`); readingControl.initialize(DEFAULT_READING) }
   try { captureProtection.setEnabled((await loadState()).settings.captureProtection) }
   catch (error) { console.error('Unable to read capture setting; using enabled default:', error) }
   captureProtection.start()
@@ -437,6 +453,7 @@ app.on('before-quit', (event) => {
     return
   }
   privacy?.dispose()
+  readingControl?.dispose()
   transparentPanel?.dispose()
   unsubscribeCaptureSettings()
   unsubscribeSpeechLearning()

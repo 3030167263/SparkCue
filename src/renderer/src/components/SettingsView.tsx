@@ -10,6 +10,7 @@ import { ModelPicker, PurposeModelPicker } from './ModelPicker'
 import { DataPrivacySettings } from './DataPrivacySettings'
 import { CaptureProtectionSettings } from './CaptureProtectionSettings'
 import { WindowPrivacySettings } from './WindowPrivacySettings'
+import { ReadingSettings } from './ReadingSettings'
 import { navigateSparkCue } from '../services/navigation'
 
 const localProgressLabel = (phase: LocalAsrProgress['phase']): string => {
@@ -401,6 +402,7 @@ export function SettingsView({ initialSection }: { initialSection?: string }): J
 
       {settingsSection === 'data' && <DataPrivacySettings />}
 
+      {settingsSection === 'runtime' && <ReadingSettings />}
       {settingsSection === 'runtime' && <WindowPrivacySettings />}
       {settingsSection === 'runtime' && <section className="settings-section panel">
         <div className="section-title"><SettingsIcon /><div><h2>实时触发</h2><p>默认平衡模式：面试官停顿约 0.8 秒后确认问题。</p></div></div>

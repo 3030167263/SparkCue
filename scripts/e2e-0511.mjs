@@ -105,14 +105,19 @@ try {
   assert.ok(nativeAlpha.transparent > nativeAlpha.pixels * .5, JSON.stringify(nativeAlpha)); assert.equal(nativeAlpha.primaryCount, 1)
   assert.equal(await page.locator('.transparent-feed').count(), 3)
   await page.getByRole('region', { name: '我的实际转写独立滚动区' }).count() // feed is keyboard accessible, labels are checked below
+  // A visible outline remains readable until the user chooses the full answer.
+  await until(() => page.evaluate(() => window.interviewApi.transparent.current()), (state) => state?.readingSession?.versions.some((version) => version.kind === 'answer' && version.text.includes('我会')), 'full answer did not arrive in reading session')
+  const upgrade = page.getByRole('button', { name: '查看新版', exact: true })
+  if (await upgrade.isVisible()) await upgrade.click()
   await until(() => page.locator('.transparent-column.ai').textContent(), (text) => text.includes('我会'), 'AI stream did not reach center column')
   const transparency = await page.evaluate(() => ({ backgrounds: ['html', 'body', '#root', '.transparent-interview'].map((selector) => [selector, getComputedStyle(document.querySelector(selector)).backgroundColor]), canvasHidden: !document.querySelector('.fluid-ink-backdrop') }))
   assert.ok(transparency.backgrounds.every(([, color]) => color === 'rgba(0, 0, 0, 0)')); assert.equal(transparency.canvasHidden, true)
   const traceState = await until(() => page.evaluate(() => window.interviewApi.state.load()), (state) => state.sessions.some((session) => session.answers.some((answer) => answer.promptTrace?.modules.some((module) => module.id === 'ai-interview-strategy' && module.included))), 'adopted strategy not actually sent in live trace')
   for (let index = 2; index <= 18; index++) { send(interviewer, `这是第${index}条追问，请讲讲关键判断与验证方法。`, `q${index}`); send(candidate, `这是第${index}条本人真实转写。我会先明确约束，再验证最重要的假设。`, `a${index}`) }
   await page.locator('.transparent-column.candidate').getByText('这是第18条本人真实转写。我会先明确约束，再验证最重要的假设。', { exact: true }).waitFor()
-  const positions = await page.locator('.transparent-feed').evaluateAll((nodes) => nodes.map((node) => ({ top: node.scrollTop, height: node.clientHeight, total: node.scrollHeight })))
-  assert.ok(positions.every((row) => row.total - row.height - row.top < 5), JSON.stringify(positions))
+  const positions = await until(() => page.locator('.transparent-feed').evaluateAll((nodes) => nodes.map((node) => ({ top: node.scrollTop, height: node.clientHeight, total: node.scrollHeight }))), (rows) => [rows[0], rows[2]].every((row) => row.total - row.height - row.top < 5), 'side transcripts did not settle at latest content')
+  assert.ok([positions[0], positions[2]].every((row) => row.total - row.height - row.top < 5), JSON.stringify(positions))
+  assert.ok(positions[1].top < 5, 'AI reading position must stay at its beginning until the user continues')
   await shot('05-live-transparent-three-columns')
   await page.getByRole('button', { name: '切为深底配色', exact: true }).click(); await shot('05b-live-transparent-dark-text')
   await page.getByLabel('透明面板回答详尽度').selectOption('one-line'); await page.getByLabel('透明面板回答档位').selectOption('8')

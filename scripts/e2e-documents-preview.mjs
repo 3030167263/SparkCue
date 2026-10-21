@@ -149,7 +149,9 @@ try {
   assert(await dialog.getByTestId('document-preview-content').textContent() === resumeContent, '预览正文与持久化检索正文不一致')
   const overlayBox = await page.locator('.document-preview-layer').boundingBox()
   const viewport = page.viewportSize() ?? await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }))
-  assert(overlayBox && viewport && overlayBox.x === 0 && overlayBox.y === 0 && overlayBox.width >= viewport.width && overlayBox.height >= viewport.height, `预览蒙层没有覆盖当前窗口：${JSON.stringify({ overlayBox, viewport })}`)
+  // innerWidth/innerHeight round to integer CSS pixels; DOMRect retains fractions
+  // at Windows scaling/125% zoom. Allow only the subpixel rounding difference.
+  assert(overlayBox && viewport && Math.abs(overlayBox.x) < 1 && Math.abs(overlayBox.y) < 1 && overlayBox.width >= viewport.width - 1 && overlayBox.height >= viewport.height - 1, `预览蒙层没有覆盖当前窗口：${JSON.stringify({ overlayBox, viewport })}`)
   const searchBox = await dialog.locator('.document-preview-search').boundingBox()
   const contentBox = await dialog.getByTestId('document-preview-content').boundingBox()
   assert(searchBox && contentBox && searchBox.y + searchBox.height <= contentBox.y, `搜索框与正文发生覆盖：${JSON.stringify({ searchBox, contentBox })}`)
