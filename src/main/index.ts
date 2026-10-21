@@ -8,7 +8,7 @@ import { transcribeCloud } from './services/asr'
 import { DocumentService } from './services/documents'
 import { LocalAsrManager } from './services/localAsrManager'
 import { OcrManager } from './services/ocrManager'
-import { cancelAnswer, generateAnswer, generatePromptTest, previewPrompt, testProvider } from './services/llm'
+import { acknowledgeAnswerPresentation, cancelAnswer, generateAnswer, generatePromptTest, previewPrompt, testProvider } from './services/llm'
 import { startNaturalPreparation, naturalPreparationStatus, cancelNaturalPreparation } from './services/naturalPreparation'
 import { loadSpeechStyle, configureSpeechStyle, saveSpeechSample, includeSpeechSample, relearnSpeechStyle, useSpeechStyleVersion, clearSpeechStyle, learnSpeechFromState, onSpeechStyleSaved, previewHistorySpeech, importHistorySpeech, editSpeechAnalysis } from './services/speechStyle'
 import { previewSpeechAnalysis, analyzeSpeechStyle, cancelSpeechAnalysis } from './services/speechAnalysis'
@@ -222,6 +222,13 @@ function registerIpc(): void {
     void runAiOperation('prompt-test', () => generatePromptTest(window, input), input.request.requestId).catch(() => undefined)
   })
   ipcMain.handle('llm:cancel', (_event, requestId: string) => cancelAnswer(requestId))
+  ipcMain.handle('llm:presented', (event, requestId: string, at: number) => {
+    const sender = BrowserWindow.fromWebContents(event.sender)
+    const panel = transparentPanel?.isPanel(event.sender.id)
+    if ((!panel && event.sender.id !== mainWindow?.webContents.id) || !sender?.isVisible() || sender.isMinimized() || typeof requestId !== 'string') return
+    const runtimeLatency = acknowledgeAnswerPresentation(requestId, at, panel ? 'panel' : 'main')
+    if (runtimeLatency && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('llm:chunk', { requestId, text: '', done: false, runtimeLatency })
+  })
   ipcMain.handle('llm:test', (_event, provider) => testProvider(provider))
   ipcMain.handle('natural-preparation:start', (_event, input) => runAiOperation('preparation', () => startNaturalPreparation(input), input.requestId))
   ipcMain.handle('natural-preparation:status', (_event, id: string) => naturalPreparationStatus(id))

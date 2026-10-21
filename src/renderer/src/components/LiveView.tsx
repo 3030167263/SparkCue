@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { NaturalPreparationCard } from './NaturalPreparationCard'
+import { useAnswerPresentation } from '../services/useAnswerPresentation'
 import { GroupSetupDialog, GroupParticipantsDialog } from './GroupInterviewControls'
 import { DEFAULT_GROUP_CONFIG, createGroupInterview, participantLabel, participantSpeaker, resolvedParticipant, type GroupIdentityEvent } from '../../../shared/groupInterview'
 import { buildGroupPromptContext, detectDiscussionNode, groupAdviceNode, shouldRetractGroupAdvice, GROUP_NODE_LABELS, type GroupAdviceNode } from '../../../shared/groupAssistance'
@@ -319,6 +320,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const [speechSupport, setSpeechSupport] = useState<SpeechAnswerSupport>()
   const [currentQuestion, setCurrentQuestion] = useState('')
   const [panelGeneration, setPanelGeneration] = useState<import('../../../shared/transparentPanel').TransparentPanelState['generation']>()
+  const presentedAnswer = useAnswerPresentation(panelGeneration?.stage === 'final' ? panelGeneration.revisionId : undefined, answer)
   const panelGenerationRef = useRef<typeof panelGeneration>()
   const panelTurnIds = useRef(new Map<string, string>())
   const [activeInteractionMode, setActiveInteractionMode] = useState<InteractionMode>('question')
@@ -764,6 +766,10 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   }
 
   function handleChunk(chunk: StreamChunk): void {
+    if (chunk.runtimeLatency?.firstBodyVisibleAt) {
+      useAppStore.getState().recordAnswerPresentation(chunk.requestId, chunk.runtimeLatency.firstBodyVisibleAt, chunk.runtimeLatency.presentationSurface ?? 'main')
+      setActivePromptTrace((current) => current?.runtimeLatency?.requestId === chunk.requestId ? { ...current, runtimeLatency: { ...current.runtimeLatency, firstBodyVisibleAt: chunk.runtimeLatency!.firstBodyVisibleAt, presentationSurface: chunk.runtimeLatency!.presentationSurface } } : current)
+    }
     const comparisonMeta = comparisonRequestsRef.current[chunk.requestId]
     if (comparisonMeta) {
       if (chunk.text) comparisonMeta.buffer += chunk.text
@@ -2151,7 +2157,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
 {currentQuestion && <div className="question-card"><div className="question-meta"><span>{isChatAssistance ? '当前聊天话题' : '当前问题 · 实时更新'}</span><span><Languages size={12} />{questionLanguageStatus}</span><span>{session?.groupInterview ? GROUP_NODE_LABELS[groupLastNodeRef.current?.kind ?? 'manual'] : <>{activeDialogue?.label ?? (isChatAssistance ? '聊天交流' : '问题判断')} {Math.round(detectedQuestionConfidence * 100)}%</>}</span></div><strong aria-live="polite">{currentQuestion}</strong>{isChatAssistance && <p className="chat-assistance-notice"><AlertCircle size={14} />聊天辅助仅组织可由已绑定简历和 JD 支持的表达建议；不会发送、播放或代替你发言。</p>}{(answer || outline) && <div className="answer-badges"><div className={`basis-badge ${evidence.length ? 'documents' : 'general'}`}>{evidence.length ? evidenceSourceLabel(evidence[0].documentType) : isChatAssistance ? '需本人核实的通用表达' : '通用参考答案'}</div><div className={`framework-badge ${answerFramework}`}><BadgeCheck size={12} />{frameworkLabel(answerFramework, answerLanguage)}</div></div>}</div>}
             {(answer || outline) && !currentQuestion && <div className="answer-badges"><div className={`basis-badge ${evidence.length ? 'documents' : 'general'}`}>{evidence.length ? evidenceSourceLabel(evidence[0].documentType) : '通用参考答案'}</div><div className={`framework-badge ${answerFramework}`}><BadgeCheck size={12} />{frameworkLabel(answerFramework, answerLanguage)}</div></div>}
             {outline && !detailsCollapsed && (!naturalMode || !answer) && <div className="outline-card"><div className="content-label"><FileSearch size={14} />{isChatAssistance ? '聊天表达要点' : '回答骨架'}</div><div className="generated-text">{outline}</div></div>}
-            {answer && <div className="final-answer"><div className="content-label"><Sparkles size={14} />{isChatAssistance ? '聊天辅助建议（请核实后自行表达）' : '完整回答'}</div><div className="generated-text answer-text">{answer}</div></div>}
+            {answer && <div className="final-answer"><div className="content-label"><Sparkles size={14} />{isChatAssistance ? '聊天辅助建议（请核实后自行表达）' : '完整回答'}</div><div ref={presentedAnswer} className="generated-text answer-text">{answer}</div></div>}
             {!answer && retainedSpeech && <div className="final-answer retained-speech" data-testid="retained-speech"><div className="content-label">上一版候选稿 · 新建议尚未到达</div><small>对应：{retainedSpeech.question}</small><div className="generated-text answer-text">{retainedSpeech.text}</div></div>}
             {speechSupport && <SpeechSupportCard support={speechSupport} />}
             {citations.length > 0 && !detailsCollapsed && <div className="citation-card"><div className="content-label"><Quote size={14} />{speechSupport ? '辅助资料来源' : '回答中的资料标记'}</div><div className="citation-chips">{citations.map((citation) => <button key={citation.marker} className="citation-chip" title={`查看 ${citation.documentName} 中的引用原文`} onClick={() => window.dispatchEvent(new CustomEvent('open-document-preview', { detail: { documentId: citation.documentId, quote: citation.quote } }))}><b>{citation.marker}</b>{citation.documentName}</button>)}</div></div>}

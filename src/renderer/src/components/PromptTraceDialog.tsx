@@ -2,12 +2,13 @@ import { Clock3, Code2, Eye, Layers3, X } from 'lucide-react'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { PromptExecutionTrace } from '../../../shared/types'
-import { latencyStageRows, validateRuntimeLatencyTrace } from '../../../shared/runtimeTelemetry'
+import { firstCharacterMetrics, latencyStageRows, validateRuntimeLatencyTrace } from '../../../shared/runtimeTelemetry'
 import { useModalFocus } from '../services/useModalFocus'
 
 export function PromptTraceViewer({ trace }: { trace: PromptExecutionTrace }): JSX.Element {
   const [view, setView] = useState<'modules' | 'timing' | 'raw'>('modules')
   const timing = trace.runtimeLatency
+  const firstCharacter = timing ? firstCharacterMetrics(timing) : undefined
   const timingIssues = timing ? validateRuntimeLatencyTrace(timing, Boolean(timing.asrMode && timing.origin === 'live-answer')) : []
   return (
     <div className="prompt-trace-viewer">
@@ -46,8 +47,12 @@ export function PromptTraceViewer({ trace }: { trace: PromptExecutionTrace }): J
               <i>{timing.contextPreparedBeforeQuestionFinalized ? '资料已提前准备' : '资料未提前完成'}</i>
             </div>
             <div className="runtime-latency-grid">
+              <article><span>请求到解析后正文首字</span><strong>{firstCharacter?.requestToBodyMs === undefined ? '未记录' : `${firstCharacter.requestToBodyMs} ms`}</strong><small>不等于用户可见首字，也不证明内容切题</small></article>
+              <article><span>语音结束到正文呈现</span><strong>{firstCharacter?.earlyOutput ? '提前输出，单独统计' : firstCharacter?.endToVisibleMs === undefined ? '证据不足，不判定达标' : `${firstCharacter.endToVisibleMs} ms`}</strong><small>1秒为目标；还需检查正文有效性</small></article>
+              <article><span>正文流最大块间隔</span><strong>{timing.maxBodyChunkGapMs === undefined ? '样本不足' : `${timing.maxBodyChunkGapMs} ms`}</strong><small>不等于实际阅读等待时间</small></article>
               {latencyStageRows(timing).map((stage) => <article key={stage.key} className={stage.at ? 'recorded' : 'missing'}><span>{stage.label}</span><strong>{stage.elapsedMs === undefined ? '未记录' : `+${stage.elapsedMs} ms`}</strong><small>{stage.at ? new Date(stage.at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, fractionalSecondDigits: 3 }) : '该链路没有提供这一阶段'}</small></article>)}
             </div>
+            {firstCharacter && firstCharacter.issues.length > 0 && <p className="runtime-latency-note">首字验收：{firstCharacter.issues.join(' ')}</p>}
             {timing.contextPreparationIssue && <p className="runtime-latency-note">上下文说明：{timing.contextPreparationIssue}</p>}
             {timingIssues.length > 0 && <div className="runtime-latency-warnings"><strong>记录完整性提示</strong>{timingIssues.map((issue) => <span key={issue}>{issue}</span>)}</div>}
           </>}

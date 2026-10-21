@@ -1,0 +1,57 @@
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EVALUATION_CALL_LIMIT, evaluationBudgetStatus, evaluationLedgerForRequest, finishEvaluationCall, reserveEvaluationCall } from '../src/main/services/evaluationBudget'
+
+describe('release QA durable hard budget', () => {
+  let root: string
+  let ledger: string
+  beforeEach(async () => { root = await mkdtemp(path.join(tmpdir(), 'sparkcue-budget-')); ledger = path.join(root, 'calls.jsonl') })
+  afterEach(async () => { vi.unstubAllEnvs(); await rm(root, { recursive: true, force: true }) })
+
+  it('reserves before transport and does not refund failures, retries or interrupted calls', async () => {
+    const first = await reserveEvaluationCall(ledger, 'answer')
+    await finishEvaluationCall(first)
+    const retry = await reserveEvaluationCall(ledger, 'answer')
+    await finishEvaluationCall(retry, 429)
+    await reserveEvaluationCall(ledger, 'preparation') // crash/no outcome
+    expect(await evaluationBudgetStatus(ledger)).toEqual({ used: 3, remaining: 97 })
+    expect((await readFile(ledger, 'utf8')).split('\n').filter(Boolean)).toHaveLength(6)
+    // Fresh module state / restart has no in-memory counter to reset.
+    vi.resetModules()
+    const reloaded = await import('../src/main/services/evaluationBudget')
+    expect(await reloaded.evaluationBudgetStatus(ledger)).toEqual({ used: 3, remaining: 97 })
+  })
+
+  it('serializes concurrent callers, prevents call 101, and keeps outcomes idempotent', async () => {
+    const receipts = []
+    // Concurrent batches exercise the inter-process file lock without making the
+    // test wait for 100 separate lock retries at once.
+    for (let i = 0; i < EVALUATION_CALL_LIMIT; i += 5) receipts.push(...await Promise.all(Array.from({ length: 5 }, () => reserveEvaluationCall(ledger))))
+    expect(new Set(receipts.map((item) => item.ordinal)).size).toBe(100)
+    expect(new Set(receipts.map((item) => item.id)).size).toBe(100)
+    await expect(reserveEvaluationCall(ledger)).rejects.toThrow('100次上限')
+    await finishEvaluationCall(receipts[0], 200); await finishEvaluationCall(receipts[0], 200)
+    expect(await evaluationBudgetStatus(ledger)).toEqual({ used: 100, remaining: 0 })
+    const rows = (await readFile(ledger, 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
+    expect(rows.filter((item) => item.type === 'outcome')).toHaveLength(1)
+    expect(rows.every((item) => !('body' in item) && !('endpoint' in item) && !('headers' in item))).toBe(true)
+  })
+
+  it('fails closed on corruption, truncation, changed limit and relative paths', async () => {
+    await expect(reserveEvaluationCall('relative.jsonl')).rejects.toThrow('绝对路径')
+    for (const content of ['{', '', '{}\n', '{"type":"campaign","campaign":"sparkcue-0.5.15-intent","limit":200}\n']) {
+      await writeFile(ledger, content)
+      await expect(reserveEvaluationCall(ledger)).rejects.toThrow()
+      expect(await readFile(ledger, 'utf8')).toBe(content)
+    }
+  })
+
+  it('only exempts literal loopback fixtures and leaves normal production unconstrained', () => {
+    expect(evaluationLedgerForRequest('https://api.example.com')).toBeUndefined()
+    vi.stubEnv('SPARKCUE_EVALUATION_LEDGER', ledger)
+    for (const url of ['http://127.0.0.1:3021', 'http://[::1]:3021', 'http://localhost:3021']) expect(evaluationLedgerForRequest(url)).toBeUndefined()
+    for (const url of ['https://api.example.com', 'http://10.0.0.2', 'https://localhost.example.com', 'https://127.0.0.1.example.com']) expect(evaluationLedgerForRequest(url)).toBe(ledger)
+  })
+})

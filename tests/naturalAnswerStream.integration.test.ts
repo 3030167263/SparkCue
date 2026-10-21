@@ -9,7 +9,7 @@ import { installNaturalAnswerScheme, NATURAL_SCHEME_ID, SPEECH_SUPPORT_DELIMITER
 const runtime = vi.hoisted(() => ({ state: undefined as PersistedState | undefined, workspace: undefined as PromptWorkspace | undefined }))
 vi.mock('../src/main/services/storage', () => ({ loadState: async () => runtime.state, getSecret: async () => 'local-test-credential' }))
 vi.mock('../src/main/services/promptStorage', () => ({ loadPromptWorkspace: async () => runtime.workspace }))
-import { cancelAnswer, generateAnswer, previewPrompt } from '../src/main/services/llm'
+import { acknowledgeAnswerPresentation, cancelAnswer, generateAnswer, previewPrompt } from '../src/main/services/llm'
 
 let server: Server | undefined
 let captured: Record<string, unknown> | undefined
@@ -77,6 +77,13 @@ describe('natural prose over real local HTTP/SSE transport', () => {
     expect(done.speechSupport?.status).toBe('complete')
     expect(done.speechSupport?.supplements[0].status).toBe('pending-confirmation')
     expect(done.promptTrace?.runtimeLatency?.firstMeaningfulSentenceAt).toBeGreaterThan(0)
+    expect(done.promptTrace?.runtimeLatency?.firstBodyCharacterAt).toBeGreaterThanOrEqual(done.promptTrace!.runtimeLatency!.firstTokenAt!)
+    expect(done.promptTrace?.runtimeLatency?.firstBodyVisibleAt).toBeUndefined()
+    expect(acknowledgeAnswerPresentation(input.requestId, 1, 'main')).toBeUndefined()
+    const presented = acknowledgeAnswerPresentation(input.requestId, Date.now(), 'panel')
+    expect(presented?.presentationSurface).toBe('panel')
+    expect(presented?.firstBodyVisibleAt).toBeGreaterThanOrEqual(presented!.firstBodyCharacterAt!)
+    expect(acknowledgeAnswerPresentation(input.requestId, Date.now(), 'main')).toBeUndefined()
     expect(done.promptTrace?.tokenUsage).toEqual({ inputTokens: 600, outputTokens: 120, cachedInputTokens: 300 })
     expect(done.promptTrace?.finishReason).toBe('stop')
     expect(JSON.stringify(done.promptTrace)).not.toContain('local-test-credential')

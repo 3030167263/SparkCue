@@ -366,6 +366,9 @@ export interface RuntimeLatencySeed {
   origin: 'live-answer' | 'prompt-test' | 'comparison'
   asrMode?: AsrMode
   audioStartedAt?: number
+  /** Actual/fixture-observed speech end. Never substitute ASR final arrival. */
+  audioEndedAt?: number
+  audioEndSource?: 'capture' | 'fixture'
   asrPartialAt?: number
   asrStableAt?: number
   questionFinalizedAt?: number
@@ -376,6 +379,14 @@ export interface RuntimeLatencySeed {
 /** Secret-free, persisted timing evidence for one model request. */
 export interface RuntimeLatencyTrace extends RuntimeLatencySeed {
   firstMeaningfulSentenceAt?: number
+  /** Parsed speech, excluding provider metadata. Not proof of semantic quality. */
+  firstBodyCharacterAt?: number
+  lastBodyChunkAt?: number
+  bodyChunkCount?: number
+  maxBodyChunkGapMs?: number
+  /** Renderer presentation acknowledgement, not IPC receive time. */
+  firstBodyVisibleAt?: number
+  presentationSurface?: 'main' | 'panel'
   requestId: string
   providerId: string
   model: string
@@ -1885,6 +1896,7 @@ export interface StreamChunk {
   error?: string
   promptTrace?: PromptExecutionTrace
   speechSupport?: SpeechAnswerSupport
+  runtimeLatency?: RuntimeLatencyTrace
 }
 
 export interface PromptPreviewInput {
@@ -1980,6 +1992,7 @@ export interface AppApi {
     promptTest(input: PromptTestInput): Promise<void>
     cancel(requestId: string): Promise<void>
     test(provider: ProviderProfile): Promise<ProviderTestResult>
+    presented(requestId: string, at: number): Promise<void>
     onChunk(callback: (chunk: StreamChunk) => void): () => void
   }
   naturalPreparation: {

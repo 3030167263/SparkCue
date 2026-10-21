@@ -11,7 +11,7 @@ import type {
 } from '../../shared/types'
 import { groundingGuidance } from '../../shared/grounding'
 import { normalizeProviderProfile } from '../../shared/providerNormalization'
-import { beginRuntimeLatencyTrace } from '../../shared/runtimeTelemetry'
+import { beginRuntimeLatencyTrace, recordBodyChunk } from '../../shared/runtimeTelemetry'
 import { loadPromptWorkspace } from './promptStorage'
 import { preparePromptExecution, type PreparedPromptExecution } from './promptRuntime'
 import { getSecret, loadState } from './storage'
@@ -26,6 +26,17 @@ import { recordProviderResponse } from '../../shared/providerUsage'
 
 const activeRequests = new Map<string, AbortController>()
 const speechStreams = new Map<string, { decoder: SpeechStreamDecoder; onSentence: () => void }>()
+const responseTimings = new Map<string, RuntimeLatencyTrace>()
+
+/** Main validates the sender window; acknowledge only renderer-observed text.
+ * Keep bounded completed traces because very short responses can finish before paint. */
+export function acknowledgeAnswerPresentation(requestId: string, at: number, surface: 'main' | 'panel'): RuntimeLatencyTrace | undefined {
+  const timing = responseTimings.get(requestId)
+  if (!timing?.firstBodyCharacterAt || timing.firstBodyVisibleAt || !Number.isFinite(at) || at < timing.firstBodyCharacterAt || at > Date.now() + 100 || at < Date.now() - 5000) return undefined
+  timing.firstBodyVisibleAt = at
+  timing.presentationSurface = surface
+  return { ...timing }
+}
 
 function emit(window: BrowserWindow, chunk: StreamChunk): void {
   const speech = speechStreams.get(chunk.requestId)
@@ -38,6 +49,11 @@ function emit(window: BrowserWindow, chunk: StreamChunk): void {
       chunk = { ...chunk, text: chunk.text + completed.text, speechSupport: completed.support }
     }
     if (!chunk.text && !chunk.done && !chunk.error) return
+  }
+  const timing = responseTimings.get(chunk.requestId)
+  if (timing) {
+    recordBodyChunk(timing, chunk.text, Date.now())
+    chunk = { ...chunk, runtimeLatency: { ...timing }, ...(chunk.promptTrace ? { promptTrace: { ...chunk.promptTrace, runtimeLatency: { ...timing } } } : {}) }
   }
   if (!window.isDestroyed()) window.webContents.send('llm:chunk', chunk)
 }
@@ -390,12 +406,17 @@ async function executeAnswer(
     apiKey = provider.kind === 'mock' ? '' : await getSecret(provider.id)
     if (provider.kind !== 'mock' && !apiKey) throw new Error(`请先为 ${provider.name} 配置 API Key`)
     runtimeLatency = beginRuntimeLatencyTrace({ ...request, providerId: provider.id }, provider.model, prepared.trace.assembledAt, Date.now())
+    responseTimings.set(request.requestId, runtimeLatency)
+    if (responseTimings.size > 500) for (const [id, timing] of responseTimings) {
+      if (timing.status !== 'running') { responseTimings.delete(id); break }
+    }
     const onText = (): void => {
       if (runtimeLatency && !runtimeLatency.firstTokenAt) runtimeLatency.firstTokenAt = Date.now()
     }
     if (prepared.trace.levelMeaning === 'specificity' && request.stage === 'final') {
       speechStreams.set(request.requestId, { decoder: new SpeechStreamDecoder(request, prepared.trace.supplementPolicy), onSentence: () => { if (runtimeLatency && !runtimeLatency.firstMeaningfulSentenceAt) runtimeLatency.firstMeaningfulSentenceAt = Date.now() } })
     }
+    await observeAiTransport((at) => { if (runtimeLatency) runtimeLatency.llmRequestAt = at }, async () => {
     if (provider.kind === 'mock' && prepared.trace.levelMeaning === 'specificity') {
       const content = mockNaturalAnswer(request)
       for (let offset = 0; offset < content.length && !controller.signal.aborted; offset += 12) {
@@ -407,6 +428,7 @@ async function executeAnswer(
     else if (provider.kind === 'anthropic') await streamAnthropic(window, provider, apiKey, request, prepared, controller.signal, onText)
     else if (provider.kind === 'gemini') await streamGemini(window, provider, apiKey, request, prepared, controller.signal, onText)
     else await streamOpenAi(window, provider, apiKey, request, prepared, controller.signal, onText)
+    })
     if (!controller.signal.aborted) {
       if (!runtimeLatency.firstTokenAt || (speechStreams.has(request.requestId) && !speechStreams.get(request.requestId)!.decoder.currentAnswer().trim())) throw new Error('模型未返回回答正文，请检查模型配置或重试。')
       runtimeLatency.status = 'completed'
@@ -433,7 +455,10 @@ async function executeAnswer(
       })
     }
   } finally {
-    if (controller.signal.aborted) markAiTaskFailure('生成已取消；已有回答保留。', true)
+    if (controller.signal.aborted) {
+      markAiTaskFailure('生成已取消；已有回答保留。', true)
+      if (runtimeLatency) { runtimeLatency.status = 'cancelled'; runtimeLatency.cancelledAt = Date.now() }
+    }
     speechStreams.delete(request.requestId)
     activeRequests.delete(request.requestId)
   }
@@ -550,4 +575,4 @@ export async function testProvider(provider: ProviderProfile): Promise<ProviderT
     clearTimeout(timeout)
   }
 }
-import { aiFetch as fetch, markAiTaskFailure } from './aiTasks'
+import { aiFetch as fetch, markAiTaskFailure, observeAiTransport } from './aiTasks'

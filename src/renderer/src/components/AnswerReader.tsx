@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { READING_ACTIONS, READING_LABELS, readingKey, type ReadingAction, type ReadingAnchor, type ReadingSession, type ReadingSettings } from '../../../shared/reading'
 import { animateReading, captureReadingAnchor, restoreReadingAnchor } from '../services/readingScroll'
+import { useAnswerPresentation } from '../services/useAnswerPresentation'
 
 export function AnswerReader({ session, settings }: { session: ReadingSession; settings: ReadingSettings }): JSX.Element {
   const version = session.versions.find((item) => item.id === session.selectedId)
-  const feed = useRef<HTMLDivElement>(null), paragraph = useRef<HTMLParagraphElement>(null)
+  const feed = useRef<HTMLDivElement>(null)
+  const paragraph = useAnswerPresentation(version?.id, version?.text ?? '')
   const selected = useRef(''), anchors = useRef<Record<string, ReadingAnchor>>({})
   const cancelAnimation = useRef<(() => void)>(), animating = useRef(false)
   const [following, setFollowing] = useState(false), followRef = useRef(false)

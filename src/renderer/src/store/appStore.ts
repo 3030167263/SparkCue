@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import { StateCheckpoint } from './stateCheckpoint'
+import { applyAnswerPresentation, type AnswerPresentation } from '../../../shared/runtimeTelemetry'
+
 import { createDefaultState } from '../../../shared/defaults'
 import { effectivePromptSnapshot } from '../../../shared/promptConfiguration'
 import { redactCredentialText } from '../../../shared/sourceQuality'
@@ -43,6 +45,10 @@ import type {
   SimulationSession,
   TranscriptSegment
 } from '../../../shared/types'
+
+// Receipts can arrive before a short response is saved or before ASR confirmation.
+// They are not model context or user settings; persisted answers receive the copy.
+const answerPresentations = new Map<string, AnswerPresentation>()
 
 export interface InterviewRuntimeUi {
   isRunning: boolean
@@ -118,6 +124,7 @@ interface AppStore extends PersistedState {
   mergeGroupParticipants(sessionId: string, fromId: string, intoId: string): void
   assignGroupSegment(sessionId: string, segmentId: string, participantId: string): void
   addAnswer(answer: AnswerRecord): void
+  recordAnswerPresentation(requestId: string, at: number, surface: 'main' | 'panel'): void
   rememberAiDraft(text: string): void
   updateAnswerComparison(answerId: string, comparison: AnswerComparison): void
   toggleAnswerImportant(sessionId: string, answerId: string): void
@@ -842,6 +849,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   addAnswer(answer) {
+    const requestId = answer.runtimeLatency?.requestId ?? answer.promptTrace?.runtimeLatency?.requestId
+    const presentation = requestId && answerPresentations.get(requestId)
+    if (requestId && presentation) answer = applyAnswerPresentation(answer, requestId, presentation)
     const activeId = get().activeSessionId
     if (!activeId) return
     set((state) => ({
@@ -867,6 +877,23 @@ export const useAppStore = create<AppStore>((set, get) => ({
         : session)
     }))
     void get().persist()
+  },
+
+  recordAnswerPresentation(requestId, at, surface) {
+    if (answerPresentations.has(requestId) || !Number.isFinite(at) || at <= 0) return
+    const presentation = { at, surface }
+    answerPresentations.set(requestId, presentation)
+    if (answerPresentations.size > 500) answerPresentations.delete(answerPresentations.keys().next().value!)
+    let changed = false
+    const sessions = get().sessions.map((session) => {
+      const answers = session.answers.map((answer) => {
+        const next = applyAnswerPresentation(answer, requestId, presentation)
+        if (next !== answer) changed = true
+        return next
+      })
+      return answers.some((answer, index) => answer !== session.answers[index]) ? { ...session, answers } : session
+    })
+    if (changed) { set({ sessions }); void get().persist() }
   },
 
   rememberAiDraft(text) {

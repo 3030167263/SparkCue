@@ -9,8 +9,13 @@ import { redactProviderEndpoint, providerErrorMessage } from '../../shared/provi
 import { redactCredentialText } from '../../shared/sourceQuality'
 import { DurableJsonStore } from './durableJsonStore'
 import { getSecret, loadState } from './storage'
+import { evaluationLedgerForRequest, finishEvaluationCall, reserveEvaluationCall } from './evaluationBudget'
 
 const context = new AsyncLocalStorage<AiTaskRecord>()
+const transportObserver = new AsyncLocalStorage<(at: number) => void>()
+export function observeAiTransport<T>(onSent: (at: number) => void, operation: () => Promise<T>): Promise<T> {
+  return transportObserver.run(onSent, operation)
+}
 const live = new Map<string, AiTaskRecord>()
 const listeners = new Set<(task: AiTaskRecord) => void>()
 let writeQueue: Promise<unknown> = Promise.resolve()
@@ -60,7 +65,25 @@ async function persist(task: AiTaskRecord): Promise<void> {
 /** Uses the actual fetch boundary; previews and local/cache work never call it. */
 export async function aiFetch(input: string, init: RequestInit): Promise<Response> {
   const task = context.getStore()
-  if (!task) return fetch(input, init)
+  init.signal?.throwIfAborted()
+  const ledgerPath = evaluationLedgerForRequest(input)
+  const receipt = ledgerPath ? await reserveEvaluationCall(ledgerPath, task?.purpose) : undefined
+  const transmit = async (): Promise<Response> => {
+    let status: number | undefined
+    try {
+      init.signal?.throwIfAborted()
+      transportObserver.getStore()?.(Date.now())
+      const response = await fetch(input, { ...init, redirect: 'error' })
+      status = response.status
+      return response
+    } finally {
+      if (receipt) {
+        try { await finishEvaluationCall(receipt, status) }
+        catch { console.error('验收调用结果落盘失败；发送前预留次数仍保留，禁止重置账本。') }
+      }
+    }
+  }
+  if (!task) return transmit()
   let body: unknown = {}
   try { body = JSON.parse(String(init.body ?? '{}')) } catch { body = { note: '非 JSON 请求体未记录' } }
   // Remove exact transport secrets too: API keys need not use an sk-* prefix.
@@ -77,7 +100,7 @@ export async function aiFetch(input: string, init: RequestInit): Promise<Respons
   task.requests.push(request); task.actualCalls += 1; task.sentAt ??= request.at
   if (body && typeof body === 'object' && typeof (body as { model?: unknown }).model === 'string') task.model = (body as { model: string }).model
   task.phase = 'sent'; task.message = '已提交网络传输，等待响应；不代表服务端已经接受。'; notify(task)
-  const response = await fetch(input, { ...init, redirect: 'error' })
+  const response = await transmit()
   request.respondedAt = Date.now(); request.status = response.status; task.respondedAt = request.respondedAt
   task.phase = 'receiving'; task.message = `已收到 HTTP ${response.status}，正在接收并核验内容；尚不代表业务成功。`; notify(task)
   return response

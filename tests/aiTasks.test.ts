@@ -8,6 +8,7 @@ vi.mock('electron', () => ({ app: { getPath: () => runtime.root } }))
 vi.mock('../src/main/services/storage', () => ({ loadState: vi.fn(), getSecret: vi.fn() }))
 import { loadState, getSecret } from '../src/main/services/storage'
 import { aiFetch, clearAiTasks, listAiTasks, onAiTaskUpdated, runAiOperation } from '../src/main/services/aiTasks'
+import { evaluationBudgetStatus, reserveEvaluationCall } from '../src/main/services/evaluationBudget'
 
 describe('truthful AI task receipts', () => {
   beforeEach(async () => {
@@ -15,7 +16,22 @@ describe('truthful AI task receipts', () => {
     vi.mocked(loadState).mockResolvedValue(createDefaultState())
     vi.mocked(getSecret).mockResolvedValue('fixture-private-key')
   })
-  afterEach(async () => { vi.unstubAllGlobals(); await rm(runtime.root, { recursive: true, force: true }) })
+  afterEach(async () => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); await rm(runtime.root, { recursive: true, force: true }) })
+  it('guards even unscoped requests, counts network failure, and never sends call 101', async () => {
+    const ledger = path.join(runtime.root, 'budget.jsonl')
+    vi.stubEnv('SPARKCUE_EVALUATION_LEDGER', ledger)
+    const transport = vi.fn<typeof fetch>().mockImplementation(async () => {
+      expect((await evaluationBudgetStatus(ledger)).used).toBeGreaterThan(0)
+      throw new Error('network failed')
+    })
+    vi.stubGlobal('fetch', transport)
+    await expect(aiFetch('https://example.com', { body: '{}' })).rejects.toThrow('network failed')
+    expect(await evaluationBudgetStatus(ledger)).toEqual({ used: 1, remaining: 99 })
+    for (let i = 1; i < 100; i += 1) await reserveEvaluationCall(ledger)
+    await expect(aiFetch('https://example.com', { body: '{}' })).rejects.toThrow('100次上限')
+    expect(transport).toHaveBeenCalledTimes(1)
+    expect(await evaluationBudgetStatus(ledger)).toEqual({ used: 100, remaining: 0 })
+  })
   it('does not count previews, local work or cache as a cloud call', async () => {
     const transport = vi.fn<typeof fetch>()
     vi.stubGlobal('fetch', transport)

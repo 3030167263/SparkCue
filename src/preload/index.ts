@@ -133,6 +133,7 @@ const api: AppApi = {
     promptTest: (input: PromptTestInput) => ipcRenderer.invoke('llm:promptTest', input),
     cancel: (requestId) => ipcRenderer.invoke('llm:cancel', requestId),
     test: (provider) => ipcRenderer.invoke('llm:test', provider),
+    presented: (requestId, at) => ipcRenderer.invoke('llm:presented', requestId, at),
     onChunk: (callback) => {
       const listener = (_event: Electron.IpcRendererEvent, chunk: StreamChunk): void => callback(chunk)
       ipcRenderer.on('llm:chunk', listener)

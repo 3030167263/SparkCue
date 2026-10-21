@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { beginRuntimeLatencyTrace, latencyStageRows, percentile95, sanitizeLatencySeed, validateRuntimeLatencyTrace } from '../src/shared/runtimeTelemetry'
+import { beginRuntimeLatencyTrace, firstCharacterMetrics, recordBodyChunk, latencyStageRows, percentile95, sanitizeLatencySeed, validateRuntimeLatencyTrace } from '../src/shared/runtimeTelemetry'
 import type { GenerateAnswerRequest } from '../src/shared/types'
 
 const request = (latencyContext?: GenerateAnswerRequest['latencyContext']): GenerateAnswerRequest => ({
@@ -10,6 +10,29 @@ const request = (latencyContext?: GenerateAnswerRequest['latencyContext']): Gene
 })
 
 describe('runtime latency telemetry', () => {
+  it('separates parsed body, raw tokens and visible text without substituting missing audio-end evidence', () => {
+    const trace = beginRuntimeLatencyTrace(request({ origin: 'live-answer', questionFinalizedAt: 1000 }), 'model', 1100, 1200)
+    trace.firstTokenAt = 1210
+    recordBodyChunk(trace, ' \n', 1220)
+    expect(trace.firstBodyCharacterAt).toBeUndefined()
+    recordBodyChunk(trace, '我会先核实需求', 1350)
+    recordBodyChunk(trace, '，再确定方案。', 1550)
+    expect(trace.firstBodyCharacterAt).toBe(1350)
+    expect(trace.maxBodyChunkGapMs).toBe(200)
+    expect(firstCharacterMetrics(trace).endToVisibleMs).toBeUndefined()
+    expect(firstCharacterMetrics(trace).requestToBodyMs).toBe(150)
+    trace.audioEndedAt = 900; trace.audioEndSource = 'fixture'; trace.firstBodyVisibleAt = 1380
+    expect(firstCharacterMetrics(trace)).toEqual({ requestToBodyMs: 150, endToVisibleMs: 480, earlyOutput: false, issues: [] })
+    trace.audioEndedAt = 1600
+    expect(firstCharacterMetrics(trace).earlyOutput).toBe(true)
+    expect(firstCharacterMetrics(trace).endToVisibleMs).toBeUndefined()
+    trace.firstBodyVisibleAt = 1200
+    expect(firstCharacterMetrics(trace).issues).toContain('呈现时间早于正文到达，记录无效。')
+  })
+  it('does not accept an audio end without an explicit measurement source', () => {
+    expect(sanitizeLatencySeed({ origin: 'live-answer', audioEndedAt: 1000 })).toEqual({ origin: 'live-answer' })
+    expect(sanitizeLatencySeed({ origin: 'live-answer', audioEndedAt: 1000, audioEndSource: 'fixture' })).toEqual({ origin: 'live-answer', audioEndedAt: 1000, audioEndSource: 'fixture' })
+  })
   it('keeps the complete audio-to-answer timeline and accepts early context preparation', () => {
     const trace = beginRuntimeLatencyTrace(request({
       origin: 'live-answer', asrMode: 'local-funasr', audioStartedAt: 1_000, asrPartialAt: 1_180,
