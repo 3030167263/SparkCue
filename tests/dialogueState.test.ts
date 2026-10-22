@@ -2,6 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { classifyInterviewerTurn } from '../src/renderer/src/services/dialogueState'
 
 describe('dialogue state classifier', () => {
+  it('does not let question marks override challenge and clarification or drop terse follow-ups', () => {
+    expect(classifyInterviewerTurn('我不认同这个判断，为什么？').act).toBe('challenge')
+    expect(classifyInterviewerTurn('你的意思是这件事没有上线？').act).toBe('clarification')
+    for (const text of ['然后呢', '后来呢', '你个人那部分', '还是有点笼统', '继续', '结果呢']) {
+      expect(classifyInterviewerTurn(text), text).toMatchObject({ act: 'follow-up', shouldGenerate: true })
+    }
+    expect(classifyInterviewerTurn('通勤呢')).toMatchObject({ shouldGenerate: true })
+    expect(classifyInterviewerTurn('？')).toMatchObject({ shouldGenerate: true })
+    expect(classifyInterviewerTurn('……')).toMatchObject({ shouldGenerate: false })
+  })
   it('routes explicit questions and instructions to the question workflow', () => {
     expect(classifyInterviewerTurn('你是如何处理项目冲突的？')).toMatchObject({ act: 'question', mode: 'question', shouldGenerate: true })
     expect(classifyInterviewerTurn('请做一下自我介绍')).toMatchObject({ act: 'directive', mode: 'question', shouldGenerate: true })

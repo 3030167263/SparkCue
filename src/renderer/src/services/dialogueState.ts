@@ -47,6 +47,8 @@ const DIRECTIVE_PATTERNS = [
 ]
 
 const FOLLOW_UP_PATTERNS = [
+  /^(?:然后呢|后来呢|再往下呢|具体呢|结果呢|原因呢|你呢|还有呢|再具体些|再具体点|说重点|继续|还有|不止这些|还是太笼统|还是有点笼统)[。！？?！]*$/u,
+  /^(?:那|那么)?(?:你个人|你负责|你做的|你那)(?:的)?(?:那|这)?(?:一)?部分[。！？?！]*$/u,
   /(?:我|我们)(?:还|想|再|更想|比较想).{0,12}(?:了解|知道|听听|确认|看看).{0,42}(?:你|当时|这个|这段|项目|经历|细节|角色|原因|过程|结果|贡献|职责)/u,
   /(?:那|这|刚才|你刚才|刚刚).{0,34}(?:再|继续|具体|展开|细说|讲清|说明|补充).{0,18}(?:一下|一些|说|讲|聊|展开)?/u,
   /(?:举个例子|具体一点|展开一点|细一点|详细一点|再说说|继续说|说具体点|聊具体点)/u,
@@ -61,11 +63,11 @@ const CLARIFICATION_PATTERNS = [
 ]
 
 const CHALLENGE_PATTERNS = [
+  /(?:我不认同|我不认可|这个依据不够|没有回答我的问题|这不是我问的|还是没说清|这个结论站不住)/u,
   /(?:听起来|我听下来|感觉).{0,28}(?:更像|不像|不太像|看不出|不够).{0,42}(?:你|个人|你的|团队|能力|贡献|作用)/u,
   /(?:但|不过|可是).{0,34}(?:更像|不像|不太像|看不出|不够|未必|只是).{0,34}(?:你|个人|你的|团队|贡献|作用|能力)/u,
-  /(?:你|这个|这段).{0,28}(?:个人|具体|真正|实际).{0,22}(?:贡献|作用|负责|解决|做了|推动|结果|难点)/u,
-  /(?:团队的努力|个人贡献|不是你的|你个人).{0,36}(?:怎么|如何|具体|展开|说明|讲)/u,
-  /\b(?:push back|not clear what you personally|team effort|your contribution)\b/iu
+  /(?:不是你的|看不出你的|没有体现你的).{0,36}(?:贡献|作用|负责|结果|怎么|如何|具体|展开|说明|讲)/u,
+  /\b(?:push back|not clear what you personally)\b/iu
 ]
 
 const ACKNOWLEDGEMENT = /^(?:嗯+|哦+|好(?:的)?|明白了?|收到|可以|行|不错|对(?:的)?|是的|谢谢|okay|ok|got it|right)[。！!？?]*$/iu
@@ -90,14 +92,16 @@ export function classifyInterviewerTurn(text: string, context?: DialogueContext)
   const normalized = text.replace(/\s+/gu, ' ').trim()
   if (!normalized) return result('feedback', 'chat', 0, false, '空白片段')
   if (ACKNOWLEDGEMENT.test(normalized)) return result('feedback', 'chat', .96, false, '短确认语')
+  // Specific speech acts win over punctuation. They are only routing hints;
+  // the answer model interprets the actual conversation in the same request.
+  if (CHALLENGE_PATTERNS.some((pattern) => pattern.test(normalized))) return result('challenge', 'question', .86, true, '质疑或个人贡献核验，非语气推断')
+  if (CLARIFICATION_PATTERNS.some((pattern) => pattern.test(normalized))) return result('clarification', 'question', .88, true, '澄清表达')
+  if (FOLLOW_UP_PATTERNS.some((pattern) => pattern.test(normalized))) return result('follow-up', 'question', .91, true, '追问提示词或简短省略表达')
+  if (DIRECTIVE_PATTERNS.some((pattern) => pattern.test(normalized))) return result('directive', 'question', .93, true, '指令式面试表达')
   if (QUESTION_PATTERNS.some((pattern) => pattern.test(normalized))) return result('question', 'question', .96, true, '疑问词或问号')
   if (hasCandidateContext(context) && CANDIDATE_REFERENCE.test(normalized) && EXPLANATION_CUE.test(normalized)) {
     return result('follow-up', 'question', .78, true, '结合近期候选人表达的陈述式追问')
   }
-  if (DIRECTIVE_PATTERNS.some((pattern) => pattern.test(normalized))) return result('directive', 'question', .93, true, '指令式面试表达')
-  if (FOLLOW_UP_PATTERNS.some((pattern) => pattern.test(normalized))) return result('follow-up', 'question', .91, true, '追问提示词')
-  if (CLARIFICATION_PATTERNS.some((pattern) => pattern.test(normalized))) return result('clarification', 'question', .88, true, '澄清表达')
-  if (CHALLENGE_PATTERNS.some((pattern) => pattern.test(normalized))) return result('challenge', 'question', .86, true, '压力或个人贡献核验')
   if (CHAT_CUES.test(normalized)) return result('chat', 'chat', .8, true, '聊天或岗位匹配交流')
-  return result('chat', 'chat', .58, normalized.length >= 6, '未命中提问规则，按聊天交流处理')
+  return result('chat', 'chat', .58, /[\p{L}\p{N}]/u.test(normalized), '未命中规则，保留回应机会，由模型结合真实上下文判断')
 }

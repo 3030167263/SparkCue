@@ -1,5 +1,6 @@
 import type { PromptConfigurationRevision, PromptSchemeSnapshot, PromptWorkspace } from './types'
 import { ensureEditablePromptDraft } from './promptEditing'
+import { validateNaturalAnswerSnapshot } from './prompts/naturalAnswerPrompts'
 
 export function currentPromptConfiguration(workspace: PromptWorkspace, schemeId = workspace.currentSchemeId): PromptConfigurationRevision | undefined {
   const id = workspace.configuration?.current[schemeId]
@@ -45,6 +46,8 @@ export function validateCurrentPromptSnapshot(snapshot: PromptSchemeSnapshot): v
   for (const module of snapshot.modules) if (module.sourceScope && (typeof module.sourceScope.jobDescriptionId !== 'string' || !Array.isArray(module.sourceScope.resumeIds) || !Array.isArray(module.sourceScope.materialIds) || [...module.sourceScope.resumeIds, ...module.sourceScope.materialIds].some((id) => typeof id !== 'string'))) throw new Error('AI 策略的资料绑定范围无效。')
   for (let level = 1; level <= 10; level++) if (typeof snapshot.groundingPrompts?.[level as keyof typeof snapshot.groundingPrompts]?.prompt !== 'string') throw new Error('必须保留十档规则，内容可编辑为空但不能丢失档位。')
   if (snapshot.naturalAnswer) {
+    const issues = validateNaturalAnswerSnapshot(snapshot)
+    if (issues.length) throw new Error(issues.join('；'))
     const preparation = snapshot.naturalAnswer.preparationModel
     if (!preparation?.providerId || !preparation.model.trim() || !Number.isInteger(preparation.maxOutputTokens) || preparation.maxOutputTokens < 64 || preparation.maxOutputTokens > 8192) throw new Error('准备模型及输出上限无效。')
   }

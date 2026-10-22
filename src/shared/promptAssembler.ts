@@ -109,7 +109,12 @@ function languageAndStructureRule(request: GenerateAnswerRequest, snapshot?: Pro
       ? 'Use a direct structure: conclusion first, support second, and relevance to the role last.'
       : '使用直接回答结构：先给结论，再给理由或真实案例，最后说明与目标岗位的关联。'
   const config = snapshot?.naturalAnswer
-  return `${language}\n${answerLengthRule(request)}\n${structure}${config ? `\n本轮独立补充权限：${config.supplementPolicy === 'facts-only' ? '仅已确认事实；未知经历改用我会如何做的方案，不补写过去经历。' : '围绕已确定事实补充行动与定性结果，均为待核实候选内容；身份和数字须有依据。'}\n${request.stage === 'outline' ? '此阶段只输出要点，不输出辅助JSON。' : '先完成口述正文，再按方案中的辅助区规则输出依据和新增推断。'}` : ''}`
+  const supplement = config?.supplementPolicy === 'facts-first-inference'
+    ? '事实优先，允许方法推演；资料外只能用未来/假设语气给具体处理方案，不补造已经发生的行动、职责、数字或成果。'
+    : config?.supplementPolicy === 'facts-only'
+      ? '仅已确认事实；具体缺口简短说明，不补写过去经历，也不主动扩展未知方法。'
+      : '围绕已确定事实补充行动与定性结果，均为待核实候选内容；身份和数字须有依据。'
+  return `${language}\n${answerLengthRule(request)}\n${structure}${config ? `\n本轮独立补充权限：${supplement}\n${request.stage === 'outline' ? '此阶段只输出要点，不输出辅助JSON。' : '先完成口述正文，再按方案中的辅助区规则输出依据和新增推断。'}` : ''}`
 }
 
 function candidateFacts(request: GenerateAnswerRequest): string {

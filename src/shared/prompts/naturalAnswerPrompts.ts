@@ -1,5 +1,6 @@
 import type { GroundingLevel, GroundingPromptPreset, PromptModelConfig, PromptModule, PromptSchemeSnapshot, PromptWorkspace } from '../types'
 import { DEFAULT_NATURAL_PREPARATION_RULES } from '../naturalPreparation'
+import { withIntentStrategy } from './intentAnswerStrategy'
 
 export const NATURAL_SCHEME_ID = 'scheme-sparkcue-natural-0.5.8'
 export const NATURAL_VERSION_ID = 'version-sparkcue-natural-0.5.8-v1'
@@ -38,6 +39,12 @@ function module(id: string, label: string, description: string, category: Prompt
 }
 
 export function naturalDefaultSnapshot(model: PromptModelConfig, preparationModel?: PromptModelConfig): PromptSchemeSnapshot {
+  const legacy = legacyNaturalDefaultSnapshot(model, preparationModel)
+  return withIntentStrategy(legacy, legacy)
+}
+
+/** Retained to identify untouched defaults and preserve historical requests. */
+export function legacyNaturalDefaultSnapshot(model: PromptModelConfig, preparationModel?: PromptModelConfig): PromptSchemeSnapshot {
   return { groundingLevel: 5, answerLength: 'standard', model: { ...model }, groundingPrompts: createSpecificityPrompts(),
     naturalAnswer: { version: 1, levelMeaning: 'specificity', supplementPolicy: 'anchored-actions-qualitative', styleMode: 'natural',
       preparationModel: { ...(preparationModel ?? { ...model, maxOutputTokens: 8192, model: model.providerId === 'deepseek' ? 'deepseek-v4-pro' : model.model }) } },
@@ -70,7 +77,8 @@ export function validateNaturalAnswerSnapshot(snapshot: PromptSchemeSnapshot): s
   const config = snapshot.naturalAnswer
   const errors: string[] = []
   if (!config || config.version !== 1 || config.levelMeaning !== 'specificity') errors.push('自然口语方案档位定义无效。')
-  if (!config || !['anchored-actions-qualitative', 'facts-only'].includes(config.supplementPolicy)) errors.push('自然口语补充权限无效。')
+  if (!config || !['anchored-actions-qualitative', 'facts-only', 'facts-first-inference'].includes(config.supplementPolicy)) errors.push('自然口语补充权限无效。')
+  if (config?.intentPolicyVersion !== undefined && config.intentPolicyVersion !== 1) errors.push('意图规则版本无效。')
   if (!config || !['natural', 'personal'].includes(config.styleMode)) errors.push('个人口语模式无效。')
   const model = config?.preparationModel
   if (!model || !model.providerId?.trim() || !model.model?.trim() || !Number.isFinite(model.temperature) || model.temperature < 0 || model.temperature > 2 || !Number.isInteger(model.maxOutputTokens) || model.maxOutputTokens < 64 || model.maxOutputTokens > 8192) errors.push('后台准备模型配置无效。')

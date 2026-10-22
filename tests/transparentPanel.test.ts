@@ -34,6 +34,8 @@ describe('display-only transparent window', () => {
     const { main, controller } = fixture(); controller.show(true)
     controller.command({ action: 'detail', value: 'deep' }); expect(main.webContents.send).toHaveBeenCalledWith('transparent:command', { action: 'detail', value: 'deep' })
     controller.command({ action: 'level', value: 99 } as any); expect(main.webContents.send).toHaveBeenCalledTimes(1)
+    controller.command({ action: 'inference', value: 'invent-facts' } as any); expect(main.webContents.send).toHaveBeenCalledTimes(1)
+    controller.command({ action: 'inference', value: 'facts-first-inference' }); expect(main.webContents.send).toHaveBeenLastCalledWith('transparent:command', { action: 'inference', value: 'facts-first-inference' })
     expect(controller.isPanel(9)).toBe(true); expect(controller.isPanel(11)).toBe(false)
     const preventDefault = vi.fn(); runtime.created[0].events.close({ preventDefault })
     expect(preventDefault).toHaveBeenCalledOnce(); expect(main.webContents.send).toHaveBeenLastCalledWith('transparent:command', { action: 'restore' })

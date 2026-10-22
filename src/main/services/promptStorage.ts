@@ -12,6 +12,7 @@ import type { AppSettings, PromptSchemeSnapshot, PromptWorkspace } from '../../s
 import { currentPromptConfiguration, effectivePromptSnapshot, migratePromptConfiguration, revisePromptConfiguration } from '../../shared/promptConfiguration'
 import { loadState, saveState } from './storage'
 import { containsCredentialText } from '../../shared/sourceQuality'
+import { upgradeIntentConfiguration } from '../../shared/intentConfigurationUpgrade'
 
 const promptWorkspacePath = (): string => path.join(app.getPath('userData'), 'prompt-workspace.json')
 let promptWriteQueue: Promise<void> = Promise.resolve()
@@ -67,14 +68,15 @@ export async function loadPromptWorkspace(): Promise<PromptWorkspace> {
     const issues = validatePromptWorkspace(upgraded.workspace)
     if (issues.length > 0) throw new Error(issues.join('；'))
     const migrated = migratePromptConfiguration(upgraded.workspace)
-    loaded = { workspace: migrated.workspace, changed: upgraded.changed || migrated.changed }
+    const intent = upgradeIntentConfiguration(migrated.workspace)
+    loaded = { workspace: intent.workspace, changed: upgraded.changed || migrated.changed || intent.changed }
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
     if (code !== 'ENOENT') {
       console.error('Prompt workspace is invalid; preserving it before migration:', error)
       await preserveInvalidWorkspace(filePath)
     }
-    const workspace = migratePromptConfiguration(await createMigratedWorkspace()).workspace
+    const workspace = upgradeIntentConfiguration(migratePromptConfiguration(await createMigratedWorkspace()).workspace).workspace
     await savePromptWorkspace(workspace)
     return workspace
   }

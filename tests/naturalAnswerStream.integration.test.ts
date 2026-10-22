@@ -17,7 +17,7 @@ let fixtureFailure = ''
 let connectionFailure = ''
 let responseMode: 'valid' | 'invalid' | 'error' | 'slow' | 'empty' | 'crlf' = 'valid'
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-const prose = '我负责产品需求拆解与验证。\n我先把反馈按问题类型整理，再选关键问题验证。'
+const prose = '我负责产品需求拆解与验证。\n如果继续处理，我会先把反馈按问题类型整理，再选关键问题验证。'
 beforeEach(async () => {
   responseMode = 'valid'; captured = undefined; fixtureFailure = ''; connectionFailure = ''
   const nativeFetch = globalThis.fetch
@@ -37,7 +37,7 @@ beforeEach(async () => {
       // socket while the previous test tears its server down.
       response.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'close' })
       if (responseMode === 'empty') { response.end('data: [DONE]\n\n'); return }
-      const metadata = responseMode === 'invalid' ? '{invalid' : JSON.stringify({ citations: [1], supplements: [{ text: '我先把反馈按问题类型整理。', anchor: '负责产品需求拆解与验证', kind: 'action', reason: '已有产品验证职责内的候选行动' }] })
+      const metadata = responseMode === 'invalid' ? '{invalid' : JSON.stringify({ citations: [1], supplements: [{ text: '我会先把反馈按问题类型整理。', anchor: '负责产品需求拆解与验证', kind: 'method', reason: '已有产品验证职责相关的未来方案' }] })
       const full = prose + SPEECH_SUPPORT_DELIMITER + metadata
       for (let index = 0; index < full.length && !response.destroyed; index += 5) {
         response.write(`data: ${JSON.stringify({ choices: [{ delta: { content: full.slice(index, index + 5) } }] })}${responseMode === 'crlf' ? '\r\n\r\n' : '\n\n'}`)

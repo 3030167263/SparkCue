@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest'
+import { createDefaultState } from '../src/shared/defaults'
+import { createPromptWorkspaceFromState } from '../src/shared/promptWorkspace'
+import { currentPromptConfiguration, effectivePromptSnapshot, migratePromptConfiguration, revisePromptConfiguration } from '../src/shared/promptConfiguration'
+import { upgradeIntentConfiguration } from '../src/shared/intentConfigurationUpgrade'
+import { installNaturalAnswerScheme, legacyNaturalDefaultSnapshot, naturalDefaultSnapshot, NATURAL_SCHEME_ID, SPEECH_SUPPORT_DELIMITER } from '../src/shared/prompts/naturalAnswerPrompts'
+import { assemblePrompt } from '../src/shared/promptAssembler'
+import { parseSpeechSupport, SpeechStreamDecoder } from '../src/shared/speechAnswer'
+import type { GenerateAnswerRequest } from '../src/shared/types'
+
+const model = { providerId: 'mock', model: 'demo-interview-model', temperature: .25, maxOutputTokens: 900 }
+const question = '我听下来这更像团队的结果，你个人那部分。'
+const request: GenerateAnswerRequest = { requestId: 'intent', providerId: 'mock', question, role: '产品经理', stage: 'final', answerLength: 'brief', groundingLevel: 1,
+  transcriptContext: '', evidence: [{ documentId: 'cv', documentName: '简历', documentType: 'resume', quote: '负责产品需求拆解与验证，并整理用户反馈。', score: 1 }], customInstructions: '', language: 'zh', framework: 'direct' }
+function oldWorkspace() {
+  const installed = installNaturalAnswerScheme(createPromptWorkspaceFromState(createDefaultState(), 1), model, undefined, 2)
+  installed.currentSchemeId = NATURAL_SCHEME_ID
+  installed.versions.at(-1)!.snapshot = legacyNaturalDefaultSnapshot(model)
+  return migratePromptConfiguration(installed, 3).workspace
+}
+
+describe('intent strategy and safe, immutable configuration upgrade', () => {
+  it('adds one revision, preserves originals and current scheme, and never re-upgrades a restored revision', () => {
+    const old = oldWorkspace(), before = structuredClone(old)
+    const result = upgradeIntentConfiguration(old, 10)
+    expect(old).toEqual(before)
+    expect(result.workspace.versions).toEqual(old.versions)
+    expect(result.workspace.currentSchemeId).toBe(old.currentSchemeId)
+    expect(result.workspace.configuration!.revisions.slice(0, old.configuration!.revisions.length)).toEqual(old.configuration!.revisions)
+    expect(effectivePromptSnapshot(result.workspace).naturalAnswer?.supplementPolicy).toBe('facts-first-inference')
+    expect(currentPromptConfiguration(result.workspace)?.notes).toContain('0.5.15')
+    expect(upgradeIntentConfiguration(result.workspace, 11)).toEqual({ workspace: result.workspace, changed: false })
+    const restored = revisePromptConfiguration(result.workspace, { schemeId: old.currentSchemeId, snapshot: effectivePromptSnapshot(old), notes: '主动恢复旧版' }, 12)
+    expect(upgradeIntentConfiguration(restored).workspace).toEqual(restored)
+  })
+  it('preserves customized and disabled rules, deleted old modules, models and all ten custom prompts', () => {
+    const old = oldWorkspace(), revision = currentPromptConfiguration(old)!
+    revision.snapshot.modules.find((item) => item.id === 'fact-supplement')!.content = '我的自定义事实规则'
+    revision.snapshot.modules.find((item) => item.id === 'chat-behavior')!.enabled = false
+    revision.snapshot.modules = revision.snapshot.modules.filter((item) => item.id !== 'question-behavior')
+    for (const preset of Object.values(revision.snapshot.groundingPrompts)) preset.prompt = `自定义档位${preset.level}`
+    revision.snapshot.naturalAnswer!.supplementPolicy = 'facts-only'
+    const next = effectivePromptSnapshot(upgradeIntentConfiguration(old).workspace)
+    expect(next.modules.find((item) => item.id === 'fact-supplement')?.content).toBe('我的自定义事实规则')
+    expect(next.modules.find((item) => item.id === 'chat-behavior')?.enabled).toBe(false)
+    expect(next.modules.find((item) => item.id === 'question-behavior')).toBeUndefined()
+    expect(next.groundingPrompts).toEqual(revision.snapshot.groundingPrompts)
+    expect(next.model).toEqual(revision.snapshot.model)
+    expect(next.naturalAnswer?.supplementPolicy).toBe('facts-only')
+  })
+  it('keeps intent visible/editable in chat and question, leaves deleted intent unsent, and separates inference from level', () => {
+    const upgraded = upgradeIntentConfiguration(oldWorkspace()).workspace
+    const meanings = []
+    for (let level = 1; level <= 10; level++) {
+      const assembly = assemblePrompt(upgraded, { ...request, groundingLevel: level as GenerateAnswerRequest['groundingLevel'], interactionMode: level % 2 ? 'chat' : 'question' })
+      expect(assembly.modules.find((item) => item.id === 'interviewer-intent')).toMatchObject({ included: true, editable: true })
+      expect(assembly.modules.find((item) => item.id === 'runtime-output')?.content).toContain('不补造已经发生')
+      meanings.push(assembly.modules.find((item) => item.id === 'grounding-level')?.content ?? assembly.messages.at(-1)!.content)
+    }
+    expect(new Set(meanings).size).toBe(10)
+    const snapshot = effectivePromptSnapshot(upgraded); snapshot.modules = snapshot.modules.filter((item) => item.id !== 'interviewer-intent')
+    const changed = revisePromptConfiguration(upgraded, { schemeId: upgraded.currentSchemeId, snapshot })
+    expect(assemblePrompt(changed, request).modules.find((item) => item.id === 'interviewer-intent')?.included).toBe(false)
+    expect(naturalDefaultSnapshot(model).naturalAnswer?.supplementPolicy).toBe('facts-first-inference')
+  })
+  it('parses a concise sourced interpretation only after prose and never displays auxiliary JSON as speech', () => {
+    const intent = { act: 'challenge', focus: '区分个人贡献与团队结果', questionQuote: '你个人那部分' }
+    const raw = JSON.stringify({ citations: [1], supplements: [], intent })
+    const decoder = new SpeechStreamDecoder(request, 'facts-first-inference')
+    expect(decoder.push('我个人负责的是需求拆解和验证。')).toContain('我个人负责')
+    expect(decoder.push(SPEECH_SUPPORT_DELIMITER + raw)).not.toContain('intent')
+    expect(decoder.finish().support.intent).toEqual(intent)
+    expect(parseSpeechSupport(JSON.stringify({ citations: [], supplements: [], intent: { ...intent, questionQuote: '不存在的语气证据' } }), request).intent).toBeUndefined()
+  })
+  it('does not validate newly invented past actions under method-only permission', () => {
+    const supplement = { text: '我会先把问题归类，再确定验证顺序。', anchor: '负责产品需求拆解与验证', kind: 'method', reason: '结合已知职责给出未来方案' }
+    const valid = parseSpeechSupport(JSON.stringify({ citations: [1], supplements: [supplement] }), request, 'facts-first-inference')
+    expect(valid.status).toBe('complete'); expect(valid.supplements[0].kind).toBe('method')
+    const invalid = parseSpeechSupport(JSON.stringify({ citations: [1], supplements: [{ ...supplement, kind: 'action', text: '我当时带领团队重做了系统。' }] }), request, 'facts-first-inference')
+    expect(invalid.status).toBe('invalid'); expect(invalid.supplements).toHaveLength(0)
+  })
+})

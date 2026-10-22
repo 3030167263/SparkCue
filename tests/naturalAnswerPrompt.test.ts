@@ -36,7 +36,7 @@ describe('natural prompt assembly, stream-first prose and transparent support', 
     snapshot.naturalAnswer!.supplementPolicy = 'facts-only'
     snapshot.modules = snapshot.modules.filter((item) => item.id !== 'fact-supplement')
     scheme.draft = { baseVersionId: scheme.activeVersionId, updatedAt: 3, snapshot }
-    expect(assemblePrompt(local, request).messages.at(-1)?.content).toContain('围绕已确定事实补充')
+    expect(assemblePrompt(local, request).messages.at(-1)?.content).toContain('事实优先，允许方法推演')
     const preview = assemblePrompt(local, request, 'draft')
     expect(preview.messages.at(-1)?.content).toContain('仅已确认事实')
     expect(preview.modules.find((item) => item.id === 'fact-supplement')?.included).toBe(false)
@@ -46,7 +46,7 @@ describe('natural prompt assembly, stream-first prose and transparent support', 
     expect(prepared.body.messages).toEqual(assemblePrompt(workspace, request).messages)
     expect(prepared.trace.providerRequest.body).toEqual(prepared.body)
     expect(prepared.trace.levelMeaning).toBe('specificity')
-    expect(prepared.trace.supplementPolicy).toBe('anchored-actions-qualitative')
+    expect(prepared.trace.supplementPolicy).toBe('facts-first-inference')
   })
   it('streams prose before metadata, including every possible split through the delimiter', () => {
     const prose = '我负责产品验证，先把问题和目标明确下来。\n'

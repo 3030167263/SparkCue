@@ -77,14 +77,14 @@ describe('0.5.8 explicit natural scheme and immutable legacy meanings', () => {
     const scheme = restored.schemes.find((item) => item.id === restored.currentSchemeId)!
     expect(scheme.draft!.snapshot.groundingPrompts[1].name).toBe('具体执行')
     const restoredModule = restorePromptModuleDefault(restored, 'fact-supplement', 5)
-    expect(restoredModule.schemes.find((item) => item.id === restoredModule.currentSchemeId)!.draft!.snapshot.modules.find((item) => item.id === 'fact-supplement')?.content).toContain('定性结果')
+    expect(restoredModule.schemes.find((item) => item.id === restoredModule.currentSchemeId)!.draft!.snapshot.modules.find((item) => item.id === 'fact-supplement')?.content).toContain('不能补造已经发生')
   })
   it('allows a policy draft without changing the immutable published version', () => {
     const next = installNaturalAnswerScheme(original(), model, undefined, 2)
     next.currentSchemeId = NATURAL_SCHEME_ID
     const changed = updatePromptSchemeConfigurationDraft(next, { naturalAnswer: { supplementPolicy: 'facts-only' } }, 3)
     expect(changed.schemes.find((item) => item.id === changed.currentSchemeId)?.draft?.snapshot.naturalAnswer?.supplementPolicy).toBe('facts-only')
-    expect(changed.versions.at(-1)?.snapshot.naturalAnswer?.supplementPolicy).toBe('anchored-actions-qualitative')
+    expect(changed.versions.at(-1)?.snapshot.naturalAnswer?.supplementPolicy).toBe('facts-first-inference')
     expect(() => updatePromptSchemeConfigurationDraft(original(), { naturalAnswer: { styleMode: 'personal' } }, 4)).toThrow('旧资料约束')
   })
 })

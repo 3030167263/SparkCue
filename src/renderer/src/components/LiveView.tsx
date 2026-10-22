@@ -68,6 +68,8 @@ import { groundingGuidance } from '../../../shared/grounding'
 import { answerControlGuidance } from '../../../shared/answerControl'
 import { speechCitations, pendingSpeechSupport } from '../../../shared/speechAnswer'
 import { SpeechSupportCard } from './SpeechSupportCard'
+import { AnswerInferenceControl } from './AnswerInferenceControl'
+import { saveInferencePolicy } from '../services/promptControls'
 import { buildAsrHotwordList } from '../../../shared/asrHotwords'
 import { analyzeInterviewBinding, bindingDocumentIds, findDocumentByReference, validateInterviewBinding } from '../../../shared/interviewBinding'
 import { createProjectSessionSnapshot } from '../../../shared/interviewProjects'
@@ -2001,6 +2003,9 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const candidateInputEnabled = !phoneAudioMode && settings.asr.transcribeCandidate
 
   const overlayHandler = useRef<(command: import("../../../shared/transparentPanel").TransparentPanelCommand) => void>(() => {})
+  const [inferenceFeedback, setInferenceFeedback] = useState('独立于十档；只影响下一次回答')
+  const [inferenceSaving, setInferenceSaving] = useState(false)
+  const inferenceBusy = useRef(false)
   overlayHandler.current = (command) => {
     if (!running || !settings.compactMode) return
     if (command.action === "restore") toggleCompactMode()
@@ -2010,14 +2015,21 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     else if (command.action === "generation") toggleAutoGeneratePause()
     else if (command.action === "detail") store.setSettings({ answerLength: command.value })
     else if (command.action === "level") store.setSettings({ groundingLevel: command.value })
+    else if (command.action === 'inference' && !inferenceBusy.current) {
+      inferenceBusy.current = true; setInferenceSaving(true); setInferenceFeedback('正在保存；当前答案保持不变')
+      void saveInferencePolicy(command.value).then(() => setInferenceFeedback('已保存，下一次回答使用；当前答案不变'))
+        .catch((error) => setInferenceFeedback(`保存失败，原设置保留：${String(error)}`))
+        .finally(() => { inferenceBusy.current = false; setInferenceSaving(false) })
+    }
     else if (command.action === "rewrite" && currentQuestion) void generate("final", currentQuestion, activeInteractionMode, activeDialogue ?? undefined, { explicitRefresh: true, priorAnswer: answer })
   }
   useEffect(() => window.interviewApi.transparent.onCommand((command) => overlayHandler.current(command)), [])
   useEffect(() => {
     if (!running) return
     void window.interviewApi.transparent.publish({ sessionId: session?.id, generation: panelGeneration, transcripts, records: (session?.answers ?? []).map((record) => ({ ...record, promptTrace: undefined, comparisons: undefined })), question: currentQuestion, answer, outline, status: STATUS_LABELS[status], error,
-      answerLength: settings.answerLength, groundingLevel: settings.groundingLevel, transcriptionPaused, generationPaused: autoGeneratePaused }).catch((error) => setError(String(error)))
-  }, [running, settings.compactMode, transcripts, session?.id, session?.answers, panelGeneration, currentQuestion, answer, outline, status, error, settings.answerLength, settings.groundingLevel, transcriptionPaused, autoGeneratePaused])
+      answerLength: settings.answerLength, groundingLevel: settings.groundingLevel, transcriptionPaused, generationPaused: autoGeneratePaused,
+      inferencePolicy: livePromptVersion?.snapshot.naturalAnswer?.supplementPolicy, inferenceFeedback, inferenceSaving }).catch((error) => setError(String(error)))
+  }, [running, settings.compactMode, transcripts, session?.id, session?.answers, panelGeneration, currentQuestion, answer, outline, status, error, settings.answerLength, settings.groundingLevel, transcriptionPaused, autoGeneratePaused, livePromptVersion?.snapshot.naturalAnswer?.supplementPolicy, inferenceFeedback, inferenceSaving])
 
   return (
     <div className={`live-page ${running ? 'live-running' : 'live-ready'} ${naturalMode ? 'natural-answer' : ''} ${!isForeground ? 'live-backgrounded' : ''}`} data-signal={signalMode}>
@@ -2028,6 +2040,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           <button className="compact-toggle mini-control" aria-label="回答模型" onClick={() => setModelPickerOpen(true)}>{activeProvider.name} · {activeProvider.model}</button>
           <AnswerLengthControl value={settings.answerLength} onChange={(answerLength) => store.setSettings({ answerLength })} />
           <GroundingControl snapshot={livePromptVersion?.snapshot} level={settings.groundingLevel} onChange={(groundingLevel) => store.setSettings({ groundingLevel })} onOpenDetails={() => setGroundingDetailsOpen(true)} />
+          <AnswerInferenceControl />
           <button className="compact-toggle mini-control" title="Ctrl+Shift+M" onClick={toggleCompactMode}>{settings.compactMode ? <Maximize2 size={14} /> : <Minimize2 size={14} />}{settings.compactMode ? '完整面板' : '极简面板'}</button>
           <button className="compact-toggle mini-control" aria-label="本场面试形式" onClick={() => setGroupSetupOpen(true)}><UsersRound size={14} />{groupConfig.enabled ? groupConfig.mode === 'discussion' ? '小组讨论' : '多人面试' : '单人面试'}</button>
           <button className="primary-button" disabled={!bindingReady || analyzingBinding || (phoneVoiceprintRequired && !phoneVoiceprintProfile)} title={!bindingReady ? '需先绑定简历和 JD，并完成资料识别' : phoneVoiceprintRequired && !phoneVoiceprintProfile ? '手机声纹验证已开启，请先注册本人声纹' : '资料与声纹（如启用）已准备就绪'} onClick={() => void start()}><Play size={17} />开始面试</button>
@@ -2046,6 +2059,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           </div>
           <AnswerLengthControl value={settings.answerLength} onChange={(answerLength) => store.setSettings({ answerLength })} compact />
           <GroundingControl snapshot={livePromptVersion?.snapshot} level={settings.groundingLevel} onChange={(groundingLevel) => store.setSettings({ groundingLevel })} compact onOpenDetails={() => setGroundingDetailsOpen(true)} />
+          <AnswerInferenceControl />
           <button className="compact-toggle mini-control" title="Ctrl+Shift+M" onClick={toggleCompactMode}>{settings.compactMode ? <Maximize2 size={14} /> : <Minimize2 size={14} />}{settings.compactMode ? '完整面板' : '极简面板'}</button>
         </>}
       </header>

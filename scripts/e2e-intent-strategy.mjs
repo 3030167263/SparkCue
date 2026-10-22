@@ -1,0 +1,131 @@
+import { _electron as electron } from 'playwright-core'
+import { build } from 'esbuild'
+import { createRequire } from 'node:module'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import http from 'node:http'
+import assert from 'node:assert/strict'
+import { waitForCondition } from './lib/wait-for-condition.mjs'
+
+const root = path.resolve(import.meta.dirname, '..')
+const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-intent-'))
+const artifacts = path.join(root, 'work/0.5.15/intent-strategy')
+await mkdir(artifacts, { recursive: true })
+const compiled = await build({ stdin: { contents: "export {createDefaultState} from './src/shared/defaults'; export {createPromptWorkspaceFromState} from './src/shared/promptWorkspace'; export {installNaturalAnswerScheme,legacyNaturalDefaultSnapshot,NATURAL_SCHEME_ID} from './src/shared/prompts/naturalAnswerPrompts'; export {migratePromptConfiguration} from './src/shared/promptConfiguration';", resolveDir: root, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' })
+const api = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`)
+const requests = []
+const question = '我听下来这更像团队的结果，你个人那部分。'
+const prose = '我个人负责的是需求拆解与验证，团队最终成果不能都算到我身上。\n\n具体到下一步，如果继续处理类似问题，我会先明确验证标准，再逐项核对反馈。'
+const server = http.createServer(async (req, res) => {
+  let raw = ''; for await (const data of req) raw += data
+  const body = JSON.parse(raw); requests.push(body)
+  res.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'close' })
+  const response = prose + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], intent: { act: 'challenge', focus: '个人贡献与团队结果的边界', questionQuote: '你个人那部分' } })
+  for (let i = 0; i < response.length && !res.destroyed; i += 8) {
+    res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: response.slice(i, i + 8) } }] })}\n\n`)
+    await new Promise((resolve) => setTimeout(resolve, 90))
+  }
+  if (!res.destroyed) res.end('data: [DONE]\n\n')
+})
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+const state = api.createDefaultState()
+state.settings.asr.mode = 'demo'; state.settings.asr.localAutoStart = false
+state.providers.push({ id: 'local-intent', name: '意图协议夹具', kind: 'openai-compatible', endpoint: `http://127.0.0.1:${server.address().port}/v1/chat/completions`, model: 'fixture-intent', temperature: 0, maxOutputTokens: 900, enabled: true })
+state.settings.activeProviderId = 'local-intent'
+state.settings.modelBindings = { answer: { providerId: 'local-intent', modelId: 'fixture-intent' }, preparation: { providerId: 'mock', modelId: 'demo-interview-model' } }
+state.documents = [
+  { id: 'cv', shortId: 'CV-INTENT', version: 1, name: '合成简历', type: 'resume', createdAt: 1, content: '个人信息\n姓名：测试人\n项目经历\n负责产品需求拆解与验证，并整理用户反馈。\n工作经历\n参与跨团队沟通与功能验收。' },
+  { id: 'jd', shortId: 'JD-INTENT', version: 1, name: '合成岗位', type: 'job-description', createdAt: 1, content: '公司名称：合成科技\n岗位名称：产品经理\n岗位职责\n负责用户研究和跨团队协作。', metadata: { jobDescription: { companyName: '合成科技', jobTitle: '产品经理' } } }
+]
+const model = { providerId: 'local-intent', model: 'fixture-intent', temperature: 0, maxOutputTokens: 900 }
+const prep = { ...model, providerId: 'mock', model: 'demo-interview-model' }
+let old = api.installNaturalAnswerScheme(api.createPromptWorkspaceFromState(state, 1), model, prep, 2)
+old.currentSchemeId = api.NATURAL_SCHEME_ID; old.versions.at(-1).snapshot = api.legacyNaturalDefaultSnapshot(model, prep)
+old = api.migratePromptConfiguration(old, 3).workspace
+await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify(state))
+await writeFile(path.join(profile, 'prompt-workspace.json'), JSON.stringify(old))
+await writeFile(path.join(profile, 'window-privacy.json'), JSON.stringify({ shortcut: 'Control+Alt+Shift+F12' }))
+const report = { passed: false, paidCalls: 0, realModelQualityValidated: false, checks: [], errors: [], geometry: [] }
+let app, page
+try {
+  app = await electron.launch({ executablePath: process.env.E2E_EXECUTABLE || createRequire(import.meta.url)('electron'), args: process.env.E2E_EXECUTABLE ? [] : [root], cwd: root,
+    env: { ...process.env, INTERVIEW_COPILOT_USER_DATA: profile, APPDATA: profile, LOCALAPPDATA: profile }, timeout: 45000 })
+  page = await app.firstWindow(); page.setDefaultTimeout(15000); page.on('pageerror', (error) => report.errors.push(error.message))
+  await page.getByTestId('window-chrome').waitFor()
+  await page.evaluate(() => window.interviewApi.secrets.set('local-intent', 'local-protocol-fixture-not-a-cloud-key'))
+  const upgraded = await page.evaluate(() => window.interviewApi.prompts.load())
+  assert.deepEqual(upgraded.versions, old.versions)
+  assert.equal(upgraded.intentUpgradeVersion, 1)
+  assert.equal(await page.getByLabel('本轮方法推演', { exact: true }).inputValue(), 'facts-first-inference')
+  report.checks.push('startup-upgrades-current-rules-but-preserves-original-versions')
+  await page.getByLabel('主简历编号', { exact: true }).fill('CV-INTENT')
+  await page.getByLabel('JD 编号', { exact: true }).fill('JD-INTENT')
+  await page.getByRole('button', { name: '识别并校验资料', exact: true }).click()
+  await page.getByText('资料已准备就绪', { exact: true }).waitFor()
+  await page.getByRole('button', { name: '开始面试', exact: true }).click()
+  await page.getByPlaceholder('输入测试问题…').fill(question)
+  await page.getByTitle('提交测试问题', { exact: true }).click()
+  await waitForCondition(() => page.locator('.final-answer .answer-text').textContent().then((text) => Boolean(text?.includes('我个人负责'))), { timeoutMs: 15000 })
+  const beforeCount = requests.length
+  await page.getByLabel('本轮方法推演', { exact: true }).selectOption('facts-only')
+  await page.getByText('已保存，下一次回答使用；当前答案不变', { exact: true }).waitFor()
+  await waitForCondition(() => page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0]?.answers.some((item) => item.question.includes('你个人那部分') && item.speechSupport?.intent)), { timeoutMs: 20000 })
+  const first = await page.evaluate(() => window.interviewApi.state.load())
+  const saved = first.sessions[0].answers.find((item) => item.question.includes('你个人那部分') && item.speechSupport?.intent)
+  assert.equal(saved.promptTrace.supplementPolicy, 'facts-first-inference')
+  assert.equal(requests.length, beforeCount)
+  assert.equal(saved.answer.trim(), prose)
+  assert.ok(saved.promptTrace.modules.find((item) => item.id === 'interviewer-intent' && item.included))
+  assert.ok(!saved.answer.includes('SPARKCUE') && !saved.answer.includes('questionQuote'))
+  report.checks.push('policy-hot-switch-does-not-cancel-or-rewrite-current-stream', 'saved-intent-and-actual-request-trace-match-frozen-policy')
+  await page.getByText('本轮意图理解（可纠正的模型判断）', { exact: true }).click()
+  for (const [width, height, zoom] of [[1366, 768, 1], [1920, 1080, 1], [1366, 768, 1.25]]) {
+    await app.evaluate(({ BrowserWindow }, size) => { const win = BrowserWindow.getAllWindows()[0]; win.setContentSize(size[0], size[1]); win.webContents.setZoomFactor(size[2]) }, [width, height, zoom])
+    await page.waitForTimeout(200)
+    const geometry = await page.evaluate(() => { const toolbar = document.querySelector('.live-toolbar'), field = document.querySelector('.inference-control'); return { overflow: document.documentElement.scrollWidth > innerWidth + 1, fieldRight: field.getBoundingClientRect().right, width: innerWidth, toolbarHeight: toolbar.getBoundingClientRect().height } })
+    assert.equal(geometry.overflow, false); assert.ok(geometry.fieldRight <= geometry.width + 1)
+    const prepVisible = await page.evaluate(() => {
+      const region = document.querySelector('.live-runtime-context').getBoundingClientRect()
+      const button = document.querySelector('.natural-preparation-card .speech-support-header button').getBoundingClientRect()
+      return button.top >= region.top && button.bottom <= region.bottom
+    })
+    assert.equal(prepVisible, true, 'preparation action must not be clipped by toolbar growth')
+    report.geometry.push({ width, height, zoom, ...geometry })
+    const image = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toDataURL())
+    await writeFile(path.join(artifacts, `intent-${width}-${zoom}.png`), Buffer.from(image.split(',')[1], 'base64'))
+  }
+  await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.webContents.setZoomFactor(1); win.setContentSize(1366, 768) })
+  await page.getByPlaceholder('输入测试问题…').fill('请继续说明你个人那部分，具体怎么验证？')
+  await page.getByTitle('提交测试问题', { exact: true }).click()
+  await waitForCondition(() => page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0]?.answers.some((item) => item.promptTrace?.supplementPolicy === 'facts-only')), { timeoutMs: 20000 })
+  const after = await page.evaluate(() => window.interviewApi.state.load())
+  assert.equal(after.sessions[0].answers.find((item) => item.id === saved.id).promptTrace.supplementPolicy, 'facts-first-inference')
+  report.checks.push('next-request-uses-new-policy-and-historical-trace-unchanged')
+  const beforePanelCalls = requests.length
+  await page.getByRole('button', { name: '极简面板', exact: true }).click()
+  await waitForCondition(() => app.windows().some((win) => win !== page && win.url().includes('surface=overlay')))
+  const panel = app.windows().find((win) => win !== page && win.url().includes('surface=overlay'))
+  await panel.getByLabel('透明面板方法推演', { exact: true }).selectOption('facts-first-inference')
+  await panel.getByText('已保存，下一次回答使用；当前答案不变', { exact: true }).waitFor()
+  assert.equal(requests.length, beforePanelCalls)
+  assert.equal(await panel.locator('.transparent-column').count(), 3)
+  assert.equal(await panel.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false)
+  await panel.screenshot({ path: path.join(artifacts, 'intent-transparent.png') })
+  await panel.getByRole('button', { name: '完整面板', exact: true }).click()
+  await page.getByLabel('本轮方法推演', { exact: true }).waitFor()
+  assert.equal(await page.getByLabel('本轮方法推演', { exact: true }).inputValue(), 'facts-first-inference')
+  report.checks.push('transparent-panel-policy-hot-switch-preserves-three-column-reader-and-answer')
+  await page.getByRole('button', { name: /结束面试/ }).click()
+  await page.getByText('历史面试', { exact: true }).waitFor()
+  await page.getByRole('tab', { name: /问答回合/ }).click()
+  assert.ok(await page.getByText('本轮意图理解（可纠正的模型判断）', { exact: true }).count() > 0)
+  await page.locator('.sidebar nav button').filter({ hasText: '设置' }).click()
+  await page.getByRole('tab', { name: 'AI 回答', exact: true }).click()
+  await page.getByRole('button', { name: '上下文与输出', exact: true }).click()
+  await page.getByLabel('面试官意图与承接规则正文', { exact: true }).scrollIntoViewIfNeeded()
+  assert.ok((await page.getByLabel('面试官意图与承接规则正文', { exact: true }).inputValue()).includes('本轮明确要求 >'))
+  report.checks.push('intent-visible-in-history-and-editable-in-existing-workbench')
+  assert.deepEqual(report.errors, []); report.passed = true
+} catch (error) { report.error = error.stack; if (page) await page.screenshot({ path: path.join(artifacts, 'failure.png') }).catch(() => {}); process.exitCode = 1 }
+finally { if (app) await app.close().catch(() => {}); server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); await writeFile(path.join(artifacts, 'report.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify(report, null, 2)) }

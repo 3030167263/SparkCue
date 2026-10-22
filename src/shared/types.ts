@@ -245,7 +245,8 @@ export interface PromptSchemeSnapshot {
 export interface NaturalAnswerConfiguration {
   version: 1
   levelMeaning: 'specificity'
-  supplementPolicy: 'anchored-actions-qualitative' | 'facts-only'
+  supplementPolicy: 'anchored-actions-qualitative' | 'facts-only' | 'facts-first-inference'
+  intentPolicyVersion?: 1
   styleMode: 'natural' | 'personal'
   preparationModel: PromptModelConfig
 }
@@ -253,7 +254,7 @@ export interface NaturalAnswerConfiguration {
 export interface SpeechSupplement {
   text: string
   anchor: string
-  kind: 'action' | 'qualitative-result'
+  kind: 'action' | 'qualitative-result' | 'method'
   reason: string
   status: 'pending-confirmation'
 }
@@ -264,6 +265,8 @@ export interface SpeechAnswerSupport {
   citations: number[]
   supplements: SpeechSupplement[]
   warnings: string[]
+  /** A concise model interpretation, not ground truth or chain-of-thought. */
+  intent?: { act: DialogueAct; focus: string; questionQuote: string }
 }
 
 export interface PromptSchemeDraft {
@@ -302,6 +305,7 @@ export interface PromptTemplateUpdate {
 }
 
 export interface PromptWorkspace {
+  intentUpgradeVersion?: 1
   configuration?: {
     schemaVersion: 1
     current: Record<string, string>
