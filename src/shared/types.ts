@@ -371,9 +371,9 @@ export interface RuntimeLatencySeed {
   origin: 'live-answer' | 'prompt-test' | 'comparison'
   asrMode?: AsrMode
   audioStartedAt?: number
-  /** Actual/fixture-observed speech end. Never substitute ASR final arrival. */
+  /** Speech endpoint with explicit measurement source. Never ASR final arrival. */
   audioEndedAt?: number
-  audioEndSource?: 'capture' | 'fixture'
+  audioEndSource?: 'capture' | 'fixture' | 'capture-estimate'
   asrPartialAt?: number
   asrStableAt?: number
   questionFinalizedAt?: number
@@ -1580,6 +1580,7 @@ export interface SimulationEvaluationResult {
 }
 
 export interface InterviewSession {
+  intentReview?: import('./intentReview').IntentReview
   groupInterview?: GroupInterviewState
   /** AI text that was displayed before cancellation; excluded from original-wording learning. */
   styleExcludedAiDrafts?: string[]
@@ -1838,6 +1839,8 @@ export interface DataOperationResult {
 }
 
 export interface GenerateAnswerRequest {
+  /** Main-process resolved, company/JD-scoped user corrections; never trust renderer text. */
+  resolvedIntentCorrections?: { content: string }
   /** Request-time snapshot of final transcript records; excludes assistant suggestions. */
   actualDialogue?: import('./conversationMemory').ActualDialogueSnapshot
   materialContext?: { documentIds: string[]; jobDescriptionId: string; preparationId?: string }
@@ -2010,6 +2013,10 @@ export interface AppApi {
     start(input: NaturalPreparationInput): Promise<NaturalPreparationStatus>
     status(requestId: string): Promise<NaturalPreparationStatus>
     cancel(requestId: string): Promise<void>
+  }
+  intentReview: {
+    generate(sessionId: string): Promise<import('./intentReview').IntentReview>
+    cancel(sessionId: string): Promise<void>
   }
   speechStyle: {
     load(): Promise<SpeechStyleWorkspace>

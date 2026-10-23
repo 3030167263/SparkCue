@@ -6,11 +6,23 @@ import WebSocket from 'ws'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { startFunAsrForwarder } from './lib/funasr-passthrough.mjs'
+import { build } from 'esbuild'
 
 // Real cached FunASR + real DeepSeek, driven only by recorded WAV audio.
 // Web Audio supplies PCM to the normal application capture path. This is NOT
 // physical-microphone, human-speaker accuracy, or population P95 acceptance.
 const projectDir = path.resolve(import.meta.dirname, '..')
+const intentCampaign = process.argv.includes('--intent-campaign')
+const fastTrigger = process.argv.includes('--fast-trigger')
+if (fastTrigger && !intentCampaign) throw new Error('快速触发对比仅用于意图验收隔离配置。')
+if (intentCampaign && (!process.argv.includes('--real') || process.argv.some((arg) => ['--soak-60m', '--soak-smoke', '--late-final'].includes(arg)))) throw new Error('意图验收仅允许 --intent-campaign --real 单次实测。')
+const ledger = path.resolve(projectDir, '../../outputs/0.5.15-意图与回答/evaluation-calls.jsonl')
+let campaignApi
+if (intentCampaign) {
+  if (process.env.SPARKCUE_EVALUATION_LEDGER && path.resolve(process.env.SPARKCUE_EVALUATION_LEDGER) !== ledger) throw new Error('不能更换验收账本')
+  const compiled = await build({ stdin: { contents: "export {createDefaultState} from './src/shared/defaults'; export {createPromptWorkspaceFromState} from './src/shared/promptWorkspace'; export {installNaturalAnswerScheme,NATURAL_SCHEME_ID} from './src/shared/prompts/naturalAnswerPrompts'; export {migratePromptConfiguration} from './src/shared/promptConfiguration'; export {evaluationBudgetStatus} from './src/main/services/evaluationBudget';", resolveDir: projectDir, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' })
+  campaignApi = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`)
+}
 const require = createRequire(import.meta.url)
 const packaged = process.env.E2E_EXECUTABLE?.trim()
 const executable = packaged || require('electron')
@@ -28,7 +40,7 @@ const roundCount = soak60m ? 12 : soakSmoke ? 2 : 1
 const roundIntervalMs = soak60m ? 5 * 60_000 : 20_000
 const requiredDurationMs = soak60m ? 60 * 60_000 : soakSmoke ? 30_000 : 0
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-funasr-deepseek-pipeline-'))
-const reportDir = path.join(projectDir, 'work', 'p0', 'phase-10')
+const reportDir = intentCampaign ? path.resolve(projectDir, '../../outputs/0.5.15-意图与回答', `audio-${new Date().toISOString().replace(/[:.]/gu, '-')}`) : path.join(projectDir, 'work', 'p0', 'phase-10')
 const evidence = {
   passed: false, build: packaged ? 'win-unpacked' : 'source',
   startedAt: new Date().toISOString(), syntheticAudio: audioPath === fixtureAudioPath,
@@ -94,6 +106,10 @@ const orderedPairs = [
 ]
 
 try {
+  if (intentCampaign) {
+    evidence.budgetBefore = await campaignApi.evaluationBudgetStatus(ledger)
+    assert(evidence.budgetBefore.remaining >= 4, '真实调用余量不足，未发送')
+  }
   await mkdir(reportDir, { recursive: true })
   const backend = new URL(endpoint)
   assert(backend.protocol === 'ws:' && ['127.0.0.1', 'localhost', '[::1]'].includes(backend.hostname)
@@ -114,6 +130,17 @@ try {
   const source = JSON.parse(await readFile(path.join(sourceProfile, 'interview-state.json'), 'utf8'))
   const provider = source.providers.find((item) => item.id === 'deepseek')
   assert(provider, '缺少真实 DeepSeek 提供商配置；不可使用 Mock 替代')
+  if (intentCampaign) {
+    assert(provider.enabled && /flash/iu.test(provider.model) && !/pro/iu.test(provider.model), '意图验收只使用已配置快速模型')
+    assert(new URL(provider.endpoint).origin === 'https://api.deepseek.com', '本轮只允许已指定官方端点')
+    const isolated = campaignApi.createDefaultState()
+    isolated.providers = [provider]
+    const model = { providerId: provider.id, model: provider.model, temperature: provider.temperature, maxOutputTokens: provider.maxOutputTokens }
+    let workspace = campaignApi.installNaturalAnswerScheme(campaignApi.createPromptWorkspaceFromState(isolated), model, model)
+    workspace.currentSchemeId = campaignApi.NATURAL_SCHEME_ID
+    workspace = campaignApi.migratePromptConfiguration(workspace).workspace
+    await writeFile(path.join(profile, 'prompt-workspace.json'), JSON.stringify(workspace))
+  }
   evidence.model = provider.model
   const now = Date.now()
   await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify({
@@ -124,6 +151,8 @@ try {
         content: '公司：验收科技\n岗位：AI 产品经理\n职责：用户研究、智能产品设计和跨团队交付。', metadata: { jobDescription: { companyName: '验收科技', jobTitle: 'AI 产品经理' } } }
     ], importFeedback: [], sessions: [], providers: [provider],
     settings: { ...source.settings, activeProviderId: 'deepseek', compactMode: false,
+      ...(intentCampaign ? { modelBindings: { answer: { providerId: provider.id, modelId: provider.model }, preparation: { providerId: provider.id, modelId: provider.model } } } : {}),
+      ...(fastTrigger ? { triggerMode: 'fast' } : {}),
       asr: { ...source.settings.asr, mode: 'local-funasr', localEndpoint: endpoint,
         localDevice: 'cpu', localAutoStart: false, audioRouting: 'headphones',
         transcribeCandidate: false, phoneVoiceprintEnabled: false } }
@@ -131,11 +160,23 @@ try {
   application = await electron.launch({ executablePath: executable,
     args: packaged ? [`--user-data-dir=${profile}`] : [projectDir], cwd: projectDir,
     env: { ...process.env, APPDATA: profile, LOCALAPPDATA: profile,
+      ...(intentCampaign ? { SPARKCUE_EVALUATION_LEDGER: ledger } : {}),
       INTERVIEW_COPILOT_USER_DATA: profile, ELECTRON_DISABLE_SECURITY_WARNINGS: 'true' }, timeout: 90_000 })
   const page = await application.firstWindow()
+  evidence.triggerMode = fastTrigger ? 'fast' : source.settings.triggerMode
+  evidence.turnMergeGapMs = source.settings.turnMergeGapMs
   page.on('pageerror', (error) => evidence.rendererErrors.push(error.message))
   page.on('crash', () => evidence.rendererErrors.push('renderer-crash'))
   await page.getByTestId('window-chrome').waitFor({ timeout: 20_000 })
+  if (intentCampaign) await page.evaluate(() => {
+    window.pipelineRequests = {}
+    window.interviewApi.llm.onChunk((chunk) => {
+      const row = window.pipelineRequests[chunk.requestId] ??= { requestId: chunk.requestId, text: '', receivedAt: Date.now() }
+      if (chunk.text) row.text += chunk.text
+      if (chunk.runtimeLatency) row.timing = { ...row.timing, ...chunk.runtimeLatency }
+      if (chunk.done) { row.done = true; row.error = chunk.error }
+    })
+  })
   assert(await page.evaluate(() => window.interviewApi.secrets.has('deepseek')), '隔离目录中的 DeepSeek 密钥无法解密')
   const selectedProvider = await page.evaluate(async () => {
     const workspace = await window.interviewApi.prompts.load()
@@ -242,6 +283,19 @@ try {
   assert(answerRecord.promptTrace?.providerRequest?.providerId === 'deepseek', '未保存真实 DeepSeek 请求 Trace')
   assert(!/authorization|api[_-]?key|password|bearer\s+/iu.test(JSON.stringify(answerRecord.promptTrace)), '请求 Trace 包含敏感认证信息')
   const trace = answerRecord.promptTrace.runtimeLatency
+  if (intentCampaign) {
+    evidence.answer = answerRecord.answer
+    evidence.promptTrace = answerRecord.promptTrace
+    evidence.speechEndEstimateAt = trace?.audioEndedAt ?? null
+    evidence.speechEndSource = trace?.audioEndSource ?? null
+    evidence.firstBodyVisibleAt = trace?.firstBodyVisibleAt ?? null
+    evidence.estimatedEndToVisibleMs = trace?.audioEndedAt && trace?.firstBodyVisibleAt ? trace.firstBodyVisibleAt - trace.audioEndedAt : null
+    evidence.requestToVisibleMs = trace?.firstBodyVisibleAt ? trace.firstBodyVisibleAt - trace.llmRequestAt : null
+    evidence.maxBodyChunkGapMs = trace?.maxBodyChunkGapMs ?? null
+    evidence.measurementCaveat = '浏览器捕获帧/VAD估计语音结束；未校准物理设备缓冲。合成WAV不能证明真人语音1秒目标。'
+    evidence.allRequests = await page.evaluate(() => Object.values(window.pipelineRequests))
+    evidence.metricScope = 'final-corrected-answer; inspect allRequests separately for earlier provisional/outline text and relevance'
+  }
   assert(trace?.status === 'completed' && trace.asrMode === 'local-funasr', '缺少完成的本地音频请求时序')
   evidence.stageTimings = Object.fromEntries(stageKeys.map((key) => [key, trace[key] ?? null]))
   evidence.missingStages = stageKeys.filter((key) => !Number.isFinite(trace[key]) || trace[key] <= 0)
@@ -256,7 +310,7 @@ try {
   assert(evidence.finalQuestionMatches, '正式问题与ASR最终校正文不一致，可能拼入了过期临时文字；时序齐全不代表内容验收通过')
   evidence.answerLength = answerRecord.answer.length
   evidence.audioToFirstPartialMs = trace.asrPartialAt - trace.audioStartedAt
-  evidence.audioOnsetTimestampSource = 'renderer-estimate-from-server-vad-latency'
+  evidence.audioOnsetTimestampSource = intentCampaign ? 'capture-pcm-sample-map' : 'renderer-estimate-from-server-vad-latency'
   evidence.requestToFirstTokenMs = trace.firstTokenAt - trace.llmRequestAt
   evidence.audioToFirstTokenMs = trace.firstTokenAt - trace.audioStartedAt
   evidence.requestId = trace.requestId
@@ -306,6 +360,7 @@ try {
   process.exitCode = 1
 } finally {
   if (application) await application.close().catch(() => undefined)
+  if (intentCampaign) evidence.budgetAfter = await campaignApi.evaluationBudgetStatus(ledger)
   if (delayedForwarder) {
     evidence.controlledFinalDeliveries = delayedForwarder.delayedFinals
     await delayedForwarder.close()

@@ -17,6 +17,8 @@ await mkdir(artifacts, { recursive: true })
 const sha = (value) => createHash('sha256').update(value).digest('hex')
 const packageSha256 = source ? sha(await readFile(path.join(root, 'out/main/index.js'))) : sha(await readFile(path.join(root, 'dist/win-unpacked/resources/app.asar')))
 const steps = [
+  ['first-character', 'e2e-first-character.mjs'], ['role-preparation', 'e2e-role-preparation.mjs'],
+  ['conversation-memory', 'e2e-conversation-memory.mjs'], ['intent-strategy', 'e2e-intent-strategy.mjs'], ['intent-review', 'e2e-intent-review.mjs'],
   ['ui-and-preparation', 'e2e-0512-ui.mjs'],
   ['new-features', 'e2e-0511.mjs'], ['settings', 'e2e-0510-settings.mjs'], ['materials', 'e2e-0510-materials.mjs'], ['questions', 'e2e-question-generation-ui.mjs'],
   ['visual', 'e2e-0511-visual.mjs'], ['navigation', 'e2e-entry-navigation.mjs'],

@@ -10,6 +10,13 @@ const request = (latencyContext?: GenerateAnswerRequest['latencyContext']): Gene
 })
 
 describe('runtime latency telemetry', () => {
+  it('keeps capture estimates useful for diagnosis without passing the strict first-character gate', () => {
+    const trace = beginRuntimeLatencyTrace(request({ origin: 'live-answer', audioEndedAt: 900, audioEndSource: 'capture-estimate' }), 'model', 1000, 1100)
+    trace.firstBodyCharacterAt = 1300; trace.firstBodyVisibleAt = 1350
+    expect(firstCharacterMetrics(trace).estimatedEndToVisibleMs).toBe(450)
+    expect(firstCharacterMetrics(trace).endToVisibleMs).toBeUndefined()
+    expect(firstCharacterMetrics(trace).issues.join('')).toContain('未校准设备采集缓冲')
+  })
   it('separates parsed body, raw tokens and visible text without substituting missing audio-end evidence', () => {
     const trace = beginRuntimeLatencyTrace(request({ origin: 'live-answer', questionFinalizedAt: 1000 }), 'model', 1100, 1200)
     trace.firstTokenAt = 1210

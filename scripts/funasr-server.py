@@ -17,7 +17,7 @@ from websockets.exceptions import ConnectionClosed
 # Read by the desktop manager and emitted to the renderer diagnostics. This
 # makes it obvious when an existing AppData runtime is older than the packaged
 # low-latency implementation.
-RUNTIME_REVISION = "2026-10-14-group-v1"
+RUNTIME_REVISION = "2026-10-23-capture-offset-v1"
 VOICEPRINT_MODEL = "iic/speech_eres2netv2_sv_zh-cn_16k-common"
 VOICEPRINT_MIN_ENROLL_MS = 5000
 VOICEPRINT_VERIFY_WINDOW_MS = 1200
@@ -319,6 +319,9 @@ def new_state():
         "frames": 0,
         "voiced_frames": 0,
         "voiced_samples": 0,
+        "received_samples": 0,
+        "speech_end_sample": 0,
+        "speech_start_sample": 0,
         "speech_started_at": 0.0,
         # Phone single-microphone verification is opt-in. Profiles are stored
         # only in this server process and disappear when it stops.
@@ -348,7 +351,9 @@ async def send_json(socket, payload):
 
 
 def utterance_metadata(state):
-    return {"utterance_id": state["utterance_id"]} if state["group_session"] else {}
+    return {"speech_end_sample": state.get("speech_end_sample", 0),
+            "speech_start_sample": state.get("speech_start_sample", 0),
+            **({"utterance_id": state["utterance_id"]} if state["group_session"] else {})}
 
 
 async def classify_group_speaker(socket, state, pcm, utterance_id):
@@ -593,6 +598,9 @@ async def finalize(socket, state):
 
 async def handle_audio(socket, state, frame):
     now = time.monotonic()
+    # Counts all transport PCM including silence; do not reset between utterances.
+    # Renderer maps this offset to capture time, independent of decoder backlog.
+    state["received_samples"] = state.get("received_samples", 0) + len(frame) // 2
     rms = pcm_rms(frame)
     if not state["is_speaking"]:
         # Static thresholds miss quiet meeting audio and create repeated
@@ -607,6 +615,7 @@ async def handle_audio(socket, state, frame):
     if voiced:
         state["voiced_frames"] += 1
     if voiced and not state["is_speaking"]:
+        state["speech_start_sample"] = state["received_samples"] - len(frame) // 2 + 1
         state["utterance_sequence"] += 1
         state["utterance_id"] = state["wav_name"] + ":" + str(state["utterance_sequence"])
         state["is_speaking"] = True
@@ -630,6 +639,7 @@ async def handle_audio(socket, state, frame):
     if voiced:
         state["last_voice"] = now
         state["voiced_samples"] += len(frame) // 2
+        state["speech_end_sample"] = state["received_samples"]
 
     # Do not make transcription wait for voiceprint inference. Once we have a
     # 1.2-second voiced window, scoring runs on its own model/lock. Until it

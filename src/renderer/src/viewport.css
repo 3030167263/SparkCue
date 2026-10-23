@@ -9,7 +9,9 @@
 .live-setup-body .speech-support-header { flex-wrap: wrap; gap: 8px; }
 .live-setup-body .speech-support-header strong { min-width: 0; overflow-wrap: anywhere; }
 .live-setup-body .speech-support-items pre { max-height: none; white-space: pre-wrap; overflow-wrap: anywhere; }
-.live-runtime-context { flex: 0 1 auto; min-height: min(96px, 25vh); max-height: 25vh; overflow-y: auto; overflow-x: hidden; }
+.live-runtime-context { flex: 0 1 auto; min-height: 0; max-height: 25vh; overflow-y: auto; overflow-x: hidden; }
+.live-runtime-context:has(.natural-preparation-card,.materials-live-status) { min-height: min(96px, 25vh); }
+.live-runtime-context:has(.live-speaking-controls):not(:has(.natural-preparation-card,.materials-live-status)) { min-height: min(64px, 25vh); }
 .live-runtime-context:empty { display: none; }
 .live-runtime-context .natural-preparation-card { margin: 4px 18px; }
 .model-picker-directory { flex-wrap: wrap; }

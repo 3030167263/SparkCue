@@ -2,6 +2,7 @@ import type { AnswerLanguage, LanguageMode, RealtimeAsrOpenInput, Speaker } from
 import { serializeAsrHotwords } from '../../../shared/asrHotwords'
 import { openRecoveringLocalAsrSocket, type LocalAsrConnectionEvent } from './localAsrSocket'
 import type { GroupIdentityEvent, SpeakerIdentityStatus } from '../../../shared/groupInterview'
+import { PcmCaptureTimeline } from './pcmCaptureTimeline'
 
 export interface AsrMessage {
   participantId?: string
@@ -26,6 +27,9 @@ export interface AsrMessage {
   processingLatencyMs?: number
   /** Best available wall-clock estimate of the utterance audio onset. */
   audioStartedAt?: number
+  /** Last server-VAD-positive PCM frame mapped to the browser capture callback. */
+  audioEndedAt?: number
+  audioEndSource?: 'capture-estimate'
   /** Local voiceprint similarity score when phone routing is explicitly enabled. */
   speakerConfidence?: number
 }
@@ -237,6 +241,7 @@ export async function startFunAsr(
   let paused = false
   let partialText = ''
   let utteranceId = `asr-${crypto.randomUUID()}`
+  const captureTimeline = new PcmCaptureTimeline()
   let pendingSpeech = false
   let finishFlush: (() => void) | undefined
   let stopPromise: Promise<void> | undefined
@@ -282,6 +287,8 @@ export async function startFunAsr(
         audio_duration_ms?: number
         voiced_duration_ms?: number
         correction_failed?: boolean
+        speech_end_sample?: number
+        speech_start_sample?: number
         streaming?: boolean
         latency_ms?: number
         speaker?: Speaker
@@ -350,6 +357,8 @@ export async function startFunAsr(
           : payload.text.trim()
         if (!final) { partialText = text; pendingSpeech = true }
         const processingLatencyMs = Number.isFinite(Number(payload.latency_ms)) ? Number(payload.latency_ms) : undefined
+        const audioEndedAt = final ? captureTimeline.endpoint(payload.speech_end_sample) : undefined
+        const audioStartedAt = captureTimeline.endpoint(payload.speech_start_sample)
         onMessage({
           speaker: group && speaker !== 'candidate' ? 'mixed' : resolvedSpeaker,
           sourceSpeaker: speaker,
@@ -360,7 +369,8 @@ export async function startFunAsr(
           languageHint: payload.language?.toLowerCase().startsWith('en') ? 'en' : payload.language?.toLowerCase().startsWith('zh') ? 'zh' : undefined,
           languageConfidence: payload.language_confidence,
           processingLatencyMs,
-          ...(processingLatencyMs !== undefined ? { audioStartedAt: Date.now() - processingLatencyMs } : {}),
+          ...(audioStartedAt !== undefined ? { audioStartedAt } : processingLatencyMs !== undefined ? { audioStartedAt: Date.now() - processingLatencyMs } : {}),
+          ...(audioEndedAt !== undefined ? { audioEndedAt, audioEndSource: 'capture-estimate' as const } : {}),
           speakerConfidence: Number.isFinite(Number(payload.speaker_confidence)) ? Number(payload.speaker_confidence) : undefined,
           audioDurationMs: Number.isFinite(payload.audio_duration_ms) ? payload.audio_duration_ms : undefined,
           voicedDurationMs: Number.isFinite(payload.voiced_duration_ms) ? payload.voiced_duration_ms : undefined,
@@ -381,6 +391,7 @@ export async function startFunAsr(
     // A restarted decoder has no earlier cache. Do not join a pre-outage
     // partial with the next utterance, or resend lost PCM as fresh audio.
     partialText = ''
+    captureTimeline.reset()
     utteranceId = `asr-${crypto.randomUUID()}`
     pendingSpeech = false
     connection.send(JSON.stringify({ ...configuration, ...(group ? { wav_name: `${group.sessionId}:${speaker}:${crypto.randomUUID()}` } : {}), is_speaking: !paused }))
@@ -422,7 +433,7 @@ export async function startFunAsr(
     // 48 kHz) even when 16 kHz is requested. FunASR receives raw PCM and
     // therefore must never be told that a 48 kHz frame is 16 kHz audio.
     const normalized = resampleAudio(input, context.sampleRate, 16000)
-    if (normalized.length) socket.send(floatToPcm16(normalized))
+    if (normalized.length && socket.send(floatToPcm16(normalized))) captureTimeline.record(normalized.length, Date.now())
   }
 
   return {

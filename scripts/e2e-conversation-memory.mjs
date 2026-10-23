@@ -10,7 +10,7 @@ import { waitForCondition } from './lib/wait-for-condition.mjs'
 // Own-app protocol fixture: no real speech recognition or paid model quality claim.
 const root = path.resolve(import.meta.dirname, '..')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-conversation-memory-'))
-const artifacts = path.join(root, 'work/0.5.15/conversation-memory')
+const artifacts = process.env.SPARKCUE_E2E_ARTIFACT_DIR || path.join(root, 'work/0.5.15/conversation-memory')
 await mkdir(artifacts, { recursive: true })
 const server = new WebSocketServer({ host: '127.0.0.1', port: 0 })
 await new Promise((resolve) => server.once('listening', resolve))

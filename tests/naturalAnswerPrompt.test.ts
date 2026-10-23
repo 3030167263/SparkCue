@@ -17,13 +17,16 @@ const request: GenerateAnswerRequest = { requestId: 'natural-test', providerId: 
 const metadata = JSON.stringify({ citations: [1], supplements: [{ text: '我先把用户反馈按问题类型归类。', anchor: '负责产品需求拆解与验证', kind: 'action', reason: '在已确定产品验证职责内补充候选步骤。' }] })
 
 describe('natural prompt assembly, stream-first prose and transparent support', () => {
-  it('does not use explicit STAR labels and separates dynamic controls from stable prefixes', () => {
+  it('keeps new intent controls in system, facts separate, and preserves the stable instruction prefix', () => {
     const first = assemblePrompt(workspace, request), other = assemblePrompt(workspace, { ...request, groundingLevel: 10, question: '还有别的方向吗？' })
     expect(first.messages).toHaveLength(3)
-    expect(other.messages.slice(0, 2)).toEqual(first.messages.slice(0, 2))
+    expect(other.messages[1]).toEqual(first.messages[1])
+    expect(other.messages[0].content.split('【表达档位')[0]).toEqual(first.messages[0].content.split('【表达档位')[0])
     expect(first.messages[0].content).toContain('正文不写S/T/A/R标签')
-    expect(first.messages[2].content).toContain('具体执行')
-    expect(other.messages[2].content).toContain('发散探索')
+    expect(first.messages[0].content).toContain('具体执行')
+    expect(other.messages[0].content).toContain('发散探索')
+    expect(first.messages[2].content).not.toContain('具体执行')
+    expect(first.messages[0].content).not.toContain(request.evidence[0].quote)
     expect(first.modules.find((item) => item.id === 'runtime-output')?.content).not.toContain('使用明确的 STAR')
   })
   it('isolates chat behavior, deleted modules and unpublished policies', () => {
@@ -36,9 +39,9 @@ describe('natural prompt assembly, stream-first prose and transparent support', 
     snapshot.naturalAnswer!.supplementPolicy = 'facts-only'
     snapshot.modules = snapshot.modules.filter((item) => item.id !== 'fact-supplement')
     scheme.draft = { baseVersionId: scheme.activeVersionId, updatedAt: 3, snapshot }
-    expect(assemblePrompt(local, request).messages.at(-1)?.content).toContain('事实优先，允许方法推演')
+    expect(assemblePrompt(local, request).messages[0].content).toContain('事实优先，允许方法推演')
     const preview = assemblePrompt(local, request, 'draft')
-    expect(preview.messages.at(-1)?.content).toContain('仅已确认事实')
+    expect(preview.messages[0].content).toContain('仅已确认事实')
     expect(preview.modules.find((item) => item.id === 'fact-supplement')?.included).toBe(false)
   })
   it('keeps preview/provider trace exactly aligned with the actual request', () => {

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 // Real Electron IPC + rendering; synthetic speech/model only, NOT ASR or cloud QA.
 const root = path.resolve(import.meta.dirname, '..')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-first-character-'))
-const artifacts = path.join(root, 'work/first-character/source')
+const artifacts = process.env.SPARKCUE_E2E_ARTIFACT_DIR || path.join(root, 'work/first-character/source')
 await mkdir(artifacts, { recursive: true })
 await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify({ settings: { asr: { mode: 'mock', localAutoStart: false } }, sessions: [], documents: [] }))
 await writeFile(path.join(profile, 'window-privacy.json'), JSON.stringify({ shortcut: 'Control+Alt+Shift+F12' }))

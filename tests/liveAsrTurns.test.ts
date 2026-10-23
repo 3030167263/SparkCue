@@ -27,6 +27,21 @@ function setup(): LiveAsrTurns {
 }
 
 describe('live ASR turn confirmation', () => {
+  it('records captured speech end, not delayed final arrival, only after all fragments finish', () => {
+    const tracker = setup()
+    tracker.complete(turn(), record())
+    tracker.observe({ speaker: 'interviewer', text: question, final: true, utteranceId: 'asr-a', audioEndedAt: 1800, audioEndSource: 'capture-estimate' }, 9000)
+    const confirmed = tracker.revise(turn(true), question, false)!
+    expect(confirmed.runtimeLatency?.audioEndedAt).toBe(1800)
+    expect(confirmed.runtimeLatency?.audioEndSource).toBe('capture-estimate')
+    expect(confirmed.runtimeLatency?.asrStableAt).toBe(9000)
+    const joined = { id: 'joined', utteranceIds: ['asr-a', 'asr-b'], stable: true }
+    expect(tracker.seedFor(joined).audioEndedAt).toBeUndefined()
+    tracker.observe({ speaker: 'interviewer', text: '还有呢', final: true, utteranceId: 'asr-b', audioEndedAt: 3500, audioEndSource: 'capture-estimate' }, 10000)
+    expect(tracker.seedFor(joined).audioEndedAt).toBe(3500)
+    tracker.observe({ speaker: 'interviewer', text: '还有呢', final: true, utteranceId: 'asr-b', audioEndedAt: 12000, audioEndSource: 'capture-estimate' }, 13000)
+    expect(tracker.seedFor(joined).audioEndedAt).toBe(3500)
+  })
   it('shows an early answer without saving it as confirmed, then persists once on the late final', () => {
     const tracker = setup()
     const original = record()

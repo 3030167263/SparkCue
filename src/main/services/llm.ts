@@ -22,6 +22,7 @@ import { mockNaturalAnswer } from '../../shared/naturalMock'
 import { hydrateNaturalPreparation } from './naturalPreparation'
 import { hydrateMaterialContext } from './materialPreparation'
 import { hydrateSpeakingStyle } from './speechStyle'
+import { hydrateIntentCorrections } from '../../shared/intentReview'
 import { recordProviderResponse } from '../../shared/providerUsage'
 
 const activeRequests = new Map<string, AbortController>()
@@ -399,6 +400,7 @@ async function executeAnswer(
     request = await hydrateNaturalPreparation(request, state, workspace)
     request = await hydrateMaterialContext(request, state)
     request = await hydrateSpeakingStyle(request, workspace, source)
+    request = hydrateIntentCorrections(request, state)
     const prepared = preparePromptExecution(workspace, state, request, source)
     const provider = prepared.provider
     endpoint = prepared.endpoint
@@ -476,7 +478,7 @@ export async function previewPrompt(input: PromptPreviewInput): Promise<PromptEx
   const [state, workspace] = await Promise.all([loadState(), loadPromptWorkspace()])
   const withPreparation = await hydrateNaturalPreparation(input.request, state, workspace)
   const withMaterials = await hydrateMaterialContext(withPreparation, state)
-  const request = await hydrateSpeakingStyle(withMaterials, workspace, input.source)
+  const request = hydrateIntentCorrections(await hydrateSpeakingStyle(withMaterials, workspace, input.source), state)
   return preparePromptExecution(workspace, state, request, input.source).trace
 }
 

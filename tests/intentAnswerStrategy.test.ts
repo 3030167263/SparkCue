@@ -7,6 +7,7 @@ import { installNaturalAnswerScheme, legacyNaturalDefaultSnapshot, naturalDefaul
 import { assemblePrompt } from '../src/shared/promptAssembler'
 import { parseSpeechSupport, SpeechStreamDecoder } from '../src/shared/speechAnswer'
 import type { GenerateAnswerRequest } from '../src/shared/types'
+import { FACT_FIRST_RULES, INTENT_SUPPORT_RULES, INTENT_LEVEL_DELIVERY } from '../src/shared/prompts/intentAnswerStrategy'
 
 const model = { providerId: 'mock', model: 'demo-interview-model', temperature: .25, maxOutputTokens: 900 }
 const question = '我听下来这更像团队的结果，你个人那部分。'
@@ -20,6 +21,25 @@ function oldWorkspace() {
 }
 
 describe('intent strategy and safe, immutable configuration upgrade', () => {
+  it('uses distinct observable level instructions while preserving legacy defaults', () => {
+    const current = naturalDefaultSnapshot(model)
+    const historical = legacyNaturalDefaultSnapshot(model)
+    expect(new Set(Object.values(INTENT_LEVEL_DELIVERY)).size).toBe(10)
+    for (const preset of Object.values(current.groundingPrompts)) {
+      expect(preset.description).toBe(INTENT_LEVEL_DELIVERY[preset.level])
+      expect(preset.prompt).toContain(preset.description)
+      expect(preset.prompt).toContain('窄追问、事实核验和闲聊')
+      expect(preset.prompt).not.toBe(historical.groundingPrompts[preset.level].prompt)
+    }
+    expect(current.groundingPrompts[1].description).toContain('一个')
+    expect(current.groundingPrompts[7].description).toContain('两条真正不同')
+    expect(current.groundingPrompts[10].description).toContain('隐含前提')
+  })
+  it('distinguishes unconfirmed habits from future methods and requires the support tail', () => {
+    expect(FACT_FIRST_RULES).toContain('个人习惯或经历过程')
+    expect(FACT_FIRST_RULES).toContain('具体方法上，我会先')
+    expect(INTENT_SUPPORT_RULES).toContain('即使没有补充也必须输出辅助区')
+  })
   it('adds one revision, preserves originals and current scheme, and never re-upgrades a restored revision', () => {
     const old = oldWorkspace(), before = structuredClone(old)
     const result = upgradeIntentConfiguration(old, 10)
@@ -55,7 +75,7 @@ describe('intent strategy and safe, immutable configuration upgrade', () => {
       const assembly = assemblePrompt(upgraded, { ...request, groundingLevel: level as GenerateAnswerRequest['groundingLevel'], interactionMode: level % 2 ? 'chat' : 'question' })
       expect(assembly.modules.find((item) => item.id === 'interviewer-intent')).toMatchObject({ included: true, editable: true })
       expect(assembly.modules.find((item) => item.id === 'runtime-output')?.content).toContain('不补造已经发生')
-      meanings.push(assembly.modules.find((item) => item.id === 'grounding-level')?.content ?? assembly.messages.at(-1)!.content)
+      meanings.push(assembly.modules.find((item) => item.id === `grounding-level-${level}`)!.content)
     }
     expect(new Set(meanings).size).toBe(10)
     const snapshot = effectivePromptSnapshot(upgraded); snapshot.modules = snapshot.modules.filter((item) => item.id !== 'interviewer-intent')

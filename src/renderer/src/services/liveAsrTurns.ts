@@ -13,7 +13,7 @@ interface TurnEntry {
 
 /** Session-local coordination only. The store remains the sole persisted answer source. */
 export class LiveAsrTurns {
-  private observations = new Map<string, Pick<RuntimeLatencySeed, 'audioStartedAt' | 'asrPartialAt' | 'asrStableAt'>>()
+  private observations = new Map<string, Pick<RuntimeLatencySeed, 'audioStartedAt' | 'audioEndedAt' | 'audioEndSource' | 'asrPartialAt' | 'asrStableAt'>>()
   private entries = new Map<string, TurnEntry>()
 
   observe(message: AsrMessage, now: number): void {
@@ -23,6 +23,9 @@ export class LiveAsrTurns {
       audioStartedAt: previous?.audioStartedAt ?? message.audioStartedAt
         ?? (message.processingLatencyMs !== undefined ? now - message.processingLatencyMs : now),
       asrPartialAt: previous?.asrPartialAt ?? now,
+      ...(previous?.audioEndedAt ? { audioEndedAt: previous.audioEndedAt, audioEndSource: previous.audioEndSource }
+        : message.final && Number.isFinite(message.audioEndedAt) && message.audioEndedAt! > 0 && message.audioEndedAt! <= now && message.audioEndSource
+          ? { audioEndedAt: message.audioEndedAt, audioEndSource: message.audioEndSource } : {}),
       ...(previous?.asrStableAt ? { asrStableAt: previous.asrStableAt }
         : message.final ? { asrStableAt: now } : {})
     })
@@ -43,6 +46,11 @@ export class LiveAsrTurns {
     const partials = observations.flatMap((item) => item?.asrPartialAt ? [item.asrPartialAt] : [])
     const stable = observations.flatMap((item) => item?.asrStableAt ? [item.asrStableAt] : [])
     const seed = { ...base }
+    const ends = observations.filter((item) => item?.audioEndedAt && item.audioEndSource)
+    if (turn.stable && ends.length === turn.utteranceIds.length && ends.length) {
+      seed.audioEndedAt = Math.max(...ends.map((item) => item!.audioEndedAt!))
+      seed.audioEndSource = ends.some((item) => item!.audioEndSource === 'capture-estimate') ? 'capture-estimate' : ends[0]!.audioEndSource
+    } else if (turn.utteranceIds.length) { delete seed.audioEndedAt; delete seed.audioEndSource }
     if (starts.length) seed.audioStartedAt = Math.min(...starts)
     if (partials.length) seed.asrPartialAt = Math.min(...partials)
     if (turn.stable && stable.length === turn.utteranceIds.length && stable.length) seed.asrStableAt = Math.max(...stable)
@@ -120,6 +128,7 @@ export class LiveAsrTurns {
     const runtimeLatency = timing && {
       ...timing,
       ...(seed.audioStartedAt ? { audioStartedAt: seed.audioStartedAt } : {}),
+      ...(seed.audioEndedAt ? { audioEndedAt: seed.audioEndedAt, audioEndSource: seed.audioEndSource } : {}),
       ...(seed.asrPartialAt ? { asrPartialAt: seed.asrPartialAt } : {}),
       ...(seed.asrStableAt ? { asrStableAt: seed.asrStableAt } : {})
     }

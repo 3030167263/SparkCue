@@ -10,6 +10,7 @@ import { LocalAsrManager } from './services/localAsrManager'
 import { OcrManager } from './services/ocrManager'
 import { acknowledgeAnswerPresentation, cancelAnswer, generateAnswer, generatePromptTest, previewPrompt, testProvider } from './services/llm'
 import { startNaturalPreparation, naturalPreparationStatus, cancelNaturalPreparation } from './services/naturalPreparation'
+import { generateIntentReview, cancelIntentReview } from './services/intentReview'
 import { fetchPublicCompanySource } from './services/publicCompanySource'
 import { loadSpeechStyle, configureSpeechStyle, saveSpeechSample, includeSpeechSample, relearnSpeechStyle, useSpeechStyleVersion, clearSpeechStyle, learnSpeechFromState, onSpeechStyleSaved, previewHistorySpeech, importHistorySpeech, editSpeechAnalysis } from './services/speechStyle'
 import { previewSpeechAnalysis, analyzeSpeechStyle, cancelSpeechAnalysis } from './services/speechAnalysis'
@@ -234,6 +235,8 @@ function registerIpc(): void {
   ipcMain.handle('natural-preparation:start', (_event, input) => runAiOperation('preparation', () => startNaturalPreparation(input), input.requestId))
   ipcMain.handle('materials:public-source', (_event, url: string) => fetchPublicCompanySource(url))
   ipcMain.handle('natural-preparation:status', (_event, id: string) => naturalPreparationStatus(id))
+  ipcMain.handle('intent-review:generate', (_event, id: string) => generateIntentReview(id))
+  ipcMain.handle('intent-review:cancel', (_event, id: string) => cancelIntentReview(id))
   ipcMain.handle('natural-preparation:cancel', (_event, id: string) => cancelNaturalPreparation(id))
   ipcMain.handle('speech-style:load', () => loadSpeechStyle())
   ipcMain.handle('speech-style:preview-history', (_event, ids) => previewHistorySpeech(ids))

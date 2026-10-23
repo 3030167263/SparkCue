@@ -76,6 +76,10 @@ const api: AppApi = {
     status: (id) => ipcRenderer.invoke('natural-preparation:status', id),
     cancel: (id) => ipcRenderer.invoke('natural-preparation:cancel', id)
   },
+  intentReview: {
+    generate: (id) => ipcRenderer.invoke('intent-review:generate', id),
+    cancel: (id) => ipcRenderer.invoke('intent-review:cancel', id)
+  },
   captureProtection: {
     status: () => ipcRenderer.invoke('capture-protection:status'),
     retry: () => ipcRenderer.invoke('capture-protection:retry'),

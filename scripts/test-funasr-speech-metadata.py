@@ -5,7 +5,7 @@ speech-quality or physical-microphone evidence and never starts/downloads ASR.
 """
 import ast
 import asyncio
-from collections import defaultdict
+from collections import defaultdict, deque
 from pathlib import Path
 import unittest
 
@@ -16,6 +16,33 @@ FINALIZE = next(node for node in TREE.body if isinstance(node, ast.AsyncFunction
 
 
 class FinalizeMetadataTest(unittest.IsolatedAsyncioTestCase):
+    async def test_endpoint_offsets_count_silence_and_do_not_use_processing_clock(self):
+        names = {"new_state", "handle_audio", "utterance_metadata"}
+        nodes = [node for node in TREE.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in names]
+        async def noop(*_args):
+            pass
+        class Clock:
+            now = 100
+            @classmethod
+            def monotonic(cls):
+                cls.now += 5  # Simulate arbitrarily slow inference/callback delivery.
+                return cls.now
+        namespace = {"deque": deque, "time": Clock, "pcm_rms": lambda frame: 500 if frame[0] else 0,
+                     "maybe_send_diagnostic": noop, "finalize": noop, "VOICEPRINT_VERIFY_WINDOW_MS": 1200}
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), str(SOURCE), "exec"), namespace)
+        state = namespace["new_state"]()
+        state["streaming_enabled"] = False
+        await namespace["handle_audio"](None, state, bytes(2048))
+        await namespace["handle_audio"](None, state, bytes([1]) * 2048)
+        self.assertEqual(namespace["utterance_metadata"](state)["speech_end_sample"], 2048)
+        self.assertEqual(namespace["utterance_metadata"](state)["speech_start_sample"], 1025)
+        await namespace["handle_audio"](None, state, bytes(2048))
+        self.assertEqual(state["received_samples"], 3072)
+        self.assertEqual(namespace["utterance_metadata"](state)["speech_end_sample"], 2048)
+        state["is_speaking"] = False
+        await namespace["handle_audio"](None, state, bytes([1]) * 2048)
+        self.assertEqual(namespace["utterance_metadata"](state)["speech_end_sample"], 4096)
+
     async def run_finalize(self, fail=False):
         output = []
 

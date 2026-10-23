@@ -7,7 +7,7 @@ export interface LocalAsrConnectionEvent {
 
 export interface LocalAsrSocket {
   isOpen(): boolean
-  send(data: string | ArrayBuffer): void
+  send(data: string | ArrayBuffer): boolean
   close(): void
 }
 
@@ -116,7 +116,8 @@ export async function openRecoveringLocalAsrSocket(
   return {
     isOpen: () => !stopped && current?.readyState === WebSocket.OPEN,
     send(data) {
-      if (!stopped && current?.readyState === WebSocket.OPEN) current.send(data)
+      if (!stopped && current?.readyState === WebSocket.OPEN) { current.send(data); return true }
+      return false
     },
     close() {
       stopped = true

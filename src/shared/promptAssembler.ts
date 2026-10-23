@@ -283,6 +283,7 @@ export function assemblePrompt(
     70
   ))
   modules.push(runtimeModule('runtime-role', '目标岗位', '帮助模型理解本场岗位方向。', request.role.trim() || '未填写', 100))
+  modules.push(runtimeModule('runtime-intent-corrections', '本人确认的同岗位意图纠正', '仅使用相同 JD 原文范围内、本人明确确认的复盘记录；不迁移到其他公司，不代替本轮语义判断。可在历史复盘撤回。', request.resolvedIntentCorrections?.content ?? '', 122, Boolean(request.resolvedIntentCorrections?.content)))
   modules.push(runtimeModule(
     'runtime-current-input',
     interactionMode === 'chat' ? '面试官当前表达' : '面试官当前问题',
@@ -326,7 +327,7 @@ export function assemblePrompt(
     module.content = safeContent
     module.label = redactCredentialText(module.label)
   }
-  const render = () => resolved.snapshot.naturalAnswer ? buildNaturalMessages(modules) : buildMessages(modules)
+  const render = () => resolved.snapshot.naturalAnswer ? buildNaturalMessages(modules, resolved.snapshot.naturalAnswer.intentPolicyVersion === 1) : buildMessages(modules)
   const size = () => render().reduce((sum, item) => sum + estimateContextTokens(item.content) + 16, 0)
   const beforeCompaction = size()
   // Compact only source-labelled conversation; never silently cut current input, rules or personal evidence.
@@ -354,14 +355,18 @@ export function assemblePrompt(
 }
 
 /** Stable instructions and facts precede turn-specific parameters and user input. */
-function buildNaturalMessages(modules: PromptResolvedModule[]): PromptMessage[] {
+function buildNaturalMessages(modules: PromptResolvedModule[], intentControls = false): PromptMessage[] {
   const active = modules.filter((item) => item.included)
   const controls = new Set(['runtime-output', ...active.filter((item) => item.id.startsWith('grounding-level-')).map((item) => item.id)])
   const stableIds = new Set(['runtime-role', 'runtime-candidate-facts', 'runtime-preparation', 'runtime-speaking-style'])
   const block = (items: PromptResolvedModule[]) => items.map((item) => contentBlock(item.label, item.content)).join('\n\n')
-  const system = block(active.filter((item) => item.category !== 'context' && !controls.has(item.id)))
+  const rules = active.filter((item) => item.category !== 'context' && !controls.has(item.id))
+  // New intent policies keep behavioral controls in the instruction role.
+  // Append to the stable instruction prefix; never promote retrieved data.
+  // Historical schemes retain their original message layout for trace parity.
+  const system = block(intentControls ? [...rules, ...active.filter((item) => controls.has(item.id))] : rules)
   const stable = block(active.filter((item) => stableIds.has(item.id)))
-  const dynamic = block(active.filter((item) => !stableIds.has(item.id) && (item.category === 'context' || controls.has(item.id)))
+  const dynamic = block(active.filter((item) => !stableIds.has(item.id) && (intentControls ? item.category === 'context' && !controls.has(item.id) : item.category === 'context' || controls.has(item.id)))
     .sort((left, right) => left.id === 'runtime-current-input' ? 1 : right.id === 'runtime-current-input' ? -1 : left.order - right.order))
   return [...(system ? [{ role: 'system' as const, content: system }] : []), ...(stable ? [{ role: 'user' as const, content: stable }] : []), ...(dynamic ? [{ role: 'user' as const, content: dynamic }] : [])]
 }

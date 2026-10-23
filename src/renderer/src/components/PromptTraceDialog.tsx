@@ -54,6 +54,7 @@ export function PromptTraceViewer({ trace }: { trace: PromptExecutionTrace }): J
               <article><span>请求到解析后正文首字</span><strong>{firstCharacter?.requestToBodyMs === undefined ? '未记录' : `${firstCharacter.requestToBodyMs} ms`}</strong><small>不等于用户可见首字，也不证明内容切题</small></article>
               <article><span>语音结束到正文呈现</span><strong>{firstCharacter?.earlyOutput ? '提前输出，单独统计' : firstCharacter?.endToVisibleMs === undefined ? '证据不足，不判定达标' : `${firstCharacter.endToVisibleMs} ms`}</strong><small>1秒为目标；还需检查正文有效性</small></article>
               <article><span>正文流最大块间隔</span><strong>{timing.maxBodyChunkGapMs === undefined ? '样本不足' : `${timing.maxBodyChunkGapMs} ms`}</strong><small>不等于实际阅读等待时间</small></article>
+              {firstCharacter?.estimatedEndToVisibleMs !== undefined && <article><span>采样帧结束到呈现（估计）</span><strong>{Math.round(firstCharacter.estimatedEndToVisibleMs)} ms</strong><small>含 VAD/采集缓冲误差，仅供诊断</small></article>}
               {latencyStageRows(timing).map((stage) => <article key={stage.key} className={stage.at ? 'recorded' : 'missing'}><span>{stage.label}</span><strong>{stage.elapsedMs === undefined ? '未记录' : `+${stage.elapsedMs} ms`}</strong><small>{stage.at ? new Date(stage.at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, fractionalSecondDigits: 3 }) : '该链路没有提供这一阶段'}</small></article>)}
             </div>
             {firstCharacter && firstCharacter.issues.length > 0 && <p className="runtime-latency-note">首字验收：{firstCharacter.issues.join(' ')}</p>}

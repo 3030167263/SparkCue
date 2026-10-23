@@ -3,7 +3,7 @@ import { redactCredentialText } from './sourceQuality'
 
 export const RUNTIME_LATENCY_STAGE_LABELS = {
   audioStartedAt: '音频开始',
-  audioEndedAt: '实际语音结束（非 ASR 返回）',
+  audioEndedAt: '语音结束观测（非 ASR 返回）',
   asrPartialAt: 'ASR 首个可用文本',
   asrStableAt: 'ASR 稳定文本',
   questionFinalizedAt: '问题确认结束',
@@ -29,7 +29,7 @@ export function sanitizeLatencySeed(seed: RuntimeLatencySeed | undefined): Runti
   for (const key of ['audioStartedAt', 'asrPartialAt', 'asrStableAt', 'questionFinalizedAt', 'contextReadyAt'] as const) {
     if (validTimestamp(seed?.[key])) safe[key] = seed[key]
   }
-  if (validTimestamp(seed?.audioEndedAt) && ['capture', 'fixture'].includes(seed?.audioEndSource ?? '')) {
+  if (validTimestamp(seed?.audioEndedAt) && ['capture', 'fixture', 'capture-estimate'].includes(seed?.audioEndSource ?? '')) {
     safe.audioEndedAt = seed!.audioEndedAt
     safe.audioEndSource = seed!.audioEndSource
   }
@@ -116,10 +116,11 @@ export function recordBodyChunk(trace: RuntimeLatencyTrace, text: string, at: nu
 }
 
 export function firstCharacterMetrics(trace: RuntimeLatencyTrace): {
-  requestToBodyMs?: number; endToVisibleMs?: number; earlyOutput: boolean; issues: string[]
+  requestToBodyMs?: number; endToVisibleMs?: number; estimatedEndToVisibleMs?: number; earlyOutput: boolean; issues: string[]
 } {
   const issues: string[] = []
   if (!validTimestamp(trace.audioEndedAt) || !trace.audioEndSource) issues.push('缺少实际语音结束时间，不能用问题确认或 ASR 返回时间替代端到端起点。')
+  if (trace.audioEndSource === 'capture-estimate') issues.push('语音结束来自浏览器采样帧与 VAD 的估计，未校准设备采集缓冲；仅供诊断，不作为严格1秒验收证据。')
   if (!validTimestamp(trace.firstBodyVisibleAt)) issues.push('缺少可见正文呈现记录，不能用首 Token 或 IPC 到达代替。')
   if (!validTimestamp(trace.firstBodyCharacterAt)) issues.push('缺少解析后正文首字。')
   if (trace.firstBodyVisibleAt && trace.firstBodyCharacterAt && trace.firstBodyVisibleAt < trace.firstBodyCharacterAt) issues.push('呈现时间早于正文到达，记录无效。')
@@ -127,6 +128,7 @@ export function firstCharacterMetrics(trace: RuntimeLatencyTrace): {
   return {
     ...(trace.firstBodyCharacterAt && trace.firstBodyCharacterAt >= trace.llmRequestAt ? { requestToBodyMs: trace.firstBodyCharacterAt - trace.llmRequestAt } : {}),
     ...(!issues.length && !earlyOutput ? { endToVisibleMs: trace.firstBodyVisibleAt! - trace.audioEndedAt! } : {}),
+    ...(trace.audioEndSource === 'capture-estimate' && trace.firstBodyVisibleAt && trace.audioEndedAt && !earlyOutput ? { estimatedEndToVisibleMs: trace.firstBodyVisibleAt - trace.audioEndedAt } : {}),
     earlyOutput, issues
   }
 }

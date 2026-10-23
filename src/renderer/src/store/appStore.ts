@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { StateCheckpoint } from './stateCheckpoint'
+import { intentReviewHash, validateIntentReview, type IntentReview } from '../../../shared/intentReview'
 import { applyAnswerPresentation, type AnswerPresentation } from '../../../shared/runtimeTelemetry'
 
 import { createDefaultState } from '../../../shared/defaults'
@@ -117,6 +118,7 @@ interface AppStore extends PersistedState {
   ): InterviewSession
   endSession(): void
   deleteSession(sessionId: string): void
+  saveIntentReview(sessionId: string, review: IntentReview): Promise<void>
   appendTranscript(segment: TranscriptSegment): void
   upsertPartialTranscript(segment: TranscriptSegment): void
   registerGroupIdentity(event: GroupIdentityEvent, source: GroupParticipant['source']): void
@@ -760,6 +762,19 @@ export const useAppStore = create<AppStore>((set, get) => ({
       activeSessionId: state.activeSessionId === sessionId ? undefined : state.activeSessionId
     }))
     void get().persist()
+  },
+
+  async saveIntentReview(sessionId, review) {
+    validateIntentReview(review)
+    const session = get().sessions.find((item) => item.id === sessionId)
+    if (!session || intentReviewHash(session) !== review.sourceHash) throw new Error('原始对话已变化，未覆盖记录，请重新核对。')
+    const previous = session.intentReview
+    set((state) => ({ sessions: state.sessions.map((item) => item.id === sessionId ? { ...item, intentReview: review } : item) }))
+    try { await get().persist(true) }
+    catch (error) {
+      set((state) => ({ sessions: state.sessions.map((item) => item.id === sessionId && item.intentReview === review ? { ...item, intentReview: previous } : item) }))
+      throw error
+    }
   },
 
   updateUserProfileSettings(patch) {

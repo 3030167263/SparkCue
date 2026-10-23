@@ -20,6 +20,8 @@ import { SpeechSupportCard } from './SpeechSupportCard'
 import { navigateSparkCue } from '../services/navigation'
 import { GroupParticipantsDialog } from './GroupInterviewControls'
 import { participantLabel } from '../../../shared/groupInterview'
+import { IntentReviewPanel } from './IntentReviewPanel'
+import { needsIntentReview } from '../../../shared/intentReview'
 
 export function HistoryView(): JSX.Element {
   const sessions = useAppStore((state) => state.sessions)
@@ -30,7 +32,7 @@ export function HistoryView(): JSX.Element {
   const [message, setMessage] = useState('')
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [exporting, setExporting] = useState('')
-  const [detailSection, setDetailSection] = useState<'overview' | 'rounds' | 'chat' | 'transcripts'>('overview')
+  const [detailSection, setDetailSection] = useState<'overview' | 'rounds' | 'chat' | 'transcripts' | 'intent'>('overview')
   const [traceView, setTraceView] = useState<{ trace: PromptExecutionTrace; title: string }>()
   const [groupCorrectionOpen, setGroupCorrectionOpen] = useState(false)
 
@@ -154,12 +156,14 @@ export function HistoryView(): JSX.Element {
 
             <div className="page-section-tabs history-section-tabs" role="tablist" aria-label="本场复盘入口">
               <button role="tab" aria-selected={detailSection === 'overview'} className={detailSection === 'overview' ? 'active' : ''} onClick={() => setDetailSection('overview')}>复盘概览</button>
+              <button role="tab" aria-selected={detailSection === 'intent'} className={detailSection === 'intent' ? 'active' : ''} onClick={() => setDetailSection('intent')}>意图核对{needsIntentReview(selected) ? ' · 待查看' : ''}</button>
               <button role="tab" aria-selected={detailSection === 'rounds'} className={detailSection === 'rounds' ? 'active' : ''} onClick={() => setDetailSection('rounds')}>{selected.groupInterview ? '多人回合 / 节点' : '问答回合'}（{displayedRounds.length}）</button>
               <button role="tab" aria-selected={detailSection === 'chat'} className={detailSection === 'chat' ? 'active' : ''} onClick={() => setDetailSection('chat')}>聊天辅助（{chatSuggestions.length}）</button>
               <button role="tab" aria-selected={detailSection === 'transcripts'} className={detailSection === 'transcripts' ? 'active' : ''} onClick={() => setDetailSection('transcripts')}>未归档转写（{unassignedTranscripts.length}）</button>
             </div>
 
-            {detailSection === 'overview' && <><section className="review-hero panel">
+            {detailSection === 'intent' && <IntentReviewPanel key={selected.id} session={selected} />}
+            {detailSection === 'overview' && <>{needsIntentReview(selected) && <div className="notice intent-review-reminder"><span>可选复盘：让 AI 挑出最多 3 处可能理解偏差，不必逐题手选。</span><button className="secondary-button" onClick={() => setDetailSection('intent')}>去核对或关闭提醒</button></div>}<section className="review-hero panel">
               <div className="review-overall"><span>综合准备度</span><strong>{review.overallScore}</strong><small>/ 100</small></div>
               <div className="review-metrics">
                 <ReviewMetric label="问题覆盖" value={review.coverageScore} />

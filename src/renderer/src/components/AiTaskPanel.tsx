@@ -5,7 +5,7 @@ import { MODEL_PURPOSE_LABELS, purposeModel, type ModelPurpose } from '../../../
 import { PurposeModelPicker } from './ModelPicker'
 import { useAppStore } from '../store/appStore'
 
-export function AiTaskPanel({ purpose, selectModel = true, compact = false, requestId }: { purpose: ModelPurpose; selectModel?: boolean; compact?: boolean; requestId?: string }): JSX.Element {
+export function AiTaskPanel({ purpose, selectModel = true, compact = false, requestId, scopeId }: { purpose: ModelPurpose; selectModel?: boolean; compact?: boolean; requestId?: string; scopeId?: string }): JSX.Element {
   const [rows, setRows] = useState<AiTaskRecord[]>([])
   const [now, setNow] = useState(Date.now())
   const [error, setError] = useState('')
@@ -33,7 +33,7 @@ export function AiTaskPanel({ purpose, selectModel = true, compact = false, requ
     const timer = window.setInterval(() => setNow(Date.now()), 500)
     return () => { active = false; remove(); window.clearInterval(timer) }
   }, [])
-  const latest = rows.find((row) => row.purpose === purpose && (!requestId || row.id === requestId))
+  const latest = rows.find((row) => row.purpose === purpose && (!requestId || row.id === requestId) && (!scopeId || row.scopeId === scopeId))
   const body = <section className="ai-operation-controls" aria-label={`${MODEL_PURPOSE_LABELS[purpose]}与任务反馈`}>
     {selectModel && <PurposeModelPicker purpose={purpose} />}
     {error && <p role="alert">{error}</p>}

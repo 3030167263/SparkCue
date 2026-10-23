@@ -22,6 +22,7 @@ import { validateStructuredSimulationReview } from '../../shared/simulationRevie
 import type { DataRecoveryState, InterviewProject, KnowledgeDocument, PersistedState, PracticeSession, PreparationTask, ProviderProfile, SimulationPlan, SimulationSession, StateMigrationResult } from '../../shared/types'
 import { DurableJsonStore, DurableStoreError, type DurableNormalized } from './durableJsonStore'
 import { redactCredentialText } from '../../shared/sourceQuality'
+import { validateIntentReview } from '../../shared/intentReview'
 
 const statePath = (): string => path.join(app.getPath('userData'), 'interview-state.json')
 const secretPath = (): string => path.join(app.getPath('userData'), 'provider-secrets.json')
@@ -231,6 +232,7 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
   const sessions = Array.isArray(stored.sessions) ? stored.sessions : []
   if (stored.settings?.groupInterview !== undefined) validateGroupConfig(stored.settings.groupInterview)
   sessions.forEach(validateGroupInterview)
+  sessions.forEach((session) => { if (session.intentReview) validateIntentReview(session.intentReview) })
   sessions.forEach((session) => session.answers?.forEach((answer) => { if (answer.groupNode !== undefined) validateGroupAdviceNode(answer.groupNode) }))
   const baseProfile = { ...createEmptyUserProfile(), ...stored.userProfile, revisions: stored.userProfile?.revisions ?? [] }
   const userProfile = stored.userProfile ? baseProfile : documents.some((document) => document.type === 'resume')

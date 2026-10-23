@@ -6839,3 +6839,12 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .window-privacy-recovery { position: fixed; z-index: 5000; top: 46px; left: 20px; right: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 18px; border: 1px solid #d6b35f; border-radius: 16px; background: #fff9eaff; color: #60461e; box-shadow: 0 8px 28px #38295020; }
 .window-privacy-recovery span { flex: 1 1 280px; line-height: 1.5; }
 .natural-preparation-card .speech-support-header { flex-wrap: wrap; gap: 10px; }
+.history-nav { position: relative; }
+.sidebar .history-nav .intent-review-badge { position: absolute; top: -3px; left: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #c74769; color: white; font-size: 10px; line-height: 16px; text-align: center; }
+.intent-review-panel { display: grid; gap: 14px; min-width: 0; padding: 16px; }
+.intent-review-panel p { margin: 0; line-height: 1.65; }
+.intent-review-panel :is(h2,h3) { margin: 0 0 10px; }
+.intent-review-item { border: 1px solid var(--sc-line); border-radius: 14px; padding: 16px; display: grid; gap: 12px; background: rgba(255,255,255,.44); min-width: 0; }
+.intent-review-item blockquote { margin: 0; padding: 10px 12px; border: 1px solid var(--sc-line); border-radius: 12px; overflow-wrap: anywhere; }
+.intent-review-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.intent-review-reminder { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }

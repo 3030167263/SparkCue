@@ -1,6 +1,7 @@
 import { AlertTriangle, ArrowUpRight, BriefcaseBusiness, Download, FileText, History, LoaderCircle, Maximize2, Minimize2, Minus, Radio, RotateCcw, Settings, Upload, UserRound, Volume2, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DocumentsView, type DocumentPreviewRequest } from './components/DocumentsView'
+import { needsIntentReview } from '../../shared/intentReview'
 import { FluidInkBackdrop } from './components/FluidInkBackdrop'
 import { LiveView } from './components/LiveView'
 import { HistoryView } from './components/HistoryView'
@@ -84,6 +85,7 @@ export default function App(): JSX.Element {
   const hydrate = useAppStore((state) => state.hydrate)
   const compactMode = useAppStore((state) => state.settings.compactMode)
   const interviewRuntime = useAppStore((state) => state.interviewRuntime)
+  const intentReviewCount = useAppStore((state) => state.sessions.filter(needsIntentReview).length)
   const storageError = useAppStore((state) => state.storageError)
   const retryPersist = useAppStore((state) => state.persist)
   const transparentInterview = compactMode && view === 'live' && interviewRuntime.isRunning
@@ -259,7 +261,8 @@ export default function App(): JSX.Element {
           <button className={view === 'documents' ? 'active' : ''} aria-current={view === 'documents' ? 'page' : undefined} onClick={() => changeView('documents')}>
             <FileText size={17} /> 资料库
           </button>
-          <button className={view === 'history' ? 'active' : ''} aria-current={view === 'history' ? 'page' : undefined} onClick={() => changeView('history')}>
+          <button className={`history-nav ${view === 'history' ? 'active' : ''}`} aria-current={view === 'history' ? 'page' : undefined} onClick={() => changeView('history')}>
+            {intentReviewCount > 0 && <span className="intent-review-badge" aria-label={`${intentReviewCount} 场可选意图核对`}>{intentReviewCount > 99 ? '99+' : intentReviewCount}</span>}
             <History size={17} /> 历史复盘
           </button>
           <button className={view === 'settings' ? 'active' : ''} aria-current={view === 'settings' ? 'page' : undefined} onClick={() => changeView('settings')}>
