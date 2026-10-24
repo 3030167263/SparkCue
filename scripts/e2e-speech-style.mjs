@@ -25,7 +25,8 @@ const server = createServer((request, response) => {
   request.on('end', () => { void (async () => {
     const body = JSON.parse(input)
     captured.push(body)
-    const tail = body.messages?.at(-1)?.content || ''
+    // Output-stage rules are now in the System message, not the last User item.
+    const tail = (body.messages ?? []).map((message) => message.content ?? '').join('\n')
     const outline = /当前输出为回答骨架|当前输出为聊天回应骨架/u.test(tail)
     const number = outline ? 0 : ++finalIndex
     response.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'close' })
@@ -108,9 +109,11 @@ try {
   await waitForCondition(() => page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0]?.answers.some((answer) => answer.promptTrace?.styleVersionId)), { timeoutMs: 20000 })
   await page.getByRole('button', { name: /暂停转写/ }).click()
   const beforeHot = (await page.evaluate(() => window.interviewApi.state.load())).sessions[0].answers
+  const displayedBeforeHot = await page.locator('.final-answer .answer-text').textContent()
+  assert(displayedBeforeHot?.includes('我会先'), 'Fixture answer was not displayed before hot switch')
   await page.getByLabel('表达具体程度').fill('9')
   await page.locator('.grounding-live-feedback.ready').waitFor()
-  assert((await page.locator('.final-answer .answer-text').textContent()).includes('我会先明确'), 'Setting change discarded the current answer')
+  assert((await page.locator('.final-answer .answer-text').textContent()) === displayedBeforeHot, 'Setting change changed or discarded the current answer')
   assert((await page.evaluate(() => window.interviewApi.state.load())).sessions[0].answers.length === beforeHot.length, 'Setting change implicitly generated another answer')
   await page.getByRole('button', { name: '按新设置重写', exact: true }).click()
   await waitForCondition(() => page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0]?.answers.some((answer) => answer.groundingLevel === 9)), { timeoutMs: 10000 })

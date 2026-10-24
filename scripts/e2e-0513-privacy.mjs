@@ -24,7 +24,7 @@ let calls = 0, mode = 'bad', held = []
 const server = http.createServer(async (req, res) => {
   let body = ''; for await (const chunk of req) body += chunk
   calls++
-  const finish = () => { if (res.destroyed) return; res.writeHead(200, {'Content-Type':'application/json'}); res.end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: mode === 'bad' ? '{"facts":[' : JSON.stringify({facts:[{documentId:'cv',quote}],directions:['围绕真实需求分析说明验证方法。']}) } }] })) }
+  const finish = () => { if (res.destroyed) return; res.writeHead(200, {'Content-Type':'application/json'}); res.end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: mode === 'bad' ? '{"facts":[' : JSON.stringify({facts:[{documentId:'cv',quote}],directions:['围绕真实需求分析说明验证方法。'],roleBrief:{company:[],culture:[],competencies:[],talentProfile:[],matches:[],probes:[],conflicts:[],unknowns:['本机协议夹具未分析公司文化。']}}) } }] })) }
   if (mode === 'hold') held.push(finish); else finish()
 })
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -112,6 +112,17 @@ try {
     assert(failed.recoveryMode&&!failed.shortcutRegistered)
     assert(failed.windows.every(w=>!w.taskbarHidden&&!w.toolWindow))
     await p.getByRole('alert').filter({hasText:'全局快捷键未就绪'}).waitFor()
+    for (const [width,height,zoom] of [[1366,768,1],[1366,768,1.25],[1920,1080,1]]) {
+      await conflictApp.evaluate(({BrowserWindow},s)=>{const w=BrowserWindow.getAllWindows()[0];w.setContentSize(s[0],s[1]);w.webContents.setZoomFactor(s[2])},[width,height,zoom])
+      const layout=await p.evaluate(()=>{const notice=document.querySelector('.window-privacy-recovery').getBoundingClientRect();const workspace=document.querySelector('.workspace').getBoundingClientRect();return{noticeBottom:notice.bottom,workspaceTop:workspace.top,workspaceHeight:workspace.height,overflow:document.documentElement.scrollWidth>innerWidth+1}})
+      assert(layout.workspaceTop>=layout.noticeBottom,'shortcut recovery must not cover business controls')
+      assert(layout.workspaceHeight>200&&!layout.overflow,'recovery keeps usable viewport')
+    }
+    await p.locator('.sidebar nav button').filter({hasText:'面试准备'}).click()
+    await p.locator('.projects-page .primary-button, .project-list-panel .icon-button').first().click()
+    await p.locator('.project-wizard').waitFor()
+    await p.locator('.project-wizard').getByRole('button',{name:'关闭',exact:true}).click()
+    checks.push('shortcut conflict notice reserves layout space and does not intercept preparation controls at 100/125 percent')
     await p.getByRole('button',{name:'关闭窗口',exact:true}).click()
     assert(await conflictApp.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isVisible()))
     await p.screenshot({path:path.join(artifacts,'04-real-shortcut-conflict.png')})

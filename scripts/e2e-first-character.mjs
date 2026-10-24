@@ -15,7 +15,7 @@ await writeFile(path.join(profile, 'window-privacy.json'), JSON.stringify({ shor
 const report = { passed: false, paidCalls: 0, checks: [], errors: [], profile }
 let app
 try {
-  app = await electron.launch({ executablePath: createRequire(import.meta.url)('electron'), args: [root], cwd: root,
+  app = await electron.launch({ executablePath: process.env.E2E_EXECUTABLE || createRequire(import.meta.url)('electron'), args: process.env.E2E_EXECUTABLE ? [] : [root], cwd: root,
     env: { ...process.env, INTERVIEW_COPILOT_USER_DATA: profile, APPDATA: profile, LOCALAPPDATA: profile }, timeout: 45000 })
   const main = await app.firstWindow()
   main.on('pageerror', (error) => report.errors.push(error.message))

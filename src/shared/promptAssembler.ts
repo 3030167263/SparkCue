@@ -327,7 +327,7 @@ export function assemblePrompt(
     module.content = safeContent
     module.label = redactCredentialText(module.label)
   }
-  const render = () => resolved.snapshot.naturalAnswer ? buildNaturalMessages(modules, resolved.snapshot.naturalAnswer.intentPolicyVersion === 1) : buildMessages(modules)
+  const render = () => resolved.snapshot.naturalAnswer ? buildNaturalMessages(modules, Boolean(resolved.snapshot.naturalAnswer.intentPolicyVersion)) : buildMessages(modules)
   const size = () => render().reduce((sum, item) => sum + estimateContextTokens(item.content) + 16, 0)
   const beforeCompaction = size()
   // Compact only source-labelled conversation; never silently cut current input, rules or personal evidence.

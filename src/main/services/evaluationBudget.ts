@@ -10,7 +10,8 @@ export const EVALUATION_CAMPAIGN = 'sparkcue-0.5.15-intent'
 type Header = { type: 'campaign'; campaign: string; limit: number; createdAt: number }
 type Reservation = { type: 'reserved'; id: string; ordinal: number; at: number; purpose: ModelPurpose | 'unscoped' }
 type Outcome = { type: 'outcome'; id: string; at: number; result: 'response' | 'network-error'; httpStatus?: number }
-type Event = Header | Reservation | Outcome
+type Extension = { type: 'authorization'; at: number; id: 'user-2026-10-24-plus60'; usedAtAuthorization: 96; additionalCalls: 60; limit: 156 }
+type Event = Header | Reservation | Outcome | Extension
 export interface EvaluationReceipt { ledgerPath: string; id: string; ordinal: number }
 
 function parseLedger(content: string): Event[] {
@@ -22,14 +23,32 @@ function parseLedger(content: string): Event[] {
   if (header?.type !== 'campaign' || header.campaign !== EVALUATION_CAMPAIGN || header.limit !== EVALUATION_CALL_LIMIT) throw new Error('验收调用账本的任务或上限不匹配，已阻止真实调用。')
   const ids = new Set<string>()
   const finished = new Set<string>()
+  let limit = EVALUATION_CALL_LIMIT
+  let extended = false
   for (const event of events.slice(1)) {
     if (event.type === 'campaign') throw new Error('验收调用账本不能重复建立任务。')
     if (!Number.isFinite(event.at) || event.at <= 0) throw new Error('验收调用账本时间无效。')
-    if (event.type === 'reserved' && typeof event.id === 'string' && event.id && !ids.has(event.id) && event.ordinal === ids.size + 1 && event.ordinal <= EVALUATION_CALL_LIMIT) ids.add(event.id)
+    if (event.type === 'authorization' && !extended && event.id === 'user-2026-10-24-plus60' && event.usedAtAuthorization === 96 && ids.size === 96 && event.additionalCalls === 60 && event.limit === 156) { limit = event.limit; extended = true }
+    else if (event.type === 'reserved' && typeof event.id === 'string' && event.id && !ids.has(event.id) && event.ordinal === ids.size + 1 && event.ordinal <= limit) ids.add(event.id)
     else if (event.type === 'outcome' && ids.has(event.id) && !finished.has(event.id) && ['response', 'network-error'].includes(event.result)) finished.add(event.id)
     else throw new Error('验收调用账本次序或记录无效，已阻止真实调用。')
   }
   return events
+}
+
+function effectiveLimit(events: Event[] | undefined): number {
+  return events?.some((event) => event.type === 'authorization') ? 156 : EVALUATION_CALL_LIMIT
+}
+
+/** Explicit one-off operator action authorized by the user on 2026-10-24.
+ * Never called by startup, retry or normal model transport. Keeps old bytes. */
+export async function authorizeOctober24Extension(filePath: string): Promise<void> {
+  await locked(filePath, async () => {
+    const events = await load(filePath)
+    if (events?.some((event) => event.type === 'authorization')) return
+    if (events?.filter((event) => event.type === 'reserved').length !== 96) throw new Error('追加授权必须基于已核对的96次调用，不得重新创建账本。')
+    await appendDurably(filePath, { type: 'authorization', at: Date.now(), id: 'user-2026-10-24-plus60', usedAtAuthorization: 96, additionalCalls: 60, limit: 156 })
+  })
 }
 
 async function appendDurably(filePath: string, event: Event): Promise<void> {
@@ -64,8 +83,9 @@ async function load(filePath: string): Promise<Event[] | undefined> {
 
 export async function evaluationBudgetStatus(filePath: string): Promise<{ used: number; remaining: number }> {
   return locked(filePath, async () => {
-    const used = (await load(filePath))?.filter((event) => event.type === 'reserved').length ?? 0
-    return { used, remaining: EVALUATION_CALL_LIMIT - used }
+    const events = await load(filePath)
+    const used = events?.filter((event) => event.type === 'reserved').length ?? 0
+    return { used, remaining: effectiveLimit(events) - used }
   })
 }
 
@@ -76,7 +96,8 @@ export async function reserveEvaluationCall(filePath: string, purpose: Reservati
     const events = await load(filePath)
     if (!events) await appendDurably(filePath, { type: 'campaign', campaign: EVALUATION_CAMPAIGN, limit: EVALUATION_CALL_LIMIT, createdAt: Date.now() })
     const used = events?.filter((event) => event.type === 'reserved').length ?? 0
-    if (used >= EVALUATION_CALL_LIMIT) throw new Error('本轮真实模型调用已达到100次上限，已停止发送；失败和重试均已计入，不会自动追加预算。')
+    const limit = effectiveLimit(events)
+    if (used >= limit) throw new Error(`本轮真实模型调用已达到${limit}次上限，已停止发送；失败和重试均已计入，不会自动追加预算。`)
     const event: Reservation = { type: 'reserved', id: randomUUID(), ordinal: used + 1, at: Date.now(), purpose }
     await appendDurably(filePath, event)
     return { ledgerPath: filePath, id: event.id, ordinal: event.ordinal }

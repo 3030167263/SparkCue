@@ -246,7 +246,7 @@ export interface NaturalAnswerConfiguration {
   version: 1
   levelMeaning: 'specificity'
   supplementPolicy: 'anchored-actions-qualitative' | 'facts-only' | 'facts-first-inference'
-  intentPolicyVersion?: 1
+  intentPolicyVersion?: 1 | 2
   styleMode: 'natural' | 'personal'
   preparationModel: PromptModelConfig
 }
@@ -305,7 +305,7 @@ export interface PromptTemplateUpdate {
 }
 
 export interface PromptWorkspace {
-  intentUpgradeVersion?: 1
+  intentUpgradeVersion?: 1 | 2
   configuration?: {
     schemaVersion: 1
     current: Record<string, string>

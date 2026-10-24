@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 const root=path.resolve(import.meta.dirname,'..')
 const identity=JSON.parse(await readFile(path.join(root,'build/windows-identity.json'),'utf8'))
 const executable=path.join(root,'dist/win-unpacked',identity.originalFilename)
-const artifacts=path.join(root,'work/0.5.13/name-fix')
+const artifacts=process.env.SPARKCUE_E2E_ARTIFACT_DIR || path.join(root,'work/0.5.13/name-fix')
 await mkdir(artifacts,{recursive:true})
 const profile=await mkdtemp(path.join(tmpdir(),'sparkcue-identity-'))
 await writeFile(path.join(profile,'interview-state.json'),JSON.stringify({settings:{asr:{mode:'demo',localAutoStart:false}}}))

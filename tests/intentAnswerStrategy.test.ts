@@ -7,7 +7,7 @@ import { installNaturalAnswerScheme, legacyNaturalDefaultSnapshot, naturalDefaul
 import { assemblePrompt } from '../src/shared/promptAssembler'
 import { parseSpeechSupport, SpeechStreamDecoder } from '../src/shared/speechAnswer'
 import type { GenerateAnswerRequest } from '../src/shared/types'
-import { FACT_FIRST_RULES, INTENT_SUPPORT_RULES, INTENT_LEVEL_DELIVERY } from '../src/shared/prompts/intentAnswerStrategy'
+import { FACT_FIRST_RULES, FACT_FIRST_RULES_V1, INTENT_RULES, INTENT_RULES_V1, INTENT_SUPPORT_RULES, INTENT_LEVEL_DELIVERY } from '../src/shared/prompts/intentAnswerStrategy'
 
 const model = { providerId: 'mock', model: 'demo-interview-model', temperature: .25, maxOutputTokens: 900 }
 const question = '我听下来这更像团队的结果，你个人那部分。'
@@ -21,6 +21,37 @@ function oldWorkspace() {
 }
 
 describe('intent strategy and safe, immutable configuration upgrade', () => {
+  it('upgrades untouched v1 rules once without changing versions, model or disabled state', () => {
+    const old = upgradeIntentConfiguration(oldWorkspace(), 4).workspace
+    old.intentUpgradeVersion = 1
+    const snapshot = currentPromptConfiguration(old)!.snapshot
+    snapshot.naturalAnswer!.intentPolicyVersion = 1
+    Object.assign(snapshot.modules.find((item) => item.id === 'interviewer-intent')!, { content: INTENT_RULES_V1, enabled: false })
+    snapshot.modules.find((item) => item.id === 'fact-supplement')!.content = FACT_FIRST_RULES_V1
+    const before = structuredClone(old)
+    const upgraded = upgradeIntentConfiguration(old, 5).workspace
+    const next = effectivePromptSnapshot(upgraded)
+    expect(old).toEqual(before)
+    expect(upgraded.versions).toEqual(before.versions)
+    expect(upgraded.configuration!.revisions.slice(0, -1)).toEqual(before.configuration!.revisions)
+    expect(next.modules.find((item) => item.id === 'interviewer-intent')).toMatchObject({ content: INTENT_RULES, enabled: false })
+    expect(next.modules.find((item) => item.id === 'fact-supplement')?.content).toBe(FACT_FIRST_RULES)
+    expect(next.naturalAnswer?.intentPolicyVersion).toBe(2)
+    expect(next.model).toEqual(snapshot.model)
+    expect(next.groundingPrompts).toEqual(snapshot.groundingPrompts)
+    expect(upgradeIntentConfiguration(upgraded, 6).changed).toBe(false)
+  })
+  it('does not resurrect a v1 deleted intent or replace a user-authored fact rule', () => {
+    const old = upgradeIntentConfiguration(oldWorkspace(), 4).workspace
+    old.intentUpgradeVersion = 1
+    const snapshot = currentPromptConfiguration(old)!.snapshot
+    snapshot.naturalAnswer!.intentPolicyVersion = 1
+    snapshot.modules = snapshot.modules.filter((item) => item.id !== 'interviewer-intent')
+    Object.assign(snapshot.modules.find((item) => item.id === 'fact-supplement')!, { content: FACT_FIRST_RULES_V1, origin: 'user-custom' })
+    const next = effectivePromptSnapshot(upgradeIntentConfiguration(old, 5).workspace)
+    expect(next.modules.some((item) => item.id === 'interviewer-intent')).toBe(false)
+    expect(next.modules.find((item) => item.id === 'fact-supplement')?.content).toBe(FACT_FIRST_RULES_V1)
+  })
   it('uses distinct observable level instructions while preserving legacy defaults', () => {
     const current = naturalDefaultSnapshot(model)
     const historical = legacyNaturalDefaultSnapshot(model)

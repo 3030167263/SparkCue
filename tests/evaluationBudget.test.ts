@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EVALUATION_CALL_LIMIT, evaluationBudgetStatus, evaluationLedgerForRequest, finishEvaluationCall, reserveEvaluationCall } from '../src/main/services/evaluationBudget'
+import { authorizeOctober24Extension, EVALUATION_CALL_LIMIT, evaluationBudgetStatus, evaluationLedgerForRequest, finishEvaluationCall, reserveEvaluationCall } from '../src/main/services/evaluationBudget'
 
 describe('release QA durable hard budget', () => {
   let root: string
@@ -53,5 +53,22 @@ describe('release QA durable hard budget', () => {
     vi.stubEnv('SPARKCUE_EVALUATION_LEDGER', ledger)
     for (const url of ['http://127.0.0.1:3021', 'http://[::1]:3021', 'http://localhost:3021']) expect(evaluationLedgerForRequest(url)).toBeUndefined()
     for (const url of ['https://api.example.com', 'http://10.0.0.2', 'https://localhost.example.com', 'https://127.0.0.1.example.com']) expect(evaluationLedgerForRequest(url)).toBe(ledger)
+  })
+
+  it('appends the explicitly approved sixty calls without resetting or rewriting the original ledger', async () => {
+    await expect(authorizeOctober24Extension(ledger)).rejects.toThrow('96次')
+    for (let i = 0; i < 96; i++) await reserveEvaluationCall(ledger)
+    const original = await readFile(ledger, 'utf8')
+    await authorizeOctober24Extension(ledger)
+    await authorizeOctober24Extension(ledger)
+    expect((await readFile(ledger, 'utf8')).startsWith(original)).toBe(true)
+    expect(await evaluationBudgetStatus(ledger)).toEqual({ used: 96, remaining: 60 })
+    for (let i = 0; i < 60; i++) await reserveEvaluationCall(ledger)
+    await expect(reserveEvaluationCall(ledger)).rejects.toThrow('156次上限')
+    expect(await evaluationBudgetStatus(ledger)).toEqual({ used: 156, remaining: 0 })
+    const contents = await readFile(ledger, 'utf8')
+    const authorization = contents.split('\n').find((line) => line.includes('"authorization"'))!
+    await writeFile(ledger, contents + authorization + '\n')
+    await expect(reserveEvaluationCall(ledger)).rejects.toThrow('次序或记录无效')
   })
 })

@@ -56,7 +56,7 @@ const report = process.env.SPARKCUE_E2E_ARTIFACT_DIR?.trim() ? path.join(path.re
 try {
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 2_000))
-    const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-Command', query], { windowsHide: true })
+    const { stdout } = await execFileAsync('pwsh', ['-NoProfile', '-Command', query], { windowsHide: true })
     const output = stdout.trim()
     if (!output) continue
     const parsed = JSON.parse(output)

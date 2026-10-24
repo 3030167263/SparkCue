@@ -5,6 +5,7 @@ import { createSpecificityPrompts, installNaturalAnswerScheme, NATURAL_SCHEME_ID
 import { copyCurrentPromptScheme, preparePromptSchemeActivation, updatePromptSchemeConfigurationDraft } from '../src/shared/promptSchemes'
 import { ensureEditablePromptDraft, restoreGroundingPromptDefault, restorePromptModuleDefault, updateGroundingPromptDraft } from '../src/shared/promptEditing'
 import { publishPromptSchemeVersion, restorePromptSchemeVersionToDraft } from '../src/shared/promptVersions'
+import { FACT_FIRST_RULES } from '../src/shared/prompts/intentAnswerStrategy'
 
 const model = { providerId: 'mock', model: 'demo-interview-model', temperature: .25, maxOutputTokens: 900 }
 const original = () => createPromptWorkspaceFromState(createDefaultState(), 1)
@@ -77,7 +78,8 @@ describe('0.5.8 explicit natural scheme and immutable legacy meanings', () => {
     const scheme = restored.schemes.find((item) => item.id === restored.currentSchemeId)!
     expect(scheme.draft!.snapshot.groundingPrompts[1].name).toBe('具体执行')
     const restoredModule = restorePromptModuleDefault(restored, 'fact-supplement', 5)
-    expect(restoredModule.schemes.find((item) => item.id === restoredModule.currentSchemeId)!.draft!.snapshot.modules.find((item) => item.id === 'fact-supplement')?.content).toContain('不能补造已经发生')
+    expect(restoredModule.schemes.find((item) => item.id === restoredModule.currentSchemeId)!.draft!.snapshot.modules.find((item) => item.id === 'fact-supplement')?.content).toBe(FACT_FIRST_RULES)
+    expect(FACT_FIRST_RULES).toContain('未出现的信息是“未知”')
   })
   it('allows a policy draft without changing the immutable published version', () => {
     const next = installNaturalAnswerScheme(original(), model, undefined, 2)

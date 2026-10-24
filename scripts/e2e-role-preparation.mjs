@@ -67,7 +67,9 @@ try {
     await page.getByTestId('live-setup-body').evaluate((el) => el.scrollTo(0, 0))
     await page.screenshot({ path: path.join(artifacts, `role-${width}-${zoom}.png`), scale: 'css' })
     await card.getByRole('heading', { name: '经历匹配', exact: true }).scrollIntoViewIfNeeded()
-    await page.screenshot({ path: path.join(artifacts, `role-results-${width}-${zoom}.png`), scale: 'css' })
+    // CDP screenshots can be cropped at Windows scaling + Electron zoom.
+    const surface = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toDataURL())
+    await writeFile(path.join(artifacts, `role-results-${width}-${zoom}.png`), Buffer.from(surface.split(',')[1], 'base64'))
   }
   checks.push('1366-1920-and-125-percent-no-root-overflow')
   await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.webContents.setZoomFactor(1); win.setContentSize(1366, 768) })
