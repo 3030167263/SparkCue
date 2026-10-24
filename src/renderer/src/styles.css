@@ -6766,6 +6766,8 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .app-shell .live-page.natural-answer .presence-detail small { min-width: 0; flex: 1; }
 .app-shell .live-page.natural-answer .presence-detail .signal-flow { flex: 0 0 48px; }
 .speech-support-card blockquote { border-radius: 10px; }
+.speech-needs-input { margin-block: 12px; padding: 12px 16px; border: 1px solid var(--sc-line); border-radius: 14px; line-height: 1.65; overflow-wrap: anywhere; }
+.speech-needs-input p { margin: 6px 0; white-space: pre-wrap; }
 .live-page.natural-answer.live-running .live-presence .presence-detail small { max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .live-page.natural-answer.live-running .live-model-meta { min-width: 120px; max-width: 210px; }
 .live-page.natural-answer .answer-content > .notice { padding: 5px 9px; margin-bottom: 7px; font-size: 13px; }

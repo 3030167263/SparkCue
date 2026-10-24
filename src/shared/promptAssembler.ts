@@ -1,5 +1,6 @@
 import { redactCredentialText } from './sourceQuality'
 import { answerDetailRule } from './answerDetail'
+import { answerContractText } from './answerContract'
 import type {
   GenerateAnswerRequest,
   GroundingLevel,
@@ -258,6 +259,9 @@ export function assemblePrompt(
   if (!preset) throw new Error(`当前方案没有定义 ${request.groundingLevel} 档资料约束 Prompt。`)
 
   const modules = resolvedStaticModules(workspace, resolved.snapshot, interactionMode, request)
+  if (resolved.snapshot.naturalAnswer?.intentPolicyVersion === 3 && modules.some((item) => item.id === 'interviewer-intent' && item.included)) {
+    modules.push(runtimeModule('runtime-answer-contract', '本轮回答约束', '本轮任务提示、停止条件与个人事实来源索引；不把缺少记录推成否定事实。', answerContractText(request), 123))
+  }
   if (request.groupContext) {
     validateGroupPromptContext(request.groupContext)
     modules.push({ id: 'group-behavior', label: '本场多人建议规则', description: '来自开始前面试形式设置；可编辑、清空和恢复默认，不改写已发布 AI 方案。', category: 'answer', content: request.groupContext.rules, origin: request.groupContext.ruleSource, editable: true, included: Boolean(request.groupContext.rules.trim()), inclusionReason: request.groupContext.rules.trim() ? '本场多人回答规则已发送。' : '本场规则已清空，未发送。', order: 45 })

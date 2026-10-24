@@ -78,7 +78,7 @@ export function validateNaturalAnswerSnapshot(snapshot: PromptSchemeSnapshot): s
   const errors: string[] = []
   if (!config || config.version !== 1 || config.levelMeaning !== 'specificity') errors.push('自然口语方案档位定义无效。')
   if (!config || !['anchored-actions-qualitative', 'facts-only', 'facts-first-inference'].includes(config.supplementPolicy)) errors.push('自然口语补充权限无效。')
-  if (config?.intentPolicyVersion !== undefined && ![1, 2].includes(config.intentPolicyVersion)) errors.push('意图规则版本无效。')
+  if (config?.intentPolicyVersion !== undefined && ![1, 2, 3].includes(config.intentPolicyVersion)) errors.push('意图规则版本无效。')
   if (!config || !['natural', 'personal'].includes(config.styleMode)) errors.push('个人口语模式无效。')
   const model = config?.preparationModel
   if (!model || !model.providerId?.trim() || !model.model?.trim() || !Number.isFinite(model.temperature) || model.temperature < 0 || model.temperature > 2 || !Number.isInteger(model.maxOutputTokens) || model.maxOutputTokens < 64 || model.maxOutputTokens > 8192) errors.push('后台准备模型配置无效。')

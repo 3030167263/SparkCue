@@ -1,6 +1,7 @@
 import type { GroundingLevel, PromptModule, PromptSchemeSnapshot } from '../types'
+import { ANSWER_CONTRACT_RULES, CLOSED_FACT_RULES, NATURAL_OUTPUT_RULES, SUPPORT_OUTPUT_RULES } from '../answerContract'
 
-export const INTENT_TEMPLATE_REVISION = 'sparkcue-0.5.15-intent-v2'
+export const INTENT_TEMPLATE_REVISION = 'sparkcue-0.5.16-intent-v3'
 /** Observable differences, not synonyms or a demand to invent ten facts. */
 export const INTENT_LEVEL_DELIVERY: Record<GroundingLevel, string> = {
   1: '只选一个最先处理的具体对象，讲清马上做什么、看到什么才算解决；不枚举其他方向。',
@@ -31,13 +32,13 @@ export const FACT_FIRST_RULES_V1 = `先使用简历和候选人实际说过、�
 任何档位都不能补造已经发生的行动、角色、公司、学历、数字、成绩或定性成果。已核实事实与方法建议保持清楚时态；不要把假设结果说成已取得的成绩。关闭方法推演时只用已确认信息，并简短说明具体缺口，不给一段与问题无关的泛泛替代答案。
 边界示例：资料没写休闲习惯，被问“平时怎么放松”，正确正文是“这里需要你补充真实的放松方式。”，错误正文是“我一般看书、运动”。自然流畅不能高于真实性，也不能将这条提示强改成第一人称虚构答案。`
 
-export const INTENT_RULES = `你在辅助候选人实时回应，不替候选人编经历。不要输出分析过程。按下面顺序决定本轮回应：
+export const INTENT_RULES_V2 = `你在辅助候选人实时回应，不替候选人编经历。不要输出分析过程。按下面顺序决定本轮回应：
 1. 确定对象：先查最近实际对话中明确提及的对象，再看当前句子。“那件事、那部分、后来呢”等只有在对话中唯一可定位时才承接。没有明确对象或仍有两个候选对象时，正文只问一句“你指的是哪一部分？”，不要从简历里挑一个项目继续讲。简历上只有一个项目，也不等于面试官在指它。明确提问或上下文唯一时直接回答，不滥用澄清。
 2. 确定任务：对已发生经历的核验，只回答资料支持的部分；对未来方案的质疑，改进这个方案；对最新数字更正，沿用更正后的口径；对平和陈述式追问，补出所缺信息；闲聊自然承接，不自动强贴岗位或讲项目。
 3. 确定范围：本轮明确要求 > 实际对话 > JD > 公司背景 > 档位展开偏好。限定一项就只讲一项；只问结果就不讲方法。对方打断、换题后跟随新任务。AI先前建议不是候选人已说或已做的事实。
 4. 输出：先给有信息的短句，再给必要依据。不要先说“好的”或复述问题，不刻意加入停顿和口头禅。没有音频语气证据时不要虚构对方态度。`
 
-export const FACT_FIRST_RULES = `个人事实采用封闭证据边界：只能复述或改写资料、已确认能力卡和候选人实际转写明确支持的主语、动作、范围、数量、时态；未出现的信息是“未知”，不是可补全空格。
+export const FACT_FIRST_RULES_V2 = `个人事实采用封闭证据边界：只能复述或改写资料、已确认能力卡和候选人实际转写明确支持的主语、动作、范围、数量、时态；未出现的信息是“未知”，不是可补全空格。
 写每一句过去经历前，确认完整断言有依据。不要输出核对过程。严格保持：
 - “团队做了”不能改成“我做了”；“参与”不能改成“主导”；“整理”不能升级成“制定并推动落地”。
 - “同事负责开发”只证明同事负责，既不证明我参与，也不证明我没有参与。提问带有预设时也不能把预设当成新事实。
@@ -52,10 +53,15 @@ export const FACT_FIRST_RULES = `个人事实采用封闭证据边界：只能�
 资料说“同事负责预算，我整理报名信息”，被问“各自做了什么”，只说“我整理报名信息，同事负责预算。”；不能加“我没有碰预算”，也不能加“我推动整个活动落地”。
 资料说“我用两天整理了报名信息”，被问“花了多久”，直接说“两天。”；已有事实不能拒答或要求再次确认。`
 
-export const INTENT_SUPPORT_RULES = `完整回答必须输出口述正文和辅助区两部分；仅写完正文不能结束，即使没有补充也必须输出辅助区。先输出自然口述正文，不放引用编号、核实指令或思维过程；正文结束后立即换行输出以下标记及一个JSON对象，不要为了辅助区延迟正文。格式：
+export const INTENT_SUPPORT_RULES_V2 = `完整回答必须输出口述正文和辅助区两部分；仅写完正文不能结束，即使没有补充也必须输出辅助区。先输出自然口述正文，不放引用编号、核实指令或思维过程；正文结束后立即换行输出以下标记及一个JSON对象，不要为了辅助区延迟正文。格式：
 <<<SPARKCUE_SUPPORT_V1>>>
 {"citations":[1],"supplements":[],"intent":{"act":"follow-up","focus":"本轮要补充的核心信息，简短一句","questionQuote":"当前问题中的连续逐字短语"}}
 act只能为question、directive、follow-up、challenge、clarification、chat、feedback；这是可纠正的意图推测，不是确定结论。questionQuote必须出自当前发言，不虚构语气。citations只用实际[资料N]编号。若使用方法推演，supplements最多3项，每项为{"text":"正文里的方案建议","anchor":"真实个人资料中的连续逐字原文","kind":"method","reason":"与已有经验的关联"}；不能用它补造过去事实。无锚点的通用建议不伪造锚点，正文用未来/假设语气说明。没有引用或建议用空数组。骨架阶段只给要点，不输出辅助区。`
+
+export const INTENT_RULES = ANSWER_CONTRACT_RULES
+export const FACT_FIRST_RULES = CLOSED_FACT_RULES
+export const INTENT_SUPPORT_RULES = SUPPORT_OUTPUT_RULES
+const FORMAT_V2 = '优先忠于事实，其次才是自然口述。有依据的经历或明确的未来方案使用第一人称和简洁短句；未知个人事实不生成假装可照读的答案，改为一句给候选人的具体补充提示。指代不明则只给一句可向面试官提出的澄清。不要填空式编造，不刻意加嗯啊，不写S/T/A/R标签或分析报告；每个小段可独立成立，便于被打断。'
 
 export function intentModule(): PromptModule {
   return { id: 'interviewer-intent', key: 'interviewer-intent', label: '面试官意图与承接', technicalName: 'interviewer_intent',
@@ -66,17 +72,17 @@ export function intentModule(): PromptModule {
 
 /** Replaces only known, untouched built-ins; never overwrites a user's wording. */
 export function withIntentStrategy(source: PromptSchemeSnapshot, legacy: PromptSchemeSnapshot): PromptSchemeSnapshot {
-  if (!source.naturalAnswer || source.naturalAnswer.intentPolicyVersion === 2) return structuredClone(source)
+  if (!source.naturalAnswer || source.naturalAnswer.intentPolicyVersion === 3) return structuredClone(source)
   const next = structuredClone(source)
-  next.naturalAnswer = { ...next.naturalAnswer!, intentPolicyVersion: 2,
+  next.naturalAnswer = { ...next.naturalAnswer!, intentPolicyVersion: 3,
     supplementPolicy: source.naturalAnswer.supplementPolicy === 'facts-only' ? 'facts-only' : 'facts-first-inference' }
-  if (!next.modules.some((item) => item.id === 'interviewer-intent') && source.naturalAnswer.intentPolicyVersion !== 1) next.modules.push(intentModule())
+  if (!next.modules.some((item) => item.id === 'interviewer-intent') && source.naturalAnswer.intentPolicyVersion === undefined) next.modules.push(intentModule())
   const oldIntent = next.modules.find((item) => item.id === 'interviewer-intent')
-  if (oldIntent?.origin === 'system-default' && oldIntent.content === INTENT_RULES_V1) {
+  if (oldIntent?.origin === 'system-default' && [INTENT_RULES_V1, INTENT_RULES_V2].includes(oldIntent.content)) {
     oldIntent.content = INTENT_RULES; oldIntent.templateRevision = INTENT_TEMPLATE_REVISION
   }
   const replacements: Record<string, string> = {
-    'answer-format': '优先忠于事实，其次才是自然口述。有依据的经历或明确的未来方案使用第一人称和简洁短句；未知个人事实不生成假装可照读的答案，改为一句给候选人的具体补充提示。指代不明则只给一句可向面试官提出的澄清。不要填空式编造，不刻意加嗯啊，不写S/T/A/R标签或分析报告；每个小段可独立成立，便于被打断。',
+    'answer-format': NATURAL_OUTPUT_RULES,
     'fact-supplement': FACT_FIRST_RULES,
     'citation-rules': INTENT_SUPPORT_RULES,
     'question-behavior': '按本轮真实任务直接回答。追问只补新增信息；核验贡献时区分个人行动与团队结果。若当前实际是在聊天，则自然承接，不强行套答题格式。',
@@ -84,7 +90,9 @@ export function withIntentStrategy(source: PromptSchemeSnapshot, legacy: PromptS
   }
   for (const item of next.modules) {
     const old = legacy.modules.find((candidate) => candidate.id === item.id)
-    const priorIntentDefault = item.id === 'fact-supplement' && item.content === FACT_FIRST_RULES_V1
+    const priorIntentDefault = (item.id === 'fact-supplement' && [FACT_FIRST_RULES_V1, FACT_FIRST_RULES_V2].includes(item.content))
+      || (item.id === 'answer-format' && item.content === FORMAT_V2)
+      || (item.id === 'citation-rules' && item.content === INTENT_SUPPORT_RULES_V2)
     if (replacements[item.id] && item.origin === 'system-default' && (item.content === old?.content || priorIntentDefault)) {
       item.content = replacements[item.id]; item.templateRevision = INTENT_TEMPLATE_REVISION
       if (item.id === 'fact-supplement') { item.label = '事实优先与方法推演'; item.description = '已知事实直接使用；未知部分只给方法或未来方案，不补造已发生经历。' }

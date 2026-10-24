@@ -94,7 +94,8 @@ export function AnswerReader({ session, settings }: { session: ReadingSession; s
         if (bound) { if (event.repeat) event.preventDefault(); return }
         if (!event.ctrlKey && !event.altKey && !event.metaKey && ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', 'Space'].includes(event.code)) manual()
       }}>
-      <p ref={paragraph} data-reading-version={version?.id}>{version?.text || (version ? '正在准备建议…' : '捕获话题后，在这里流式显示建议。')}</p>
+      <p ref={paragraph} data-reading-version={version?.id}>{version?.text || (version?.needsInput?.length ? '' : version ? '正在准备建议…' : '捕获话题后，在这里流式显示建议。')}</p>
+      {version?.needsInput?.length ? <section className="speech-needs-input" aria-label="需要补充"><strong>需要补充</strong>{version.needsInput.map((item, index) => <p key={index}>{item}</p>)}</section> : null}
     </div>
     <div className="reader-footer">
       <small role="status">{following ? '跟随生成' : '阅读位置已锁定'}{below ? ' · 下方还有内容' : ''}{version?.phase === 'generating' ? ' · 仍在生成' : version?.phase === 'error' ? ' · 生成失败，已保留内容' : version?.phase === 'cancelled' ? ' · 已停止生成，内容保留' : ''}</small>

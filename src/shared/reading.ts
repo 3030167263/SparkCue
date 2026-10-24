@@ -45,7 +45,7 @@ export function readingKey(event: Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'altK
   try { return normalizeReadingShortcut([event.ctrlKey && 'Control', event.altKey && 'Alt', event.shiftKey && 'Shift', event.metaKey && 'Super', key].filter(Boolean).join('+')) } catch { return '' }
 }
 export interface ReadingStatus { settings: ReadingSettings; active: boolean; registered: ReadingAction[]; error: string }
-export interface ReadingVersion { id: string; turnId: string; question: string; text: string; kind: 'outline' | 'answer'; phase: 'generating' | 'complete' | 'error' | 'cancelled'; error?: string }
+export interface ReadingVersion { id: string; turnId: string; question: string; text: string; needsInput?: string[]; kind: 'outline' | 'answer'; phase: 'generating' | 'complete' | 'error' | 'cancelled'; error?: string }
 export interface ReadingAnchor { offset: number; character: number; inset: number; follow: boolean }
 export interface ReadingSession { sessionId: string; versions: ReadingVersion[]; selectedId: string; selectedVersions: Record<string, string>; anchors: Record<string, ReadingAnchor> }
 export function emptyReadingSession(sessionId = ''): ReadingSession { return { sessionId, versions: [], selectedId: '', selectedVersions: {}, anchors: {} } }
@@ -61,7 +61,7 @@ export function mergeReadingVersions(previous: ReadingSession, sessionId: string
   let selectedId = state.selectedId
   const selected = versions.find((version) => version.id === selectedId)
   // A placeholder has not yet been read; upgrade it to the available answer.
-  if (!selected || !selected.text) selectedId = [...versions].reverse().find((version) => !selected || version.turnId === selected.turnId)?.id ?? ''
+  if (!selected || (!selected.text && !selected.needsInput?.length)) selectedId = [...versions].reverse().find((version) => !selected || version.turnId === selected.turnId)?.id ?? ''
   const selectedVersions = { ...state.selectedVersions }
   const chosen = versions.find((version) => version.id === selectedId)
   if (chosen) selectedVersions[chosen.turnId] = chosen.id

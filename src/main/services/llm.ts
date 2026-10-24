@@ -415,8 +415,8 @@ async function executeAnswer(
     const onText = (): void => {
       if (runtimeLatency && !runtimeLatency.firstTokenAt) runtimeLatency.firstTokenAt = Date.now()
     }
-    if (prepared.trace.levelMeaning === 'specificity' && request.stage === 'final') {
-      speechStreams.set(request.requestId, { decoder: new SpeechStreamDecoder(request, prepared.trace.supplementPolicy), onSentence: () => { if (runtimeLatency && !runtimeLatency.firstMeaningfulSentenceAt) runtimeLatency.firstMeaningfulSentenceAt = Date.now() } })
+    if (prepared.trace.levelMeaning === 'specificity') {
+      speechStreams.set(request.requestId, { decoder: new SpeechStreamDecoder(request, prepared.trace.supplementPolicy, prepared.trace.speechProtocol), onSentence: () => { if (runtimeLatency && !runtimeLatency.firstMeaningfulSentenceAt) runtimeLatency.firstMeaningfulSentenceAt = Date.now() } })
     }
     await observeAiTransport((at) => { if (runtimeLatency) runtimeLatency.llmRequestAt = at }, async () => {
     if (provider.kind === 'mock' && prepared.trace.levelMeaning === 'specificity') {
@@ -432,7 +432,7 @@ async function executeAnswer(
     else await streamOpenAi(window, provider, apiKey, request, prepared, controller.signal, onText)
     })
     if (!controller.signal.aborted) {
-      if (!runtimeLatency.firstTokenAt || (speechStreams.has(request.requestId) && !speechStreams.get(request.requestId)!.decoder.currentAnswer().trim())) throw new Error('模型未返回回答正文，请检查模型配置或重试。')
+      if (!runtimeLatency.firstTokenAt || (speechStreams.has(request.requestId) && !speechStreams.get(request.requestId)!.decoder.currentAnswer().trim() && !speechStreams.get(request.requestId)!.decoder.currentNeedsInput())) throw new Error('模型未返回回答或需要补充的信息，请检查模型配置或重试。')
       runtimeLatency.status = 'completed'
       runtimeLatency.fullResponseAt = Date.now()
       promptTrace = { ...promptTrace, runtimeLatency: { ...runtimeLatency } }

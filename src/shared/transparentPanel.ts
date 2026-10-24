@@ -1,5 +1,6 @@
 import type { AnswerLength, AnswerRecord, GroundingLevel, TranscriptSegment } from './types'
 export interface TransparentPanelState {
+  speechSupport?: import('./types').SpeechAnswerSupport
   inferencePolicy?: import('./types').NaturalAnswerConfiguration['supplementPolicy']
   inferenceSaving?: boolean
   inferenceFeedback?: string

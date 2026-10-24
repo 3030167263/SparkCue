@@ -15,13 +15,16 @@ await mkdir(artifacts, { recursive: true })
 const compiled = await build({ stdin: { contents: "export {createDefaultState} from './src/shared/defaults'; export {createPromptWorkspaceFromState} from './src/shared/promptWorkspace'; export {installNaturalAnswerScheme,legacyNaturalDefaultSnapshot,NATURAL_SCHEME_ID} from './src/shared/prompts/naturalAnswerPrompts'; export {migratePromptConfiguration} from './src/shared/promptConfiguration';", resolveDir: root, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' })
 const api = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`)
 const requests = []
+let needsInputFixture = false
 const question = '我听下来这更像团队的结果，你个人那部分。'
 const prose = '我个人负责的是需求拆解与验证，团队最终成果不能都算到我身上。\n\n具体到下一步，如果继续处理类似问题，我会先明确验证标准，再逐项核对反馈。'
 const server = http.createServer(async (req, res) => {
   let raw = ''; for await (const data of req) raw += data
   const body = JSON.parse(raw); requests.push(body)
   res.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'close' })
-  const response = prose + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], intent: { act: 'challenge', focus: '个人贡献与团队结果的边界', questionQuote: '你个人那部分' } })
+  const response = needsInputFixture
+    ? '<<<SPARKCUE_NEEDS_INPUT_V1>>>\n请补充当前薪资与预期范围。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: ['请补充当前薪资与预期范围。'], intent: { act: 'question', focus: '薪资信息', questionQuote: '目前薪资是多少' } })
+    : prose + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'challenge', focus: '个人贡献与团队结果的边界', questionQuote: body.messages.at(-1)?.content.includes('具体怎么验证') ? '具体怎么验证' : '你个人那部分' } })
   for (let i = 0; i < response.length && !res.destroyed; i += 8) {
     res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: response.slice(i, i + 8) } }] })}\n\n`)
     await new Promise((resolve) => setTimeout(resolve, 90))
@@ -56,7 +59,7 @@ try {
   await page.evaluate(() => window.interviewApi.secrets.set('local-intent', 'local-protocol-fixture-not-a-cloud-key'))
   const upgraded = await page.evaluate(() => window.interviewApi.prompts.load())
   assert.deepEqual(upgraded.versions, old.versions)
-  assert.equal(upgraded.intentUpgradeVersion, 2)
+  assert.equal(upgraded.intentUpgradeVersion, 3)
   assert.equal(await page.getByLabel('本轮方法推演', { exact: true }).inputValue(), 'facts-first-inference')
   report.checks.push('startup-upgrades-current-rules-but-preserves-original-versions')
   await page.getByLabel('主简历编号', { exact: true }).fill('CV-INTENT')
@@ -116,6 +119,23 @@ try {
   await page.getByLabel('本轮方法推演', { exact: true }).waitFor()
   assert.equal(await page.getByLabel('本轮方法推演', { exact: true }).inputValue(), 'facts-first-inference')
   report.checks.push('transparent-panel-policy-hot-switch-preserves-three-column-reader-and-answer')
+  needsInputFixture = true
+  await page.getByPlaceholder('输入测试问题…').fill('目前薪资是多少，预期涨幅是多少？')
+  await page.getByTitle('提交测试问题', { exact: true }).click()
+  await page.getByTestId('speech-needs-input').getByText('请补充当前薪资与预期范围。', { exact: true }).waitFor()
+  await waitForCondition(() => page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0]?.answers.some((item) => item.question.startsWith('目前薪资') && !item.answer && item.speechSupport?.needsInput?.length)), { timeoutMs: 20000 })
+  assert.equal(await page.locator('.final-answer .answer-text').count(), 0)
+  assert.ok(!(await page.locator('.answer-content').innerText()).includes('SPARKCUE_'))
+  await page.getByTestId('speech-needs-input').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: path.join(artifacts, 'needs-input-main.png') })
+  await page.getByRole('button', { name: /极简面板/ }).first().click()
+  await waitForCondition(async () => (await panel.evaluate(() => window.interviewApi.transparent.current())).readingSession.versions.some((version) => version.needsInput?.length))
+  await panel.evaluate(async () => { const state = await window.interviewApi.transparent.current(); const version = state.readingSession.versions.find((item) => item.needsInput?.length); await window.interviewApi.reading.select(version.id) })
+  await panel.getByLabel('需要补充', { exact: true }).waitFor()
+  assert.equal(await panel.locator('[data-reading-version]').innerText(), '')
+  await panel.screenshot({ path: path.join(artifacts, 'needs-input-transparent.png') })
+  await panel.getByRole('button', { name: '完整面板', exact: true }).click()
+  report.checks.push('unknown-personal-information-is-separate-in-main-panel-history-and-three-column-reader')
   await page.getByRole('button', { name: /结束面试/ }).click()
   await page.getByText('历史面试', { exact: true }).waitFor()
   await page.getByRole('tab', { name: /问答回合/ }).click()
@@ -124,7 +144,7 @@ try {
   await page.getByRole('tab', { name: 'AI 回答', exact: true }).click()
   await page.getByRole('button', { name: '上下文与输出', exact: true }).click()
   await page.getByLabel('面试官意图与承接规则正文', { exact: true }).scrollIntoViewIfNeeded()
-  assert.ok((await page.getByLabel('面试官意图与承接规则正文', { exact: true }).inputValue()).includes('本轮明确要求 >'))
+  assert.ok((await page.getByLabel('面试官意图与承接规则正文', { exact: true }).inputValue()).includes('当前明确要求优先于档位和详尽度'))
   report.checks.push('intent-visible-in-history-and-editable-in-existing-workbench')
   assert.deepEqual(report.errors, []); report.passed = true
 } catch (error) { report.error = error.stack; if (page) await page.screenshot({ path: path.join(artifacts, 'failure.png') }).catch(() => {}); process.exitCode = 1 }

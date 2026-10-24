@@ -10,5 +10,5 @@ export function mockNaturalAnswer(request: GenerateAnswerRequest): string {
   const body = request.language === 'en'
     ? `${name ? `I'm ${name}. ` : ''}${anchor ? `The relevant background is: ${anchor}. ` : 'I would start by clarifying the actual goal. '}I would make the priority explicit, test a small step, and use the feedback to decide what to change next.`
     : `${name && /自我介绍|介绍.{0,3}自己/u.test(request.question) ? `我叫${name}。` : ''}${anchor ? `和这个问题最相关的是，${anchor.replace(/^(?:项目经历|工作经历|个人概况)[：:]?/u, '')}。` : '我的思路是先把目标和现在的限制说清楚。'}\n\n我会先选一个最需要解决的点，用一个小步骤验证，再根据反馈调整。${request.answerLength === 'brief' ? '' : `这次我会把重点放在${focus}，不把所有方向都铺开。`}`
-  return body + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ citations: request.evidence.length ? [1] : [], supplements: [] })
+  return body + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ citations: request.evidence.length ? [1] : [], supplements: [], needsInput: [], intent: { act: request.interactionMode === 'chat' ? 'chat' : 'question', focus: '演示当前问题的回答流程', questionQuote: request.question.slice(0, 100) } })
 }

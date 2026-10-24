@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { authorizeOctober24Extension, EVALUATION_CALL_LIMIT, evaluationBudgetStatus, evaluationLedgerForRequest, finishEvaluationCall, reserveEvaluationCall } from '../src/main/services/evaluationBudget'
+import { authorizeFactSupportExtension, authorizeOctober24Extension, EVALUATION_CALL_LIMIT, evaluationBudgetStatus, evaluationLedgerForRequest, finishEvaluationCall, reserveEvaluationCall } from '../src/main/services/evaluationBudget'
 
 describe('release QA durable hard budget', () => {
   let root: string
@@ -70,5 +70,23 @@ describe('release QA durable hard budget', () => {
     const authorization = contents.split('\n').find((line) => line.includes('"authorization"'))!
     await writeFile(ledger, contents + authorization + '\n')
     await expect(reserveEvaluationCall(ledger)).rejects.toThrow('次序或记录无效')
+  })
+  it('requires the completed prior campaign and authorizes at most 160 further calls once', async () => {
+    await expect(authorizeFactSupportExtension(ledger)).rejects.toThrow('156次')
+    const events: object[] = [{ type: 'campaign', campaign: 'sparkcue-0.5.15-intent', limit: 100, createdAt: 1 }]
+    for (let ordinal = 1; ordinal <= 156; ordinal++) {
+      if (ordinal === 97) events.push({ type: 'authorization', at: 1, id: 'user-2026-10-24-plus60', usedAtAuthorization: 96, additionalCalls: 60, limit: 156 })
+      events.push({ type: 'reserved', id: `old-${ordinal}`, ordinal, at: 1, purpose: 'answer' })
+    }
+    await writeFile(ledger, events.map((item) => JSON.stringify(item)).join('\n') + '\n')
+    const before = await readFile(ledger, 'utf8')
+    await authorizeFactSupportExtension(ledger); await authorizeFactSupportExtension(ledger)
+    expect((await readFile(ledger, 'utf8')).startsWith(before)).toBe(true)
+    expect(await evaluationBudgetStatus(ledger)).toEqual({ used: 156, remaining: 160 })
+    for (let ordinal = 157; ordinal <= 315; ordinal++) events.push({ type: 'reserved', id: `next-${ordinal}`, ordinal, at: 1, purpose: 'answer' })
+    const authorization = (await readFile(ledger, 'utf8')).slice(before.length)
+    await writeFile(ledger, before + authorization + events.slice(158).map((event) => JSON.stringify(event)).join('\n') + '\n')
+    expect((await reserveEvaluationCall(ledger)).ordinal).toBe(316)
+    await expect(reserveEvaluationCall(ledger)).rejects.toThrow('316次上限')
   })
 })

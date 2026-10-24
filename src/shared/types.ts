@@ -246,7 +246,7 @@ export interface NaturalAnswerConfiguration {
   version: 1
   levelMeaning: 'specificity'
   supplementPolicy: 'anchored-actions-qualitative' | 'facts-only' | 'facts-first-inference'
-  intentPolicyVersion?: 1 | 2
+  intentPolicyVersion?: 1 | 2 | 3
   styleMode: 'natural' | 'personal'
   preparationModel: PromptModelConfig
 }
@@ -257,14 +257,21 @@ export interface SpeechSupplement {
   kind: 'action' | 'qualitative-result' | 'method'
   reason: string
   status: 'pending-confirmation'
+  basis?: 'personal' | 'general'
+  sourceId?: string
+  start?: number
+  end?: number
 }
 
 export interface SpeechAnswerSupport {
-  version: 1
-  status: 'pending' | 'complete' | 'invalid'
+  version: 1 | 2
+  status: 'pending' | 'complete' | 'partial' | 'invalid'
   citations: number[]
   supplements: SpeechSupplement[]
   warnings: string[]
+  needsInput?: string[]
+  parts?: Record<'citations' | 'supplements' | 'intent' | 'needsInput', 'valid' | 'missing' | 'invalid'>
+  repair?: { state: 'pending' | 'running' | 'complete' | 'failed' | 'cancelled'; message?: string; answerHash: string; trace?: StructuredModelRequestTrace }
   /** A concise model interpretation, not ground truth or chain-of-thought. */
   intent?: { act: DialogueAct; focus: string; questionQuote: string }
 }
@@ -305,7 +312,7 @@ export interface PromptTemplateUpdate {
 }
 
 export interface PromptWorkspace {
-  intentUpgradeVersion?: 1 | 2
+  intentUpgradeVersion?: 1 | 2 | 3
   configuration?: {
     schemaVersion: 1
     current: Record<string, string>
@@ -424,6 +431,7 @@ export interface PromptExecutionTrace {
   finishReason?: string
   levelMeaning?: 'specificity'
   supplementPolicy?: NaturalAnswerConfiguration['supplementPolicy']
+  speechProtocol?: 1 | 2
   styleVersionId?: string
   preparationVersionId?: string
   schemeId: string

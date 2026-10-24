@@ -4,16 +4,73 @@ import { redactCredentialText } from './sourceQuality'
 import type { DialogueAct } from './types'
 
 const TOKEN = SPEECH_SUPPORT_DELIMITER.trim()
+export const NEEDS_INPUT_TOKEN = '<<<SPARKCUE_NEEDS_INPUT_V1>>>'
 const normalized = (text: string) => text.replace(/\s+/gu, '').toLowerCase()
 const safeText = (value: unknown, limit: number) => typeof value === 'string' ? redactCredentialText(value).trim().slice(0, limit) : ''
 export function pendingSpeechSupport(): SpeechAnswerSupport {
   return { version: 1, status: 'pending', citations: [], supplements: [], warnings: ['候选稿可能包含待核实补充；辅助说明尚未完成。'] }
 }
 
-type SupportContext = Pick<GenerateAnswerRequest, 'evidence' | 'candidateContext'> & Partial<Pick<GenerateAnswerRequest, 'question' | 'actualDialogue'>>
+export type SupportContext = Pick<GenerateAnswerRequest, 'evidence' | 'candidateContext'> & Partial<Pick<GenerateAnswerRequest, 'question' | 'actualDialogue'>> & { answer?: string }
 const INTENT_ACTS: DialogueAct[] = ['question', 'directive', 'follow-up', 'challenge', 'clarification', 'chat', 'feedback']
 
-export function parseSpeechSupport(raw: string, context: SupportContext, policy: NaturalAnswerConfiguration['supplementPolicy'] = 'anchored-actions-qualitative'): SpeechAnswerSupport {
+export function personalSupportSources(context: SupportContext): Array<{ id: string; text: string }> {
+  return [
+    ...(context.candidateContext?.facts ?? []).slice(0, 16).map((text, index) => ({ id: `fact:${index + 1}`, text })),
+    ...context.evidence.flatMap((item, index) => item.documentType && ['resume', 'project', 'portfolio'].includes(item.documentType) ? [{ id: `evidence:${index + 1}`, text: item.quote }] : []),
+    ...(context.actualDialogue?.turns ?? []).filter((item) => item.speaker === 'candidate').slice(-12).map((item) => ({ id: `turn:${item.id}`, text: item.text }))
+  ]
+}
+
+function parseV2(object: Record<string, unknown>, context: SupportContext, policy: NaturalAnswerConfiguration['supplementPolicy']): SpeechAnswerSupport {
+  const parts: NonNullable<SpeechAnswerSupport['parts']> = { citations: 'missing', supplements: 'missing', intent: 'missing', needsInput: 'missing' }
+  const warnings: string[] = []
+  const citations: number[] = [], supplements: SpeechSupplement[] = [], needsInput: string[] = []
+  if (Array.isArray(object.citations)) {
+    parts.citations = 'valid'
+    for (const value of object.citations) {
+      if (Number.isInteger(value) && Number(value) >= 1 && Number(value) <= context.evidence.length) { if (!citations.includes(Number(value))) citations.push(Number(value)) }
+      else parts.citations = 'invalid'
+    }
+  }
+  if (Array.isArray(object.needsInput)) {
+    parts.needsInput = object.needsInput.length <= 4 ? 'valid' : 'invalid'
+    for (const value of object.needsInput) {
+      if (typeof value === 'string' && value.trim() && value.length <= 500) needsInput.push(redactCredentialText(value.trim()))
+      else parts.needsInput = 'invalid'
+    }
+  }
+  const sources = personalSupportSources(context)
+  if (Array.isArray(object.supplements)) {
+    parts.supplements = object.supplements.length <= 3 ? 'valid' : 'invalid'
+    for (const value of object.supplements) {
+      const item = value as Record<string, unknown> | null
+      const text = safeText(item?.text, 600), reason = safeText(item?.reason, 400), anchor = safeText(item?.anchor, 600)
+      const source = sources.find((entry) => entry.id === item?.sourceId)
+      const start = Number(item?.start), end = Number(item?.end)
+      const personal = item?.basis === 'personal' && source && anchor && Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end > start && end <= source.text.length && source.text.slice(start, end) === anchor
+      const general = item?.basis === 'general' && !anchor && item?.sourceId === undefined
+      if (policy !== 'facts-first-inference' || !text || !reason || item?.kind !== 'method' || (!personal && !general) || (context.answer !== undefined && !normalized(context.answer).includes(normalized(text)))) {
+        parts.supplements = 'invalid'; continue
+      }
+      supplements.push({ text, reason, anchor, kind: 'method', status: 'pending-confirmation', basis: personal ? 'personal' : 'general', ...(personal ? { sourceId: source!.id, start, end } : {}) })
+    }
+  }
+  let intent: SpeechAnswerSupport['intent']
+  if (object.intent !== undefined) {
+    const item = object.intent as Record<string, unknown> | null
+    const focus = safeText(item?.focus, 180), questionQuote = safeText(item?.questionQuote, 180)
+    if (focus && questionQuote && context.question?.includes(questionQuote) && INTENT_ACTS.includes(item?.act as DialogueAct)) {
+      intent = { act: item!.act as DialogueAct, focus, questionQuote }; parts.intent = 'valid'
+    } else parts.intent = 'invalid'
+  }
+  const labels = { citations: '资料引用', supplements: '方法建议', intent: '意图说明', needsInput: '需要补充' }
+  for (const key of Object.keys(parts) as Array<keyof typeof parts>) if (parts[key] !== 'valid') warnings.push(`${labels[key]}${parts[key] === 'missing' ? '未返回' : '校验未通过'}。`)
+  const valid = Object.values(parts).filter((part) => part === 'valid').length
+  return { version: 2, status: valid === 4 ? 'complete' : valid ? 'partial' : 'invalid', citations, supplements, needsInput, parts, warnings, ...(intent ? { intent } : {}) }
+}
+
+export function parseSpeechSupport(raw: string, context: SupportContext, policy: NaturalAnswerConfiguration['supplementPolicy'] = 'anchored-actions-qualitative', protocol: 1 | 2 = 1): SpeechAnswerSupport {
   try {
     if (raw.length > 20000) throw new Error('辅助区过长')
     // Some real models close the auxiliary section with this explicit marker.
@@ -21,6 +78,10 @@ export function parseSpeechSupport(raw: string, context: SupportContext, policy:
     // or extract one object from a malformed/multi-object response.
     const json = raw.trim().replace(/\s*<<<SPARKCUE_END>>>$/u, '').trim().replace(/^```(?:json)?\s*/u, '').replace(/\s*```$/u, '')
     const object = JSON.parse(json) as Record<string, unknown>
+    if (protocol === 2) {
+      if (!object || typeof object !== 'object' || Array.isArray(object)) throw new Error('辅助区结构无效')
+      return parseV2(object, context, policy)
+    }
     if (!object || !Array.isArray(object.citations) || !Array.isArray(object.supplements) || object.supplements.length > 20) throw new Error('辅助区结构无效')
     const warnings: string[] = []
     if (policy === 'facts-only' && object.supplements.length) warnings.push('本轮仅允许已确认事实，但模型声明了新增补充；候选稿需要重新核实。')
@@ -49,7 +110,7 @@ export function parseSpeechSupport(raw: string, context: SupportContext, policy:
     }
     return { version: 1, status: warnings.length ? 'invalid' : 'complete', citations, supplements, warnings, ...(intent ? { intent } : {}) }
   } catch {
-    return { ...pendingSpeechSupport(), status: 'invalid', warnings: ['未能完整解析依据与补充清单；保留候选稿，不宣称事实均已核实。'] }
+    return { ...pendingSpeechSupport(), ...(protocol === 2 ? { version: 2 as const } : {}), status: 'invalid', warnings: ['辅助信息格式不完整，请重试补齐。'] }
   }
 }
 
@@ -58,15 +119,25 @@ export class SpeechStreamDecoder {
   private raw = ''
   private emitted = 0
   private prose = ''
-  constructor(private context: SupportContext, private policy: NaturalAnswerConfiguration['supplementPolicy'] = 'anchored-actions-qualitative') {}
+  constructor(private context: SupportContext, private policy: NaturalAnswerConfiguration['supplementPolicy'] = 'anchored-actions-qualitative', private protocol: 1 | 2 = 1) {}
   currentAnswer(): string { return this.prose }
+  currentNeedsInput(): string {
+    if (this.protocol !== 2) return ''
+    const index = this.raw.indexOf(NEEDS_INPUT_TOKEN)
+    if (index < 0) return ''
+    const end = this.raw.indexOf(TOKEN, index + NEEDS_INPUT_TOKEN.length)
+    return this.raw.slice(index + NEEDS_INPUT_TOKEN.length, end < 0 ? undefined : end).trim()
+  }
   push(text: string): string {
     this.raw += text
-    const index = this.raw.indexOf(TOKEN)
+    const indices = [this.raw.indexOf(TOKEN), ...(this.protocol === 2 ? [this.raw.indexOf(NEEDS_INPUT_TOKEN)] : [])].filter((index) => index >= 0)
+    const index = indices.length ? Math.min(...indices) : -1
     let end = index >= 0 ? index : this.raw.length
     if (index < 0) {
-      for (let length = Math.min(TOKEN.length - 1, this.raw.length); length > 0; length -= 1) {
-        if (this.raw.endsWith(TOKEN.slice(0, length))) { end -= length; break }
+      for (const token of this.protocol === 2 ? [TOKEN, NEEDS_INPUT_TOKEN] : [TOKEN]) {
+        for (let length = Math.min(token.length - 1, this.raw.length); length > 0; length -= 1) {
+          if (this.raw.endsWith(token.slice(0, length))) { end = Math.min(end, this.raw.length - length); break }
+        }
       }
     }
     this.prose = this.raw.slice(0, end)
@@ -77,9 +148,12 @@ export class SpeechStreamDecoder {
   finish(): { text: string; answer: string; support: SpeechAnswerSupport } {
     const index = this.raw.indexOf(TOKEN)
     const suffix = index < 0 ? this.prose.slice(this.emitted) : ''
-    return { text: suffix, answer: this.prose.trim(), support: index >= 0
-      ? parseSpeechSupport(this.raw.slice(index + TOKEN.length), this.context, this.policy)
-      : { ...pendingSpeechSupport(), status: 'invalid', warnings: ['本次缺少完整辅助说明，候选稿仍需核实。'] } }
+    const support: SpeechAnswerSupport = index >= 0
+      ? parseSpeechSupport(this.raw.slice(index + TOKEN.length), { ...this.context, answer: this.prose.trim() }, this.policy, this.protocol)
+      : { ...pendingSpeechSupport(), ...(this.protocol === 2 ? { version: 2 as const } : {}), status: 'invalid', warnings: ['本次未返回辅助信息。'] }
+    const prompt = this.currentNeedsInput()
+    if (prompt) support.needsInput = [...new Set([prompt, ...(support.needsInput ?? [])])]
+    return { text: suffix, answer: this.prose.trim(), support }
   }
 }
 

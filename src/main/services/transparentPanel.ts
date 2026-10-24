@@ -14,8 +14,8 @@ export class TransparentPanelController {
   private publish(): void { if (this.state) this.state = { ...this.state, readingSession: this.reading }; if (this.window && !this.window.isDestroyed()) this.window.webContents.send('transparent:state', this.state) }
   update(state: TransparentPanelState): void {
     if (this.state?.generation?.revisionId !== state.generation?.revisionId) this.reading = { ...this.reading, versions: this.reading.versions.map((version) => version.id === this.state?.generation?.revisionId && version.phase === 'generating' ? { ...version, phase: 'cancelled' } : version) }
-    const versions: ReadingVersion[] = state.records.map((record) => ({ id: record.readingRevisionId ?? record.id, turnId: record.readingTurnId ?? record.id, question: record.question, text: record.answer, kind: 'answer', phase: 'complete' }))
-    if (state.generation) versions.push({ id: state.generation.revisionId, turnId: state.generation.turnId, question: state.generation.question, text: state.generation.stage === 'final' ? state.answer : state.outline,
+    const versions: ReadingVersion[] = state.records.map((record) => ({ id: record.readingRevisionId ?? record.id, turnId: record.readingTurnId ?? record.id, question: record.question, text: record.answer, needsInput: record.speechSupport?.needsInput, kind: 'answer', phase: 'complete' }))
+    if (state.generation) versions.push({ id: state.generation.revisionId, turnId: state.generation.turnId, question: state.generation.question, text: state.generation.stage === 'final' ? state.answer : state.outline, needsInput: state.generation.stage === 'final' ? state.speechSupport?.needsInput : undefined,
       kind: state.generation.stage === 'final' ? 'answer' : 'outline', phase: state.generation.phase, error: state.error })
     this.reading = mergeReadingVersions(this.reading, state.sessionId ?? '', versions)
     this.state = state; this.publish()

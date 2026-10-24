@@ -79,7 +79,7 @@ describe('0.5.8 explicit natural scheme and immutable legacy meanings', () => {
     expect(scheme.draft!.snapshot.groundingPrompts[1].name).toBe('具体执行')
     const restoredModule = restorePromptModuleDefault(restored, 'fact-supplement', 5)
     expect(restoredModule.schemes.find((item) => item.id === restoredModule.currentSchemeId)!.draft!.snapshot.modules.find((item) => item.id === 'fact-supplement')?.content).toBe(FACT_FIRST_RULES)
-    expect(FACT_FIRST_RULES).toContain('未出现的信息是“未知”')
+    expect(FACT_FIRST_RULES).toContain('资料没有写是未知')
   })
   it('allows a policy draft without changing the immutable published version', () => {
     const next = installNaturalAnswerScheme(original(), model, undefined, 2)
