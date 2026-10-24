@@ -94,11 +94,18 @@ async function execute(window: BrowserWindow, entry: RepairEntry, controller: Ab
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]), jsonMode: provider.id === 'deepseek', onPrepared: (value) => { trace = value } })
       controller.signal.throwIfAborted()
       const parsed = parseSpeechSupport(raw, { ...entry.context, answer: entry.answer }, entry.policy, 2)
-      if (parsed.status !== 'complete' || JSON.stringify(parsed.needsInput ?? []) !== JSON.stringify(originalNeeds)) throw new Error(parsed.warnings.join(' ') || '补齐结果改变了需要补充的信息，未采用。')
+      const fields = ['citations', 'supplements', 'intent', 'needsInput'] as const
+      const parts = Object.fromEntries(fields.map((field) => [field, entry.support.parts?.[field] === 'valid' ? 'valid' : parsed.parts?.[field] ?? 'missing'])) as NonNullable<SpeechAnswerSupport['parts']>
+      if (Object.values(parts).some((part) => part !== 'valid') || (!entry.support.derivedFields?.includes('needsInput') && JSON.stringify(parsed.needsInput ?? []) !== JSON.stringify(originalNeeds))) throw new Error(parsed.warnings.join(' ') || '补齐结果改变了需要补充的信息，未采用。')
       entry.support = { ...parsed,
+        version: entry.support.version, status: 'complete', parts,
+        ...(entry.support.derivedFields ? { derivedFields: entry.support.derivedFields } : {}),
+        ...(entry.support.sourceCheck ? { sourceCheck: entry.support.sourceCheck,
+          ...(entry.support.sourceCheck.rejected.length || entry.support.sourceCheck.missingSlots.length ? { status: 'partial' as const, warnings: [...parsed.warnings, ...entry.support.warnings.filter((item) => /来源核验|方案段落/u.test(item))] } : {}) } : {}),
         ...(entry.support.parts?.citations === 'valid' ? { citations: entry.support.citations } : {}),
         ...(entry.support.parts?.supplements === 'valid' ? { supplements: entry.support.supplements } : {}),
         ...(entry.support.parts?.intent === 'valid' ? { intent: entry.support.intent } : {}),
+        ...(entry.support.parts?.needsInput === 'valid' ? { needsInput: originalNeeds } : {}),
         repair: { state: 'complete', answerHash: entry.answerHash, requestId: entry.requestId, trace } }
     }, `support:${randomUUID()}`, entry.requestId)
   } catch (error) {
@@ -115,7 +122,7 @@ async function execute(window: BrowserWindow, entry: RepairEntry, controller: Ab
 }
 
 export async function scheduleSpeechSupportRepair(window: BrowserWindow, request: GenerateAnswerRequest, provider: ProviderProfile, trace: PromptExecutionTrace, answer: string, support: SpeechAnswerSupport): Promise<void> {
-  if (request.stage !== 'final' || trace.speechProtocol !== 2 || support.status === 'complete' || !trace.modules.some((item) => item.id === 'citation-rules' && item.included)) return
+  if (request.stage !== 'final' || ![2, 3].includes(trace.speechProtocol ?? 0) || support.status === 'complete' || (support.parts && Object.values(support.parts).every((part) => part === 'valid')) || !trace.modules.some((item) => item.id === 'citation-rules' && item.included)) return
   if (active.has(request.requestId)) return
   const context: SupportContext = { question: request.question, evidence: request.evidence, candidateContext: request.candidateContext,
     ...(request.actualDialogue ? { actualDialogue: { ...request.actualDialogue, turns: request.actualDialogue.turns.filter((item) => item.speaker === 'candidate').slice(-12) } } : {}) }

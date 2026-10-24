@@ -1,6 +1,8 @@
 import { redactCredentialText } from './sourceQuality'
 import { answerDetailRule } from './answerDetail'
 import { answerContractText } from './answerContract'
+import { sourceQuoteRegistry } from './sourceQuote'
+import { SOURCE_QUOTE_MODULE_ID, sourceQuotePlanText } from './sourceQuoteProtocol'
 import type {
   GenerateAnswerRequest,
   GroundingLevel,
@@ -261,6 +263,10 @@ export function assemblePrompt(
   const modules = resolvedStaticModules(workspace, resolved.snapshot, interactionMode, request)
   if ((resolved.snapshot.naturalAnswer?.intentPolicyVersion ?? 0) >= 3 && modules.some((item) => item.id === 'interviewer-intent' && item.included)) {
     modules.push(runtimeModule('runtime-answer-contract', '本轮回答约束', '本轮任务提示、停止条件与个人事实来源索引；不把缺少记录推成否定事实。', answerContractText(request), 123))
+  }
+  if ((resolved.snapshot.naturalAnswer?.intentPolicyVersion ?? 0) >= 5 && modules.some((item) => item.id === SOURCE_QUOTE_MODULE_ID && item.included)) {
+    modules.push(runtimeModule('runtime-verified-source-units', '本轮可核验事实片段', '仅显示本次已发送的来源编号与原文；个人事实只允许选择这些片段。', sourceQuoteRegistry(request), 124))
+    modules.push({ ...runtimeModule('runtime-verified-response-frame', '本轮段落与校验规则', '按当前任务与档位选择输出段落；窄事实追问不会被扩展成方案。', sourceQuotePlanText(request, resolved.snapshot.naturalAnswer!.supplementPolicy), 126), category: 'output' })
   }
   if (request.groupContext) {
     validateGroupPromptContext(request.groupContext)

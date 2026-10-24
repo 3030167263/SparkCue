@@ -12,7 +12,8 @@ type Reservation = { type: 'reserved'; id: string; ordinal: number; at: number; 
 type Outcome = { type: 'outcome'; id: string; at: number; result: 'response' | 'network-error'; httpStatus?: number }
 type Extension = { type: 'authorization'; at: number; id: 'user-2026-10-24-plus60'; usedAtAuthorization: 96; additionalCalls: 60; limit: 156 }
 type FactSupportExtension = { type: 'authorization'; at: number; id: 'user-2026-10-24-fact-support-plus160'; usedAtAuthorization: 156; additionalCalls: 160; limit: 316 }
-type Event = Header | Reservation | Outcome | Extension | FactSupportExtension
+type SourceQuoteExtension = { type: 'authorization'; at: number; id: 'user-2026-10-24-sourced-facts-plus100'; usedAtAuthorization: 284; additionalCalls: 100; limit: 416 }
+type Event = Header | Reservation | Outcome | Extension | FactSupportExtension | SourceQuoteExtension
 export interface EvaluationReceipt { ledgerPath: string; id: string; ordinal: number }
 
 function parseLedger(content: string): Event[] {
@@ -27,16 +28,28 @@ function parseLedger(content: string): Event[] {
   let limit = EVALUATION_CALL_LIMIT
   let extended = false
   let factSupportExtended = false
+  let sourceQuoteExtended = false
   for (const event of events.slice(1)) {
     if (event.type === 'campaign') throw new Error('验收调用账本不能重复建立任务。')
     if (!Number.isFinite(event.at) || event.at <= 0) throw new Error('验收调用账本时间无效。')
     if (event.type === 'authorization' && !extended && event.id === 'user-2026-10-24-plus60' && event.usedAtAuthorization === 96 && ids.size === 96 && event.additionalCalls === 60 && event.limit === 156) { limit = event.limit; extended = true }
     else if (event.type === 'authorization' && extended && !factSupportExtended && event.id === 'user-2026-10-24-fact-support-plus160' && event.usedAtAuthorization === 156 && ids.size === 156 && event.additionalCalls === 160 && event.limit === 316) { limit = event.limit; factSupportExtended = true }
+    else if (event.type === 'authorization' && factSupportExtended && !sourceQuoteExtended && event.id === 'user-2026-10-24-sourced-facts-plus100' && event.usedAtAuthorization === 284 && ids.size === 284 && event.additionalCalls === 100 && event.limit === 416) { limit = event.limit; sourceQuoteExtended = true }
     else if (event.type === 'reserved' && typeof event.id === 'string' && event.id && !ids.has(event.id) && event.ordinal === ids.size + 1 && event.ordinal <= limit) ids.add(event.id)
     else if (event.type === 'outcome' && ids.has(event.id) && !finished.has(event.id) && ['response', 'network-error'].includes(event.result)) finished.add(event.id)
     else throw new Error('验收调用账本次序或记录无效，已阻止真实调用。')
   }
   return events
+}
+
+/** Explicit user authorization after the independent 40-case gate failed. */
+export async function authorizeSourceQuoteExtension(filePath: string): Promise<void> {
+  await locked(filePath, async () => {
+    const events = await load(filePath)
+    if (events?.some((event) => event.type === 'authorization' && event.id === 'user-2026-10-24-sourced-facts-plus100')) return
+    if (effectiveLimit(events) !== 316 || events?.filter((event) => event.type === 'reserved').length !== 284) throw new Error('来源校验追加必须基于已核对的284次账本。')
+    await appendDurably(filePath, { type: 'authorization', at: Date.now(), id: 'user-2026-10-24-sourced-facts-plus100', usedAtAuthorization: 284, additionalCalls: 100, limit: 416 })
+  })
 }
 
 function effectiveLimit(events: Event[] | undefined): number {

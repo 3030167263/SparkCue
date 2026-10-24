@@ -34,7 +34,14 @@ const server = createServer((request, response) => {
     const prose = outline ? '先明确关键问题，再给处理步骤。' : number === 1
       ? '我会先明确当前分歧在哪里，再把双方关心的限制条件说明白。\n如果还没有共识，我会先用一个小范围验证来帮助判断。'
       : '我会先把目标和判断依据说清楚，再比较可行的处理路径。\n不同方向各有适用条件，我会选择更符合当前限制的一步先验证。'
-    const content = prose + (outline ? '' : '\n<<<SPARKCUE_SUPPORT_V1>>>\n{"citations":[],"supplements":[]}')
+    const verified = tail.includes('本轮可核验的原文片段')
+    // Use both true CV clauses so this fixture also reaches the existing
+    // 20-character AI-draft exclusion threshold (short drafts are not samples).
+    const sources = [...tail.matchAll(/^(S\d+) \[[^\]]+\] (.+)$/gmu)].filter((item) => /负责产品需求拆解与验证|整理用户反馈/u.test(item[2])).slice(0, 2).map((item) => item[1])
+    const question = tail.match(/【面试官当前(?:问题|表达)】\n([^\n]+)/u)?.[1]
+    const content = verified
+      ? `${(sources.length ? sources : ['S1']).map((id) => `<<<F:${id}>>>`).join('\n')}\n<<<SPARKCUE_SUPPORT_V1>>>\n${JSON.stringify({ intent: { act: 'question', focus: '回应当前面试内容', questionQuote: question ?? '你' } })}`
+      : prose + (outline ? '' : '\n<<<SPARKCUE_SUPPORT_V1>>>\n{"citations":[],"supplements":[]}')
     for (let offset = 0; offset < content.length && !response.destroyed; offset += 8) {
       response.write(`data: ${JSON.stringify({ choices: [{ delta: { content: content.slice(offset, offset + 8) } }] })}\n\n`)
       await pause(10)
@@ -110,7 +117,7 @@ try {
   await page.getByRole('button', { name: /暂停转写/ }).click()
   const beforeHot = (await page.evaluate(() => window.interviewApi.state.load())).sessions[0].answers
   const displayedBeforeHot = await page.locator('.final-answer .answer-text').textContent()
-  assert(displayedBeforeHot?.includes('我会先'), 'Fixture answer was not displayed before hot switch')
+  assert(displayedBeforeHot?.includes('负责产品需求拆解与验证'), 'Source-verified fixture answer was not displayed before hot switch')
   await page.getByLabel('表达具体程度').fill('9')
   await page.locator('.grounding-live-feedback.ready').waitFor()
   assert((await page.locator('.final-answer .answer-text').textContent()) === displayedBeforeHot, 'Setting change changed or discarded the current answer')

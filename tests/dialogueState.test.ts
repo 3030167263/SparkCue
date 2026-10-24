@@ -16,6 +16,10 @@ describe('dialogue state classifier', () => {
     expect(classifyInterviewerTurn('你是如何处理项目冲突的？')).toMatchObject({ act: 'question', mode: 'question', shouldGenerate: true })
     expect(classifyInterviewerTurn('请做一下自我介绍')).toMatchObject({ act: 'directive', mode: 'question', shouldGenerate: true })
     expect(classifyInterviewerTurn('请介绍一次你亲自推动项目落地并验证效果的经历。')).toMatchObject({ act: 'directive', mode: 'question', shouldGenerate: true })
+    for (const text of ['介绍一下你最近负责的项目以及你解决了什么问题。', '那，讲讲你最近做的项目', '说说这个项目的经历']) {
+      expect(classifyInterviewerTurn(text), text).toMatchObject({ act: 'directive', mode: 'question', shouldGenerate: true })
+    }
+    expect(classifyInterviewerTurn('你最近解决了什么问题。')).toMatchObject({ mode: 'question', shouldGenerate: true })
   })
 
   it('treats calm declarative follow-ups and pressure checks as questions', () => {

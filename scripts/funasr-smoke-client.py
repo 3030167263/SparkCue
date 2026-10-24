@@ -33,6 +33,16 @@ def detect_voice_onset(pcm: bytes, sample_rate: int, threshold: float = 180.0) -
     return None
 
 
+def detect_voice_end(pcm: bytes, sample_rate: int, threshold: float = 180.0) -> float | None:
+    samples = np.frombuffer(pcm, dtype=np.int16)
+    window = max(1, int(sample_rate * 0.03))
+    for offset in reversed(range(0, samples.size, window)):
+        frame = samples[offset:offset + window]
+        if frame.size and float(np.sqrt(np.mean(frame.astype(np.float32) ** 2))) >= threshold:
+            return min(offset + window, samples.size) / sample_rate
+    return None
+
+
 async def wait_for_frame_deadline(deadline: float, *, clock=time.perf_counter,
                                   sleep=asyncio.sleep) -> float:
     """Pace against the audio clock, not a relative sleep after every send.
@@ -63,6 +73,7 @@ async def run(endpoint: str, audio_path: str, timeout_seconds: float, realtime: 
     expected_frames = math.ceil(len(pcm) / frame_bytes)
     audio_duration = len(pcm) / (sample_rate * 2)
     voice_onset = detect_voice_onset(pcm, sample_rate)
+    voice_end = detect_voice_end(pcm, sample_rate)
     send_lateness: list[float] = []
     sender_elapsed: float | None = None
 
@@ -174,10 +185,12 @@ async def run(endpoint: str, audio_path: str, timeout_seconds: float, realtime: 
         "send_lateness_p95_ms": round(sorted(send_lateness)[math.ceil(len(send_lateness) * .95) - 1] * 1000, 3) if send_lateness else None,
         "send_lateness_max_ms": round(max(send_lateness) * 1000, 3) if send_lateness else None,
         "voice_onset_seconds": round(voice_onset, 3) if voice_onset is not None else None,
+        "voice_end_seconds": round(voice_end, 3) if voice_end is not None else None,
         "first_partial_seconds": round(first_partial_elapsed, 3) if first_partial_elapsed is not None else None,
         "first_partial_after_voice_seconds": round(first_partial_elapsed - voice_onset, 3) if first_partial_elapsed is not None and voice_onset is not None else None,
         "final_seconds": round(final_elapsed, 3) if final_elapsed is not None else None,
         "final_lag_seconds": round(final_elapsed - audio_duration, 3) if final_elapsed is not None else None,
+        "final_after_voice_end_seconds": round(final_elapsed - voice_end, 3) if final_elapsed is not None and voice_end is not None else None,
     }
 
 

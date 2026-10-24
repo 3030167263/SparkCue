@@ -36,7 +36,7 @@ describe('intent strategy and safe, immutable configuration upgrade', () => {
     expect(upgraded.configuration!.revisions.slice(0, -1)).toEqual(before.configuration!.revisions)
     expect(next.modules.find((item) => item.id === 'interviewer-intent')).toMatchObject({ content: INTENT_RULES, enabled: false })
     expect(next.modules.find((item) => item.id === 'fact-supplement')?.content).toBe(FACT_FIRST_RULES)
-    expect(next.naturalAnswer?.intentPolicyVersion).toBe(4)
+    expect(next.naturalAnswer?.intentPolicyVersion).toBe(5)
     expect(next.model).toEqual(snapshot.model)
     expect(next.groundingPrompts).toEqual(snapshot.groundingPrompts)
     expect(upgradeIntentConfiguration(upgraded, 6).changed).toBe(false)

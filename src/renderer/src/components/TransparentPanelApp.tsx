@@ -29,7 +29,7 @@ export function TransparentPanelApp(): JSX.Element {
     <label>档位<select aria-label="透明面板回答档位" value={state.groundingLevel} onChange={(event) => send({ action: 'level', value: Number(event.target.value) as GroundingLevel })}>{Array.from({ length: 10 }, (_, index) => index + 1).map((level) => <option key={level} value={level}>{level}/10</option>)}</select></label>
     {state.inferencePolicy && <label>事实与推演<select aria-label="透明面板方法推演" disabled={state.inferenceSaving} value={state.inferencePolicy} onChange={(event) => send({ action: 'inference', value: event.target.value as 'facts-only' | 'facts-first-inference' })}><option value="facts-first-inference">事实优先 + 方法推演</option><option value="facts-only">仅已确认事实</option>{state.inferencePolicy === 'anchored-actions-qualitative' && <option value="anchored-actions-qualitative" disabled>旧版候选稿权限</option>}</select></label>}
     {state.inferenceFeedback && <small role="status">{state.inferenceFeedback}</small>}
-    <button onClick={() => send({ action: 'model' })}>回答模型</button><button disabled={!state.question} onClick={() => send({ action: 'rewrite' })}>按新设置重写</button>
+    <button onClick={() => send({ action: 'model' })}>回答模型</button><button onClick={() => send({ action: 'answer-now' })}>立即回答</button><button disabled={!state.question} onClick={() => send({ action: 'rewrite' })}>按新设置重写</button>
     <button onClick={() => send({ action: 'transcription' })}>{state.transcriptionPaused ? '恢复转写' : '暂停转写'}</button><button onClick={() => send({ action: 'generation' })}>{state.generationPaused ? '恢复生成' : '暂停生成'}</button><button onClick={() => send({ action: 'stop' })}>结束面试</button>
   </>} />
 }

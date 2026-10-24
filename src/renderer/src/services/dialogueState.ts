@@ -33,11 +33,13 @@ export const DIALOGUE_ACT_LABELS: Record<DialogueAct, string> = {
 const QUESTION_PATTERNS = [
   /[？?]/u,
   /(为什么|怎么样|怎么做|如何|是什么|有哪些|是否|多久|多少|哪一个|哪个|能不能|可不可以|方便说)/u,
+  /(?:解决|做)了?什么|什么(?:问题|原因|结果|工作)|谁(?:负责|决定)|哪(?:些|种|方面)/u,
   /\b(what|why|how|when|where|who|which|would|could|can|did|do|have)\b/iu,
   /\b(tell me|describe|explain|walk me through|give me an example)\b/iu
 ]
 
 const DIRECTIVE_PATTERNS = [
+  /^(?:(?:那|好|好的|嗯|呃)[，,:：\s]*)?(?:介绍|讲讲|说说|谈谈|聊聊|说明|展开)(?:一下|下)?(?:你|您|最近|这|一[个段次项]|项目|经历)/u,
   /(?:^|[，。！？、\s])请.{0,24}(?:介绍|讲讲|讲一讲|说说|分享|谈谈|说明|展开)/u,
   /(?:先|重点|直接|主要|可以|麻烦).{0,16}(?:介绍|讲讲|讲一讲|说说|分享|谈谈|说明|聊聊|展开)/u,
   /(?:请你|你).{0,22}(?:介绍|讲讲|讲一讲|说说|分享|谈谈|说明|聊聊|展开)/u,

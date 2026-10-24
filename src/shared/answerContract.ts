@@ -57,14 +57,14 @@ export interface AnswerContract {
 }
 
 /** Only explicit task cues are classified locally. No personal fact is inferred. */
-export function buildAnswerContract(request: GenerateAnswerRequest): AnswerContract {
+export function buildAnswerContract(request: Pick<GenerateAnswerRequest, 'question'> & Partial<Pick<GenerateAnswerRequest, 'candidateContext' | 'evidence' | 'actualDialogue'>>): AnswerContract {
   const question = request.question.trim()
   const narrow = /(?:只|就).{0,8}(?:数量|时间|结果|原因|一个|你自己|你个人)|多少|多久|几(?:个|条|份|天|周)|你个人.{0,5}部分/u.test(question)
   const future = /如果|假设|你会|会怎样|你打算|如何设计|怎么设计|你建议|应当如何/u.test(question)
   const past = !future && /当时|做过|怎么做的|如何推动|怎么定的|负责的|后来|为什么停/u.test(question)
   const sources = [
     ...(request.candidateContext?.facts ?? []).slice(0, 16).map((_, index) => ({ id: `fact:${index + 1}`, location: `候选人简历事实第${index + 1}条` })),
-    ...request.evidence.flatMap((item, index) => item.documentType && ['resume', 'project', 'portfolio'].includes(item.documentType) ? [{ id: `evidence:${index + 1}`, location: `[资料${index + 1}]原文` }] : []),
+    ...(request.evidence ?? []).flatMap((item, index) => item.documentType && ['resume', 'project', 'portfolio'].includes(item.documentType) ? [{ id: `evidence:${index + 1}`, location: `[资料${index + 1}]原文` }] : []),
     ...(request.actualDialogue?.turns ?? []).filter((turn) => turn.speaker === 'candidate').slice(-12).map((turn) => ({ id: `turn:${turn.id}`, location: `本人实际转写${turn.id}` }))
   ]
   return { task: future ? 'future-plan' : narrow ? 'fact-check' : past ? 'past-experience' : /再|刚才|那部分|然后呢|具体些/u.test(question) ? 'follow-up' : 'contextual',

@@ -17,10 +17,11 @@ let captured: Record<string, unknown> | undefined
 let fixtureFailure = ''
 let connectionFailure = ''
 let responseMode: 'valid' | 'invalid' | 'error' | 'slow' | 'empty' | 'crlf' = 'valid'
+let responseOverride: string | undefined
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const prose = '我负责产品需求拆解与验证。\n如果继续处理，我会先把反馈按问题类型整理，再选关键问题验证。'
 beforeEach(async () => {
-  responseMode = 'valid'; captured = undefined; fixtureFailure = ''; connectionFailure = ''
+  responseMode = 'valid'; responseOverride = undefined; captured = undefined; fixtureFailure = ''; connectionFailure = ''
   const nativeFetch = globalThis.fetch
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (...args) => {
     try { return await nativeFetch(...args) } catch (error) {
@@ -39,7 +40,7 @@ beforeEach(async () => {
       response.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'close' })
       if (responseMode === 'empty') { response.end('data: [DONE]\n\n'); return }
       const metadata = responseMode === 'invalid' ? '{invalid' : JSON.stringify({ citations: [1], supplements: [{ text: '我会先把反馈按问题类型整理，再选关键问题验证。', anchor: '', basis: 'general', kind: 'method', reason: '明确采用未来语气的方法' }], needsInput: [], intent: { act: 'question', focus: '本人行动', questionQuote: '你具体做了什么' } })
-      const full = prose + SPEECH_SUPPORT_DELIMITER + metadata
+      const full = responseOverride ?? prose + SPEECH_SUPPORT_DELIMITER + metadata
       for (let index = 0; index < full.length && !response.destroyed; index += 5) {
         response.write(`data: ${JSON.stringify({ choices: [{ delta: { content: full.slice(index, index + 5) } }] })}${responseMode === 'crlf' ? '\r\n\r\n' : '\n\n'}`)
         await pause(responseMode === 'slow' ? 30 : 1)
@@ -54,6 +55,8 @@ beforeEach(async () => {
   runtime.state.providers.push(provider)
   runtime.workspace = installNaturalAnswerScheme(createPromptWorkspaceFromState(runtime.state, 1), { providerId: provider.id, model: provider.model, temperature: .25, maxOutputTokens: 900 }, undefined, 2)
   runtime.workspace.currentSchemeId = NATURAL_SCHEME_ID
+  // Legacy transport cases intentionally exercise protocol2. Protocol3 has its own case below.
+  runtime.workspace.versions.find((item) => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find((item) => item.id === 'verified-personal-statements')!.enabled = false
 })
 afterEach(async () => { server?.closeAllConnections(); await new Promise<void>((resolve) => server ? server.close(() => resolve()) : resolve()); server = undefined; vi.restoreAllMocks() })
 
@@ -67,6 +70,37 @@ function windowFor(chunks: StreamChunk[], tap?: (chunk: StreamChunk) => void): B
   return { isDestroyed: () => false, webContents: { send: (_channel: string, chunk: StreamChunk) => { chunks.push(chunk); tap?.(chunk) } } } as unknown as BrowserWindow
 }
 describe('natural prose over real local HTTP/SSE transport', () => {
+  it('verifies source fragments before display and keeps the actual registry in preview and trace', async () => {
+    runtime.workspace!.versions.find((item) => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find((item) => item.id === 'verified-personal-statements')!.enabled = true
+    responseOverride = '我没参与排序。\n<<<F:S999>>>\n<<<F:S1>>>\n' + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ citations: [1], supplements: [], needsInput: [], intent: { act: 'question', focus: '本人实际工作', questionQuote: '具体做了什么' } })
+    const chunks: StreamChunk[] = [], input = request('source-verified')
+    const preview = await previewPrompt({ source: 'published', request: input })
+    expect(preview.speechProtocol).toBe(3)
+    expect(preview.modules.find((item) => item.id === 'runtime-verified-source-units')?.content).toContain('S1 [fact:1]')
+    await generateAnswer(windowFor(chunks), input)
+    expect(captured).toEqual(preview.providerRequest.body)
+    const body = chunks.map((item) => item.text).join('')
+    expect(body).toContain('负责产品需求拆解与验证')
+    expect(body).not.toMatch(/没参与|S999|<<<F:/u)
+    const support = chunks.find((item) => item.done)!.speechSupport!
+    expect(support.sourceCheck?.rejected).toHaveLength(2)
+    expect(support.sourceCheck?.used[0].sourceId).toBe('fact:1')
+    expect(support.status).toBe('partial')
+  })
+  it('derives auxiliary fields from displayed fragments even when the model returns only intent', async () => {
+    runtime.workspace!.versions.find((item) => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find((item) => item.id === 'verified-personal-statements')!.enabled = true
+    responseOverride = '<<<F:S1>>>\n<<<P:action>>>\n我会先核对一条反馈。\n<<<P:completion>>>当反馈能按同一口径复现，就完成这一步。\n' + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ intent: { act: 'question', focus: '未来验证步骤', questionQuote: '你会怎么验证' } })
+    const chunks: StreamChunk[] = [], input = { ...request('source-derived'), question: '如果遇到同样情况，你会怎么验证？' }
+    await generateAnswer(windowFor(chunks), input)
+    const support = chunks.find((item) => item.done)!.speechSupport!
+    expect(support.version).toBe(3)
+    expect(support.status).toBe('complete')
+    expect(support.citations).toEqual([1])
+    expect(support.supplements).toHaveLength(2)
+    expect(support.sourceCheck?.missingSlots).toEqual([])
+    expect(support.derivedFields).toEqual(['citations', 'supplements', 'needsInput'])
+    expect(support.warnings).toEqual([])
+  })
   it('emits prose before support, keeps preview identical and returns grounded but unconfirmed supplements', async () => {
     const chunks: StreamChunk[] = [], input = request('stream-valid')
     const preview = await previewPrompt({ source: 'published', request: input })

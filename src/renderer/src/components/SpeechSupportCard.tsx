@@ -21,10 +21,16 @@ export function SpeechSupportCard({ support, onConfirmFact }: { support?: Speech
   }
   return <aside className="speech-support-card" data-testid="speech-support-card" aria-label="口述候选稿核实说明">
     <strong>本轮依据与补充</strong>
+    {support?.derivedFields?.length ? <small>来源引用、方法清单与缺口由本机根据实际显示片段整理；意图说明由模型返回。</small> : null}
+    {support?.sourceCheck && <details><summary>本地来源核验：采用{support.sourceCheck.used.length}条原文{support.sourceCheck.rejected.length ? `，拦截${support.sourceCheck.rejected.length}段` : ''}{support.sourceCheck.missingSlots.length ? '，方案段落未完整' : ''}</summary>
+      {support.sourceCheck.used.map((item) => <article key={item.id}><strong>{item.id} · {item.sourceId}</strong><blockquote>{item.quote}</blockquote><small>显示文字：{item.text}</small></article>)}
+      {support.sourceCheck.rejected.map((item, index) => <article key={index}><strong>未进入口述正文</strong><p>{item.reason}</p><blockquote>{item.text}</blockquote></article>)}
+      {support.sourceCheck.missingSlots.length > 0 && <p>本轮要求的方案段落尚未完整。请使用“按新设置重写”。</p>}
+    </details>}
     {support?.needsInput?.length ? <section className="speech-needs-input" aria-label="需要补充" data-testid="speech-needs-input"><strong>需要补充</strong>{support.needsInput.map((item, index) => <p key={index}>{item}</p>)}</section> : null}
     {support?.needsInput?.length && onConfirmFact ? <div className="speech-fact-editor"><label className="field"><span>补充本场已确认的信息</span><textarea aria-label="补充本场已确认的信息" value={fact} maxLength={2000} onChange={(event) => setFact(event.target.value)} placeholder="例如：我目前的月薪是……，期望范围是……。只填写你的真实情况。" /><small>仅供本场回答使用，不写成语音转写，也不修改原简历。</small></label><button className="secondary-button" disabled={savingFact || !fact.trim()} onClick={() => void confirm()}>{savingFact ? '正在保存…' : '补充并重写'}</button></div> : null}
     {error && <p role="status">{error}</p>}
-    <p>{!support || support.status === 'pending' ? '正在整理辅助信息。' : support.status === 'invalid' || support.status === 'partial' ? '部分辅助信息尚未完成，已保留有效内容。' : support.supplements.length ? '下列方法建议与已知事实分开显示。' : '方法建议清单为空。'}</p>
+    <p>{!support || support.status === 'pending' ? '正在整理辅助信息。' : support.sourceCheck?.rejected.length ? '部分候选内容未通过来源核验。有效原文已保留。' : support.sourceCheck?.missingSlots.length ? '本轮方案段落未完整，可按当前设置重写。' : support.status === 'invalid' || support.status === 'partial' ? '部分辅助信息尚未完成，已保留有效内容。' : support.supplements.length ? '下列方法建议与已知事实分开显示。' : '方法建议清单为空。'}</p>
     {support?.repair && <div className="speech-support-repair" role="status"><span>{support.repair.state === 'running' ? '正在后台补齐辅助信息' : support.repair.state === 'complete' ? '辅助信息已补齐' : support.repair.message || '辅助信息尚未补齐'}</span>{['failed', 'cancelled'].includes(support.repair.state) && support.repair.requestId && <button className="secondary-button" disabled={retrying} onClick={() => void retry()}>{retrying ? '提交重试中…' : '重试补齐'}</button>}{error && <p>{error}</p>}{support.repair.trace && <details><summary>查看补齐请求</summary><pre>{JSON.stringify(support.repair.trace, null, 2)}</pre></details>}</div>}
     {support?.intent && <details><summary>本轮意图理解（可纠正的模型判断）</summary><p>{DIALOGUE_ACT_LABELS[support.intent.act]}：{support.intent.focus}</p><blockquote>当前发言依据：{support.intent.questionQuote}</blockquote><small>只依据文字与实际对话，不代表识别了未提供的音频语气。</small></details>}
     {support && (support.supplements.length > 0 || support.warnings.length > 0) && <details><summary>查看补充与核实清单（{support.supplements.length}）</summary>

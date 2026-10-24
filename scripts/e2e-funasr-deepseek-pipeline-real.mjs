@@ -40,7 +40,7 @@ const roundCount = soak60m ? 12 : soakSmoke ? 2 : 1
 const roundIntervalMs = soak60m ? 5 * 60_000 : 20_000
 const requiredDurationMs = soak60m ? 60 * 60_000 : soakSmoke ? 30_000 : 0
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-funasr-deepseek-pipeline-'))
-const reportDir = intentCampaign ? path.resolve(projectDir, '../../outputs/0.5.15-意图与回答', `audio-${new Date().toISOString().replace(/[:.]/gu, '-')}`) : path.join(projectDir, 'work', 'p0', 'phase-10')
+const reportDir = intentCampaign ? path.resolve(projectDir, '../../outputs/0.5.16-事实与语音', `audio-${new Date().toISOString().replace(/[:.]/gu, '-')}`) : path.join(projectDir, 'work', 'p0', 'phase-10')
 const evidence = {
   passed: false, build: packaged ? 'win-unpacked' : 'source',
   startedAt: new Date().toISOString(), syntheticAudio: audioPath === fixtureAudioPath,
@@ -154,7 +154,7 @@ try {
       ...(intentCampaign ? { modelBindings: { answer: { providerId: provider.id, modelId: provider.model }, preparation: { providerId: provider.id, modelId: provider.model } } } : {}),
       ...(fastTrigger ? { triggerMode: 'fast' } : {}),
       asr: { ...source.settings.asr, mode: 'local-funasr', localEndpoint: endpoint,
-        localDevice: 'cpu', localAutoStart: false, audioRouting: 'headphones',
+        localDevice: process.env.SPARKCUE_TEST_ASR_DEVICE === 'gpu' ? 'gpu' : 'cpu', localAutoStart: false, audioRouting: 'headphones',
         transcribeCandidate: false, phoneVoiceprintEnabled: false } }
   }), 'utf8')
   application = await electron.launch({ executablePath: executable,

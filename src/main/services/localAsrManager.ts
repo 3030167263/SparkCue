@@ -18,7 +18,11 @@ type LocalAsrFlow = 'prepare' | 'start'
  * before a managed launch; otherwise a previously installed runtime can keep
  * an old VAD threshold and streaming implementation forever.
  */
-export const LOCAL_ASR_RUNTIME_REVISION = '2026-09-13-gpu-repair-v1'
+export const LOCAL_ASR_RUNTIME_REVISION = '2026-10-24-stream-queue-pcm-v3'
+
+export function localAsrRuntimeDirectory(appData: string, device: LocalAsrDevice): string {
+  return path.join(appData, 'InterviewCopilot', 'engines', device === 'gpu' ? 'funasr-gpu' : 'funasr')
+}
 
 export function runtimeSourceNeedsSync(bundledSource: string, installedSource: string | undefined): boolean {
   return !installedSource || bundledSource !== installedSource
@@ -133,6 +137,7 @@ export class LocalAsrManager {
   private restartCount = 0
   /** A preparation is process-wide work. Keep one task alive when the settings view unmounts. */
   private prepareTask?: Promise<LocalAsrStatus>
+  private startTask?: Promise<LocalAsrStatus>
   /** Startup prewarming includes component preparation and model-service loading. */
   private prewarmTask?: Promise<LocalAsrStatus>
   private outputBuffers: Record<LocalAsrFlow, string> = { prepare: '', start: '' }
@@ -157,6 +162,9 @@ export class LocalAsrManager {
     // essential: probing the incomplete runtime here would otherwise replace
     // its progress with an incorrect “not ready” state.
     if (this.prepareTask) return this.statusValue
+    if ((this.child?.exitCode === null || this.startTask) && (endpoint !== this.currentEndpoint || device !== this.currentDevice)) {
+      return { ...this.statusValue, message: `${this.statusValue.message}。设备或地址已更改；请先停止当前服务，再按新设置启动。` }
+    }
     this.currentEndpoint = endpoint
     this.currentDevice = device
     const { host, port } = parseLocalAsrEndpoint(endpoint)
@@ -196,6 +204,7 @@ export class LocalAsrManager {
 
   async check(input: { endpoint: string; device: LocalAsrDevice }): Promise<LocalAsrStatus> {
     if (this.prepareTask) return this.status()
+    if (this.child?.exitCode === null || this.startTask) return this.status(input.endpoint, input.device)
     input = { ...input, device: await this.resolvePerformanceDevice(input.device) }
     this.currentEndpoint = input.endpoint
     this.currentDevice = input.device
@@ -223,6 +232,7 @@ export class LocalAsrManager {
 
   async prepare(input: { endpoint: string; device: LocalAsrDevice; update?: boolean }): Promise<LocalAsrStatus> {
     if (this.prepareTask) return this.prepareTask
+    if (this.child?.exitCode === null) return { ...this.statusValue, message: '请先停止当前 FunASR 服务，再准备或修复组件。当前服务保持运行。' }
     const task = this.prepareInternal(input)
     this.prepareTask = task
     try {
@@ -249,6 +259,7 @@ export class LocalAsrManager {
   }
 
   private async prewarmInternal(input: { endpoint: string; device: LocalAsrDevice; autoRestart: boolean }): Promise<LocalAsrStatus> {
+    if (this.child?.exitCode === null || this.startTask) return this.status(input.endpoint, input.device)
     input = { ...input, device: await this.resolvePerformanceDevice(input.device) }
     this.currentEndpoint = input.endpoint
     this.currentDevice = input.device
@@ -308,6 +319,17 @@ export class LocalAsrManager {
     input: { endpoint: string; device: LocalAsrDevice; autoRestart: boolean },
     repairAttempted = false
   ): Promise<LocalAsrStatus> {
+    if (this.startTask) return this.startTask
+    if (this.child?.exitCode === null) return this.status(input.endpoint, input.device)
+    const task = this.startInternal(input, repairAttempted)
+    this.startTask = task
+    try { return await task } finally { if (this.startTask === task) this.startTask = undefined }
+  }
+
+  private async startInternal(
+    input: { endpoint: string; device: LocalAsrDevice; autoRestart: boolean },
+    repairAttempted: boolean
+  ): Promise<LocalAsrStatus> {
     this.currentEndpoint = input.endpoint
     this.currentDevice = input.device
     this.autoRestart = input.autoRestart
@@ -341,6 +363,9 @@ export class LocalAsrManager {
     const issue = await this.runtimeIssue(input.device, () => {
       this.update({ state: 'starting', installed: true, managed: false, endpoint: input.endpoint, device: input.device, message: '启动检查：正在验证所选运行设备（2/3）…', progress: progress('checking-device', 2, 3) })
     })
+    // A stop can arrive while dependency checks are still awaiting a process.
+    // Do not install or spawn a new service after that explicit stop.
+    if (this.stopping) return this.statusValue
     if (issue && !repairAttempted) {
       // A prior runtime can retain CPU torch binaries while its package
       // metadata says CUDA. It then accepts `--device gpu` but decodes on
@@ -352,7 +377,7 @@ export class LocalAsrManager {
       })
       const repaired = await this.prepare({ endpoint: input.endpoint, device: input.device, update: true })
       if (repaired.state === 'error' || !repaired.installed) return repaired
-      return this.startManaged(input, true)
+      return this.startInternal(input, true)
     }
     if (issue) {
       return this.update({ state: 'error', installed: true, managed: false, endpoint: input.endpoint, device: input.device, message: `运行环境异常：${issue}。请点击“准备/修复组件”。`, progress: progress('error', 2, 3) })
@@ -441,19 +466,9 @@ export class LocalAsrManager {
     }
   }
 
-  /**
-   * Existing installations can retain an old CPU choice after a prior repair.
-   * Prefer the installed NVIDIA GPU automatically for realtime local ASR; CPU
-   * remains the fallback when no NVIDIA runtime is present.
-   */
+  /** An explicit CPU choice must remain available, including when GPU repair fails. */
   private async resolvePerformanceDevice(requested: LocalAsrDevice): Promise<LocalAsrDevice> {
-    if (requested === 'gpu') return 'gpu'
-    try {
-      const output = await this.runProcess('nvidia-smi.exe', ['-L'], 3_500)
-      return /gpu\s+\d+/iu.test(output) ? 'gpu' : 'cpu'
-    } catch {
-      return 'cpu'
-    }
+    return requested
   }
 
   private async runtimeIssue(device: LocalAsrDevice, onCheckingDevice?: () => void): Promise<string | null> {
@@ -528,7 +543,7 @@ export class LocalAsrManager {
   }
 
   private runtimeRoot(): string {
-    return path.join(app.getPath('appData'), 'InterviewCopilot', 'engines', 'funasr')
+    return localAsrRuntimeDirectory(app.getPath('appData'), this.currentDevice)
   }
 
   private pythonExecutable(): string {

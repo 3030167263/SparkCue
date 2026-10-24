@@ -11,10 +11,17 @@ vi.mock('electron', () => ({
   }
 }))
 
-import { LocalAsrManager, localAsrProgressFromOutput, parseLocalAsrEndpoint, runtimeSourceNeedsSync, summarizeLocalAsrFailure } from '../src/main/services/localAsrManager'
+import { LocalAsrManager, localAsrRuntimeDirectory, localAsrProgressFromOutput, parseLocalAsrEndpoint, runtimeSourceNeedsSync, summarizeLocalAsrFailure } from '../src/main/services/localAsrManager'
 import type { LocalAsrStatus } from '../src/shared/types'
 
 describe('local FunASR lifecycle manager', () => {
+  it('keeps the existing CPU runtime separate from the new GPU runtime', () => {
+    const cpu = localAsrRuntimeDirectory('C:\\fixture', 'cpu')
+    const gpu = localAsrRuntimeDirectory('C:\\fixture', 'gpu')
+    expect(cpu).toMatch(/engines[\\/]funasr$/)
+    expect(gpu).toMatch(/engines[\\/]funasr-gpu$/)
+    expect(cpu).not.toBe(gpu)
+  })
   let websocketServer: WebSocketServer | undefined
   let tcpServer: Server | undefined
 
@@ -121,5 +128,32 @@ describe('local FunASR lifecycle manager', () => {
     internals.prepareTask = Promise.resolve(activeStatus)
 
     await expect(manager.prepare({ endpoint: 'ws://127.0.0.1:10095', device: 'gpu' })).resolves.toEqual(activeStatus)
+  })
+
+  it('does not relabel or repair a live CPU process when GPU is selected in settings', async () => {
+    const manager = new LocalAsrManager(() => undefined)
+    const internals = manager as unknown as { child: { exitCode: null }; currentDevice: string; currentEndpoint: string; statusValue: LocalAsrStatus }
+    internals.child = { exitCode: null }
+    internals.currentDevice = 'cpu'
+    internals.currentEndpoint = 'ws://127.0.0.1:10095'
+    internals.statusValue = { state: 'running', installed: true, managed: true, device: 'cpu', endpoint: internals.currentEndpoint, message: 'CPU 服务运行中', updatedAt: 1 }
+    await expect(manager.status(internals.currentEndpoint, 'gpu')).resolves.toMatchObject({ device: 'cpu', message: expect.stringContaining('先停止') })
+    await expect(manager.check({ endpoint: internals.currentEndpoint, device: 'gpu' })).resolves.toMatchObject({ device: 'cpu' })
+    await expect(manager.prepare({ endpoint: internals.currentEndpoint, device: 'gpu' })).resolves.toMatchObject({ device: 'cpu', message: expect.stringContaining('先停止') })
+    expect(internals.currentDevice).toBe('cpu')
+  })
+  it('does not spawn after stop is pressed during asynchronous startup checks', async () => {
+    const manager = new LocalAsrManager(() => undefined)
+    const internals = manager as unknown as { isInstalled(): Promise<boolean>; syncBundledServerScript(): Promise<boolean>; runtimeIssue(): Promise<undefined> }
+    let release!: () => void, checked!: () => void
+    const entered = new Promise<void>((resolve) => { checked = resolve })
+    vi.spyOn(internals, 'isInstalled').mockResolvedValue(true)
+    vi.spyOn(internals, 'syncBundledServerScript').mockResolvedValue(false)
+    vi.spyOn(internals, 'runtimeIssue').mockImplementation(() => { checked(); return new Promise((resolve) => { release = () => resolve(undefined) }) })
+    const starting = manager.start({ endpoint: 'ws://127.0.0.1:9', device: 'cpu', autoRestart: false })
+    await entered
+    await expect(manager.stop()).resolves.toMatchObject({ state: 'stopped', managed: false })
+    release()
+    await expect(starting).resolves.toMatchObject({ state: 'stopped', managed: false })
   })
 })

@@ -47,6 +47,11 @@ export interface QuestionMachineOptions {
   /** See AppSettings.turnMergeGapMs. Kept bounded to preserve a responsive UI. */
   mergeGapMs?: number
 }
+export interface SpeechEndpoint {
+  utteranceId: string
+  audioEndedAt: number
+  phase: 'pause' | 'end' | 'resumed'
+}
 
 export const QUESTION_DUPLICATE_WINDOW_MS = 12_000
 
@@ -218,6 +223,8 @@ export class QuestionMachine {
   private lastTriggeredQuestion = ''
   private lastTriggeredAt = 0
   private lastInputAt = 0
+  private lastWordingAt = 0
+  private endpoint?: SpeechEndpoint
   private currentClassification?: DialogueClassification
   private generationInFlight = false
   private fragmentFinals = new Set<string>()
@@ -260,6 +267,7 @@ export class QuestionMachine {
     this.preparedQuestion = ''
     this.lastInputAt = 0
     this.currentClassification = undefined
+    this.endpoint = undefined
   }
 
   stop(): void {
@@ -275,10 +283,11 @@ export class QuestionMachine {
     this.revisionTimers.clear()
     this.finalizedUtterances.clear()
     this.visibleTurnId = ''
+    this.endpoint = undefined
     this.handlers.onState('idle')
   }
 
-  push(text: string, isFinal: boolean, context?: DialogueContext, utteranceId?: string): void {
+  push(text: string, isFinal: boolean, context?: DialogueContext, utteranceId?: string, audioEndedAt?: number): void {
     if (!this.active || !text.trim()) return
     const now = Date.now()
     const priorTurn = utteranceId ? this.finalizedUtterances.get(utteranceId) : undefined
@@ -298,7 +307,8 @@ export class QuestionMachine {
     this.visibleTurnId = this.currentTurnId
     this.currentContext = context
     if (utteranceId && isFinal) this.fragmentFinals.add(utteranceId)
-    const changed = next !== this.current
+    const changed = !sameQuestionWording(next, this.current)
+    if (changed) this.lastWordingAt = now
     if (!changed && !isFinal) return
     const repeatsTriggeredTurn = !utteranceId && this.generationInFlight
       && Date.now() - this.lastTriggeredAt < QUESTION_DUPLICATE_WINDOW_MS
@@ -313,7 +323,8 @@ export class QuestionMachine {
     this.currentClassification = classification
     this.handlers.onDialogue?.(classification)
     if (classification.mode === 'chat') {
-      this.handleChatTurn(isFinal, classification)
+      this.handleChatTurn(isFinal, classification, audioEndedAt)
+      if (!isFinal && this.endpoint && this.endpoint.utteranceId === utteranceId) this.observeEndpoint(this.endpoint)
       return
     }
 
@@ -335,7 +346,7 @@ export class QuestionMachine {
     // merge window so calm, segmented follow-ups are treated as one turn.
     // This preserves early outline generation while avoiding an avoidable
     // second answer for connector-ending or corrected fragments.
-    const finalDelay = isFinal ? this.mergeGapMs : TRIGGER_DELAYS[this.mode]
+    const finalDelay = isFinal ? Math.max(0, this.mergeGapMs - (audioEndedAt ? Math.max(0, now - audioEndedAt) : 0)) : TRIGGER_DELAYS[this.mode]
     const outlineDelay = OUTLINE_DELAYS[this.mode]
     this.outlineTimer = setTimeout(() => {
       this.outlineTimer = undefined
@@ -344,8 +355,8 @@ export class QuestionMachine {
     }, outlineDelay)
     this.finalTimer = setTimeout(() => {
       this.finalTimer = undefined
-      const incompletePartial = this.current.trim().length < 6 || INCOMPLETE_ENDINGS.test(this.current.trim())
-      if (incompletePartial && !isFinal) {
+      const incompletePartial = this.current.trim().length < 6 || INCOMPLETE_ENDINGS.test(this.current.trim().replace(/[，。！？?]+$/u, ''))
+      if (incompletePartial) {
         this.handlers.onState('listening')
         return
       }
@@ -361,6 +372,49 @@ export class QuestionMachine {
       this.lastInputAt = 0
       this.currentClassification = undefined
     }, finalDelay)
+    if (!isFinal && this.endpoint && this.endpoint.utteranceId === utteranceId) this.observeEndpoint(this.endpoint)
+  }
+
+  /** VAD and text stability share the capture-time origin. They do not add two waits. */
+  observeEndpoint(event: SpeechEndpoint): void {
+    if (!this.active || !Number.isFinite(event.audioEndedAt) || event.audioEndedAt > Date.now() + 100 || !event.utteranceId) return
+    if (event.phase === 'resumed') {
+      if (this.endpoint?.utteranceId === event.utteranceId) {
+        this.endpoint = undefined
+        if (this.finalTimer) clearTimeout(this.finalTimer)
+        this.finalTimer = undefined
+      }
+      return
+    }
+    this.endpoint = event
+    if (!this.current || !this.fragments.has(event.utteranceId)) return
+    const wording = this.current.trim().replace(/[，。！？?]+$/u, '')
+    if (wording.length < 6 || INCOMPLETE_ENDINGS.test(wording)) return
+    const classification = this.currentClassification ?? classifyInterviewerTurn(this.current, this.currentContext)
+    if (!classification.shouldGenerate) return
+    const elapsed = Math.max(0, Date.now() - event.audioEndedAt)
+    // Calm directives and chat need not contain question particles or ASR punctuation.
+    // Eligibility and unfinished connectors were checked above.
+    const confirmed = event.phase === 'end'
+    const wait = Math.max(0, (confirmed ? this.mergeGapMs : Math.max(1000, this.mergeGapMs)) - elapsed, 150 - (Date.now() - this.lastWordingAt))
+    if (this.finalTimer) clearTimeout(this.finalTimer)
+    this.finalTimer = setTimeout(() => { this.finalTimer = undefined; this.answerNow() }, wait)
+  }
+
+  /** Explicit fallback, including calm statements. Never creates text from audio. */
+  answerNow(): boolean {
+    if (!this.active || !this.current.trim()) return false
+    this.clearTimers()
+    const question = this.current
+    const classification = this.currentClassification ?? classifyInterviewerTurn(question, this.currentContext)
+    this.lastTriggeredQuestion = question
+    this.lastTriggeredAt = Date.now()
+    this.generationInFlight = true
+    this.fragmentTurnFinalized = true
+    this.emitFinal(question, classification, false)
+    this.handlers.onState('generating')
+    this.current = ''; this.preparedQuestion = ''; this.lastInputAt = 0; this.currentClassification = undefined; this.endpoint = undefined
+    return true
   }
 
   private clearTimers(): void {
@@ -452,7 +506,7 @@ export class QuestionMachine {
     }, '')
   }
 
-  private handleChatTurn(isFinal: boolean, classification: DialogueClassification): void {
+  private handleChatTurn(isFinal: boolean, classification: DialogueClassification, audioEndedAt?: number): void {
     if (!classification.shouldGenerate) {
       this.handlers.onState('listening')
       if (isFinal) {
@@ -470,7 +524,7 @@ export class QuestionMachine {
       this.handlers.onPrepare(this.current, classification)
       this.handlers.onState('chatting')
     }
-    const finalDelay = isFinal ? this.mergeGapMs : TRIGGER_DELAYS[this.mode]
+    const finalDelay = isFinal ? Math.max(0, this.mergeGapMs - (audioEndedAt ? Math.max(0, Date.now() - audioEndedAt) : 0)) : TRIGGER_DELAYS[this.mode]
     this.finalTimer = setTimeout(() => {
       this.finalTimer = undefined
       const current = this.current

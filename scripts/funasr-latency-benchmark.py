@@ -25,6 +25,7 @@ def percentile(values: list[float], fraction: float) -> float | None:
 def summarize(samples: list[dict]) -> dict:
     first = [float(item["first_partial_after_voice_seconds"]) for item in samples if item["first_partial_after_voice_seconds"] is not None]
     lag = [float(item["final_lag_seconds"]) for item in samples if item["final_lag_seconds"] is not None]
+    voiced_lag = [float(item["final_after_voice_end_seconds"]) for item in samples if item.get("final_after_voice_end_seconds") is not None]
     complete = bool(samples) and len(first) == len(lag) == len(samples) and all(item.get("completion_acknowledged") for item in samples)
     sender_drift = [float(item["sender_duration_drift_seconds"]) for item in samples if item.get("sender_duration_drift_seconds") is not None]
     lateness = [float(item["send_lateness_max_ms"]) for item in samples if item.get("send_lateness_max_ms") is not None]
@@ -36,6 +37,7 @@ def summarize(samples: list[dict]) -> dict:
         "first_partial_after_voice_p50_seconds": percentile(first, 0.50),
         "first_partial_after_voice_p95_seconds": percentile(first, 0.95),
         "final_lag_p95_seconds": percentile(lag, 0.95),
+        "final_after_voice_end_p95_seconds": percentile(voiced_lag, 0.95),
         "distinct_final_texts": len({item["final_text"] for item in samples}),
         "pacing_modes": sorted({item.get("pacing", "legacy-relative-sleep") for item in samples}),
         "sender_duration_drift_p95_seconds": percentile(sender_drift, .95),

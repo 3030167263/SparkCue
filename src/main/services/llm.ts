@@ -419,11 +419,12 @@ async function executeAnswer(
       if (runtimeLatency && !runtimeLatency.firstTokenAt) runtimeLatency.firstTokenAt = Date.now()
     }
     if (prepared.trace.levelMeaning === 'specificity') {
-      speechStreams.set(request.requestId, { decoder: new SpeechStreamDecoder(request, prepared.trace.supplementPolicy, prepared.trace.speechProtocol), onSentence: () => { if (runtimeLatency && !runtimeLatency.firstMeaningfulSentenceAt) runtimeLatency.firstMeaningfulSentenceAt = Date.now() } })
+      const sourceIds = prepared.trace.modules.find((item) => item.id === 'runtime-verified-source-units' && item.included)?.content.match(/^S\d+(?= )/gmu) ?? []
+      speechStreams.set(request.requestId, { decoder: new SpeechStreamDecoder(request, prepared.trace.supplementPolicy, prepared.trace.speechProtocol, sourceIds), onSentence: () => { if (runtimeLatency && !runtimeLatency.firstMeaningfulSentenceAt) runtimeLatency.firstMeaningfulSentenceAt = Date.now() } })
     }
     await observeAiTransport((at) => { if (runtimeLatency) runtimeLatency.llmRequestAt = at }, async () => {
     if (provider.kind === 'mock' && prepared.trace.levelMeaning === 'specificity') {
-      const content = mockNaturalAnswer(request, prepared.trace.supplementPolicy)
+      const content = mockNaturalAnswer(request, prepared.trace.supplementPolicy, prepared.trace.speechProtocol)
       for (let offset = 0; offset < content.length && !controller.signal.aborted; offset += 12) {
         await new Promise((resolve) => setTimeout(resolve, 12))
         onText(); emit(window, { requestId: request.requestId, text: content.slice(offset, offset + 12), done: false })

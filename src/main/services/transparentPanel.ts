@@ -34,7 +34,7 @@ export class TransparentPanelController {
   isPanel(senderId: number): boolean { return Boolean(this.window && !this.window.isDestroyed() && this.window.webContents.id === senderId) }
   setAlwaysOnTop(value: boolean): void { if (this.window && !this.window.isDestroyed()) this.window.setAlwaysOnTop(value, 'floating') }
   command(command: TransparentPanelCommand): void {
-    if (!this.active || !command || !['restore', 'stop', 'transcription', 'generation', 'rewrite', 'model', 'detail', 'level', 'inference'].includes(command.action)) return
+    if (!this.active || !command || !['restore', 'stop', 'transcription', 'generation', 'rewrite', 'model', 'detail', 'level', 'inference', 'answer-now'].includes(command.action)) return
     if (command.action === 'inference' && !['facts-only', 'facts-first-inference'].includes(command.value)) return
     if (command.action === 'detail' && !isAnswerDetail(command.value)) return
     if (command.action === 'level' && (!Number.isInteger(command.value) || command.value < 1 || command.value > 10)) return

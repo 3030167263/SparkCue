@@ -368,6 +368,9 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const transcriptionPausedRef = useRef(false)
   const autoGeneratePausedRef = useRef(false)
   const machineRef = useRef<QuestionMachine | null>(null)
+  const immediateAnswerPendingRef = useRef(false)
+  const immediateAnswerTimerRef = useRef<ReturnType<typeof setTimeout>>()
+  useEffect(() => () => { if (immediateAnswerTimerRef.current) clearTimeout(immediateAnswerTimerRef.current) }, [])
   const groupMachinesRef = useRef(new Map<string, QuestionMachine>())
   const groupRoutingRef = useRef(new Map<string, string>())
   const groupLastNodeRef = useRef<GroupAdviceNode>()
@@ -1433,7 +1436,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     if (activeSession?.groupInterview && !autoGeneratePausedRef.current) {
       routeGroupSegment(segment)
     } else if (message.speaker === 'interviewer' && !autoGeneratePausedRef.current) {
-      machineRef.current?.push(message.text, message.final, dialogueContext(), message.utteranceId)
+      machineRef.current?.push(message.text, message.final, dialogueContext(), message.utteranceId, message.audioEndedAt)
+      if (immediateAnswerPendingRef.current && machineRef.current?.answerNow()) { immediateAnswerPendingRef.current = false; setAsrConnectionNotice('已使用当前提问开始生成。') }
     }
   }
 
@@ -1845,7 +1849,10 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
                 setError((current) => /本地 FunASR 连接中断/u.test(current) ? (states.includes('reconnecting') ? current : '') : current)
               }
             },
-            groupConfig.enabled ? { sessionId: useAppStore.getState().activeSessionId!, onIdentity: onGroupIdentity } : undefined
+            groupConfig.enabled ? { sessionId: useAppStore.getState().activeSessionId!, onIdentity: onGroupIdentity } : undefined,
+            (event) => {
+              if (!groupConfig.enabled && event.speaker === 'interviewer' && !autoGeneratePausedRef.current) machineRef.current?.observeEndpoint(event)
+            }
           )
         : settings.asr.mode === 'cloud-realtime'
           ? (stream: MediaStream, speaker: AsrMessage['speaker']) => startRealtimeCloudAsr(stream, speaker, {
@@ -1934,6 +1941,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     // releases its capture stream. Start all cleanup immediately, cap each
     // wait, and never make the review handoff depend on it.
     const cleanupTasks = runtimesRef.current.splice(0).map((runtime) => settleCleanup(runtime.stop()))
+    immediateAnswerPendingRef.current = false
+    if (immediateAnswerTimerRef.current) clearTimeout(immediateAnswerTimerRef.current)
     machineRef.current?.stop()
     machineRef.current = null
     for (const machine of groupMachinesRef.current.values()) machine.stop()
@@ -1998,6 +2007,21 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     setManualQuestion('')
   }
 
+  const answerImmediately = (): void => {
+    if (!running) return
+    if (autoGeneratePausedRef.current) { setAsrConnectionNotice('AI生成已暂停，请先恢复生成。'); return }
+    if (groupActive) { requestGroupAdvice(); return }
+    if (machineRef.current?.answerNow()) { immediateAnswerPendingRef.current = false; setAsrConnectionNotice('已使用当前提问开始生成。'); return }
+    immediateAnswerPendingRef.current = true
+    setAsrConnectionNotice('正在请求当前语音的文字；没有可用提问时不会生成答案。')
+    for (const runtime of runtimesRef.current) runtime.flushOnline?.()
+    if (immediateAnswerTimerRef.current) clearTimeout(immediateAnswerTimerRef.current)
+    immediateAnswerTimerRef.current = setTimeout(() => {
+      if (immediateAnswerPendingRef.current) setAsrConnectionNotice('尚未收到可用的面试官文字。请检查音源、说话人身份，或手动输入问题。')
+      immediateAnswerPendingRef.current = false
+    }, 2500)
+  }
+
   const markMixedAsInterviewerQuestion = (text: string): void => {
     if (!running || autoGeneratePausedRef.current) return
     // Phone/speakerphone audio is deliberately not diarized. The user makes
@@ -2022,6 +2046,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     else if (command.action === "stop") void stop()
     else if (command.action === "transcription") void toggleTranscriptionPause()
     else if (command.action === "generation") toggleAutoGeneratePause()
+    else if (command.action === 'answer-now') answerImmediately()
     else if (command.action === "detail") store.setSettings({ answerLength: command.value })
     else if (command.action === "level") store.setSettings({ groundingLevel: command.value })
     else if (command.action === 'inference' && !inferenceBusy.current) {
@@ -2037,8 +2062,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     if (!running) return
     void window.interviewApi.transparent.publish({ sessionId: session?.id, generation: panelGeneration, speechSupport, transcripts, records: (session?.answers ?? []).map((record) => ({ ...record, promptTrace: undefined, comparisons: undefined })), question: currentQuestion, answer, outline, status: STATUS_LABELS[status], error,
       answerLength: settings.answerLength, groundingLevel: settings.groundingLevel, transcriptionPaused, generationPaused: autoGeneratePaused,
-      inferencePolicy: livePromptVersion?.snapshot.naturalAnswer?.supplementPolicy, inferenceFeedback, inferenceSaving }).catch((error) => setError(String(error)))
-  }, [running, settings.compactMode, transcripts, session?.id, session?.answers, panelGeneration, speechSupport, currentQuestion, answer, outline, status, error, settings.answerLength, settings.groundingLevel, transcriptionPaused, autoGeneratePaused, livePromptVersion?.snapshot.naturalAnswer?.supplementPolicy, inferenceFeedback, inferenceSaving])
+      inferencePolicy: livePromptVersion?.snapshot.naturalAnswer?.supplementPolicy, inferenceFeedback, inferenceSaving, actionFeedback: asrConnectionNotice }).catch((error) => setError(String(error)))
+  }, [running, settings.compactMode, transcripts, session?.id, session?.answers, panelGeneration, speechSupport, currentQuestion, answer, outline, status, error, settings.answerLength, settings.groundingLevel, transcriptionPaused, autoGeneratePaused, livePromptVersion?.snapshot.naturalAnswer?.supplementPolicy, inferenceFeedback, inferenceSaving, asrConnectionNotice])
 
   return (
     <div className={`live-page ${running ? 'live-running' : 'live-ready'} ${naturalMode ? 'natural-answer' : ''} ${!isForeground ? 'live-backgrounded' : ''}`} data-signal={signalMode}>
@@ -2121,6 +2146,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       </div>
 
       {error && <div className="error-banner"><AlertCircle size={16} />{error}<button onClick={() => setError('')}>关闭</button></div>}
+      {running && settings.asr.mode === 'demo' && asrConnectionNotice && <p role="status" className="asr-health-strip">{asrConnectionNotice}</p>}
 
       {running && <div className="live-grid">
         <section className="transcript-panel panel">
@@ -2208,6 +2234,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       {running && <footer className="live-action-dock" data-signal={signalMode}>
         <div className="dock-status"><span className={`live-dot ${!transcriptionPaused && !autoGeneratePaused ? 'on' : ''}`} /><div><strong>{transcriptionPaused ? '转写已暂停，可随时恢复' : autoGeneratePaused ? 'AI 建议已暂停，可随时恢复' : '实时面试进行中'}</strong><small>当前会话仅在本机保存</small></div></div>
         <div className="dock-actions">
+          <button className="mini-control dock-control" onClick={answerImmediately} title="立即使用已识别的提问；未出文字时请求刷新语音片段"><span className="dock-button-copy"><b>立即回答</b><small>无需等待自动结束判断</small></span></button>
           <button className={`mini-control dock-control ${transcriptionPaused ? 'paused' : ''}`} onClick={() => void toggleTranscriptionPause()}>
             {transcriptionPaused ? <Play size={18} /> : <Pause size={18} />}
             <span className="dock-button-copy"><b>{transcriptionPaused ? '恢复转写' : '暂停转写'}</b><small aria-hidden="true">{transcriptionPaused ? '语音识别已暂停' : '点击后暂停语音识别'}</small></span>

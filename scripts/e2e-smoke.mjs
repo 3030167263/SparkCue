@@ -223,7 +223,7 @@ try {
   })
   assert(interactionSystem.font.includes('Microsoft YaHei UI'), `未加载 Windows 中文界面字体栈：${interactionSystem.font}`)
   assert(interactionSystem.buttonTransition.includes('transform') && interactionSystem.navTransition.includes('transform'), `按钮或导航缺少按下反馈过渡：${JSON.stringify(interactionSystem)}`)
-  assert(interactionSystem.viewAnimation === 'sc-view-settle', `页面切换未使用无透明叠屏的位移过渡：${interactionSystem.viewAnimation}`)
+  assert(interactionSystem.viewAnimation === 'none', `页面切换出现已取消的整页填充或位移动画：${interactionSystem.viewAnimation}`)
   assert(interactionSystem.bindingLabelSize >= 11, `资料绑定说明文字仍过小：${interactionSystem.bindingLabelSize}px`)
 
   const roleField = page.getByLabel('目标岗位')

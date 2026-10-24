@@ -21,7 +21,12 @@ describe('natural prompt assembly, stream-first prose and transparent support', 
     const first = assemblePrompt(workspace, request), other = assemblePrompt(workspace, { ...request, groundingLevel: 10, question: '还有别的方向吗？' })
     expect(first.messages).toHaveLength(3)
     expect(other.messages[1]).toEqual(first.messages[1])
-    expect(other.messages[0].content.split('【表达档位')[0]).toEqual(first.messages[0].content.split('【表达档位')[0])
+    // Static instructions remain cacheable; the visible per-request response
+    // frame now precedes the level section and legitimately differs by task.
+    expect(other.messages[0].content.split('【本轮段落与校验规则】')[0]).toEqual(first.messages[0].content.split('【本轮段落与校验规则】')[0])
+    expect(first.modules.find((item) => item.id === 'runtime-verified-response-frame')).toMatchObject({ included: true, category: 'output' })
+    expect(first.messages[0].content).not.toContain(request.question)
+    expect(other.messages[0].content).not.toContain('还有别的方向吗')
     expect(first.messages[0].content).toContain('正文不写S/T/A/R标签')
     expect(first.messages[0].content).toContain('具体执行')
     expect(other.messages[0].content).toContain('发散探索')

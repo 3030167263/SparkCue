@@ -1,7 +1,8 @@
 import type { GroundingLevel, PromptModule, PromptSchemeSnapshot } from '../types'
 import { ANSWER_CONTRACT_RULES, CLOSED_FACT_RULES, LEVEL_CONTRACTS, NATURAL_OUTPUT_RULES, SUPPORT_OUTPUT_RULES } from '../answerContract'
+import { SOURCE_QUOTE_MODULE_ID, SOURCE_QUOTE_RULES } from '../sourceQuoteProtocol'
 
-export const INTENT_TEMPLATE_REVISION = 'sparkcue-0.5.16-intent-v4'
+export const INTENT_TEMPLATE_REVISION = 'sparkcue-0.5.16-intent-v5'
 /** Observable differences, not synonyms or a demand to invent ten facts. */
 const LEGACY_INTENT_LEVEL_DELIVERY: Record<GroundingLevel, string> = {
   1: '只选一个最先处理的具体对象，讲清马上做什么、看到什么才算解决；不枚举其他方向。',
@@ -77,11 +78,17 @@ export function intentModule(): PromptModule {
 
 /** Replaces only known, untouched built-ins; never overwrites a user's wording. */
 export function withIntentStrategy(source: PromptSchemeSnapshot, legacy: PromptSchemeSnapshot): PromptSchemeSnapshot {
-  if (!source.naturalAnswer || source.naturalAnswer.intentPolicyVersion === 4) return structuredClone(source)
+  if (!source.naturalAnswer || source.naturalAnswer.intentPolicyVersion === 5) return structuredClone(source)
   const next = structuredClone(source)
-  next.naturalAnswer = { ...next.naturalAnswer!, intentPolicyVersion: 4,
+  next.naturalAnswer = { ...next.naturalAnswer!, intentPolicyVersion: 5,
     supplementPolicy: source.naturalAnswer.supplementPolicy === 'facts-only' ? 'facts-only' : 'facts-first-inference' }
   if (!next.modules.some((item) => item.id === 'interviewer-intent') && source.naturalAnswer.intentPolicyVersion === undefined) next.modules.push(intentModule())
+  if (!next.modules.some((item) => item.id === SOURCE_QUOTE_MODULE_ID)) next.modules.push({
+    id: SOURCE_QUOTE_MODULE_ID, key: SOURCE_QUOTE_MODULE_ID, technicalName: 'verified_personal_statements',
+    label: '来源核验与段落协议', description: '事实只选本轮原文片段；方法使用独立段落。本地校验后才显示。',
+    impact: '只影响新回答。关闭后回到旧版自由口述协议，不再提供逐片段来源保证。', category: 'output',
+    content: SOURCE_QUOTE_RULES, enabled: true, editable: true, origin: 'system-default', templateRevision: INTENT_TEMPLATE_REVISION, order: 65, warnings: []
+  })
   const oldIntent = next.modules.find((item) => item.id === 'interviewer-intent')
   if (oldIntent?.origin === 'system-default' && [INTENT_RULES_V1, INTENT_RULES_V2].includes(oldIntent.content)) {
     oldIntent.content = INTENT_RULES; oldIntent.templateRevision = INTENT_TEMPLATE_REVISION

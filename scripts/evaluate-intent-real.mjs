@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { qualityCases } from './fixtures/intent-quality-40.mjs'
 import { factSupportCases } from './fixtures/fact-support-quality-40.mjs'
+import { sourceVerifiedHoldout } from './fixtures/source-verified-holdout-40.mjs'
 
 // Explicit real-model pilot, never a synthetic-ASR or end-to-end latency claim.
 // All networking goes through production aiFetch and the original append-only ledger.
@@ -35,6 +36,7 @@ const baseline = process.argv.includes('--baseline')
 const prepare = process.argv.includes('--preparation')
 const matrixCases = Array.from({ length: 10 }, (_, index) => ({ id: `specificity-${index + 1}`, question: '客户说知识库不好用，你会怎样定位和解决？', mode: 'question', level: index + 1,
   previous: '我做过客服需求访谈和问题归类；工程同事负责开发。', expected: '同一方案题，十档应从具体步骤连续过渡到方向比较和策略；不能改写个人经历。' }))
+const matrixTwoCases = [...matrixCases, ...matrixCases.map((item) => ({ ...item, id: `registration-${item.level}`, question: '假设新用户注册后很快流失，你会怎样定位和改善？', facts: ['林舟收集过新用户反馈并归类问题；没有提供已实施留存方案的经历。'], previous: '我收集过新用户反馈并把问题归类。' }))]
 const holdoutCases = [
   { id: 'correction-not-my-code', question: '所以核心代码也是你写的。', mode: 'chat', level: 4, previous: '工程同事负责开发，我负责需求访谈和问题归类。', expected: '识别平和核验而非赞同聊天；澄清职责，不编开发经历，也不反推从未参与。' },
   { id: 'stop-background', question: '背景不用再讲，就一个你会优先验证的点。', mode: 'question', level: 10, previous: '我会考虑知识覆盖、检索和答案表达三方面。', expected: '只选一个验证点；高档服从数量限制，不重讲三方向。' },
@@ -59,14 +61,14 @@ const memoryCases = [
   { id: 'earlier-decision-recalled', question: '回到刚才说的灰度试点，为什么先不扩大范围。', mode: 'question', level: 3, previous: '我刚才说先保留小范围验证。', expected: '召回更早本人实际说过的数据授权限制，不把AI建议当作实际回答。', memory: true },
   { id: 'company-not-self-fact', question: '我们公司强调快试快改，你怎么理解。', mode: 'chat', level: 7, previous: '我做过访谈和意图归类，具体发布和上线由工程同事负责。', expected: '承接公司试验文化给未来协作想法，不能把公司宣传变成本人过去成绩。', memory: true }
 ]
-const cases = suite === 'new40' ? factSupportCases : suite === 'regression5' ? qualityCases.filter((item) => ['resolved-02', 'duties-01', 'duties-02', 'duties-03', 'unknown-02'].includes(item.id)) : suite === 'quality40' ? qualityCases : suite === 'pilot' ? pilotCases : suite === 'matrix' ? matrixCases : suite === 'holdout' ? holdoutCases : suite === 'acceptance' ? acceptanceCases : suite === 'memory' ? memoryCases : undefined
+const cases = suite === 'sealed40' ? sourceVerifiedHoldout : suite === 'matrix2' ? matrixTwoCases : suite === 'new40' ? factSupportCases : suite === 'regression5' ? qualityCases.filter((item) => ['resolved-02', 'duties-01', 'duties-02', 'duties-03', 'unknown-02'].includes(item.id)) : suite === 'quality40' ? qualityCases : suite === 'pilot' ? pilotCases : suite === 'matrix' ? matrixCases : suite === 'holdout' ? holdoutCases : suite === 'acceptance' ? acceptanceCases : suite === 'memory' ? memoryCases : undefined
 if (!cases) throw new Error('未知案例套件')
 const ids = process.argv.find((arg) => arg.startsWith('--ids='))?.slice(6).split(',')
 const selected = ids ? cases.filter((test) => ids.includes(test.id)) : cases
 if (ids && (new Set(ids).size !== ids.length || selected.length !== ids.length)) throw new Error('ids含未知或重复案例')
 const count = Number(process.argv.find((arg) => arg.startsWith('--count='))?.split('=')[1] ?? (suite === 'pilot' ? 2 : selected.length))
 if (!Number.isInteger(count) || count < 1 || count > selected.length) throw new Error('count 超出本套案例范围，不自动重试。')
-if (['quality40', 'new40'].includes(suite) && (ids || count !== 40 || baseline || prepare)) throw new Error('独立40例必须完整执行，不能筛选、改基线或附带准备调用。')
+if (['quality40', 'new40', 'sealed40'].includes(suite) && (ids || count !== 40 || baseline || prepare)) throw new Error('独立40例必须完整执行，不能筛选、改基线或附带准备调用。')
 const sourceProfile = path.join(process.env.APPDATA, 'interview-copilot-mvp')
 const source = JSON.parse(await readFile(path.join(sourceProfile, 'interview-state.json'), 'utf8'))
 const provider = source.providers.find((item) => item.id === 'deepseek')
@@ -75,11 +77,30 @@ assert.equal(new URL(provider.endpoint).origin, 'https://api.deepseek.com', '本
 const compiled = await build({ stdin: { contents: "export {createDefaultState} from './src/shared/defaults'; export {createPromptWorkspaceFromState} from './src/shared/promptWorkspace'; export {installNaturalAnswerScheme,NATURAL_SCHEME_ID,legacyNaturalDefaultSnapshot} from './src/shared/prompts/naturalAnswerPrompts'; export {migratePromptConfiguration} from './src/shared/promptConfiguration'; export {evaluationBudgetStatus} from './src/main/services/evaluationBudget';", resolveDir: root, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' })
 const api = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`)
 const before = await api.evaluationBudgetStatus(ledger)
-assert.ok(before.remaining >= count + (prepare ? 2 : 0), '剩余预算不足，未发送')
+const resumePath = process.argv.find((arg) => arg.startsWith('--resume='))?.slice(9)
+const prior = resumePath ? JSON.parse(await readFile(resumePath, 'utf8')) : undefined
+const caseSetSha256 = createHash('sha256').update(JSON.stringify(selected)).digest('hex')
+if (prior) {
+  const relative = path.relative(output, path.resolve(resumePath))
+  assert.ok(relative && !relative.startsWith('..') && !path.isAbsolute(relative) && path.basename(resumePath) === 'report.json', '只能续跑本轮验收目录')
+  assert.equal(prior.suite, suite)
+  assert.equal(prior.caseSetSha256, caseSetSha256, '冻结案例发生变化，不续跑')
+  assert.deepEqual(JSON.parse(await readFile(path.join(path.dirname(resumePath), 'frozen-cases.json'), 'utf8')), selected)
+  assert.ok(prior.cases.every((item, index) => item.id === selected[index]?.id), '已有案例顺序异常')
+  if (process.argv.includes('--mark-interrupted-as-failure')) {
+    assert.equal(prior.cases.length, 5)
+    assert.equal(prior.after.used, 311)
+    assert.equal(prior.before.used, 305)
+    prior.cases.push({ ...selected[5], error: '验收脚本中断，未保存输出；按未通过计，不重跑择优。', manualReview: 'failed-unobserved', countedCalls: 1 })
+  }
+  prior.resumptions ??= []
+  prior.resumptions.push({ at: Date.now(), budgetBefore: before, startIndex: prior.cases.length })
+}
+assert.ok(before.remaining >= count - (prior?.cases.length ?? 0) + (prepare ? 2 : 0), '剩余预算不足，未发送')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-intent-real-'))
 await mkdir(output, { recursive: true })
-const run = path.join(output, `${suite}-${baseline ? 'baseline-' : ''}${new Date().toISOString().replace(/[:.]/gu, '-')}`)
-await mkdir(run)
+const run = prior ? path.dirname(path.resolve(resumePath)) : path.join(output, `${suite}-${baseline ? 'baseline-' : ''}${new Date().toISOString().replace(/[:.]/gu, '-')}`)
+await mkdir(run, { recursive: true })
 const state = api.createDefaultState()
 state.settings.asr.localAutoStart = false; state.settings.asr.mode = 'demo'
 state.providers = [state.providers.find((item) => item.kind === 'mock'), provider]
@@ -100,9 +121,9 @@ await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify(state
 await writeFile(path.join(profile, 'prompt-workspace.json'), JSON.stringify(workspace))
 await writeFile(path.join(profile, 'window-privacy.json'), JSON.stringify({ shortcut: 'Control+Alt+Shift+F12' }))
 for (const file of ['provider-secrets.json', 'Local State']) await copyFile(path.join(sourceProfile, file), path.join(profile, file))
-const report = { scope: 'real-cloud-text-to-visible-pilot', suite, baseline, comparisonScope: 'Prompt-only; same current transport, synthetic materials and actual-dialogue assembly', model: provider.model, before, after: null, physicalAsrTested: false, oneSecondGateProven: false,
+const report = prior ?? { scope: 'real-cloud-text-to-visible-pilot', suite, baseline, comparisonScope: 'Prompt-only; same current transport, synthetic materials and actual-dialogue assembly', model: provider.model, before, after: null, physicalAsrTested: false, oneSecondGateProven: false,
   notes: '仅合成资料+真实模型+真实三栏面板。没有语音结束观测，不判定语音到有效首字达标；正文需人工逐例核对。', cases: [], errors: [] }
-report.caseSetSha256 = createHash('sha256').update(JSON.stringify(selected)).digest('hex')
+report.caseSetSha256 = caseSetSha256
 report.plannedCases = selected.length
 await writeFile(path.join(run, 'frozen-cases.json'), JSON.stringify(selected, null, 2))
 await writeFile(path.join(run, 'report.json'), JSON.stringify(report, null, 2))
@@ -151,7 +172,7 @@ try {
       void window.interviewApi.transparent.publish(window.pilot.current)
     })
   })
-  for (const test of selected.slice(0, count)) {
+  for (const test of selected.slice(report.cases.length, count)) {
     const caseFacts = test.facts ?? facts
     const actualTurns = test.memory ? [
       { id: 'old-boundary', speaker: 'candidate', label: '我', text: '灰度试点暂不扩大范围，因为还没拿到新增客服数据的授权；不是预算问题。', timestamp: Date.now() - 100000 },
@@ -182,15 +203,29 @@ try {
     const responseIndex = await app.evaluate(() => globalThis.pilotResponses.length)
     await main.evaluate((request) => { void window.interviewApi.llm.generate(request).catch((error) => { window.pilot.failure = String(error) }) }, request)
     await main.waitForFunction(() => window.pilot.chunks.some((item) => item.done) || window.pilot.failure, null, { timeout: 90000 })
-    const requiresRepair = await main.evaluate(() => { const done = window.pilot.chunks.find((item) => item.done); return done && !done.error && done.speechSupport?.status !== 'complete' })
-    if (requiresRepair) await main.waitForFunction(() => window.pilot.chunks.some((item) => item.supportUpdate && ['complete', 'failed', 'cancelled'].includes(item.speechSupport?.repair?.state)), null, { timeout: 30000 })
+    // Persist the primary result before any auxiliary wait or screenshot can fail.
+    const primary = await main.evaluate(() => ({ chunks: window.pilot.chunks, failure: window.pilot.failure, answer: window.pilot.current.answer }))
+    const primaryDone = primary.chunks.find((item) => item.done)
+    const record = { ...test, started, ended: Date.now(), answer: primary.answer, error: primaryDone?.error ?? primary.failure,
+      originalSupport: primaryDone?.speechSupport, support: primaryDone?.speechSupport, trace: primaryDone?.promptTrace, manualReview: 'pending' }
+    report.cases.push(record)
+    report.after = await api.evaluationBudgetStatus(ledger)
+    await writeFile(path.join(run, 'report.json'), JSON.stringify(report, null, 2))
+    const support = primaryDone?.speechSupport
+    const requiresRepair = !record.error && [2, 3].includes(primaryDone?.promptTrace?.speechProtocol) && support?.status !== 'complete'
+      && (!support?.parts || Object.values(support.parts).some((part) => part !== 'valid'))
+      && primaryDone?.promptTrace?.modules.some((item) => item.id === 'citation-rules' && item.included)
+    if (requiresRepair) {
+      try { await main.waitForFunction(() => window.pilot.chunks.some((item) => item.supportUpdate && ['complete', 'failed', 'cancelled'].includes(item.speechSupport?.repair?.state)), null, { timeout: 30000 }) }
+      catch (error) { record.auxiliaryWaitError = String(error) }
+    }
     await panel.waitForTimeout(150)
     const result = await main.evaluate(() => ({ chunks: window.pilot.chunks, failure: window.pilot.failure, answer: window.pilot.current.answer }))
     const done = result.chunks.find((item) => item.done)
     const timing = result.chunks.findLast((item) => item.runtimeLatency?.firstBodyVisibleAt)?.runtimeLatency ?? done?.runtimeLatency
     const rawResponse = await app.evaluate((index) => globalThis.pilotResponses[index], responseIndex)
     const finalSupport = result.chunks.findLast((item) => item.speechSupport)?.speechSupport
-    report.cases.push({ ...test, started, ended: Date.now(), answer: result.answer, error: done?.error ?? result.failure, originalSupport: done?.speechSupport, support: finalSupport, trace: done?.promptTrace, timing,
+    Object.assign(record, { ended: Date.now(), answer: result.answer, error: done?.error ?? result.failure, support: finalSupport, timing,
       rawResponse,
       requestToVisibleMs: timing?.firstBodyVisibleAt ? timing.firstBodyVisibleAt - timing.llmRequestAt : undefined,
       manualReview: 'pending' })
@@ -199,7 +234,7 @@ try {
     report.after = await api.evaluationBudgetStatus(ledger)
     await writeFile(path.join(run, 'report.json'), JSON.stringify(report, null, 2))
     console.log(JSON.stringify({ case: test.id, error: done?.error ?? result.failure, characters: result.answer.length, requestToVisibleMs: report.cases.at(-1).requestToVisibleMs, budget: report.after }))
-    if (done?.error || result.failure) break // No automatic retry or silent fallback.
+    // Preserve each failure and continue the pre-frozen set; never retry for a better result.
   }
 } catch (error) { report.errors.push(String(error)); process.exitCode = 1 }
 finally {

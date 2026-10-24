@@ -17,7 +17,7 @@ from websockets.exceptions import ConnectionClosed
 # Read by the desktop manager and emitted to the renderer diagnostics. This
 # makes it obvious when an existing AppData runtime is older than the packaged
 # low-latency implementation.
-RUNTIME_REVISION = "2026-10-23-capture-offset-v1"
+RUNTIME_REVISION = "2026-10-24-stream-queue-pcm-v3"
 VOICEPRINT_MODEL = "iic/speech_eres2netv2_sv_zh-cn_16k-common"
 VOICEPRINT_MIN_ENROLL_MS = 5000
 VOICEPRINT_VERIFY_WINDOW_MS = 1200
@@ -135,6 +135,10 @@ offline_model = AutoModel(
     disable_log=True,
     disable_update=True,
 )
+print("Loading streaming speech endpoint model...", flush=True)
+endpoint_model = AutoModel(model="fsmn-vad", device="cpu", ncpu=1,
+    disable_pbar=True, disable_log=True, disable_update=True)
+endpoint_model_lock = threading.Lock()
 print("FunASR models loaded.", flush=True)
 
 
@@ -160,6 +164,13 @@ def normalized_hotwords(value):
     return str(value or "").strip()
 
 
+def pcm_waveform(audio):
+    # The wire protocol is mono S16LE PCM, not a file container. Passing bytes
+    # lets FunASR sniff arbitrary sample values as MP3 headers on some versions.
+    # An explicit waveform avoids that decode path without changing samples.
+    return np.frombuffer(audio, dtype="<i2").astype(np.float32) / 32768.0
+
+
 def recognize_online(audio, state, is_final=False):
     options = {
         "cache": state["cache"],
@@ -173,7 +184,7 @@ def recognize_online(audio, state, is_final=False):
         options["hotword"] = hotwords
     with online_model_lock:
         try:
-            result = online_model.generate(input=audio, **options)
+            result = online_model.generate(input=pcm_waveform(audio), **options)
         except Exception:
             # Some older locally cached streaming runtimes predate online
             # hotword support. Retry once without the bias instead of dropping
@@ -183,7 +194,7 @@ def recognize_online(audio, state, is_final=False):
             state["online_hotword_supported"] = False
             options.pop("hotword", None)
             print("Streaming model does not support hotwords; final correction keeps them enabled.", flush=True)
-            result = online_model.generate(input=audio, **options)
+            result = online_model.generate(input=pcm_waveform(audio), **options)
     return result_text(result)
 
 
@@ -194,14 +205,14 @@ def recognize_offline(audio, hotwords):
         options["hotword"] = hotwords
     with offline_model_lock:
         try:
-            result = offline_model.generate(input=audio, **options)
+            result = offline_model.generate(input=pcm_waveform(audio), **options)
         except Exception:
             # Preserve a usable final correction on legacy local runtimes even
             # if their AutoModel lacks contextual hotword decoding.
             if "hotword" not in options:
                 raise
             options.pop("hotword", None)
-            result = offline_model.generate(input=audio, **options)
+            result = offline_model.generate(input=pcm_waveform(audio), **options)
     return result_text(result)
 
 
@@ -304,6 +315,14 @@ def new_state():
         "online_buffer": bytearray(),
         "utterance": bytearray(),
         "online_parts": [],
+        "online_queue": asyncio.Queue(),
+        "decode_state": None,
+        "final_tasks": set(),
+        "pause_sent": False,
+        "vad_queue": asyncio.Queue(),
+        "vad_buffer": bytearray(),
+        "endpoint_ranges": deque(maxlen=32),
+        "endpoint_range": None,
         "prebuffer": deque(maxlen=3),
         "hotwords": "",
         "online_hotword_supported": True,
@@ -353,7 +372,88 @@ async def send_json(socket, payload):
 def utterance_metadata(state):
     return {"speech_end_sample": state.get("speech_end_sample", 0),
             "speech_start_sample": state.get("speech_start_sample", 0),
-            **({"utterance_id": state["utterance_id"]} if state["group_session"] else {})}
+            "utterance_id": state["utterance_id"]}
+
+
+async def online_worker(socket, queue):
+    """One ordered cache writer. Receiving PCM never waits for this model."""
+    while True:
+        audio, decoder, metadata, is_final, completed = await queue.get()
+        try:
+            text = await asyncio.to_thread(recognize_online, audio, decoder, is_final)
+            if text and not decoder.get("discard"):
+                decoder["online_parts"].append(text)
+                await send_json(socket, {"mode": "2pass-online", "text": text,
+                    "is_final": False, "wav_name": decoder["wav_name"],
+                    "latency_ms": speech_latency_ms(decoder), **metadata})
+        except Exception as error:
+            await send_json(socket, {"error": f"Streaming decode failed: {error}"})
+        finally:
+            if completed and not completed.done():
+                completed.set_result(None)
+            queue.task_done()
+
+
+def recognize_endpoint(audio, cache):
+    with endpoint_model_lock:
+        return endpoint_model.generate(input=np.frombuffer(audio, dtype=np.int16).astype(np.float32) / 32768.0,
+            cache=cache, is_final=False, chunk_size=100, max_end_silence_time=300)
+
+
+async def endpoint_worker(socket, state):
+    cache = {}
+    while True:
+        audio, sample_end = await state["vad_queue"].get()
+        try:
+            result = await asyncio.to_thread(recognize_endpoint, audio, cache)
+            for item in result or []:
+                for start, end in item.get("value", []):
+                    if end >= 0:
+                        # FSMN timestamps are relative to this transport, not decode completion.
+                        end_sample = round(end * state["audio_fs"] / 1000)
+                        matching = next((item for item in reversed(state["endpoint_ranges"]) if item["speech_start_sample"] <= end_sample), None)
+                        if matching and end_sample <= sample_end:
+                            await send_json(socket, {"type": "endpoint", "phase": "end", "method": "fsmn",
+                                "silence_ms": max(0, round((sample_end - end_sample) * 1000 / state["audio_fs"])),
+                                **matching, "speech_end_sample": end_sample})
+        except Exception as error:
+            await send_json(socket, {"type": "endpoint", "phase": "unavailable", "message": str(error)})
+        finally:
+            state["vad_queue"].task_done()
+
+
+def enqueue_online(state, audio, is_final=False, completed=None):
+    decoder = state["decode_state"]
+    if decoder is not None:
+        state["online_queue"].put_nowait((audio, decoder,
+            {**voiceprint_result(state), **utterance_metadata(state)}, is_final, completed))
+
+
+async def correct_detached(socket, snapshot, flushed):
+    """A completed utterance owns its PCM, cache and identity while the next starts."""
+    try:
+        audio = bytes(snapshot["utterance"])
+        failed = False
+        try:
+            final_text = await asyncio.to_thread(recognize_offline, audio, snapshot["hotwords"])
+        except Exception as error:
+            failed = True
+            await send_json(socket, {"error": f"Final correction failed: {error}"})
+            final_text = ""
+        await flushed
+        if failed:
+            final_text = "".join(snapshot["decode_state"]["online_parts"])
+        if final_text:
+            await send_json(socket, {"mode": "2pass-offline", "text": final_text,
+                "wav_name": snapshot["wav_name"], "is_final": True,
+                "latency_ms": speech_latency_ms(snapshot),
+                "audio_duration_ms": round(len(audio) / 2 / snapshot["audio_fs"] * 1000),
+                "voiced_duration_ms": round(snapshot["voiced_samples"] / snapshot["audio_fs"] * 1000),
+                "correction_failed": failed, **voiceprint_result(snapshot), **utterance_metadata(snapshot)})
+            if snapshot["group_session"] and not snapshot["group_closed"]:
+                schedule_group_identity(socket, snapshot, audio[-38400:], snapshot["utterance_id"])
+    except ConnectionClosed:
+        pass
 
 
 async def classify_group_speaker(socket, state, pcm, utterance_id):
@@ -550,46 +650,29 @@ async def finalize(socket, state):
         state["voiceprint_generation"] += 1
         state["voiceprint_role"] = "mixed"
         state["voiceprint_score"] = None
+        if state["decode_state"]:
+            state["decode_state"]["discard"] = True
+        state["decode_state"] = None
+        state["pause_sent"] = False
         return
-    latency_ms = speech_latency_ms(state)
-    if state["streaming_enabled"] and state["online_buffer"]:
-        tail = bytes(state["online_buffer"])
-        state["online_buffer"].clear()
-        try:
-            text = await asyncio.to_thread(recognize_online, tail, state, True)
-            if text:
-                state["online_parts"].append(text)
-        except Exception:
-            pass
-    audio = bytes(state["utterance"])
-    correction_failed = False
-    try:
-        final_text = await asyncio.to_thread(recognize_offline, audio, state["hotwords"])
-    except Exception as error:
-        correction_failed = True
-        final_text = "".join(state["online_parts"])
-        await send_json(socket, {"error": f"Final correction failed: {error}"})
-    if final_text:
-        await send_json(socket, {
-            "mode": "2pass-offline",
-            "text": final_text,
-            "wav_name": state["wav_name"],
-            "is_final": True,
-            "latency_ms": latency_ms,
-            "audio_duration_ms": round(len(audio) / 2 / state["audio_fs"] * 1000),
-            "voiced_duration_ms": round(state["voiced_samples"] / state["audio_fs"] * 1000),
-            "correction_failed": correction_failed,
-            **voiceprint_result(state),
-            **utterance_metadata(state),
-        })
-        if state["group_session"]:
-            schedule_group_identity(socket, state, audio[-38400:], state["utterance_id"])
+    snapshot = dict(state)
+    snapshot["utterance"] = bytes(state["utterance"])
+    flushed = asyncio.get_running_loop().create_future()
+    if state["streaming_enabled"]:
+        enqueue_online(state, bytes(state["online_buffer"]), True, flushed)
+    else:
+        flushed.set_result(None)
+    task = asyncio.create_task(correct_detached(socket, snapshot, flushed))
+    state["final_tasks"].add(task)
+    task.add_done_callback(state["final_tasks"].discard)
     state["cache"] = {}
     state["is_speaking"] = False
     state["speech_started_at"] = 0.0
     state["online_buffer"].clear()
     state["utterance"].clear()
     state["online_parts"].clear()
+    state["decode_state"] = None
+    state["pause_sent"] = False
     state["voiced_samples"] = 0
     state["voiceprint_generation"] += 1
     state["voiceprint_role"] = "mixed"
@@ -601,6 +684,16 @@ async def handle_audio(socket, state, frame):
     # Counts all transport PCM including silence; do not reset between utterances.
     # Renderer maps this offset to capture time, independent of decoder backlog.
     state["received_samples"] = state.get("received_samples", 0) + len(frame) // 2
+    if state["online_queue"].qsize() > 125 or state["vad_queue"].qsize() > 600:
+        await send_json(socket, {"error": "本地解码积压超过一分钟，已停止本次连接；未静默丢弃音频，请检查运行设备后重连。"})
+        await socket.close(code=1013, reason="Local decoder backlog")
+        return
+    state["vad_buffer"].extend(frame)
+    vad_chunk_bytes = int(state["audio_fs"] * 2 / 10)
+    while len(state["vad_buffer"]) >= vad_chunk_bytes:
+        chunk = bytes(state["vad_buffer"][:vad_chunk_bytes])
+        del state["vad_buffer"][:vad_chunk_bytes]
+        state["vad_queue"].put_nowait((chunk, state["received_samples"] - len(state["vad_buffer"]) // 2))
     rms = pcm_rms(frame)
     if not state["is_speaking"]:
         # Static thresholds miss quiet meeting audio and create repeated
@@ -618,9 +711,13 @@ async def handle_audio(socket, state, frame):
         state["speech_start_sample"] = state["received_samples"] - len(frame) // 2 + 1
         state["utterance_sequence"] += 1
         state["utterance_id"] = state["wav_name"] + ":" + str(state["utterance_sequence"])
+        state["endpoint_range"] = {"utterance_id": state["utterance_id"], "speech_start_sample": state["speech_start_sample"]}
+        state["endpoint_ranges"].append(state["endpoint_range"])
         state["is_speaking"] = True
         state["last_voice"] = now
         state["speech_started_at"] = now
+        state["decode_state"] = {**state, "cache": {}, "online_parts": []}
+        state["pause_sent"] = False
         state["voiceprint_generation"] += 1
         state["voiceprint_role"] = "mixed"
         state["voiceprint_score"] = None
@@ -637,9 +734,14 @@ async def handle_audio(socket, state, frame):
     if state["streaming_enabled"]:
         state["online_buffer"].extend(frame)
     if voiced:
+        if state["pause_sent"]:
+            await send_json(socket, {"type": "endpoint", "phase": "resumed",
+                **voiceprint_result(state), **utterance_metadata(state)})
+            state["pause_sent"] = False
         state["last_voice"] = now
         state["voiced_samples"] += len(frame) // 2
         state["speech_end_sample"] = state["received_samples"]
+        state["endpoint_range"].update(voiceprint_result(state))
 
     # Do not make transcription wait for voiceprint inference. Once we have a
     # 1.2-second voiced window, scoring runs on its own model/lock. Until it
@@ -663,26 +765,23 @@ async def handle_audio(socket, state, frame):
     while state["streaming_enabled"] and len(state["online_buffer"]) >= chunk_bytes:
         chunk = bytes(state["online_buffer"][:chunk_bytes])
         del state["online_buffer"][:chunk_bytes]
-        text = await asyncio.to_thread(recognize_online, chunk, state, False)
-        if text:
-            state["online_parts"].append(text)
-            await send_json(socket, {
-                "mode": "2pass-online",
-                "text": text,
-                "wav_name": state["wav_name"],
-                "is_final": False,
-                "latency_ms": speech_latency_ms(state),
-                **voiceprint_result(state),
-                **utterance_metadata(state),
-            })
+        enqueue_online(state, chunk)
 
-    if not voiced and state["last_voice"] and (now - state["last_voice"]) * 1000 >= state["silence_ms"]:
+    # Use transported sample positions, not inference wall time, for silence.
+    silence_ms = (state["received_samples"] - state["speech_end_sample"]) / state["audio_fs"] * 1000
+    if not voiced and silence_ms >= 300 and not state["pause_sent"]:
+        state["pause_sent"] = True
+        await send_json(socket, {"type": "endpoint", "phase": "pause", "silence_ms": round(silence_ms),
+            **voiceprint_result(state), **utterance_metadata(state)})
+    if not voiced and silence_ms >= state["silence_ms"]:
         await finalize(socket, state)
     await maybe_send_diagnostic(socket, state, now)
 
 
 async def handler(socket):
     state = new_state()
+    worker = asyncio.create_task(online_worker(socket, state["online_queue"]))
+    vad_worker = asyncio.create_task(endpoint_worker(socket, state))
     try:
         async for message in socket:
             if isinstance(message, str):
@@ -759,6 +858,14 @@ async def handler(socket):
                 state["diagnostics"] = bool(config.get("diagnostics", state["diagnostics"]))
                 if config.get("is_speaking") is False:
                     await finalize(socket, state)
+                    # Explicit stop/pause acknowledgement must follow all final results.
+                    # Natural silence never waits here and reception keeps running.
+                    await state["online_queue"].join()
+                    if state["final_tasks"]:
+                        await asyncio.gather(*list(state["final_tasks"]))
+                if config.get("flush_online") is True and state["decode_state"] is not None:
+                    # Explicit user fallback closes only this fragment. New audio starts a fresh one.
+                    await finalize(socket, state)
                 if state["diagnostics"]:
                     state["last_diagnostic_at"] = 0.0
                     await maybe_send_diagnostic(socket, state, time.monotonic())
@@ -776,6 +883,11 @@ async def handler(socket):
             pass
     finally:
         state["group_closed"] = True
+        worker.cancel()
+        vad_worker.cancel()
+        for task in list(state["final_tasks"]):
+            task.cancel()
+        await asyncio.gather(worker, vad_worker, *state["final_tasks"], return_exceptions=True)
         for task in list(state["group_tasks"]):
             task.cancel()
         if state["group_session"]:
@@ -783,6 +895,13 @@ async def handler(socket):
 
 
 async def main():
+    print("Warming streaming inference kernels...", flush=True)
+    # Private caches and synthetic silence. Nothing becomes user text or speaker data.
+    warm = new_state()
+    chunk = bytes(int(warm["audio_fs"] * 2 * .48))
+    await asyncio.to_thread(recognize_online, chunk, warm, False)
+    await asyncio.to_thread(recognize_online, chunk, warm, True)
+    await asyncio.to_thread(recognize_endpoint, bytes(3200), {})
     async with websockets.serve(handler, args.host, args.port, subprotocols=["binary"], ping_interval=20, max_size=None):
         print(f"FunASR WebSocket ready at ws://{args.host}:{args.port}", flush=True)
         await asyncio.Future()

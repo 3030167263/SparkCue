@@ -35,6 +35,7 @@ export interface AsrMessage {
 }
 
 export interface AsrRuntime {
+  flushOnline?(): void
   pause(): Promise<void>
   resume(): Promise<void>
   stop(): Promise<void>
@@ -236,10 +237,12 @@ export async function startFunAsr(
   /** Bound resume/JD terminology, prepared locally before this session starts. */
   hotwords: string[] = [],
   onConnection?: (event: LocalAsrConnectionEvent) => void,
-  group?: { sessionId: string; onIdentity(event: GroupIdentityEvent): void }
+  group?: { sessionId: string; onIdentity(event: GroupIdentityEvent): void },
+  onEndpoint?: (event: { speaker: Speaker; utteranceId: string; audioEndedAt: number; phase: 'pause' | 'end' | 'resumed' }) => void
 ): Promise<AsrRuntime> {
   let paused = false
   let partialText = ''
+  const partials = new Map<string, string>()
   let utteranceId = `asr-${crypto.randomUUID()}`
   const captureTimeline = new PcmCaptureTimeline()
   let pendingSpeech = false
@@ -306,6 +309,14 @@ export async function startFunAsr(
         identity_status?: SpeakerIdentityStatus
         similarity?: number
         is_self?: boolean
+        phase?: string
+      }
+      if (payload.type === 'endpoint') {
+        const audioEndedAt = captureTimeline.endpoint(payload.speech_end_sample)
+        if (payload.utterance_id && audioEndedAt !== undefined && ['pause', 'end', 'resumed'].includes(payload.phase ?? '')) {
+          onEndpoint?.({ speaker: payload.speaker ?? speaker, utteranceId: payload.utterance_id, audioEndedAt, phase: payload.phase as 'pause' | 'end' | 'resumed' })
+        }
+        return
       }
       if (payload.type === 'speaker-identity') {
         if (group && payload.session_id === group.sessionId && typeof payload.utterance_id === 'string' && payload.utterance_id.length <= 240) {
@@ -352,10 +363,11 @@ export async function startFunAsr(
         const resolvedSpeaker = payload.speaker === 'interviewer' || payload.speaker === 'candidate' || payload.speaker === 'mixed'
           ? payload.speaker : speaker
         const final = Boolean(payload.is_final || payload.mode === '2pass-offline')
+        const id = payload.utterance_id ?? utteranceId
         const text = !final && payload.mode?.includes('online')
-          ? `${partialText}${payload.text.trim()}`
+          ? `${partials.get(id) ?? ''}${payload.text.trim()}`
           : payload.text.trim()
-        if (!final) { partialText = text; pendingSpeech = true }
+        if (!final) { partials.set(id, text); partialText = text; pendingSpeech = true }
         const processingLatencyMs = Number.isFinite(Number(payload.latency_ms)) ? Number(payload.latency_ms) : undefined
         const audioEndedAt = final ? captureTimeline.endpoint(payload.speech_end_sample) : undefined
         const audioStartedAt = captureTimeline.endpoint(payload.speech_start_sample)
@@ -377,10 +389,11 @@ export async function startFunAsr(
           asrCorrectionFailed: payload.correction_failed
         })
         if (final) {
-          partialText = ''
+          partials.delete(id)
+          partialText = [...partials.values()].at(-1) ?? ''
           utteranceId = `asr-${crypto.randomUUID()}`
-          pendingSpeech = false
-          finishFlush?.()
+          pendingSpeech = partials.size > 0
+          if (!pendingSpeech) finishFlush?.()
         }
       }
     } catch {
@@ -391,6 +404,7 @@ export async function startFunAsr(
     // A restarted decoder has no earlier cache. Do not join a pre-outage
     // partial with the next utterance, or resend lost PCM as fresh audio.
     partialText = ''
+    partials.clear()
     captureTimeline.reset()
     utteranceId = `asr-${crypto.randomUUID()}`
     pendingSpeech = false
@@ -437,6 +451,7 @@ export async function startFunAsr(
   }
 
   return {
+    flushOnline() { socket.send(JSON.stringify({ flush_online: true })) },
     async pause() {
       paused = true
       socket.send(JSON.stringify({ is_speaking: false }))

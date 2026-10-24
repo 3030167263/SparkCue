@@ -19,7 +19,7 @@ let needsInputFixture = false
 let missingSupportFixture = false
 let repairCalls = 0
 const question = '我听下来这更像团队的结果，你个人那部分。'
-const prose = '我个人负责的是需求拆解与验证，团队最终成果不能都算到我身上。\n\n具体到下一步，如果继续处理类似问题，我会先明确验证标准，再逐项核对反馈。'
+const prose = '负责产品需求拆解与验证。'
 const method = { text: '如果继续处理类似问题，我会先明确验证标准，再逐项核对反馈。', kind: 'method', basis: 'general', anchor: '', reason: '明确采用未来语气的通用方法' }
 const server = http.createServer(async (req, res) => {
   let raw = ''; for await (const data of req) raw += data
@@ -36,9 +36,14 @@ const server = http.createServer(async (req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'close' })
   const factsOnly = body.messages.some((message) => message.content.includes('本轮独立补充权限：仅已确认事实'))
   const typedFact = needsInputFixture && body.messages.some((message) => message.content.includes('书面确认') && message.content.includes('8000'))
-  const response = typedFact ? '目前月薪是8000元，期望是10000到12000元。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'question', focus: '薪资信息', questionQuote: '目前薪资是多少' } }) : needsInputFixture
+  const units = body.messages.flatMap((message) => [...message.content.matchAll(/^(S\d+) \[[^\]]+\] (.+)$/gmu)].map((match) => ({ id: match[1], text: match[2] })))
+  const unit = units.find((item) => item.text === '负责产品需求拆解与验证')
+  if (!unit && !needsInputFixture) await writeFile(path.join(artifacts, 'fixture-source-diagnostic.json'), JSON.stringify({ units, messages: body.messages }, null, 2))
+  const salaryUnits = units.filter((item) => item.text.includes('8000元') || item.text.includes('10000到12000元'))
+  const selectedBody = typedFact ? salaryUnits.map((item) => `<<<F:${item.id}>>>\n`).join('') : unit ? `<<<F:${unit.id}>>>\n` : ''
+  const response = typedFact ? selectedBody + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'question', focus: '薪资信息', questionQuote: '目前薪资是多少' } }) : needsInputFixture
     ? '<<<SPARKCUE_NEEDS_INPUT_V1>>>\n请补充当前薪资与预期范围。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: ['请补充当前薪资与预期范围。'], intent: { act: 'question', focus: '薪资信息', questionQuote: '目前薪资是多少' } })
-    : missingSupportFixture ? prose : (factsOnly ? '我个人负责的是需求拆解与验证。' : prose) + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: factsOnly ? [] : [method], needsInput: [], intent: { act: 'challenge', focus: '个人贡献与团队结果的边界', questionQuote: body.messages.at(-1)?.content.includes('具体怎么验证') ? '具体怎么验证' : '你个人那部分' } })
+    : missingSupportFixture ? selectedBody : selectedBody + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'challenge', focus: '个人贡献与团队结果的边界', questionQuote: body.messages.at(-1)?.content.includes('具体怎么验证') ? '具体怎么验证' : '你个人那部分' } })
   for (let i = 0; i < response.length && !res.destroyed; i += 8) {
     res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: response.slice(i, i + 8) } }] })}\n\n`)
     await new Promise((resolve) => setTimeout(resolve, 90))
@@ -73,7 +78,7 @@ try {
   await page.evaluate(() => window.interviewApi.secrets.set('local-intent', 'local-protocol-fixture-not-a-cloud-key'))
   const upgraded = await page.evaluate(() => window.interviewApi.prompts.load())
   assert.deepEqual(upgraded.versions, old.versions)
-  assert.equal(upgraded.intentUpgradeVersion, 4)
+  assert.equal(upgraded.intentUpgradeVersion, 5)
   assert.equal(await page.getByLabel('本轮方法推演', { exact: true }).inputValue(), 'facts-first-inference')
   report.checks.push('startup-upgrades-current-rules-but-preserves-original-versions')
   await page.getByLabel('主简历编号', { exact: true }).fill('CV-INTENT')
@@ -83,7 +88,7 @@ try {
   await page.getByRole('button', { name: '开始面试', exact: true }).click()
   await page.getByPlaceholder('输入测试问题…').fill(question)
   await page.getByTitle('提交测试问题', { exact: true }).click()
-  await waitForCondition(() => page.locator('.final-answer .answer-text').textContent().then((text) => Boolean(text?.includes('我个人负责'))), { timeoutMs: 15000 })
+  await waitForCondition(() => page.locator('.final-answer .answer-text').textContent().then((text) => Boolean(text?.includes('负责产品需求拆解与验证'))), { timeoutMs: 15000 })
   const beforeCount = requests.length
   await page.getByLabel('本轮方法推演', { exact: true }).selectOption('facts-only')
   await page.getByText('已保存，下一次回答使用；当前答案不变', { exact: true }).waitFor()
@@ -138,6 +143,8 @@ try {
     await page.getByPlaceholder('输入测试问题…').fill('你个人的测试工作再具体说一点。')
     await page.getByTitle('提交测试问题', { exact: true }).click()
     await page.getByRole('button', { name: '重试补齐', exact: true }).waitFor()
+    await page.locator('.final-answer .answer-text').scrollIntoViewIfNeeded()
+    await waitForCondition(() => page.evaluate(async () => Boolean((await window.interviewApi.state.load()).sessions[0].answers.find((item) => item.question.startsWith('你个人的测试工作'))?.promptTrace?.runtimeLatency?.firstBodyVisibleAt)), { timeoutMs: 10000 })
     const beforeRepair = await page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0].answers.find((item) => item.question.startsWith('你个人的测试工作')))
     assert.ok(beforeRepair.speechSupport.repair.trace, beforeRepair.speechSupport.repair.message)
     assert.equal(beforeRepair.answer.trim(), prose)
@@ -170,13 +177,21 @@ try {
   await waitForCondition(async () => (await panel.evaluate(() => window.interviewApi.transparent.current())).readingSession.versions.some((version) => version.needsInput?.length))
   await panel.evaluate(async () => { const state = await window.interviewApi.transparent.current(); const version = state.readingSession.versions.find((item) => item.needsInput?.length); await window.interviewApi.reading.select(version.id) })
   await panel.getByLabel('需要补充', { exact: true }).waitFor()
+  const beforeImmediate = requests.length
+  await panel.getByRole('button', { name: '立即回答', exact: true }).click()
+  await panel.waitForTimeout(2700)
+  assert.equal(requests.length, beforeImmediate, '没有当前语音文字时，立即回答不能凭旧问题伪造新调用')
   assert.equal(await panel.locator('[data-reading-version]').innerText(), '')
   await panel.screenshot({ path: path.join(artifacts, 'needs-input-transparent.png') })
   await panel.getByRole('button', { name: '完整面板', exact: true }).click()
   report.checks.push('unknown-personal-information-is-separate-in-main-panel-history-and-three-column-reader')
+  await page.getByRole('button', { name: '立即回答', exact: true }).click()
+  await page.waitForTimeout(2700)
+  assert.equal(requests.length, beforeImmediate)
+  report.checks.push('manual-answer-fallback-in-both-panels-does-not-send-an-empty-or-stale-question')
   await page.getByLabel('补充本场已确认的信息', { exact: true }).fill('当前月薪是8000元，期望范围为10000到12000元。')
   await page.getByRole('button', { name: '补充并重写', exact: true }).click()
-  await waitForCondition(() => page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0]?.answers.some((item) => item.answer.includes('目前月薪是8000元'))), { timeoutMs: 20000 })
+  await waitForCondition(() => page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0]?.answers.some((item) => item.answer.includes('8000元'))), { timeoutMs: 20000 })
   const confirmedState = await page.evaluate(() => window.interviewApi.state.load())
   assert.equal(confirmedState.sessions[0].confirmedAnswerFacts.length, 1)
   assert.ok(!confirmedState.sessions[0].transcripts.some((item) => item.text.includes('8000')))

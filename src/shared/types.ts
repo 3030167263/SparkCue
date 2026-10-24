@@ -246,7 +246,7 @@ export interface NaturalAnswerConfiguration {
   version: 1
   levelMeaning: 'specificity'
   supplementPolicy: 'anchored-actions-qualitative' | 'facts-only' | 'facts-first-inference'
-  intentPolicyVersion?: 1 | 2 | 3 | 4
+  intentPolicyVersion?: 1 | 2 | 3 | 4 | 5
   styleMode: 'natural' | 'personal'
   preparationModel: PromptModelConfig
 }
@@ -264,7 +264,9 @@ export interface SpeechSupplement {
 }
 
 export interface SpeechAnswerSupport {
-  version: 1 | 2
+  sourceCheck?: import('./sourceQuoteStream').SourceQuoteCheck
+  derivedFields?: Array<'citations' | 'supplements' | 'needsInput'>
+  version: 1 | 2 | 3
   status: 'pending' | 'complete' | 'partial' | 'invalid'
   citations: number[]
   supplements: SpeechSupplement[]
@@ -312,7 +314,7 @@ export interface PromptTemplateUpdate {
 }
 
 export interface PromptWorkspace {
-  intentUpgradeVersion?: 1 | 2 | 3 | 4
+  intentUpgradeVersion?: 1 | 2 | 3 | 4 | 5
   configuration?: {
     schemaVersion: 1
     current: Record<string, string>
@@ -431,7 +433,7 @@ export interface PromptExecutionTrace {
   finishReason?: string
   levelMeaning?: 'specificity'
   supplementPolicy?: NaturalAnswerConfiguration['supplementPolicy']
-  speechProtocol?: 1 | 2
+  speechProtocol?: 1 | 2 | 3
   styleVersionId?: string
   preparationVersionId?: string
   schemeId: string

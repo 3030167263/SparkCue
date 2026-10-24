@@ -2,13 +2,31 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { authorizeFactSupportExtension, authorizeOctober24Extension, EVALUATION_CALL_LIMIT, evaluationBudgetStatus, evaluationLedgerForRequest, finishEvaluationCall, reserveEvaluationCall } from '../src/main/services/evaluationBudget'
+import { authorizeSourceQuoteExtension, authorizeFactSupportExtension, authorizeOctober24Extension, EVALUATION_CALL_LIMIT, evaluationBudgetStatus, evaluationLedgerForRequest, finishEvaluationCall, reserveEvaluationCall } from '../src/main/services/evaluationBudget'
 
 describe('release QA durable hard budget', () => {
   let root: string
   let ledger: string
   beforeEach(async () => { root = await mkdtemp(path.join(tmpdir(), 'sparkcue-budget-')); ledger = path.join(root, 'calls.jsonl') })
   afterEach(async () => { vi.unstubAllEnvs(); await rm(root, { recursive: true, force: true }) })
+
+  it('adds the new hundred only to the verified 284-call ledger and preserves the prior unused allowance', async () => {
+    await expect(authorizeSourceQuoteExtension(ledger)).rejects.toThrow('284次')
+    const rows: object[] = [{ type: 'campaign', campaign: 'sparkcue-0.5.15-intent', limit: 100, createdAt: 1 }]
+    for (let ordinal = 1; ordinal <= 284; ordinal++) {
+      rows.push({ type: 'reserved', id: `prior-${ordinal}`, ordinal, at: ordinal })
+      if (ordinal === 96) rows.push({ type: 'authorization', id: 'user-2026-10-24-plus60', usedAtAuthorization: 96, additionalCalls: 60, limit: 156, at: 100 })
+      if (ordinal === 156) rows.push({ type: 'authorization', id: 'user-2026-10-24-fact-support-plus160', usedAtAuthorization: 156, additionalCalls: 160, limit: 316, at: 200 })
+    }
+    const before = rows.map((item) => JSON.stringify(item)).join('\n') + '\n'
+    await writeFile(ledger, before)
+    await authorizeSourceQuoteExtension(ledger); await authorizeSourceQuoteExtension(ledger)
+    expect(await evaluationBudgetStatus(ledger)).toEqual({ used: 284, remaining: 132 })
+    expect((await readFile(ledger, 'utf8')).startsWith(before)).toBe(true)
+    const authorized = await readFile(ledger, 'utf8')
+    await writeFile(ledger, authorized + Array.from({ length: 132 }, (_, index) => JSON.stringify({ type: 'reserved', id: `new-${index}`, ordinal: 285 + index, at: 300 + index })).join('\n') + '\n')
+    await expect(reserveEvaluationCall(ledger)).rejects.toThrow('416次上限')
+  })
 
   it('reserves before transport and does not refund failures, retries or interrupted calls', async () => {
     const first = await reserveEvaluationCall(ledger, 'answer')

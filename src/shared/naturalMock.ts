@@ -1,8 +1,18 @@
 import type { GenerateAnswerRequest, NaturalAnswerConfiguration } from './types'
 import { createSpecificityPrompts, SPEECH_SUPPORT_DELIMITER } from './prompts/naturalAnswerPrompts'
+import { sourceQuoteUnits } from './sourceQuote'
+import { sourceQuotePolicy } from './sourceQuoteProtocol'
 
 /** Deterministic demo of the transport, not proof of real-model semantics/quality. */
-export function mockNaturalAnswer(request: GenerateAnswerRequest, policy?: NaturalAnswerConfiguration['supplementPolicy']): string {
+export function mockNaturalAnswer(request: GenerateAnswerRequest, policy?: NaturalAnswerConfiguration['supplementPolicy'], protocol?: 1 | 2 | 3): string {
+  if (protocol === 3) {
+    const unit = sourceQuoteUnits(request).units[0], selected = sourceQuotePolicy(request, policy ?? 'facts-only')
+    const method = request.language === 'en' ? 'I would validate one small step and adjust the next action using the result.' : '我会先用一个小步骤验证，再根据结果调整下一步。'
+    const body = `${unit ? `<<<F:${unit.id}>>>\n` : ''}${selected.slots.map((slot) => `<<<P:${slot}>>>${method}\n`).join('')}`
+    const needsInput = body ? [] : ['请补充与本轮问题相关的真实信息。']
+    const output = body || `<<<SPARKCUE_NEEDS_INPUT_V1>>>\n${needsInput[0]}\n`
+    return output + (request.stage === 'outline' ? '' : SPEECH_SUPPORT_DELIMITER + JSON.stringify({ citations: [], supplements: selected.slots.length ? [{ text: method, kind: 'method', basis: 'general', anchor: '', reason: '演示通用未来方案，不代表真实模型质量' }] : [], needsInput, intent: { act: 'question', focus: '演示来源校验流程', questionQuote: request.question.slice(0, 100) } }))
+  }
   if (request.stage === 'outline') return request.language === 'en' ? '• Answer the main point\n• Connect a relevant fact\n• Explain one action' : '• 直接回应重点\n• 连接一项相关事实\n• 补充一个关键行动'
   const anchor = request.candidateContext?.facts.find((fact) => fact.replace(/\s/gu, '').length >= 6)
   const name = request.candidateContext?.name?.trim()
