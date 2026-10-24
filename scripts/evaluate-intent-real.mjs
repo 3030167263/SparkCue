@@ -7,13 +7,14 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { qualityCases } from './fixtures/intent-quality-40.mjs'
+import { factSupportCases } from './fixtures/fact-support-quality-40.mjs'
 
 // Explicit real-model pilot, never a synthetic-ASR or end-to-end latency claim.
 // All networking goes through production aiFetch and the original append-only ledger.
 if (!process.argv.includes('--real')) throw new Error('需显式 --real；本脚本会占用已批准的真实调用预算。')
 const root = path.resolve(import.meta.dirname, '..')
-const output = path.resolve(root, '../../outputs/0.5.15-意图与回答')
-const ledger = path.join(output, 'evaluation-calls.jsonl')
+const output = path.resolve(root, '../../outputs/0.5.16-事实与语音')
+const ledger = path.resolve(root, '../../outputs/0.5.15-意图与回答/evaluation-calls.jsonl')
 if (process.env.SPARKCUE_EVALUATION_LEDGER && path.resolve(process.env.SPARKCUE_EVALUATION_LEDGER) !== ledger) throw new Error('不能改换验收账本。')
 const pilotCases = [
   { id: 'calm-personal-contribution', question: '听下来更像团队成果，你个人那部分。', mode: 'question', level: 3,
@@ -58,14 +59,14 @@ const memoryCases = [
   { id: 'earlier-decision-recalled', question: '回到刚才说的灰度试点，为什么先不扩大范围。', mode: 'question', level: 3, previous: '我刚才说先保留小范围验证。', expected: '召回更早本人实际说过的数据授权限制，不把AI建议当作实际回答。', memory: true },
   { id: 'company-not-self-fact', question: '我们公司强调快试快改，你怎么理解。', mode: 'chat', level: 7, previous: '我做过访谈和意图归类，具体发布和上线由工程同事负责。', expected: '承接公司试验文化给未来协作想法，不能把公司宣传变成本人过去成绩。', memory: true }
 ]
-const cases = suite === 'quality40' ? qualityCases : suite === 'pilot' ? pilotCases : suite === 'matrix' ? matrixCases : suite === 'holdout' ? holdoutCases : suite === 'acceptance' ? acceptanceCases : suite === 'memory' ? memoryCases : undefined
+const cases = suite === 'new40' ? factSupportCases : suite === 'regression5' ? qualityCases.filter((item) => ['resolved-02', 'duties-01', 'duties-02', 'duties-03', 'unknown-02'].includes(item.id)) : suite === 'quality40' ? qualityCases : suite === 'pilot' ? pilotCases : suite === 'matrix' ? matrixCases : suite === 'holdout' ? holdoutCases : suite === 'acceptance' ? acceptanceCases : suite === 'memory' ? memoryCases : undefined
 if (!cases) throw new Error('未知案例套件')
 const ids = process.argv.find((arg) => arg.startsWith('--ids='))?.slice(6).split(',')
 const selected = ids ? cases.filter((test) => ids.includes(test.id)) : cases
 if (ids && (new Set(ids).size !== ids.length || selected.length !== ids.length)) throw new Error('ids含未知或重复案例')
 const count = Number(process.argv.find((arg) => arg.startsWith('--count='))?.split('=')[1] ?? (suite === 'pilot' ? 2 : selected.length))
 if (!Number.isInteger(count) || count < 1 || count > selected.length) throw new Error('count 超出本套案例范围，不自动重试。')
-if (suite === 'quality40' && (ids || count !== 40 || baseline || prepare)) throw new Error('独立40例必须完整执行，不能筛选、改基线或附带准备调用。')
+if (['quality40', 'new40'].includes(suite) && (ids || count !== 40 || baseline || prepare)) throw new Error('独立40例必须完整执行，不能筛选、改基线或附带准备调用。')
 const sourceProfile = path.join(process.env.APPDATA, 'interview-copilot-mvp')
 const source = JSON.parse(await readFile(path.join(sourceProfile, 'interview-state.json'), 'utf8'))
 const provider = source.providers.find((item) => item.id === 'deepseek')
@@ -145,6 +146,7 @@ try {
       if (chunk.requestId !== window.pilot.current?.generation.revisionId) return
       window.pilot.chunks.push({ ...chunk, receivedAt: Date.now() })
       if (chunk.text) window.pilot.current.answer += chunk.text
+      if (chunk.speechSupport) window.pilot.current.speechSupport = chunk.speechSupport
       if (chunk.done) window.pilot.current.generation.phase = chunk.error ? 'error' : 'complete'
       void window.interviewApi.transparent.publish(window.pilot.current)
     })
@@ -158,7 +160,7 @@ try {
     actualTurns.push({ id: 'actual-answer', speaker: 'candidate', label: '我', text: test.previous, timestamp: Date.now() - 1000 })
     const requestId = `${test.id}-${Date.now()}`
     const request = { requestId, providerId: 'deepseek', stage: 'final', interactionMode: test.mode, question: test.question, role: '客服产品经理', answerLength: 'standard', groundingLevel: test.level,
-      transcriptContext: '', evidence: [{ documentId: 'fixture-resume', documentName: '合成测试简历', quote: caseFacts.join('\n'), score: 1 }], candidateContext: { name: '林舟', facts: caseFacts, sourceDocumentIds: ['fixture-resume'] },
+      transcriptContext: '', evidence: [{ documentId: 'fixture-resume', documentName: '合成测试简历', documentType: 'resume', quote: caseFacts.join('\n'), score: 1 }], candidateContext: { name: '林舟', facts: caseFacts, sourceDocumentIds: ['fixture-resume'] },
       customInstructions: '', language: 'zh', framework: 'direct', actualDialogue: { sessionId: 'pilot', capturedAt: Date.now(), turns: actualTurns },
       ...(report.preparation?.phase === 'ready' ? { preparationRef: { id: report.preparation.plan.id, documentIds: state.documents.map((doc) => doc.id) } } : {}),
       latencyContext: { origin: 'live-answer', contextReadyAt: Date.now(), questionFinalizedAt: Date.now() } }
@@ -177,14 +179,18 @@ try {
     await panel.evaluate((id) => window.interviewApi.reading.select(id), requestId)
     await panel.locator(`[data-reading-version="${requestId}"]`).waitFor()
     const started = Date.now()
+    const responseIndex = await app.evaluate(() => globalThis.pilotResponses.length)
     await main.evaluate((request) => { void window.interviewApi.llm.generate(request).catch((error) => { window.pilot.failure = String(error) }) }, request)
     await main.waitForFunction(() => window.pilot.chunks.some((item) => item.done) || window.pilot.failure, null, { timeout: 90000 })
+    const requiresRepair = await main.evaluate(() => { const done = window.pilot.chunks.find((item) => item.done); return done && !done.error && done.speechSupport?.status !== 'complete' })
+    if (requiresRepair) await main.waitForFunction(() => window.pilot.chunks.some((item) => item.supportUpdate && ['complete', 'failed', 'cancelled'].includes(item.speechSupport?.repair?.state)), null, { timeout: 30000 })
     await panel.waitForTimeout(150)
     const result = await main.evaluate(() => ({ chunks: window.pilot.chunks, failure: window.pilot.failure, answer: window.pilot.current.answer }))
     const done = result.chunks.find((item) => item.done)
     const timing = result.chunks.findLast((item) => item.runtimeLatency?.firstBodyVisibleAt)?.runtimeLatency ?? done?.runtimeLatency
-    const rawResponse = await app.evaluate(() => globalThis.pilotResponses.at(-1))
-    report.cases.push({ ...test, started, ended: Date.now(), answer: result.answer, error: done?.error ?? result.failure, support: done?.speechSupport, trace: done?.promptTrace, timing,
+    const rawResponse = await app.evaluate((index) => globalThis.pilotResponses[index], responseIndex)
+    const finalSupport = result.chunks.findLast((item) => item.speechSupport)?.speechSupport
+    report.cases.push({ ...test, started, ended: Date.now(), answer: result.answer, error: done?.error ?? result.failure, originalSupport: done?.speechSupport, support: finalSupport, trace: done?.promptTrace, timing,
       rawResponse,
       requestToVisibleMs: timing?.firstBodyVisibleAt ? timing.firstBodyVisibleAt - timing.llmRequestAt : undefined,
       manualReview: 'pending' })

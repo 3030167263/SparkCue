@@ -49,7 +49,7 @@ function parseV2(object: Record<string, unknown>, context: SupportContext, polic
       const source = sources.find((entry) => entry.id === item?.sourceId)
       const start = Number(item?.start), end = Number(item?.end)
       const personal = item?.basis === 'personal' && source && anchor && Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end > start && end <= source.text.length && source.text.slice(start, end) === anchor
-      const general = item?.basis === 'general' && !anchor && item?.sourceId === undefined
+      const general = item?.basis === 'general' && !anchor && (item?.sourceId == null || item.sourceId === '')
       if (policy !== 'facts-first-inference' || !text || !reason || item?.kind !== 'method' || (!personal && !general) || (context.answer !== undefined && !normalized(context.answer).includes(normalized(text)))) {
         parts.supplements = 'invalid'; continue
       }
@@ -154,10 +154,12 @@ export class SpeechStreamDecoder {
       : { ...pendingSpeechSupport(), ...(this.protocol === 2 ? { version: 2 as const } : {}), status: 'invalid', warnings: ['本次未返回辅助信息。'] }
     const prompt = this.currentNeedsInput()
     if (prompt) {
-      if (support.parts && JSON.stringify(support.needsInput ?? []) !== JSON.stringify([prompt])) {
+      const lines = (text: string) => normalized(text.replace(/(?:^|\n)\s*(?:[-*•]|\d+[.、])\s*/gu, ''))
+      const matches = lines((support.needsInput ?? []).join('\n')) === lines(prompt)
+      if (support.parts && !matches) {
         support.parts.needsInput = 'invalid'; support.status = 'partial'; support.warnings.push('需要补充与独立提示不一致，已保留独立提示。')
       }
-      support.needsInput = [prompt]
+      if (!matches) support.needsInput = [prompt]
     }
     return { text: suffix, answer: this.prose.trim(), support }
   }

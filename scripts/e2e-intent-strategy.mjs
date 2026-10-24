@@ -73,7 +73,7 @@ try {
   await page.evaluate(() => window.interviewApi.secrets.set('local-intent', 'local-protocol-fixture-not-a-cloud-key'))
   const upgraded = await page.evaluate(() => window.interviewApi.prompts.load())
   assert.deepEqual(upgraded.versions, old.versions)
-  assert.equal(upgraded.intentUpgradeVersion, 3)
+  assert.equal(upgraded.intentUpgradeVersion, 4)
   assert.equal(await page.getByLabel('本轮方法推演', { exact: true }).inputValue(), 'facts-first-inference')
   report.checks.push('startup-upgrades-current-rules-but-preserves-original-versions')
   await page.getByLabel('主简历编号', { exact: true }).fill('CV-INTENT')

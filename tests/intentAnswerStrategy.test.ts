@@ -36,7 +36,7 @@ describe('intent strategy and safe, immutable configuration upgrade', () => {
     expect(upgraded.configuration!.revisions.slice(0, -1)).toEqual(before.configuration!.revisions)
     expect(next.modules.find((item) => item.id === 'interviewer-intent')).toMatchObject({ content: INTENT_RULES, enabled: false })
     expect(next.modules.find((item) => item.id === 'fact-supplement')?.content).toBe(FACT_FIRST_RULES)
-    expect(next.naturalAnswer?.intentPolicyVersion).toBe(3)
+    expect(next.naturalAnswer?.intentPolicyVersion).toBe(4)
     expect(next.model).toEqual(snapshot.model)
     expect(next.groundingPrompts).toEqual(snapshot.groundingPrompts)
     expect(upgradeIntentConfiguration(upgraded, 6).changed).toBe(false)
@@ -63,7 +63,7 @@ describe('intent strategy and safe, immutable configuration upgrade', () => {
       expect(preset.prompt).not.toBe(historical.groundingPrompts[preset.level].prompt)
     }
     expect(current.groundingPrompts[1].description).toContain('一个')
-    expect(current.groundingPrompts[7].description).toContain('两条真正不同')
+    expect(current.groundingPrompts[7].description).toContain('两条实质不同')
     expect(current.groundingPrompts[10].description).toContain('隐含前提')
   })
   it('distinguishes unconfirmed habits from future methods and requires the support tail', () => {

@@ -5,11 +5,11 @@ import { withIntentStrategy } from './prompts/intentAnswerStrategy'
 
 /** One-time immutable revision. Restoring an old revision later is intentional. */
 export function upgradeIntentConfiguration(workspace: PromptWorkspace, now = Date.now()): { workspace: PromptWorkspace; changed: boolean } {
-  if (workspace.intentUpgradeVersion === 3) return { workspace, changed: false }
+  if (workspace.intentUpgradeVersion === 4) return { workspace, changed: false }
   const next = structuredClone(migratePromptConfiguration(workspace, now).workspace)
   for (const scheme of next.schemes) {
     const previous = currentPromptConfiguration(next, scheme.id)
-    if (!previous?.snapshot.naturalAnswer || previous.snapshot.naturalAnswer.intentPolicyVersion === 3) continue
+    if (!previous?.snapshot.naturalAnswer || previous.snapshot.naturalAnswer.intentPolicyVersion === 4) continue
     const snapshot = withIntentStrategy(previous.snapshot, legacyNaturalDefaultSnapshot(previous.snapshot.model, previous.snapshot.naturalAnswer.preparationModel))
     const revision = Math.max(...next.configuration!.revisions.filter((item) => item.schemeId === scheme.id).map((item) => item.revision)) + 1
     const id = `configuration:${scheme.id}:${revision}`
@@ -18,6 +18,6 @@ export function upgradeIntentConfiguration(workspace: PromptWorkspace, now = Dat
     next.configuration!.current[scheme.id] = id
     scheme.updatedAt = now
   }
-  next.intentUpgradeVersion = 3; next.updatedAt = now
+  next.intentUpgradeVersion = 4; next.updatedAt = now
   return { workspace: next, changed: true }
 }

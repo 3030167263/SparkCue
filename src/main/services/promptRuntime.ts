@@ -163,7 +163,7 @@ export function preparePromptExecution(
     ...(request.resolvedPreparation ? { preparationVersionId: request.resolvedPreparation.id } : {}),
     ...(request.resolvedSpeakingStyle?.available ? { styleVersionId: request.resolvedSpeakingStyle.versionId } : {}),
     ...(assembly.source.snapshot.naturalAnswer ? { levelMeaning: 'specificity' as const, supplementPolicy: assembly.source.snapshot.naturalAnswer.supplementPolicy,
-      speechProtocol: assembly.source.snapshot.naturalAnswer.intentPolicyVersion === 3 ? 2 as const : 1 as const } : {}),
+      speechProtocol: (assembly.source.snapshot.naturalAnswer.intentPolicyVersion ?? 0) >= 3 ? 2 as const : 1 as const } : {}),
     schemeId: assembly.source.scheme.id,
     schemeName: redactCredentialText(assembly.source.scheme.name),
     versionId: assembly.source.versionId,

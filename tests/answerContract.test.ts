@@ -51,6 +51,8 @@ describe('request scope and separate missing personal information', () => {
     const general = { text, kind: 'method', basis: 'general', anchor: '', reason: '通用验证方法' }
     const raw = JSON.stringify({ ...metadata, supplements: [general] })
     expect(parseSpeechSupport(raw, { ...request, answer: text }, 'facts-first-inference', 2).status).toBe('complete')
+    expect(parseSpeechSupport(JSON.stringify({ ...metadata, supplements: [{ ...general, sourceId: null }] }), { ...request, answer: text }, 'facts-first-inference', 2).status).toBe('complete')
+    expect(parseSpeechSupport(JSON.stringify({ ...metadata, supplements: [{ ...general, sourceId: 'fact:99' }] }), { ...request, answer: text }, 'facts-first-inference', 2).parts?.supplements).toBe('invalid')
     expect(parseSpeechSupport(JSON.stringify(metadata), { ...request, answer: text }, 'facts-first-inference', 2).parts?.supplements).toBe('missing')
     expect(parseSpeechSupport(raw, { ...request, answer: text }, 'facts-only', 2).parts?.supplements).toBe('invalid')
     const absent = parseSpeechSupport(JSON.stringify({ citations: [], supplements: [], needsInput: [] }), request, 'facts-first-inference', 2)
