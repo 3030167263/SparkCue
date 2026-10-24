@@ -1,0 +1,80 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import type { AnswerRecord, GenerateAnswerRequest, PromptExecutionTrace, ProviderProfile, SpeechAnswerSupport, StreamChunk } from '../src/shared/types'
+import { fingerprintContent } from '../src/shared/documentIdentity'
+import { applySpeechSupportUpdate } from '../src/shared/speechSupportUpdate'
+
+const env = vi.hoisted(() => ({ root: '', request: vi.fn(), provider: {} as ProviderProfile }))
+vi.mock('electron', () => ({ app: { getPath: () => env.root } }))
+vi.mock('../src/main/services/storage', () => ({ getSecret: async () => 'synthetic-test-key', loadState: async () => ({ providers: [env.provider] }) }))
+vi.mock('../src/main/services/aiTasks', () => ({ runAiOperation: async (_purpose: string, operation: () => Promise<unknown>) => operation(), setAiTaskModel: vi.fn() }))
+vi.mock('../src/main/services/structuredModel', () => ({ requestStructuredModel: (...args: unknown[]) => env.request(...args) }))
+import { cancelSpeechSupportRepairs, clearSpeechSupportRepairs, listSpeechSupportRepairs, retrySpeechSupportRepair, scheduleSpeechSupportRepair } from '../src/main/services/speechSupportRepair'
+
+const answer = '我提供了12条测试用例。'
+const question = '你个人提供了什么？'
+const request: GenerateAnswerRequest = { requestId: 'original-request', providerId: 'deepseek', question, role: '产品经理', stage: 'final', answerLength: 'standard', groundingLevel: 5, transcriptContext: '', evidence: [{ documentId: 'cv', documentName: '简历', documentType: 'resume', quote: '提供测试用例12条。', score: 1 }], customInstructions: '', language: 'zh', framework: 'direct' }
+const trace = { versionId: 'configuration:test:3', speechProtocol: 2, supplementPolicy: 'facts-first-inference', modules: [{ id: 'citation-rules', included: true }] } as PromptExecutionTrace
+const incomplete: SpeechAnswerSupport = { version: 2, status: 'partial', citations: [1], supplements: [], needsInput: [], warnings: ['意图说明未返回。'], parts: { citations: 'valid', supplements: 'valid', needsInput: 'valid', intent: 'missing' } }
+const valid = JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'question', focus: '本人交付', questionQuote: '你个人提供了什么' } })
+const complete = async () => vi.waitFor(async () => expect((await listSpeechSupportRepairs())[0]?.speechSupport?.repair?.state).toBe('complete'))
+
+describe('non-blocking auxiliary repair bound to an immutable answer', () => {
+  let chunks: StreamChunk[]
+  const window = { isDestroyed: () => false, webContents: { send: (_channel: string, chunk: StreamChunk) => chunks.push(chunk) } } as never
+  beforeEach(async () => {
+    env.root = await mkdtemp(path.join(tmpdir(), 'sparkcue-support-'))
+    env.provider = { id: 'deepseek', name: 'DeepSeek', kind: 'openai-compatible', model: 'frozen-fast', endpoint: 'http://127.0.0.1:9999/v1/chat/completions', temperature: .25, maxOutputTokens: 900, enabled: true, hasApiKey: true }
+    chunks = []; env.request.mockReset(); env.request.mockResolvedValue(valid)
+  })
+  afterEach(async () => { await clearSpeechSupportRepairs(); await rm(env.root, { recursive: true, force: true }) })
+
+  it('repairs once, preserves valid fields and uses the frozen model and answer', async () => {
+    await scheduleSpeechSupportRepair(window, request, env.provider, trace, answer, incomplete)
+    await complete()
+    await scheduleSpeechSupportRepair(window, request, env.provider, trace, answer, incomplete)
+    expect(env.request).toHaveBeenCalledTimes(1)
+    expect(env.request.mock.calls[0][0].model).toBe('frozen-fast')
+    expect(env.request.mock.calls[0][2]).toContain(JSON.stringify(answer))
+    expect(chunks.at(-1)?.speechSupport?.citations).toEqual([1])
+    expect(chunks.every((chunk) => chunk.text === '' && !chunk.done)).toBe(true)
+    expect(chunks.at(-1)?.supportUpdate).toEqual({ answerHash: fingerprintContent(answer), configurationRevision: trace.versionId })
+  })
+  it('does not repair a completed response, an outline or disabled auxiliary module', async () => {
+    for (const [req, tr, support] of [[request, trace, { ...incomplete, status: 'complete' }], [{ ...request, stage: 'outline' }, trace, incomplete], [request, { ...trace, modules: [] }, incomplete]] as Array<[GenerateAnswerRequest, PromptExecutionTrace, SpeechAnswerSupport]>) await scheduleSpeechSupportRepair(window, req, env.provider, tr, answer, support)
+    expect(env.request).not.toHaveBeenCalled(); expect(await listSpeechSupportRepairs()).toEqual([])
+  })
+  it('retains valid data on failure and supports explicit retry from persisted context', async () => {
+    env.request.mockRejectedValueOnce(new Error('synthetic transport failure'))
+    await scheduleSpeechSupportRepair(window, request, env.provider, trace, answer, incomplete)
+    await vi.waitFor(async () => expect((await listSpeechSupportRepairs())[0]?.speechSupport?.repair?.state).toBe('failed'))
+    expect(chunks.at(-1)?.speechSupport?.citations).toEqual([1])
+    await retrySpeechSupportRepair(window, request.requestId); await complete()
+    expect(env.request).toHaveBeenCalledTimes(2)
+  })
+  it('cancels a repair when another question starts without adopting a late response', async () => {
+    env.request.mockImplementation((_p, _key, _prompt, _purpose, _tokens, options) => new Promise((resolve) => setTimeout(() => resolve(valid), 60)))
+    await scheduleSpeechSupportRepair(window, request, env.provider, trace, answer, incomplete)
+    await vi.waitFor(() => expect(env.request).toHaveBeenCalledTimes(1))
+    cancelSpeechSupportRepairs()
+    await vi.waitFor(async () => expect((await listSpeechSupportRepairs())[0]?.speechSupport?.repair?.state).toBe('cancelled'))
+    expect(chunks.at(-1)?.speechSupport?.status).toBe('partial')
+  })
+  it('rejects invented missing details and removes all repair data on erase', async () => {
+    env.request.mockResolvedValue(JSON.stringify({ ...JSON.parse(valid), needsInput: ['请补充从未发生的冲突经历。'] }))
+    await scheduleSpeechSupportRepair(window, request, env.provider, trace, answer, incomplete)
+    await vi.waitFor(async () => expect((await listSpeechSupportRepairs())[0]?.speechSupport?.repair?.state).toBe('failed'))
+    expect(chunks.at(-1)?.speechSupport?.needsInput).toEqual([])
+    await clearSpeechSupportRepairs()
+    expect(await listSpeechSupportRepairs()).toEqual([])
+  })
+  it('updates auxiliary information only when request, answer and configuration all match', () => {
+    const record = { id: 'a', answer, readingRevisionId: request.requestId, evidence: request.evidence, promptTrace: trace } as AnswerRecord
+    const chunk: StreamChunk = { requestId: request.requestId, text: '', done: false, speechSupport: incomplete, supportUpdate: { answerHash: fingerprintContent(answer), configurationRevision: trace.versionId } }
+    expect(applySpeechSupportUpdate(record, chunk).speechSupport).toEqual(incomplete)
+    for (const changed of [{ requestId: 'other' }, { supportUpdate: { ...chunk.supportUpdate!, answerHash: 'wrong' } }, { supportUpdate: { ...chunk.supportUpdate!, configurationRevision: 'old' } }]) expect(applySpeechSupportUpdate(record, { ...chunk, ...changed })).toBe(record)
+    expect(record.answer).toBe(answer)
+  })
+})

@@ -271,7 +271,7 @@ export interface SpeechAnswerSupport {
   warnings: string[]
   needsInput?: string[]
   parts?: Record<'citations' | 'supplements' | 'intent' | 'needsInput', 'valid' | 'missing' | 'invalid'>
-  repair?: { state: 'pending' | 'running' | 'complete' | 'failed' | 'cancelled'; message?: string; answerHash: string; trace?: StructuredModelRequestTrace }
+  repair?: { state: 'pending' | 'running' | 'complete' | 'failed' | 'cancelled'; message?: string; answerHash: string; requestId?: string; trace?: StructuredModelRequestTrace }
   /** A concise model interpretation, not ground truth or chain-of-thought. */
   intent?: { act: DialogueAct; focus: string; questionQuote: string }
 }
@@ -1588,6 +1588,8 @@ export interface SimulationEvaluationResult {
 }
 
 export interface InterviewSession {
+  /** Explicit typed facts for this session; never treated as spoken transcript. */
+  confirmedAnswerFacts?: Array<{ id: string; text: string; createdAt: number }>
   intentReview?: import('./intentReview').IntentReview
   groupInterview?: GroupInterviewState
   /** AI text that was displayed before cancellation; excluded from original-wording learning. */
@@ -1918,6 +1920,7 @@ export interface StreamChunk {
   promptTrace?: PromptExecutionTrace
   speechSupport?: SpeechAnswerSupport
   runtimeLatency?: RuntimeLatencyTrace
+  supportUpdate?: { answerHash: string; configurationRevision: string }
 }
 
 export interface PromptPreviewInput {
@@ -2013,6 +2016,8 @@ export interface AppApi {
     preview(input: PromptPreviewInput): Promise<PromptExecutionTrace>
     promptTest(input: PromptTestInput): Promise<void>
     cancel(requestId: string): Promise<void>
+    retrySupport(requestId: string): Promise<void>
+    supportUpdates(): Promise<StreamChunk[]>
     test(provider: ProviderProfile): Promise<ProviderTestResult>
     presented(requestId: string, at: number): Promise<void>
     onChunk(callback: (chunk: StreamChunk) => void): () => void

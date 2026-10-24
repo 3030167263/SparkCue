@@ -16,15 +16,29 @@ const compiled = await build({ stdin: { contents: "export {createDefaultState} f
 const api = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`)
 const requests = []
 let needsInputFixture = false
+let missingSupportFixture = false
+let repairCalls = 0
 const question = '我听下来这更像团队的结果，你个人那部分。'
 const prose = '我个人负责的是需求拆解与验证，团队最终成果不能都算到我身上。\n\n具体到下一步，如果继续处理类似问题，我会先明确验证标准，再逐项核对反馈。'
+const method = { text: '如果继续处理类似问题，我会先明确验证标准，再逐项核对反馈。', kind: 'method', basis: 'general', anchor: '', reason: '明确采用未来语气的通用方法' }
 const server = http.createServer(async (req, res) => {
   let raw = ''; for await (const data of req) raw += data
   const body = JSON.parse(raw); requests.push(body)
+  if (body.stream === false) {
+    repairCalls++
+    if (repairCalls === 1) { res.writeHead(503, { 'Content-Type': 'application/json' }); res.end('{"error":"synthetic repair failure"}'); return }
+    const input = JSON.parse(body.messages[0].content.split('输入JSON：\n')[1])
+    await new Promise((resolve) => setTimeout(resolve, 450))
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ citations: [], supplements: input.answer.includes(method.text) ? [method] : [], needsInput: input.needsInput, intent: { act: 'question', focus: '本人测试工作', questionQuote: input.question } }) } }] }))
+    return
+  }
   res.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'close' })
-  const response = needsInputFixture
+  const factsOnly = body.messages.some((message) => message.content.includes('本轮独立补充权限：仅已确认事实'))
+  const typedFact = needsInputFixture && body.messages.some((message) => message.content.includes('书面确认') && message.content.includes('8000'))
+  const response = typedFact ? '目前月薪是8000元，期望是10000到12000元。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'question', focus: '薪资信息', questionQuote: '目前薪资是多少' } }) : needsInputFixture
     ? '<<<SPARKCUE_NEEDS_INPUT_V1>>>\n请补充当前薪资与预期范围。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: ['请补充当前薪资与预期范围。'], intent: { act: 'question', focus: '薪资信息', questionQuote: '目前薪资是多少' } })
-    : prose + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'challenge', focus: '个人贡献与团队结果的边界', questionQuote: body.messages.at(-1)?.content.includes('具体怎么验证') ? '具体怎么验证' : '你个人那部分' } })
+    : missingSupportFixture ? prose : (factsOnly ? '我个人负责的是需求拆解与验证。' : prose) + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: factsOnly ? [] : [method], needsInput: [], intent: { act: 'challenge', focus: '个人贡献与团队结果的边界', questionQuote: body.messages.at(-1)?.content.includes('具体怎么验证') ? '具体怎么验证' : '你个人那部分' } })
   for (let i = 0; i < response.length && !res.destroyed; i += 8) {
     res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: response.slice(i, i + 8) } }] })}\n\n`)
     await new Promise((resolve) => setTimeout(resolve, 90))
@@ -119,6 +133,30 @@ try {
   await page.getByLabel('本轮方法推演', { exact: true }).waitFor()
   assert.equal(await page.getByLabel('本轮方法推演', { exact: true }).inputValue(), 'facts-first-inference')
   report.checks.push('transparent-panel-policy-hot-switch-preserves-three-column-reader-and-answer')
+  if (process.argv.includes('--support-repair')) {
+    missingSupportFixture = true
+    await page.getByPlaceholder('输入测试问题…').fill('你个人的测试工作再具体说一点。')
+    await page.getByTitle('提交测试问题', { exact: true }).click()
+    await page.getByRole('button', { name: '重试补齐', exact: true }).waitFor()
+    const beforeRepair = await page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0].answers.find((item) => item.question.startsWith('你个人的测试工作')))
+    assert.ok(beforeRepair.speechSupport.repair.trace, beforeRepair.speechSupport.repair.message)
+    assert.equal(beforeRepair.answer.trim(), prose)
+    assert.equal(beforeRepair.speechSupport.repair.state, 'failed')
+    await page.getByRole('button', { name: '重试补齐', exact: true }).click()
+    await page.locator('.sidebar nav button').filter({ hasText: '设置' }).click()
+    await waitForCondition(() => page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0].answers.some((item) => item.question.startsWith('你个人的测试工作') && item.speechSupport?.repair?.state === 'complete')), { timeoutMs: 15000 })
+    const afterRepair = await page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0].answers.find((item) => item.question.startsWith('你个人的测试工作')))
+    assert.equal(afterRepair.answer, beforeRepair.answer)
+    assert.deepEqual(afterRepair.promptTrace, beforeRepair.promptTrace)
+    assert.equal(afterRepair.speechSupport.repair.trace.providerRequest.model, 'fixture-intent')
+    assert.equal(repairCalls, 2)
+    await page.locator('.sidebar nav button').filter({ hasText: '实时面试' }).click()
+    await page.getByText('辅助信息已补齐', { exact: true }).waitFor()
+    await page.getByText('辅助信息已补齐', { exact: true }).scrollIntoViewIfNeeded()
+    await page.screenshot({ path: path.join(artifacts, 'support-repaired-main.png') })
+    report.checks.push('missing-support-fails-once-retries-with-frozen-context-and-recovers-after-navigation-without-rewriting-prose')
+    missingSupportFixture = false
+  }
   needsInputFixture = true
   await page.getByPlaceholder('输入测试问题…').fill('目前薪资是多少，预期涨幅是多少？')
   await page.getByTitle('提交测试问题', { exact: true }).click()
@@ -136,6 +174,14 @@ try {
   await panel.screenshot({ path: path.join(artifacts, 'needs-input-transparent.png') })
   await panel.getByRole('button', { name: '完整面板', exact: true }).click()
   report.checks.push('unknown-personal-information-is-separate-in-main-panel-history-and-three-column-reader')
+  await page.getByLabel('补充本场已确认的信息', { exact: true }).fill('当前月薪是8000元，期望范围为10000到12000元。')
+  await page.getByRole('button', { name: '补充并重写', exact: true }).click()
+  await waitForCondition(() => page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0]?.answers.some((item) => item.answer.includes('目前月薪是8000元'))), { timeoutMs: 20000 })
+  const confirmedState = await page.evaluate(() => window.interviewApi.state.load())
+  assert.equal(confirmedState.sessions[0].confirmedAnswerFacts.length, 1)
+  assert.ok(!confirmedState.sessions[0].transcripts.some((item) => item.text.includes('8000')))
+  assert.ok(confirmedState.sessions[0].answers.some((item) => item.question.startsWith('目前薪资') && !item.answer && item.speechSupport?.needsInput?.length))
+  report.checks.push('typed-confirmed-detail-is-used-on-explicit-rewrite-without-changing-transcript-or-original-answer')
   await page.getByRole('button', { name: /结束面试/ }).click()
   await page.getByText('历史面试', { exact: true }).waitFor()
   await page.getByRole('tab', { name: /问答回合/ }).click()

@@ -10,6 +10,7 @@ import { localQuestionBank } from './questionBankStorage'
 import { localQuestionGeneration } from './questionGenerationStorage'
 import { clearNaturalPreparationCache } from './naturalPreparation'
 import { clearAiTasks } from './aiTasks'
+import { clearSpeechSupportRepairs } from './speechSupportRepair'
 import { clearMaterialPreparations } from './materialPreparation'
 import { clearPromptDesign } from './promptDesign'
 import { loadSpeechStyle, replaceSpeechStyle, clearSpeechStyle, withSpeechStyleMaintenance } from './speechStyle'
@@ -132,12 +133,13 @@ export async function deleteAllBusinessData(): Promise<DataOperationResult> {
     await clearMaterialPreparations()
     await clearPromptDesign()
     await clearAiTasks()
+    await clearSpeechSupportRepairs()
     // These dedicated diagnostic copies may contain source text too. Clear
     // only the two new stores' exact recovery-file prefixes on explicit erase;
     // no recursive deletion and no unrelated user files or keys are touched.
     const directory = app.getPath('userData')
     const entries = await readdir(directory)
-    await Promise.all(entries.filter((name) => /^(?:ai-tasks|material-preparations)\.json\.corrupt-[^/\\]+\.json$/u.test(name))
+    await Promise.all(entries.filter((name) => /^(?:ai-tasks|material-preparations|speech-support-repairs)\.json\.corrupt-[^/\\]+\.json$/u.test(name))
       .map((name) => rm(path.join(directory, name), { force: true })))
     await clearSpeechStyle()
     await clearStateBackups()

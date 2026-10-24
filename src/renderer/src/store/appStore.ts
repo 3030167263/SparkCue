@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { StateCheckpoint } from './stateCheckpoint'
 import { intentReviewHash, validateIntentReview, type IntentReview } from '../../../shared/intentReview'
 import { applyAnswerPresentation, type AnswerPresentation } from '../../../shared/runtimeTelemetry'
+import { applySpeechSupportUpdate } from '../../../shared/speechSupportUpdate'
 
 import { createDefaultState } from '../../../shared/defaults'
 import { effectivePromptSnapshot } from '../../../shared/promptConfiguration'
@@ -44,12 +45,14 @@ import type {
   ProviderProfile,
   SimulationPlan,
   SimulationSession,
-  TranscriptSegment
+  TranscriptSegment,
+  StreamChunk
 } from '../../../shared/types'
 
 // Receipts can arrive before a short response is saved or before ASR confirmation.
 // They are not model context or user settings; persisted answers receive the copy.
 const answerPresentations = new Map<string, AnswerPresentation>()
+const answerSupportUpdates = new Map<string, StreamChunk>()
 
 export interface InterviewRuntimeUi {
   isRunning: boolean
@@ -127,6 +130,8 @@ interface AppStore extends PersistedState {
   assignGroupSegment(sessionId: string, segmentId: string, participantId: string): void
   addAnswer(answer: AnswerRecord): void
   recordAnswerPresentation(requestId: string, at: number, surface: 'main' | 'panel'): void
+  recordAnswerSupport(chunk: StreamChunk): void
+  confirmAnswerFact(text: string): Promise<void>
   rememberAiDraft(text: string): void
   updateAnswerComparison(answerId: string, comparison: AnswerComparison): void
   toggleAnswerImportant(sessionId: string, answerId: string): void
@@ -867,6 +872,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const requestId = answer.runtimeLatency?.requestId ?? answer.promptTrace?.runtimeLatency?.requestId
     const presentation = requestId && answerPresentations.get(requestId)
     if (requestId && presentation) answer = applyAnswerPresentation(answer, requestId, presentation)
+    if (requestId && answerSupportUpdates.has(requestId)) answer = applySpeechSupportUpdate(answer, answerSupportUpdates.get(requestId)!)
     const activeId = get().activeSessionId
     if (!activeId) return
     set((state) => ({
@@ -911,6 +917,37 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (changed) { set({ sessions }); void get().persist() }
   },
 
+  recordAnswerSupport(chunk) {
+    if (!chunk.supportUpdate || !chunk.speechSupport) return
+    answerSupportUpdates.set(chunk.requestId, chunk)
+    if (answerSupportUpdates.size > 500) answerSupportUpdates.delete(answerSupportUpdates.keys().next().value!)
+    let changed = false
+    const sessions = get().sessions.map((session) => {
+      const answers = session.answers.map((answer) => {
+        const updated = applySpeechSupportUpdate(answer, chunk)
+        if (updated !== answer) changed = true
+        return updated
+      })
+      return answers.some((answer, index) => answer !== session.answers[index]) ? { ...session, answers } : session
+    })
+    if (changed) { set({ sessions }); void get().persist() }
+  },
+
+  async confirmAnswerFact(text) {
+    const content = text.trim(), sessionId = get().activeSessionId
+    if (!sessionId || !content || content.length > 2000) throw new Error('请填写本场已确认的信息，最多2000字。')
+    if (redactCredentialText(content) !== content) throw new Error('补充信息包含凭据，请移除密钥或密码后保存。')
+    const session = get().sessions.find((item) => item.id === sessionId)
+    if (!session || session.endedAt) throw new Error('当前面试已结束，请在新面试中补充。')
+    if ((session.confirmedAnswerFacts?.length ?? 0) >= 12) throw new Error('本场已有12条补充，请整理为资料库材料后使用。')
+    const item = { id: `confirmed-detail-${crypto.randomUUID()}`, text: content, createdAt: Date.now() }
+    set((state) => ({ sessions: state.sessions.map((row) => row.id === sessionId ? { ...row, confirmedAnswerFacts: [...(row.confirmedAnswerFacts ?? []), item] } : row) }))
+    try { await get().persist(true) } catch (error) {
+      set((state) => ({ sessions: state.sessions.map((row) => row.id === sessionId ? { ...row, confirmedAnswerFacts: row.confirmedAnswerFacts?.filter((fact) => fact.id !== item.id) } : row) }))
+      throw error
+    }
+  },
+
   rememberAiDraft(text) {
     const activeId = get().activeSessionId
     const safe = redactCredentialText(text).trim().slice(0, 4000)
@@ -925,13 +962,17 @@ export const useAppStore = create<AppStore>((set, get) => ({
       sessions: state.sessions.map((session) => ({
         ...session,
         answers: session.answers.map((answer) => answer.id === answerId
-          ? {
+          ? (() => {
+            const updated = {
               ...answer,
               comparisons: [
                 ...(answer.comparisons ?? []).filter((item) => item.providerId !== comparison.providerId || item.model !== comparison.model),
                 comparison
               ]
             }
+            const pending = answerSupportUpdates.get(comparison.promptTrace?.runtimeLatency?.requestId ?? '')
+            return pending ? applySpeechSupportUpdate(updated, pending) : updated
+          })()
           : answer)
       }))
     }))

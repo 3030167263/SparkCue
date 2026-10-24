@@ -6,7 +6,7 @@ import { redactCredentialText } from '../../shared/sourceQuality'
 import { normalizeProviderProfile } from '../../shared/providerNormalization'
 import { sanitizeEndpoint, sanitizeRequestBody } from './promptRuntime'
 
-export function prepareStructuredModelRequest(provider: ProviderProfile, prompt: string, purpose: string, maxOutputTokens = 1_400, now = Date.now()): {
+export function prepareStructuredModelRequest(provider: ProviderProfile, prompt: string, purpose: string, maxOutputTokens = 1_400, now = Date.now(), options: { jsonMode?: boolean } = {}): {
   provider: ProviderProfile; endpoint: string; body: Record<string, unknown>; trace: StructuredModelRequestTrace
 } {
   provider = normalizeProviderProfile(provider).provider
@@ -22,7 +22,7 @@ export function prepareStructuredModelRequest(provider: ProviderProfile, prompt:
     body = { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0, maxOutputTokens, responseMimeType: 'application/json' } }
   } else {
     if (provider.kind === 'mock') endpoint = 'mock://sparkcue/answer-evaluation'
-    body = { model: provider.model, stream: false, temperature: 0, ...openAiTokenLimit(provider, maxOutputTokens), ...latencyTuning(provider), messages }
+    body = { model: provider.model, stream: false, temperature: 0, ...openAiTokenLimit(provider, maxOutputTokens), ...latencyTuning(provider), ...(options.jsonMode ? { response_format: { type: 'json_object' } } : {}), messages }
   }
   return { provider, endpoint, body, trace: { purpose, messages, providerRequest: {
     providerId: provider.id, providerKind: provider.kind, model: provider.model, endpoint: sanitizeEndpoint(endpoint), body: sanitizeRequestBody(body) as Record<string, unknown>
@@ -36,9 +36,9 @@ export async function requestStructuredModel(
   prompt: string,
   purpose: string,
   maxOutputTokens = 1_400,
-  options: { signal?: AbortSignal; onPrepared?: (trace: StructuredModelRequestTrace) => void } = {}
+  options: { signal?: AbortSignal; jsonMode?: boolean; onPrepared?: (trace: StructuredModelRequestTrace) => void } = {}
 ): Promise<string> {
-  const prepared = prepareStructuredModelRequest(provider, providerErrorMessage(prompt, { apiKey, endpoint: provider.endpoint }, '', Number.POSITIVE_INFINITY), purpose, maxOutputTokens)
+  const prepared = prepareStructuredModelRequest(provider, providerErrorMessage(prompt, { apiKey, endpoint: provider.endpoint }, '', Number.POSITIVE_INFINITY), purpose, maxOutputTokens, Date.now(), options)
   provider = prepared.provider
   const { endpoint, body } = prepared
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }

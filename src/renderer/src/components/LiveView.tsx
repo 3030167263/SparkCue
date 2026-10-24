@@ -325,6 +325,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const [panelGeneration, setPanelGeneration] = useState<import('../../../shared/transparentPanel').TransparentPanelState['generation']>()
   const presentedAnswer = useAnswerPresentation(panelGeneration?.stage === 'final' ? panelGeneration.revisionId : undefined, answer)
   const panelGenerationRef = useRef<typeof panelGeneration>()
+  useEffect(() => { panelGenerationRef.current = panelGeneration }, [panelGeneration])
   const panelTurnIds = useRef(new Map<string, string>())
   const [activeInteractionMode, setActiveInteractionMode] = useState<InteractionMode>('question')
   const [activeDialogue, setActiveDialogue] = useState<DialogueClassification | null>(null)
@@ -714,7 +715,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     const verifiedFacts = confirmedPreparationFacts(state.projects.find((project) => project.id === activeProjectId), state.preparationTasks)
     // Selected capability facts replace the broad resume scan, but not the
     // user's explicitly verified, current-project preparation supplements.
-    return { ...candidateContext, facts: [...(hasCapabilityContext && !naturalMode ? [] : candidateContext.facts), ...verifiedFacts] }
+    const sessionFacts = [...(currentSession(state)?.confirmedAnswerFacts ?? [])].reverse().map((item) => `本场用户于${new Date(item.createdAt).toISOString()}书面确认（并非语音转写）：${item.text}`)
+    return { ...candidateContext, facts: [...sessionFacts, ...verifiedFacts, ...(hasCapabilityContext && !naturalMode ? [] : candidateContext.facts)] }
   }
   const capabilityContextFor = (question: string): NonNullable<GenerateAnswerRequest['capabilityContext']> => {
     if (!activeProjectId) return []
@@ -766,6 +768,10 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   }
 
   function handleChunk(chunk: StreamChunk): void {
+    if (chunk.supportUpdate) {
+      if (panelGenerationRef.current?.revisionId === chunk.requestId && fingerprintContent(answerBufferRef.current.trim()) === chunk.supportUpdate.answerHash) setSpeechSupport(chunk.speechSupport)
+      return
+    }
     if (chunk.runtimeLatency?.firstBodyVisibleAt) {
       useAppStore.getState().recordAnswerPresentation(chunk.requestId, chunk.runtimeLatency.firstBodyVisibleAt, chunk.runtimeLatency.presentationSurface ?? 'main')
       setActivePromptTrace((current) => current?.runtimeLatency?.requestId === chunk.requestId ? { ...current, runtimeLatency: { ...current.runtimeLatency, firstBodyVisibleAt: chunk.runtimeLatency!.firstBodyVisibleAt, presentationSurface: chunk.runtimeLatency!.presentationSurface } } : current)
@@ -1456,7 +1462,10 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   }
   const createMachine = (groupKey?: string): QuestionMachine => new QuestionMachine(settings.triggerMode, {
     onState: (state) => { if (!groupKey || groupMachinesRef.current.get(groupKey) === machineRef.current) setStatus(state) },
-    onPrepare: (question, dialogue) => { prepare(question, dialogue.mode, dialogue) },
+    onPrepare: (question, dialogue) => {
+      if (panelGenerationRef.current?.phase === 'complete') void window.interviewApi.llm.cancel(panelGenerationRef.current.revisionId)
+      prepare(question, dialogue.mode, dialogue)
+    },
     onOutline: (question, dialogue) => {
       const active = currentSession(useAppStore.getState())
       const segment = active?.transcripts.find((item) => item.text === question)
@@ -2173,7 +2182,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
             {outline && !speechSupport?.needsInput?.length && !detailsCollapsed && (!naturalMode || !answer) && <div className="outline-card"><div className="content-label"><FileSearch size={14} />{isChatAssistance ? '聊天表达要点' : '回答骨架'}</div><div className="generated-text">{outline}</div></div>}
             {answer && <div className="final-answer"><div className="content-label"><Sparkles size={14} />{isChatAssistance ? '聊天辅助建议（请核实后自行表达）' : '完整回答'}</div><div ref={presentedAnswer} className="generated-text answer-text">{answer}</div></div>}
             {!answer && !speechSupport?.needsInput?.length && retainedSpeech && <div className="final-answer retained-speech" data-testid="retained-speech"><div className="content-label">上一版候选稿 · 新建议尚未到达</div><small>对应：{retainedSpeech.question}</small><div className="generated-text answer-text">{retainedSpeech.text}</div></div>}
-            {speechSupport && <SpeechSupportCard support={speechSupport} />}
+            {speechSupport && <SpeechSupportCard support={speechSupport} onConfirmFact={running ? async (text) => { const turnId = panelGenerationRef.current?.turnId; await useAppStore.getState().confirmAnswerFact(text); if (currentQuestion && turnId === panelGenerationRef.current?.turnId) await generate('final', currentQuestion, activeInteractionMode, activeDialogue ?? undefined, { explicitRefresh: true, priorAnswer: answer }) } : undefined} />}
             {citations.length > 0 && !detailsCollapsed && <div className="citation-card"><div className="content-label"><Quote size={14} />{speechSupport ? '辅助资料来源' : '回答中的资料标记'}</div><div className="citation-chips">{citations.map((citation) => <button key={citation.marker} className="citation-chip" title={`查看 ${citation.documentName} 中的引用原文`} onClick={() => window.dispatchEvent(new CustomEvent('open-document-preview', { detail: { documentId: citation.documentId, quote: citation.quote } }))}><b>{citation.marker}</b>{citation.documentName}</button>)}</div></div>}
             {followUpQuestions.length > 0 && !detailsCollapsed && <div className="follow-up-card"><div className="content-label"><MessageCircleQuestion size={14} />面试官可能继续追问</div><ol>{followUpQuestions.map((question) => <li key={question}>{question}</li>)}</ol></div>}
             {comparisonOpen && !detailsCollapsed && <div className="comparison-panel">

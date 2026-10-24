@@ -14,6 +14,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { SpeechSupportCard } from './SpeechSupportCard'
 import { pendingSpeechSupport } from '../../../shared/speechAnswer'
+import { fingerprintContent } from '../../../shared/documentIdentity'
 import type { SpeechAnswerSupport } from '../../../shared/types'
 import { analyzeInterviewBinding } from '../../../shared/interviewBinding'
 import { structureForDocument } from '../../../shared/documentStructure'
@@ -121,6 +122,7 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
   const [elapsedMs, setElapsedMs] = useState(0)
   const [notice, setNotice] = useState('')
   const requestIdRef = useRef('')
+  const completedRequestRef = useRef<{ id: string; revision: string }>()
   const answerBufferRef = useRef('')
   const startedAtRef = useRef(0)
 
@@ -145,6 +147,10 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
   }, [documents, jobDescriptionId, resumeId])
 
   useEffect(() => window.interviewApi.llm.onChunk((chunk: StreamChunk) => {
+    if (chunk.supportUpdate) {
+      if (completedRequestRef.current?.id === chunk.requestId && completedRequestRef.current.revision === chunk.supportUpdate.configurationRevision && fingerprintContent(answerBufferRef.current.trim()) === chunk.supportUpdate.answerHash) setSpeechSupport(chunk.speechSupport)
+      return
+    }
     if (!requestIdRef.current || chunk.requestId !== requestIdRef.current) return
     if (chunk.text) {
       answerBufferRef.current += chunk.text
@@ -152,7 +158,7 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
       setState('streaming')
     }
     if (!chunk.done) return
-    if (chunk.promptTrace) setTrace(chunk.promptTrace)
+    if (chunk.promptTrace) { setTrace(chunk.promptTrace); completedRequestRef.current = { id: chunk.requestId, revision: chunk.promptTrace.versionId } }
     if (chunk.speechSupport) setSpeechSupport(chunk.speechSupport)
     setElapsedMs(Math.max(0, Date.now() - startedAtRef.current))
     requestIdRef.current = ''

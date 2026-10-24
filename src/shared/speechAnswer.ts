@@ -55,6 +55,7 @@ function parseV2(object: Record<string, unknown>, context: SupportContext, polic
       }
       supplements.push({ text, reason, anchor, kind: 'method', status: 'pending-confirmation', basis: personal ? 'personal' : 'general', ...(personal ? { sourceId: source!.id, start, end } : {}) })
     }
+    if (parts.supplements === 'valid' && !supplements.length && /我会(?:先|把|从|根据|用|按)|\bI would (?:start|first|use|check)\b/iu.test(context.answer ?? '')) parts.supplements = 'missing'
   }
   let intent: SpeechAnswerSupport['intent']
   if (object.intent !== undefined) {
@@ -152,7 +153,12 @@ export class SpeechStreamDecoder {
       ? parseSpeechSupport(this.raw.slice(index + TOKEN.length), { ...this.context, answer: this.prose.trim() }, this.policy, this.protocol)
       : { ...pendingSpeechSupport(), ...(this.protocol === 2 ? { version: 2 as const } : {}), status: 'invalid', warnings: ['本次未返回辅助信息。'] }
     const prompt = this.currentNeedsInput()
-    if (prompt) support.needsInput = [...new Set([prompt, ...(support.needsInput ?? [])])]
+    if (prompt) {
+      if (support.parts && JSON.stringify(support.needsInput ?? []) !== JSON.stringify([prompt])) {
+        support.parts.needsInput = 'invalid'; support.status = 'partial'; support.warnings.push('需要补充与独立提示不一致，已保留独立提示。')
+      }
+      support.needsInput = [prompt]
+    }
     return { text: suffix, answer: this.prose.trim(), support }
   }
 }

@@ -230,6 +230,11 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
   const simulationPlans = migrateSimulationPlans(Array.isArray(stored.simulationPlans) ? stored.simulationPlans : [], projects, jobCapabilities)
   const simulationSessions = migrateSimulationSessions(Array.isArray(stored.simulationSessions) ? stored.simulationSessions : [], projects, simulationPlans)
   const sessions = Array.isArray(stored.sessions) ? stored.sessions : []
+  for (const session of sessions) {
+    if (session.confirmedAnswerFacts !== undefined && (!Array.isArray(session.confirmedAnswerFacts) || session.confirmedAnswerFacts.length > 12 || session.confirmedAnswerFacts.some((fact) => !fact || typeof fact.id !== 'string' || typeof fact.text !== 'string' || !fact.text.trim() || fact.text.length > 2000 || !Number.isFinite(fact.createdAt)))) {
+      throw new Error('本场已确认信息格式无效，请恢复有效备份。')
+    }
+  }
   if (stored.settings?.groupInterview !== undefined) validateGroupConfig(stored.settings.groupInterview)
   sessions.forEach(validateGroupInterview)
   sessions.forEach((session) => { if (session.intentReview) validateIntentReview(session.intentReview) })

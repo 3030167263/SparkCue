@@ -6,6 +6,7 @@ import { appendFile, mkdir } from 'node:fs/promises'
 import type { GenerateAnswerRequest, PersistedState, PromptPreviewInput, PromptTestInput, PromptWorkspace } from '../shared/types'
 import { transcribeCloud } from './services/asr'
 import { DocumentService } from './services/documents'
+import { listSpeechSupportRepairs, retrySpeechSupportRepair } from './services/speechSupportRepair'
 import { LocalAsrManager } from './services/localAsrManager'
 import { OcrManager } from './services/ocrManager'
 import { acknowledgeAnswerPresentation, cancelAnswer, generateAnswer, generatePromptTest, previewPrompt, testProvider } from './services/llm'
@@ -224,6 +225,11 @@ function registerIpc(): void {
     void runAiOperation('prompt-test', () => generatePromptTest(window, input), input.request.requestId).catch(() => undefined)
   })
   ipcMain.handle('llm:cancel', (_event, requestId: string) => cancelAnswer(requestId))
+  ipcMain.handle('llm:supportUpdates', () => listSpeechSupportRepairs())
+  ipcMain.handle('llm:retrySupport', (_event, requestId: string) => {
+    if (!mainWindow) throw new Error('应用窗口尚未准备好')
+    return retrySpeechSupportRepair(mainWindow, requestId)
+  })
   ipcMain.handle('llm:presented', (event, requestId: string, at: number) => {
     const sender = BrowserWindow.fromWebContents(event.sender)
     const panel = transparentPanel?.isPanel(event.sender.id)

@@ -24,6 +24,8 @@ import { hydrateMaterialContext } from './materialPreparation'
 import { hydrateSpeakingStyle } from './speechStyle'
 import { hydrateIntentCorrections } from '../../shared/intentReview'
 import { recordProviderResponse } from '../../shared/providerUsage'
+import { fingerprintContent } from '../../shared/documentIdentity'
+import { cancelSpeechSupportRepair, cancelSpeechSupportRepairs, scheduleSpeechSupportRepair } from './speechSupportRepair'
 
 const activeRequests = new Map<string, AbortController>()
 const speechStreams = new Map<string, { decoder: SpeechStreamDecoder; onSentence: () => void }>()
@@ -388,6 +390,7 @@ async function executeAnswer(
   request: GenerateAnswerRequest,
   source: 'published' | 'draft'
 ): Promise<void> {
+  if (request.stage === 'final' && request.latencyContext?.origin !== 'comparison') cancelSpeechSupportRepairs()
   const controller = new AbortController()
   activeRequests.set(request.requestId, controller)
   let promptTrace: PromptExecutionTrace | undefined
@@ -420,7 +423,7 @@ async function executeAnswer(
     }
     await observeAiTransport((at) => { if (runtimeLatency) runtimeLatency.llmRequestAt = at }, async () => {
     if (provider.kind === 'mock' && prepared.trace.levelMeaning === 'specificity') {
-      const content = mockNaturalAnswer(request)
+      const content = mockNaturalAnswer(request, prepared.trace.supplementPolicy)
       for (let offset = 0; offset < content.length && !controller.signal.aborted; offset += 12) {
         await new Promise((resolve) => setTimeout(resolve, 12))
         onText(); emit(window, { requestId: request.requestId, text: content.slice(offset, offset + 12), done: false })
@@ -437,6 +440,15 @@ async function executeAnswer(
       runtimeLatency.fullResponseAt = Date.now()
       promptTrace = { ...promptTrace, runtimeLatency: { ...runtimeLatency } }
       emit(window, { requestId: request.requestId, text: '', done: true, promptTrace })
+      const speech = speechStreams.get(request.requestId)
+      if (speech && request.stage === 'final') {
+        const completed = speech.decoder.finish()
+        void scheduleSpeechSupportRepair(window, request, provider, promptTrace, completed.answer, completed.support).catch((error) => {
+          if (!window.isDestroyed()) window.webContents.send('llm:chunk', { requestId: request.requestId, text: '', done: false,
+            supportUpdate: { answerHash: fingerprintContent(completed.answer), configurationRevision: promptTrace!.versionId },
+            speechSupport: { ...completed.support, repair: { state: 'failed', requestId: request.requestId, answerHash: fingerprintContent(completed.answer), message: providerErrorMessage(error, { apiKey, endpoint }, '辅助任务未能启动。') } } })
+        })
+      }
     }
   } catch (error) {
     if (!controller.signal.aborted) {
@@ -483,6 +495,7 @@ export async function previewPrompt(input: PromptPreviewInput): Promise<PromptEx
 }
 
 export function cancelAnswer(requestId: string): void {
+  cancelSpeechSupportRepair(requestId)
   activeRequests.get(requestId)?.abort()
   activeRequests.delete(requestId)
 }

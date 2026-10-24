@@ -9,6 +9,7 @@ import { installNaturalAnswerScheme, NATURAL_SCHEME_ID, SPEECH_SUPPORT_DELIMITER
 const runtime = vi.hoisted(() => ({ state: undefined as PersistedState | undefined, workspace: undefined as PromptWorkspace | undefined }))
 vi.mock('../src/main/services/storage', () => ({ loadState: async () => runtime.state, getSecret: async () => 'local-test-credential' }))
 vi.mock('../src/main/services/promptStorage', () => ({ loadPromptWorkspace: async () => runtime.workspace }))
+vi.mock('../src/main/services/speechSupportRepair', () => ({ cancelSpeechSupportRepair: vi.fn(), cancelSpeechSupportRepairs: vi.fn(), scheduleSpeechSupportRepair: vi.fn(async () => {}) }))
 import { acknowledgeAnswerPresentation, cancelAnswer, generateAnswer, previewPrompt } from '../src/main/services/llm'
 
 let server: Server | undefined
@@ -37,7 +38,7 @@ beforeEach(async () => {
       // socket while the previous test tears its server down.
       response.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'close' })
       if (responseMode === 'empty') { response.end('data: [DONE]\n\n'); return }
-      const metadata = responseMode === 'invalid' ? '{invalid' : JSON.stringify({ citations: [1], supplements: [{ text: '我会先把反馈按问题类型整理。', anchor: '负责产品需求拆解与验证', kind: 'method', reason: '已有产品验证职责相关的未来方案' }] })
+      const metadata = responseMode === 'invalid' ? '{invalid' : JSON.stringify({ citations: [1], supplements: [{ text: '我会先把反馈按问题类型整理，再选关键问题验证。', anchor: '', basis: 'general', kind: 'method', reason: '明确采用未来语气的方法' }], needsInput: [], intent: { act: 'question', focus: '本人行动', questionQuote: '你具体做了什么' } })
       const full = prose + SPEECH_SUPPORT_DELIMITER + metadata
       for (let index = 0; index < full.length && !response.destroyed; index += 5) {
         response.write(`data: ${JSON.stringify({ choices: [{ delta: { content: full.slice(index, index + 5) } }] })}${responseMode === 'crlf' ? '\r\n\r\n' : '\n\n'}`)
@@ -108,7 +109,7 @@ describe('natural prose over real local HTTP/SSE transport', () => {
     responseMode = 'empty'
     const chunks: StreamChunk[] = []
     await generateAnswer(windowFor(chunks), request('empty'))
-    expect(chunks.at(-1)?.error).toContain('未返回回答正文')
+    expect(chunks.at(-1)?.error).toContain('未返回回答或需要补充的信息')
     expect(chunks.at(-1)?.speechSupport?.status).toBe('invalid')
   })
   it('cancels without a false completed answer, then cleans the next request', async () => {

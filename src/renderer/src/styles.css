@@ -6768,6 +6768,12 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .speech-support-card blockquote { border-radius: 10px; }
 .speech-needs-input { margin-block: 12px; padding: 12px 16px; border: 1px solid var(--sc-line); border-radius: 14px; line-height: 1.65; overflow-wrap: anywhere; }
 .speech-needs-input p { margin: 6px 0; white-space: pre-wrap; }
+.speech-fact-editor { display: grid; gap: 10px; margin-block: 12px; }
+.speech-fact-editor textarea { min-height: 84px; border-radius: 14px; resize: vertical; }
+.speech-fact-editor button { justify-self: start; }
+.speech-support-repair { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-block: 10px; }
+.speech-support-repair details { flex-basis: 100%; min-width: 0; }
+.speech-support-repair pre { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .live-page.natural-answer.live-running .live-presence .presence-detail small { max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .live-page.natural-answer.live-running .live-model-meta { min-width: 120px; max-width: 210px; }
 .live-page.natural-answer .answer-content > .notice { padding: 5px 9px; margin-bottom: 7px; font-size: 13px; }

@@ -83,6 +83,13 @@ export default function App(): JSX.Element {
   }, [view])
   const hydrated = useAppStore((state) => state.hydrated)
   const hydrate = useAppStore((state) => state.hydrate)
+  useEffect(() => window.interviewApi.llm.onChunk((chunk) => { if (chunk.supportUpdate) useAppStore.getState().recordAnswerSupport(chunk) }), [])
+  useEffect(() => {
+    if (!hydrated) return
+    let active = true
+    void window.interviewApi.llm.supportUpdates().then((chunks) => { if (active) chunks.forEach((chunk) => useAppStore.getState().recordAnswerSupport(chunk)) }).catch(() => {})
+    return () => { active = false }
+  }, [hydrated])
   const compactMode = useAppStore((state) => state.settings.compactMode)
   const interviewRuntime = useAppStore((state) => state.interviewRuntime)
   const intentReviewCount = useAppStore((state) => state.sessions.filter(needsIntentReview).length)

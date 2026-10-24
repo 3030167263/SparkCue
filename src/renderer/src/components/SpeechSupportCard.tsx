@@ -1,11 +1,31 @@
 import type { SpeechAnswerSupport } from '../../../shared/types'
+import { useEffect, useRef, useState } from 'react'
 import { DIALOGUE_ACT_LABELS } from '../services/dialogueState'
 
-export function SpeechSupportCard({ support }: { support?: SpeechAnswerSupport }): JSX.Element {
+export function SpeechSupportCard({ support, onConfirmFact }: { support?: SpeechAnswerSupport; onConfirmFact?: (text: string) => Promise<void> }): JSX.Element {
+  const [retrying, setRetrying] = useState(false), [error, setError] = useState('')
+  const [fact, setFact] = useState(''), [savingFact, setSavingFact] = useState(false)
+  const target = useRef(support?.repair?.requestId)
+  target.current = support?.repair?.requestId
+  useEffect(() => { setError(''); setRetrying(false) }, [support?.repair?.requestId])
+  const retry = async (): Promise<void> => {
+    if (!support?.repair?.requestId) return
+    const requestId = support.repair.requestId
+    setRetrying(true); setError('')
+    try { await window.interviewApi.llm.retrySupport(requestId) } catch (failure) { if (target.current === requestId) setError(failure instanceof Error ? failure.message : '重试失败，请再试一次。') } finally { if (target.current === requestId) setRetrying(false) }
+  }
+  const confirm = async (): Promise<void> => {
+    if (!onConfirmFact || !fact.trim()) return
+    setSavingFact(true); setError('')
+    try { await onConfirmFact(fact); setFact('') } catch (failure) { setError(failure instanceof Error ? failure.message : '保存失败，已保留输入。') } finally { setSavingFact(false) }
+  }
   return <aside className="speech-support-card" data-testid="speech-support-card" aria-label="口述候选稿核实说明">
     <strong>本轮依据与补充</strong>
     {support?.needsInput?.length ? <section className="speech-needs-input" aria-label="需要补充" data-testid="speech-needs-input"><strong>需要补充</strong>{support.needsInput.map((item, index) => <p key={index}>{item}</p>)}</section> : null}
-    <p>{!support || support.status === 'pending' ? '正在整理辅助信息。' : support.status === 'invalid' || support.status === 'partial' ? '部分辅助信息尚未完成，已保留有效内容。' : support.supplements.length ? '下列方法建议与已知事实分开显示。' : '本轮没有新增方法建议。'}</p>
+    {support?.needsInput?.length && onConfirmFact ? <div className="speech-fact-editor"><label className="field"><span>补充本场已确认的信息</span><textarea aria-label="补充本场已确认的信息" value={fact} maxLength={2000} onChange={(event) => setFact(event.target.value)} placeholder="例如：我目前的月薪是……，期望范围是……。只填写你的真实情况。" /><small>仅供本场回答使用，不写成语音转写，也不修改原简历。</small></label><button className="secondary-button" disabled={savingFact || !fact.trim()} onClick={() => void confirm()}>{savingFact ? '正在保存…' : '补充并重写'}</button></div> : null}
+    {error && <p role="status">{error}</p>}
+    <p>{!support || support.status === 'pending' ? '正在整理辅助信息。' : support.status === 'invalid' || support.status === 'partial' ? '部分辅助信息尚未完成，已保留有效内容。' : support.supplements.length ? '下列方法建议与已知事实分开显示。' : '方法建议清单为空。'}</p>
+    {support?.repair && <div className="speech-support-repair" role="status"><span>{support.repair.state === 'running' ? '正在后台补齐辅助信息' : support.repair.state === 'complete' ? '辅助信息已补齐' : support.repair.message || '辅助信息尚未补齐'}</span>{['failed', 'cancelled'].includes(support.repair.state) && support.repair.requestId && <button className="secondary-button" disabled={retrying} onClick={() => void retry()}>{retrying ? '提交重试中…' : '重试补齐'}</button>}{error && <p>{error}</p>}{support.repair.trace && <details><summary>查看补齐请求</summary><pre>{JSON.stringify(support.repair.trace, null, 2)}</pre></details>}</div>}
     {support?.intent && <details><summary>本轮意图理解（可纠正的模型判断）</summary><p>{DIALOGUE_ACT_LABELS[support.intent.act]}：{support.intent.focus}</p><blockquote>当前发言依据：{support.intent.questionQuote}</blockquote><small>只依据文字与实际对话，不代表识别了未提供的音频语气。</small></details>}
     {support && (support.supplements.length > 0 || support.warnings.length > 0) && <details><summary>查看补充与核实清单（{support.supplements.length}）</summary>
       {support.supplements.map((item, index) => <article key={`${index}:${item.text}`}><strong>{item.kind === 'method' ? '方法建议' : item.kind === 'action' ? '旧版候选行动' : '旧版候选定性结果'}</strong><p>{item.text}</p>{item.basis === 'general' ? <small>通用方法</small> : <blockquote>资料锚点：{item.anchor}</blockquote>}<small>{item.reason}</small></article>)}
