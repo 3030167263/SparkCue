@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { createDefaultState, PERSISTED_STATE_SCHEMA_VERSION } from '../../shared/defaults'
 import { normalizeCaptureProtection } from '../../shared/captureProtection'
+import { normalizeUiTheme } from '../../shared/uiTheme'
 import { validateGroupConfig, validateGroupInterview } from '../../shared/groupInterview'
 import { validateGroupAdviceNode } from '../../shared/groupAssistance'
 import { fingerprintContent, formatDocumentShortId } from '../../shared/documentIdentity'
@@ -248,6 +249,7 @@ export function migratePersistedState(raw: unknown): StateMigrationResult {
     settings: {
       ...defaults.settings,
       ...(isRecord(stored.settings) ? stored.settings : {}),
+      uiTheme: normalizeUiTheme(stored.settings?.uiTheme),
       captureProtection: normalizeCaptureProtection(stored.settings?.captureProtection),
       asr: { ...defaults.settings.asr, ...(isRecord(stored.settings?.asr) ? stored.settings.asr : {}) }
     },

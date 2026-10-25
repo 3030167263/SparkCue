@@ -1,8 +1,7 @@
-import { AlertTriangle, ArrowUpRight, BriefcaseBusiness, Download, FileText, History, LoaderCircle, Maximize2, Minimize2, Minus, Radio, RotateCcw, Settings, Upload, UserRound, Volume2, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, ArrowUpRight, BriefcaseBusiness, Download, FileText, History, LoaderCircle, Maximize2, Minimize2, Minus, Radio, RotateCcw, Settings, Upload, UserRound, Volume2, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DocumentsView, type DocumentPreviewRequest } from './components/DocumentsView'
 import { needsIntentReview } from '../../shared/intentReview'
-import { FluidInkBackdrop } from './components/FluidInkBackdrop'
 import { LiveView } from './components/LiveView'
 import { HistoryView } from './components/HistoryView'
 import { LiquidAudioSignal } from './components/LiquidAudioSignal'
@@ -10,10 +9,12 @@ import { SettingsView } from './components/SettingsView'
 import { InterviewProjectsView } from './components/InterviewProjectsView'
 import { PersonalCenterView } from './components/PersonalCenterView'
 import type { AppNavigationRequest } from './services/navigation'
+import { navigationHistory, useNavigationRoute } from './services/navigationHistory'
 import { type InterviewRuntimeUi, useAppStore } from './store/appStore'
-import sparkCueLogo from './assets/sparkcue-logo.png'
+import sparkCueLogo from './assets/sparkcue-mark.svg'
 import type { DataRecoveryState } from '../../shared/types'
 import type { WindowPrivacyStatus } from '../../shared/windowPrivacy'
+import { applyUiTheme } from './services/uiTheme'
 
 type View = AppNavigationRequest['destination']
 
@@ -64,8 +65,9 @@ export default function App(): JSX.Element {
     })
     return () => { active = false; offStatus(); offQuit() }
   }, [])
-  const [view, setView] = useState<View>('live')
-  const [navigationRequest, setNavigationRequest] = useState<AppNavigationRequest>()
+  const navigationRequest = useNavigationRoute()
+  const view = navigationRequest.destination
+  const [visited, setVisited] = useState<View[]>(['live'])
   const [bootError, setBootError] = useState('')
   const [bootRecovery, setBootRecovery] = useState<DataRecoveryState | null>(null)
   const [recoveryBusy, setRecoveryBusy] = useState('')
@@ -75,12 +77,22 @@ export default function App(): JSX.Element {
   const [windowMaximized, setWindowMaximized] = useState(false)
   const [windowModeError, setWindowModeError] = useState('')
   const navigationEpoch = useRef(0)
-  const routeFrame = useRef<HTMLDivElement>(null)
-  const routeScroll = useRef(new Map<View, number>())
+  const workspaceRef = useRef<HTMLElement>(null)
+  const routeScroll = useRef(new Map<string, Array<[number, number]>>())
+  const routeKey = JSON.stringify(navigationRequest)
+  const captureScroll = useCallback((): void => {
+    const frame = workspaceRef.current?.querySelector('.view-frame.is-current')
+    if (frame) routeScroll.current.set(JSON.stringify(navigationHistory.getSnapshot()), [frame, ...frame.querySelectorAll('*')].map(node => [(node as HTMLElement).scrollLeft, (node as HTMLElement).scrollTop]))
+  }, [])
   useLayoutEffect(() => {
-    const frame = routeFrame.current
-    if (frame) frame.scrollTop = routeScroll.current.get(view) ?? 0
-  }, [view])
+    const frame = workspaceRef.current?.querySelector('.view-frame.is-current')
+    const positions = routeScroll.current.get(routeKey)
+    const id = requestAnimationFrame(() => {
+      if (!frame || !positions) return
+      ;[frame, ...frame.querySelectorAll('*')].forEach((node, index) => { const position = positions[index]; if (position) { node.scrollLeft = position[0]; node.scrollTop = position[1] } })
+    })
+    return () => cancelAnimationFrame(id)
+  }, [routeKey, visited])
   const hydrated = useAppStore((state) => state.hydrated)
   const hydrate = useAppStore((state) => state.hydrate)
   useEffect(() => window.interviewApi.llm.onChunk((chunk) => { if (chunk.supportUpdate) useAppStore.getState().recordAnswerSupport(chunk) }), [])
@@ -91,6 +103,8 @@ export default function App(): JSX.Element {
     return () => { active = false }
   }, [hydrated])
   const compactMode = useAppStore((state) => state.settings.compactMode)
+  const uiTheme = useAppStore((state) => state.settings.uiTheme)
+  useLayoutEffect(() => { if (hydrated) applyUiTheme(uiTheme, true) }, [hydrated, uiTheme])
   const interviewRuntime = useAppStore((state) => state.interviewRuntime)
   const intentReviewCount = useAppStore((state) => state.sessions.filter(needsIntentReview).length)
   const storageError = useAppStore((state) => state.storageError)
@@ -99,32 +113,52 @@ export default function App(): JSX.Element {
   useEffect(() => {
     void window.interviewApi.media.setCompactInterview(transparentInterview).catch((error) => setWindowModeError(String(error)))
   }, [transparentInterview])
-  const changeView = useCallback((nextView: View): void => {
+  const changeView = useCallback((nextView: View, request?: AppNavigationRequest, offset?: number): void => {
+    captureScroll()
+    const commit = (): void => {
+      if (offset) navigationHistory.move(offset)
+      else navigationHistory.push(request ?? { destination: nextView })
+      setVisited(previous => previous.includes(nextView) ? previous : [...previous, nextView])
+    }
     const epoch = ++navigationEpoch.current
     if (compactMode) {
       void window.interviewApi.media.setCompactMode(nextView === 'live').then(() => {
         if (epoch !== navigationEpoch.current) return
         setWindowModeError('')
-        setView(nextView)
+        commit()
       }).catch((error: unknown) => {
         if (epoch !== navigationEpoch.current) return
         setWindowModeError(error instanceof Error ? error.message : '窗口模式未能切换，请重试页面入口。')
       })
       return
     }
-    setView(nextView)
-  }, [compactMode])
+    commit()
+  }, [compactMode, captureScroll])
 
   useEffect(() => {
     const navigate = (event: Event): void => {
       const request = (event as CustomEvent<AppNavigationRequest>).detail
       if (!request || !['live', 'projects', 'documents', 'history', 'personal', 'settings'].includes(request.destination)) return
-      setNavigationRequest(request)
-      changeView(request.destination)
+      changeView(request.destination, request)
     }
     window.addEventListener('sparkcue-navigate', navigate)
     return () => window.removeEventListener('sparkcue-navigate', navigate)
   }, [changeView])
+
+  const moveHistory = useCallback((offset: number): void => {
+    if (document.querySelector('[aria-modal="true"]')) return
+    const next = navigationHistory.peek(offset)
+    if (next) changeView(next.destination, next, offset)
+  }, [changeView])
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (!event.altKey || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return
+      event.preventDefault()
+      moveHistory(event.key === 'ArrowLeft' ? -1 : 1)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [moveHistory])
 
   useEffect(() => {
     void hydrate().catch((error) => {
@@ -201,7 +235,8 @@ export default function App(): JSX.Element {
   }, [changeView])
 
   const openProjectHistory = useCallback((projectId: string): void => {
-    changeView('history')
+    const sessionId = useAppStore.getState().sessions.find(session => session.projectId === projectId)?.id
+    changeView('history', { destination: 'history', section: 'overview', ...(sessionId ? { sessionId } : {}) })
     window.setTimeout(() => window.dispatchEvent(new CustomEvent('open-project-history', { detail: { projectId } })), 0)
   }, [changeView])
 
@@ -238,24 +273,27 @@ export default function App(): JSX.Element {
   return (
     <div className={`app-shell ${compactMode && view === 'live' ? 'compact' : ''} ${largeSurface ? 'display-expanded' : ''} ${windowMaximized ? 'window-maximized' : ''} ${interviewRuntime.isRunning ? 'has-active-interview' : ''} ${interviewRuntime.isRunning && view !== 'live' ? 'has-interview-dock' : ''}`}>
       <header className="window-chrome" data-testid="window-chrome" aria-label="SparkCue 窗口标题栏">
-        <div className="window-chrome-drag" onDoubleClick={() => { void window.interviewApi.window.toggleMaximize() }}>
+        <div className="window-chrome-drag">
           <span className="window-chrome-brand-mark"><img src={sparkCueLogo} alt="" aria-hidden="true" /></span>
-          <strong>SparkCue</strong><span className="window-chrome-divider" aria-hidden="true">·</span><span>面试思路助手</span>
+          <strong>SparkCue</strong><span className="window-chrome-divider" aria-hidden="true">·</span><span>为面试来点灵感</span>
         </div>
+        <nav className="navigation-history-controls" aria-label="浏览记录">
+          <button type="button" className="window-control" aria-label="后退" title="后退（Alt+←）" disabled={!navigationHistory.canBack} onClick={() => moveHistory(-1)}><ArrowLeft size={15} /></button>
+          <button type="button" className="window-control" aria-label="前进" title="前进（Alt+→）" disabled={!navigationHistory.canForward} onClick={() => moveHistory(1)}><ArrowRight size={15} /></button>
+        </nav>
         <div className="window-chrome-controls" role="toolbar" aria-label="窗口控制">
           <button className="window-control" type="button" aria-label="最小化窗口" title={`隐藏到后台；${privacyStatus?.activeShortcut ?? 'Ctrl+Alt+Shift+Q'} 唤起`} onClick={() => { void window.interviewApi.window.minimize() }}><Minus size={15} strokeWidth={1.8} /></button>
           <button className="window-control" type="button" aria-label={windowMaximized ? '还原窗口' : '最大化窗口'} title={windowMaximized ? '还原' : '最大化'} onClick={() => { void window.interviewApi.window.toggleMaximize() }}>{windowMaximized ? <Minimize2 size={14} strokeWidth={1.8} /> : <Maximize2 size={14} strokeWidth={1.8} />}</button>
           <button className="window-control window-control-close" type="button" aria-label="关闭窗口" title={privacyStatus?.settings.closeToBackground === false ? '保存并退出' : '隐藏到后台，不结束面试'} onClick={() => { void window.interviewApi.window.close() }}><X size={15} strokeWidth={1.8} /></button>
         </div>
       </header>
-      <FluidInkBackdrop quiet={interviewRuntime.isRunning} suspended={privacyStatus?.visible === false} />
       {privacyStatus?.recoveryMode && <div className="window-privacy-recovery" role="alert"><strong>全局快捷键未就绪，窗口入口已保留。</strong><span>{privacyStatus.message}</span><button className="secondary-button" onClick={() => changeView('settings')}>打开设置修复</button><button className="secondary-button" onClick={() => void window.interviewApi.windowPrivacy.retryShortcut().then(setPrivacyStatus)}>重新注册</button></div>}
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-mark"><img src={sparkCueLogo} alt="SparkCue 标志" /></span>
           <div>
             <strong>SparkCue</strong>
-            <small>面试思路助手</small>
+            <small>为面试来点灵感</small>
           </div>
         </div>
         <nav>
@@ -275,24 +313,23 @@ export default function App(): JSX.Element {
           <button className={view === 'settings' ? 'active' : ''} aria-current={view === 'settings' ? 'page' : undefined} onClick={() => changeView('settings')}>
             <Settings size={17} /> 设置
           </button>
-          <button className={view === 'personal' ? 'active' : ''} aria-current={view === 'personal' ? 'page' : undefined} onClick={() => { setNavigationRequest(undefined); changeView('personal') }}>
+          <button className={view === 'personal' ? 'active' : ''} aria-current={view === 'personal' ? 'page' : undefined} onClick={() => changeView('personal')}>
             <UserRound size={17} /> 个人中心
           </button>
         </nav>
         <div className="sidebar-foot">资料默认仅保存在本机</div>
       </aside>
-      <main className="workspace">
-        {view !== 'live' && <div className="global-hud" aria-hidden="true"><span className={`live-dot ${interviewRuntime.isRunning ? 'on' : ''}`} /><span>{interviewRuntime.isRunning ? 'SESSION LIVE' : 'SYSTEM READY'}</span><i /><span>LOCAL · PRIVATE</span></div>}
+      <main ref={workspaceRef} className="workspace">
         <div className={`view-frame view-frame-live ${view === 'live' ? 'is-current' : 'is-parked'}`} aria-hidden={view !== 'live'}>
           <LiveView isForeground={view === 'live'} />
         </div>
-        {view !== 'live' && <div ref={routeFrame} className={`view-frame view-frame-${view}`} key={view} onScroll={(event) => { if (event.target === event.currentTarget) routeScroll.current.set(view, event.currentTarget.scrollTop) }}>
-          {view === 'documents' && <DocumentsView previewRequest={documentPreviewRequest} onPreviewRequestHandled={() => setDocumentPreviewRequest(undefined)} />}
-          {view === 'projects' && <InterviewProjectsView onStartInterview={startProjectInterview} onOpenHistory={openProjectHistory} />}
-          {view === 'history' && <HistoryView />}
-          {view === 'settings' && <SettingsView initialSection={navigationRequest?.destination === 'settings' ? navigationRequest.section : undefined} />}
-          {view === 'personal' && <PersonalCenterView initialSection={navigationRequest?.destination === 'personal' ? navigationRequest.section : undefined} sessionId={navigationRequest?.sessionId} />}
-        </div>}
+        {visited.filter(item => item !== 'live').map(item => <div className={`view-frame view-frame-${item} ${view === item ? 'is-current' : 'is-parked'}`} aria-hidden={view !== item} key={item}>
+          {item === 'documents' && <DocumentsView previewRequest={documentPreviewRequest} onPreviewRequestHandled={() => setDocumentPreviewRequest(undefined)} />}
+          {item === 'projects' && <InterviewProjectsView onStartInterview={startProjectInterview} onOpenHistory={openProjectHistory} />}
+          {item === 'history' && <HistoryView />}
+          {item === 'settings' && <SettingsView />}
+          {item === 'personal' && <PersonalCenterView />}
+        </div>)}
       </main>
       {interviewRuntime.isRunning && view !== 'live' && <InterviewDock runtime={interviewRuntime} onResume={() => changeView('live')} />}
       {storageError && <aside className="global-storage-alert" role="alert" data-testid="global-storage-alert">

@@ -18,6 +18,7 @@ import {
   X
 } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { assessDocument } from '../../../shared/documentReview'
 import {
   createInterviewProject,
@@ -32,6 +33,8 @@ import { JobCapabilityMatrixView } from './JobCapabilityMatrixView'
 import { PreparationTasksView } from './PreparationTasksView'
 import { DirectedPracticeView } from './DirectedPracticeView'
 import { SimulationWorkspaceView } from './SimulationRunView'
+import { useNavigationField, useDismissOnRouteLeave } from '../services/navigationHistory'
+import { navigateRoute } from '../services/navigation'
 
 type ProjectSection = 'overview' | 'cards' | 'matrix' | 'tasks' | 'practice' | 'simulation' | 'sessions'
 
@@ -95,9 +98,11 @@ export function InterviewProjectsView({
   const updateProject = useAppStore((state) => state.updateProject)
   const removeProject = useAppStore((state) => state.removeProject)
   const regeneratePreparationTasks = useAppStore((state) => state.regeneratePreparationTasks)
-  const [selectedId, setSelectedId] = useState(projects[0]?.id ?? '')
-  const [section, setSection] = useState<ProjectSection>('overview')
+  const [selectedId] = useNavigationField('projects', 'projectId', projects[0]?.id ?? '')
+  const setSelectedId = (projectId: string): void => navigateRoute({ destination: 'projects', section: 'overview', fields: { projectId } })
+  const [section, setSection] = useNavigationField<ProjectSection>('projects', 'section', 'overview')
   const [wizardOpen, setWizardOpen] = useState(false)
+  useDismissOnRouteLeave('projects', () => setWizardOpen(false))
   const [editingId, setEditingId] = useState('')
   const [step, setStep] = useState(0)
   const [draft, setDraft] = useState<InterviewProjectDraft>(emptyDraft)
@@ -134,7 +139,6 @@ export function InterviewProjectsView({
       if (editingId) updateProject(editingId, project)
       else createProject(project)
       setSelectedId(project.id)
-      setSection('overview')
       setWizardOpen(false)
       setMessage(editingId ? '已创建新的项目资料快照并重新分析，旧快照仍可查看。' : '面试项目已创建，资料版本已固定。')
     } catch (error) {
@@ -149,7 +153,7 @@ export function InterviewProjectsView({
   return <div className="projects-workbench" data-testid="interview-projects-workbench">
     <aside className="project-list-panel">
       <header><div><span className="eyebrow">本地项目</span><h1>面试准备</h1></div><button className="icon-button" aria-label="新建面试项目" title="新建面试项目" onClick={openCreate}><Plus size={16} /></button></header>
-      <div className="project-list">{projects.map((project) => <button key={project.id} className={project.id === selected?.id ? 'selected' : ''} onClick={() => { setSelectedId(project.id); setSection('overview'); setDeleteConfirm(false); setMessage('') }}><span className={`project-status-dot ${project.status}`} /><div><strong>{project.name}</strong><small>{project.companyName} · {project.round}</small><em>{project.status === 'ready' ? '资料可读取' : project.status === 'blocked' ? '资料阻断' : '待重新分析'}</em></div><ChevronRight size={14} /></button>)}</div>
+      <div className="project-list">{projects.map((project) => <button key={project.id} className={project.id === selected?.id ? 'selected' : ''} onClick={() => { setSelectedId(project.id); setDeleteConfirm(false); setMessage('') }}><span className={`project-status-dot ${project.status}`} /><div><strong>{project.name}</strong><small>{project.companyName} · {project.round}</small><em>{project.status === 'ready' ? '资料可读取' : project.status === 'blocked' ? '资料阻断' : '待重新分析'}</em></div><ChevronRight size={14} /></button>)}</div>
     </aside>
     <main ref={detailRef} className="project-detail-panel">{selected && <>
       <header className="project-detail-header"><div><span className="eyebrow">面试项目 · 仅保存在本机</span><h1 title={`${selected.name} · ${selected.companyName} · ${selected.targetRole} · ${selected.round}${selected.interviewDate ? ` · ${new Date(selected.interviewDate).toLocaleDateString()}` : ''}`}>{selected.name}</h1><p title={`${selected.companyName} · ${selected.targetRole} · ${selected.round}`}>{selected.companyName} · {selected.targetRole} · {selected.round}{selected.interviewDate ? ` · ${new Date(selected.interviewDate).toLocaleDateString()}` : ''}</p></div><div><button className="secondary-button" onClick={() => openEdit(selected)}><Pencil size={13} />更换资料/编辑</button><button className="primary-button" disabled={selected.status !== 'ready'} title={selected.status !== 'ready' ? selected.issues.join(' ') : '使用项目当前快照进入实时面试'} onClick={() => onStartInterview(selected.id)}><Play size={14} />开始正式面试</button></div></header>
@@ -255,7 +259,7 @@ function ProjectWizard({ draft, setDraft, step, setStep, documents, resumes, jds
   const validation = useMemo(() => validateInterviewProject(documents, draft), [documents, draft])
   const canContinue = step === 0 ? Boolean(draft.companyName.trim()) : step === 1 ? Boolean(draft.round.trim()) : step === 2 ? Boolean(draft.primaryResumeId) : step === 3 ? Boolean(draft.jobDescriptionId) : step === 5 ? validation.ok : true
   const toggle = (key: 'supplementaryResumeIds' | 'workMaterialIds', id: string): void => setDraft((current) => ({ ...current, [key]: current[key].includes(id) ? current[key].filter((value) => value !== id) : [...current[key], id] }))
-  return <div className="project-wizard-layer" role="dialog" aria-modal="true" aria-label={editing ? '编辑面试项目' : '新建面试项目'}><section className="project-wizard" data-testid="project-wizard">
+  return createPortal(<div className="project-wizard-layer" role="dialog" aria-modal="true" aria-label={editing ? '编辑面试项目' : '新建面试项目'}><section className="project-wizard" data-testid="project-wizard">
     <header><div><span className="eyebrow">{editing ? '新建资料快照' : '新建面试项目'}</span><h2>{STEPS[step]}</h2><p>步骤 {step + 1}/7 · 按固定顺序完成，不会在后台静默更换资料版本。</p></div><button className="icon-button" onClick={onClose} aria-label="关闭"><X size={17} /></button></header>
     <div className="project-wizard-progress">{STEPS.map((label, index) => <span key={label} className={index === step ? 'active' : index < step ? 'done' : ''}><i>{index < step ? <CheckCircle2 size={12} /> : index + 1}</i><b>{label}</b></span>)}</div>
     <div className="project-wizard-body">
@@ -268,7 +272,7 @@ function ProjectWizard({ draft, setDraft, step, setStep, documents, resumes, jds
       {step === 6 && <div className="project-confirmation"><h3>{editing ? '确认创建新快照并重新分析' : '确认创建项目'}</h3><dl><div><dt>公司/岗位</dt><dd>{draft.companyName} · {draft.targetRole || findDocument(documents, draft.jobDescriptionId)?.metadata?.jobDescription?.jobTitle || '待确认岗位'}</dd></div><div><dt>轮次</dt><dd>{draft.round}</dd></div><div><dt>主简历</dt><dd>{findDocument(documents, draft.primaryResumeId)?.shortId}</dd></div><div><dt>JD</dt><dd>{findDocument(documents, draft.jobDescriptionId)?.shortId}</dd></div><div><dt>补充资料</dt><dd>{draft.supplementaryResumeIds.length + draft.workMaterialIds.length} 份</dd></div></dl><p><AlertTriangle size={14} />{editing ? '这会新增一个项目资料快照，不会覆盖历史快照。' : '后续能力卡片、岗位矩阵、练习、模拟和正式会话将与该项目隔离。'}</p>{message && <div className="error-banner">{message}</div>}</div>}
     </div>
     <footer><button className="secondary-button" disabled={step === 0} onClick={() => setStep((current) => Math.max(0, current - 1))}><ArrowLeft size={14} />上一步</button>{step < STEPS.length - 1 ? <button className="primary-button" disabled={!canContinue} onClick={() => setStep((current) => Math.min(STEPS.length - 1, current + 1))}>下一步<ChevronRight size={14} /></button> : <button className="primary-button" disabled={!validation.ok} onClick={onSave}>{editing ? <RotateCcw size={14} /> : <CheckCircle2 size={14} />}{editing ? '创建快照并重新分析' : '确认创建项目'}</button>}</footer>
-  </section></div>
+  </section></div>, globalThis.document.body)
 }
 
 function DocumentChoice({ title, documents, selected, radio = false, onToggle, empty }: { title: string; documents: KnowledgeDocument[]; selected: string[]; radio?: boolean; onToggle(id: string): void; empty: string }): JSX.Element {

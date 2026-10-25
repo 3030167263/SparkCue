@@ -1,0 +1,316 @@
+/* Two flat themes. Layout, event handlers and motion remain component-owned. */
+:root[data-ui-theme='clear'] {
+  color-scheme: light;
+  --ui-canvas: #f7f7f8;
+  --ui-sidebar: #f3f4f5;
+  --ui-surface: #ffffff;
+  --ui-subtle: #f5f5f6;
+  --ui-hover: #eeeeef;
+  --ui-selected: #e9eaec;
+  --ui-text: #24252a;
+  --ui-secondary: #555861;
+  --ui-muted: #656975;
+  --ui-line: #c7ccd3;
+  --ui-control-line: #858e9c;
+  --ui-line-strong: #a1a6af;
+  --ui-accent: #404751;
+  --ui-accent-soft: #e9ebef;
+  --ui-button: #363c46;
+  --ui-button-text: #ffffff;
+  --ui-focus: #637393;
+  --ui-success: #18704b;
+  --ui-success-soft: #eaf5ee;
+  --ui-warning: #895115;
+  --ui-warning-soft: #fff5e5;
+  --ui-danger: #b72d40;
+  --ui-danger-soft: #fff0f2;
+  --ui-backdrop: rgba(34, 37, 43, .28);
+}
+
+:root[data-ui-theme='dark'] {
+  color-scheme: dark;
+  --ui-canvas: #202020;
+  --ui-sidebar: #191919;
+  --ui-surface: #242424;
+  --ui-subtle: #2b2b2b;
+  --ui-hover: #343434;
+  --ui-selected: #38333f;
+  --ui-text: #eeeeee;
+  --ui-secondary: #c6c6c6;
+  --ui-muted: #b2b2b7;
+  --ui-line: #51545b;
+  --ui-control-line: #737883;
+  --ui-line-strong: #707075;
+  --ui-accent: #c2aff6;
+  --ui-accent-soft: #37303f;
+  --ui-button: #eeeeee;
+  --ui-button-text: #222222;
+  --ui-focus: #c2aff6;
+  --ui-success: #8bd5ac;
+  --ui-success-soft: #22392d;
+  --ui-warning: #efc18c;
+  --ui-warning-soft: #3c3022;
+  --ui-danger: #ffa6b2;
+  --ui-danger-soft: #40282e;
+  --ui-backdrop: rgba(0, 0, 0, .58);
+}
+
+:root[data-ui-theme]:not(.transparent-interview-surface) {
+  /* Map existing component tokens, including preparation and tertiary views. */
+  --text: var(--ui-text);
+  --text-secondary: var(--ui-secondary);
+  --text-muted: var(--ui-muted);
+  --surface: var(--ui-surface);
+  --surface-strong: var(--ui-surface);
+  --surface-raised: var(--ui-subtle);
+  --line: var(--ui-line);
+  --line-strong: var(--ui-line-strong);
+  --sc-text: var(--ui-text);
+  --sc-ink: var(--ui-text);
+  --sc-copy: var(--ui-secondary);
+  --sc-muted: var(--ui-muted);
+  --sc-line: var(--ui-line);
+  --sc-purple: var(--ui-accent);
+  --sc-purple-strong: var(--ui-accent);
+  --sc-purple-soft: var(--ui-accent-soft);
+  --sc-success: var(--ui-success);
+  --sc-success-soft: var(--ui-success-soft);
+  --sc-danger: var(--ui-danger);
+  --sc-danger-soft: var(--ui-danger-soft);
+  --sc-glass-primary: var(--ui-surface);
+  --sc-glass-secondary: var(--ui-subtle);
+  --sc-glass-row: var(--ui-subtle);
+  --sc-glass-control: var(--ui-surface);
+  --sc-glass-line: var(--ui-line);
+  --sc-glass-purple-line: var(--ui-line);
+  --sc-chrome-glass: var(--ui-sidebar);
+  --sc-chrome-blur: none;
+  --violet: var(--ui-accent);
+  --cyan: var(--ui-accent);
+  background: var(--ui-canvas);
+  color: var(--ui-text);
+
+  & body { background: var(--ui-canvas) !important; color: var(--ui-text) !important; }
+  & .fluid-ink-backdrop { visibility: hidden; }
+
+  /* :is carries the same priority for React portals as for #root. This avoids
+   * a light native-looking menu escaping the dark theme. Repeated #root beats
+   * legacy per-screen !important declarations without editing the ink skin. */
+  & :is(#root#root#root, body > .document-preview-layer, body > .glass-select-popover, body > [role='dialog'], body > [role='presentation']) {
+    color: var(--ui-text) !important;
+
+    & :where(div,main,section,aside,header,footer,article,button,input,select,textarea,pre,code,details,summary,label,fieldset,nav,li,span,p,h1,h2,h3,h4,h5,em,b,i,strong,small,time,table,th,td,blockquote,a,ul,ol,output,dl,dt,dd,figure,figcaption,caption,tfoot,tbody,thead,legend,kbd,samp,address) {
+      color: inherit !important;
+      border-color: var(--ui-line) !important;
+      background-color: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
+      text-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+
+    & :where(svg) { color: inherit !important; }
+    & :where(.app-shell,.workspace,.view-frame,.live-page,.live-grid,.history-layout,.history-detail,.page,.live-setup-body) { background: var(--ui-canvas) !important; }
+    & :where(.sidebar,.window-chrome) { background: var(--ui-sidebar) !important; }
+    & :where(.sidebar) { border-right: 1px solid var(--ui-line) !important; }
+    & :where(.window-chrome) { border-bottom: 1px solid var(--ui-line) !important; }
+    & :where(.brand-mark,.window-chrome-brand-mark) { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+
+    /* Every real card/dialog body gets a stable paper surface, including
+     * subpages added after the original glass theme. Grouping wrappers remain open. */
+    & :where(
+      .panel,.settings-section,.appearance-settings,.document-collection,.import-feedback-panel,
+      .history-list-panel,.review-hero,.review-list,.review-locator,.history-section,
+      .interview-binding-setup,.phone-voiceprint-setup,.local-runtime-card,.user-profile-panel,
+      .live-toolbar,.live-action-dock,.active-interview-dock,.transcript-panel,.answer-panel,
+      .document-card,.choice-card,.history-answer,.history-transcript,.history-turn-block,
+      .question-card,.citation-card,.follow-up-card,.comparison-panel,.comparison-result,
+      .empty-panel,.panel-placeholder,.ocr-runtime-card,.document-version-editor,
+      .profile-legacy-training,.profile-revision-preview,.profile-detail-list,
+      .document-preview-drawer,.profile-revision-dialog,.delete-document-dialog,
+      .prompt-trace-dialog,.prompt-flat-workbench,.prompt-preview-workbench,
+      .prompt-test-workspace,.prompt-trace-viewer,.model-picker-dialog,
+      .project-card,.project-overview,.project-detail,.project-binding-panel,.project-wizard,
+      .capability-card,.capability-detail,.job-matrix-detail,.preparation-task-card,
+      .preparation-task-detail,.practice-workbench,.simulation-workbench,
+      .speech-support-card,.natural-preparation-card,.supplementary-materials,
+      .speech-analysis-workbench,.speech-history-workbench,.structured-review,
+      [class$='-card'],[class$='-dialog'],[class$='-drawer']
+    ) {
+      background: var(--ui-surface) !important;
+      border-color: var(--ui-line) !important;
+      border-radius: 10px !important;
+    }
+
+    & :where(.panel-header,.status-strip,.live-toolbar,.live-action-dock,.active-interview-dock,
+      .document-preview-header,.document-preview-footer,.answer-card-actions,.simulation-runtime-actions,
+      .practice-workbench-header,.simulation-runtime-header,.question-bank-footer) { background: var(--ui-surface) !important; }
+
+    & :where(.binding-fields,.binding-analysis-row,.binding-issues,.binding-analysis-result,
+      .runtime-status,.realtime-note,.runtime-background-note,.language-mode-block,.toggle-row,
+      .notice,.security-note,.asr-health-strip,.grounding-live-feedback,.answer-length-live-feedback,
+      .generated-text,.profile-columns article,.profile-revision-summary,.profile-revision-preview section,
+      .structured-document-view,.structured-document-category,.structured-document-block,
+      .structured-document-block-head,.document-source-status,.document-preview-meta,
+      .history-answer-text,.history-empty-section,.history-notice,.history-comparisons > div,
+      .review-metrics > div,.question-review-bucket,.practice-plan-question,
+      .preparation-proposal,.preparation-action-bar,.practice-previous-card,
+      .practice-source-list article,.practice-review-columns > section,.answer-review-turns > div,
+      .job-matrix-detail-grid > section,.job-missing-help,.job-matrix-evidence-card,
+      .job-matrix-source-card,.prompt-design-result,.prompt-preview-section,
+      .speech-support-items > section,.speech-support-repair,.reading-preview,.intent-review-item,
+      .question-bank-list > article,.import-feedback-item,.materials-live-status,
+      .transcript-item p,.manual-question,.live-scheme-pill,.live-speaking-controls,
+      .inference-control,.preparation-step-guide,.document-collection-empty,.simulation-project-label,pre,blockquote
+    ) { background: var(--ui-subtle) !important; border-radius: 8px !important; }
+
+    & :where(p,small,em,.eyebrow,.content-label,.speaker-badge,.question-meta,.field > span,
+      .page-header > div > p,.section-title p,.dock-status small,.sidebar-foot,
+      .presence-detail small,.document-card small,.profile-notes,.model-purpose-description,
+      .appearance-option-description,.question-bank-message,.practice-source-list,
+      .history-answer-meta,.prompt-trace-meta,.score > span,.score-row,.reading-key-row small) {
+      color: var(--ui-secondary) !important;
+    }
+    & :where(h1,h2,h3,h4,h5,strong,.brand,.panel-header,.question-card > strong,.answer-text,
+      .generated-text,.transcript-item p,.structured-document-block pre,.answer-reader-text,
+      .practice-answer-editor,.simulation-answer-editor) { color: var(--ui-text) !important; }
+    & :where(a,.text-button,.citation-chip,.document-short-id,.source-link) { color: var(--ui-accent) !important; }
+    & :where(code,pre) { color: var(--ui-text) !important; }
+    & :where(p,li,input,select,textarea,.generated-text,.field > span) { font-size: 14px !important; }
+    & :where(.transcript-item p) { font-size: 15px !important; }
+    & :where(.final-answer .answer-text) { font-size: 16px !important; line-height: 1.8 !important; }
+    & :where(.question-card > strong) { font-size: 20px !important; line-height: 1.6 !important; }
+    & :where(mark) { background: var(--ui-accent-soft) !important; color: var(--ui-text) !important; }
+
+    & :where(input,select,textarea,.role-input,.glass-select-trigger,.history-search,.question-bank-search) {
+      color: var(--ui-text) !important;
+      background: var(--ui-surface) !important;
+      border-color: var(--ui-control-line) !important;
+      border-radius: 8px !important;
+      caret-color: var(--ui-text);
+      accent-color: var(--ui-accent);
+      color-scheme: inherit;
+    }
+    & :where(option,optgroup) { color: var(--ui-text); background: var(--ui-surface); }
+    & :where(input,textarea)::placeholder { color: var(--ui-muted) !important; opacity: 1; }
+    & :where(.role-input > input,.history-search > input,.question-bank-search > input) {
+      background: transparent !important; border: 0 !important; box-shadow: none !important; outline: 0 !important;
+    }
+    & :where(button,.secondary-button,.mini-control,.dock-control,.compact-toggle,.icon-button,
+      .grounding-details-button,.input-action button,.prompt-flat-actions button) {
+      color: var(--ui-text) !important;
+      background: var(--ui-surface) !important;
+      border-color: var(--ui-control-line) !important;
+      border-radius: 8px !important;
+    }
+    & :where(.text-button,.window-control,.live-runtime-identity) { background: transparent !important; }
+    & :where(button:hover:not(:disabled),.choice-card:hover,.document-card:hover,.appearance-option:hover) {
+      background: var(--ui-hover) !important; border-color: var(--ui-line-strong) !important;
+    }
+    & :where(.primary-button,.manual-question button,.compare-run) {
+      background: var(--ui-button) !important; color: var(--ui-button-text) !important; border-color: var(--ui-button) !important;
+      & :where(span,small,strong,b,svg) { color: inherit !important; }
+    }
+    & :where(.primary-button:hover:not(:disabled),.manual-question button:hover:not(:disabled)) { background: var(--ui-button) !important; filter: brightness(.94); }
+    & :where(nav button,.page-section-tabs button,.prompt-flat-nav button,.project-tabs button,
+      .prompt-trace-tabs button,.live-setup-tabs button,.document-preview-tabs button) { background: transparent !important; }
+    & :where(.active,.selected,[aria-selected='true'],[aria-pressed='true'],.is-selected) {
+      color: var(--ui-accent) !important;
+      border-color: var(--ui-line-strong) !important;
+    }
+    & :where(button.active,button.selected,button[aria-selected='true'],.choice-card.selected,
+      .appearance-option.selected,nav button.active,.glass-select-option.is-selected,
+      .practice-card-choices label.selected,.supplementary-materials label:has(input:checked)) {
+      background: var(--ui-selected) !important;
+      color: var(--ui-accent) !important;
+    }
+    & :where(nav button.active) { box-shadow: none !important; }
+    & :where(button:disabled,input:disabled,select:disabled,textarea:disabled) {
+      background: var(--ui-subtle) !important; color: var(--ui-muted) !important; border-color: var(--ui-line) !important;
+    }
+    & :where(input:focus,select:focus,textarea:focus,.role-input:focus-within,.glass-select-trigger.is-open) {
+      border-color: var(--ui-focus) !important; box-shadow: 0 0 0 2px var(--ui-accent-soft) !important;
+    }
+    & :where(button,input,select,textarea,summary,[tabindex]):focus-visible {
+      outline: 2px solid var(--ui-focus) !important; outline-offset: 2px !important;
+    }
+    & .role-input input:is(:focus,:focus-visible) { outline: 0 !important; box-shadow: none !important; }
+
+    & :where(.binding-ready-state,.model-badge,.asr-health-chip,.document-type-chip,.document-readiness,
+      .basis-badge,.framework-badge,.job-source,.evidence-strength,.speech-candidate-badge,
+      .document-preview-meta > span,.question-order,.practice-dimensions > span,.settings-dot) {
+      background: var(--ui-subtle) !important; color: var(--ui-secondary) !important; border-color: var(--ui-line) !important;
+    }
+    & :where(.ready,.success,.connected,.receiving,.strong,.confirmed,.document-readiness.ready) {
+      color: var(--ui-success) !important;
+    }
+    & :where(.binding-ready-state.ready,.runtime-status.ready,.runtime-status.running,
+      .binding-analysis-result,.notice.success,.asr-health-chip.connected,.asr-health-chip.receiving) {
+      background: var(--ui-success-soft) !important; color: var(--ui-success) !important;
+    }
+    & :where(.warning,.pending,.attention,.grounding-warning,.needs-review,.speech-needs-input,.document-preview-warning) {
+      color: var(--ui-warning) !important;
+    }
+    & :where(.general-warning,.binding-issues,.document-preview-warning,.notice.warning,.speech-needs-input) {
+      background: var(--ui-warning-soft) !important; color: var(--ui-warning) !important;
+    }
+    & :where(.error,.error-banner,.danger-action,.danger-button,.stop-button,.invalid,
+      .question-bank-error,.global-storage-alert,.simulation-runtime-global-error) { color: var(--ui-danger) !important; }
+    & :where(.error-banner,.global-storage-alert,.simulation-runtime-global-error,.stop-button,.danger-button) {
+      background: var(--ui-danger-soft) !important; border-color: var(--ui-danger) !important;
+    }
+    & :where(.danger-button,.stop-button,.danger-action) :where(span,small,strong,b,svg) { color: inherit !important; }
+    & :where(.live-dot.on,.simulation-runtime-live-dot) { background: var(--ui-success) !important; }
+    & :where(.intent-review-badge) { background: var(--ui-accent) !important; color: var(--ui-surface) !important; }
+    & :where(.score > div,.practice-progress,.simulation-runtime-progress,progress) { background: var(--ui-line) !important; }
+    & :where(.score i,.practice-progress > span,.simulation-runtime-progress > span) { background: var(--ui-accent) !important; }
+    & progress::-webkit-progress-value { background: var(--ui-accent) !important; }
+    & progress::-webkit-progress-bar { background: var(--ui-line) !important; }
+    & :where(input[type='range']) { accent-color: var(--ui-accent); background: transparent !important; }
+    & :where(input[type='range'])::-webkit-slider-runnable-track { background: var(--ui-line) !important; }
+    & :where(input[type='range'])::-webkit-slider-thumb { background: var(--ui-accent) !important; border-color: var(--ui-surface) !important; box-shadow: none !important; }
+    & :where(.document-preview-layer,.session-exit-layer,.prompt-trace-dialog-layer,.preparation-dialog-layer,.project-wizard-layer) {
+      background: var(--ui-backdrop) !important; backdrop-filter: blur(8px) !important;
+    }
+    & :where(.glass-select-popover) { background: var(--ui-surface) !important; border-color: var(--ui-line-strong) !important; }
+    & .live-page.live-ready::before,
+    & .live-ready .interview-binding-setup::after,
+    & .question-card::after { background: none !important; box-shadow: none !important; border-color: transparent !important; }
+    & :where(.brand strong,.window-chrome-drag strong) { color: var(--ui-text) !important; }
+    & :where(.global-hud) { background: var(--ui-surface) !important; color: var(--ui-secondary) !important; }
+    & :where(.window-control-close:hover) { background: #b72d40 !important; color: #ffffff !important; }
+    & :where(*) { scrollbar-color: var(--ui-line-strong) transparent; }
+  }
+
+  /* Portals themselves are outside #root; assign their outer paper explicitly. */
+  & body > .glass-select-popover { background: var(--ui-surface); color: var(--ui-text); border-color: var(--ui-line-strong); backdrop-filter: none; box-shadow: 0 8px 28px #00000020; }
+  & body > .document-preview-layer { background: var(--ui-backdrop) !important; backdrop-filter: blur(8px) !important; }
+}
+
+/* Appearance is the only new UI. Miniatures show actual application captures. */
+.appearance-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.appearance-option { position: relative; display: grid; gap: 12px; padding: 14px; min-width: 0; border: 1px solid var(--sc-line,#ded9f2); border-radius: 12px; cursor: pointer; color: var(--sc-ink,#292344); }
+.appearance-option > input { position: absolute; top: 20px; right: 20px; z-index: 1; width: 18px; height: 18px; accent-color: var(--sc-purple,#7051db); }
+.appearance-preview { display: block; width: 100%; aspect-ratio: 1.6; object-fit: cover; object-position: top left; border: 1px solid var(--sc-line,#ded9f2); border-radius: 6px; }
+.appearance-option-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.appearance-option-description { font-size: 13px; line-height: 1.65; }
+.appearance-option.selected { border-color: var(--sc-purple,#7051db); }
+.appearance-option:focus-within { outline: 2px solid var(--sc-purple,#7051db); outline-offset: 3px; }
+@media (max-width: 1000px) { .appearance-options { grid-template-columns: minmax(0,1fr); } .appearance-preview { max-height: 190px; object-fit: contain; } }
+
+/* Native drag regions do not obey DOM stacking. A modal must subtract the
+ * underlying non-client hit areas as well as paint above them. */
+body :is(.document-preview-layer,.session-exit-layer,.project-wizard-layer,.preparation-dialog-layer,.glass-select-popover),
+body :is([role='dialog'],[role='alertdialog'],[role='listbox']) {
+  -webkit-app-region: no-drag !important;
+}
+body:has([aria-modal='true']) :is(.window-chrome-drag,.live-toolbar,.sidebar) {
+  -webkit-app-region: no-drag !important;
+}
+.navigation-history-controls { display: flex; align-items: center; -webkit-app-region: no-drag; }
+.navigation-history-controls .window-control { width: 32px; }
+:root[data-ui-theme='dark'] :is(.brand-mark,.window-chrome-brand-mark,.boot-recovery-logo) img { filter: brightness(0) invert(1); }
+:root :is(.brand-mark,.window-chrome-brand-mark,.boot-recovery-logo) { background: transparent !important; box-shadow: none !important; border: 0 !important; }
+body:has([aria-modal='true']) .navigation-history-controls { pointer-events: none; }
+:root .app-shell > .sidebar nav button.active { box-shadow: none !important; border-left: 0 !important; }

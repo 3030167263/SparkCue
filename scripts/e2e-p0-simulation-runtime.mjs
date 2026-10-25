@@ -1,3 +1,4 @@
+import { captureDesktop } from './lib/capture-desktop.mjs'
 import { _electron as electron } from 'playwright-core'
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -218,15 +219,16 @@ try {
     const source = JSON.parse(await readFile(path.join(sourceProfile, 'interview-state.json'), 'utf8'))
     const provider = source.providers.find((item) => item.id === 'deepseek')
     assert(provider, '缺少 DeepSeek 模型配置')
-    modelState = { providers: [provider], settings: { ...source.settings, activeProviderId: 'deepseek', asr: { ...source.settings.asr, mode: 'demo' } } }
+    modelState = { providers: [provider], settings: { ...source.settings, uiTheme: 'clear', activeProviderId: 'deepseek', asr: { ...source.settings.asr, mode: 'demo' } } }
   }
   await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify({
+    settings: { uiTheme: 'clear' },
     documents: [
       { id: 'resume-p0', rootId: 'resume-p0', version: 1, shortId: 'CV-P0', contentHash: 'resume-p0-hash', name: '林晓验收简历.md', type: 'resume', content: resume, createdAt: 1_800_000_000_000 },
       { id: 'jd-p0', rootId: 'jd-p0', version: 1, shortId: 'JD-P0', contentHash: 'jd-p0-hash', name: 'AI 产品经理 JD.md', type: 'job-description', content: jd, createdAt: 1_800_000_001_000, metadata: { jobDescription: { companyName: '星云智研', jobTitle: 'AI 产品经理', jobRequirements: jd } } },
       { id: 'material-p0', rootId: 'material-p0', version: 1, shortId: 'MAT-P0', contentHash: 'material-p0-hash', name: '客户服务智能体项目.md', type: 'project', content: material, createdAt: 1_800_000_002_000 }
     ], importFeedback: [], sessions: [], ...modelState,
-    ...(voiceServer ? { settings: { ...modelState.settings, asr: { ...modelState.settings?.asr, mode: 'local-funasr', localEndpoint: `ws://127.0.0.1:${voiceServer.address().port}`, localAutoStart: false } } } : {})
+    ...(voiceServer ? { settings: { ...modelState.settings, uiTheme: 'clear', asr: { ...modelState.settings?.asr, mode: 'local-funasr', localEndpoint: `ws://127.0.0.1:${voiceServer.address().port}`, localAutoStart: false } } } : {})
   }, null, 2), 'utf8')
 
   application = await launch()
@@ -284,9 +286,9 @@ try {
     const nested = root.querySelector('.simulation-runtime-source-note')
     return { outer: outer ? getComputedStyle(outer).borderRadius : '', nested: nested ? getComputedStyle(nested).borderRadius : '', rootOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth }
   })
-  assert(geometry.outer === '20px' && geometry.nested === '14px', `运行页圆角不统一：${JSON.stringify(geometry)}`)
+  assert(geometry.outer === '10px' && geometry.nested === '14px', `运行页圆角不统一：${JSON.stringify(geometry)}`)
   assert(!geometry.rootOverflow, '1366×768 运行页产生根页面横向溢出')
-  await runtime.screenshot({ path: path.join(artifactDir, 'runtime-asking-1366x768.png') })
+  await captureDesktop(application, path.join(artifactDir, 'runtime-asking-1366x768.png'))
 
   if (draftRecoveryTest) {
     await runtime.getByRole('button', { name: '开始回答' }).click()
@@ -435,7 +437,7 @@ try {
   const review = page.getByTestId('structured-simulation-review')
   await review.getByRole('heading', { name: '本场模拟已完成' }).waitFor({ timeout: 20_000 })
   await page.waitForFunction(async () => (await window.interviewApi.state.load()).simulationSessions[0]?.review?.questions?.length > 0)
-  await review.screenshot({ path: path.join(artifactDir, 'runtime-review-1920x1080.png') })
+  await captureDesktop(application, path.join(artifactDir, 'runtime-review-1920x1080.png'))
   const saved = await page.evaluate(() => window.interviewApi.state.load())
   const session = saved.simulationSessions[0]
   assert(saved.schemaVersion === 10, '结构化模拟没有保存到 Schema V10')
@@ -454,7 +456,7 @@ try {
   const result = { passed: true, finalizationTimeout: voiceTimeoutTest, deterministicAsrFixture: voiceFlushTest, provider: realProvider ? 'DeepSeek' : 'Mock', build: process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source', checked: [
     '确认计划启动真实运行状态机', '全场/单题/追问三类计时', '暂停与继续', '低信息回答触发唯一最高优先级追问',
     '应用重启恢复当前问题和追问状态', '丰富回答补足后停止追问', '模型候选与本地规则决策均持久化',
-    '新事实仅进入待确认', '模拟与正式面试记录隔离', '项目聚合根关联', '20px/14px 圆角', '1366×768 与 1920×1080 无根页面横向溢出'
+    '新事实仅进入待确认', '模拟与正式面试记录隔离', '项目聚合根关联', '10px/14px 圆角', '1366×768 与 1920×1080 无根页面横向溢出'
   ] }
   if (realProvider) {
     const afterProfileHashes = await protectedProfileHashes()

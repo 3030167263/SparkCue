@@ -2,6 +2,7 @@ import { cloneElement, useId, useState, type ReactElement } from 'react'
 import type { AnswerFramework, AnswerLanguage, AnswerLength, GroundingLevel, InteractionMode, PromptExecutionTrace, PromptWorkspace } from '../../../shared/types'
 import { currentPromptConfiguration, effectivePromptSnapshot } from '../../../shared/promptConfiguration'
 import { PromptTraceViewer } from './PromptTraceDialog'
+import { useRetainedState } from '../services/useRetainedState'
 
 function Field({ label, help, children }: { label: string; help: string; children: ReactElement<{ 'aria-describedby'?: string }> }): JSX.Element {
   const id = useId()
@@ -9,15 +10,15 @@ function Field({ label, help, children }: { label: string; help: string; childre
 }
 export function PromptPreviewWorkbench({ workspace }: { workspace: PromptWorkspace }): JSX.Element {
   const snapshot = effectivePromptSnapshot(workspace)
-  const [question, setQuestion] = useState('请介绍一下你最相关的项目经历。')
-  const [role, setRole] = useState('产品经理')
+  const [question, setQuestion] = useRetainedState(`prompt:${workspace.currentSchemeId}:preview:question`, '请介绍一下你最相关的项目经历。')
+  const [role, setRole] = useRetainedState(`prompt:${workspace.currentSchemeId}:preview:role`, '产品经理')
   const [mode, setMode] = useState<InteractionMode>('question')
   const [level, setLevel] = useState<GroundingLevel>(snapshot.groundingLevel)
   const [length, setLength] = useState<AnswerLength>(snapshot.answerLength)
   const [stage, setStage] = useState<'outline' | 'final'>('final')
   const [language, setLanguage] = useState<AnswerLanguage>('zh')
   const [framework, setFramework] = useState<AnswerFramework>('direct')
-  const [facts, setFacts] = useState('')
+  const [facts, setFacts] = useRetainedState(`prompt:${workspace.currentSchemeId}:preview:facts`, '')
   const [evidence, setEvidence] = useState('')
   const [history, setHistory] = useState('')
   const [trace, setTrace] = useState<PromptExecutionTrace>()

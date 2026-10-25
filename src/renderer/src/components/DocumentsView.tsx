@@ -1,4 +1,5 @@
-import { navigateSparkCue } from '../services/navigation'
+import { useNavigationField, useDismissOnRouteLeave } from '../services/navigationHistory'
+import { useRetainedState } from '../services/useRetainedState'
 import { BadgeCheck, CircleAlert, CircleX, Copy, Download, ExternalLink, Eye, FileCode2, FileImage, FilePlus2, FileText, LoaderCircle, RefreshCw, ScanText, Search, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -95,8 +96,9 @@ export function DocumentsView({ previewRequest, onPreviewRequestHandled }: { pre
   const [progress, setProgress] = useState<OcrProgress | null>(null)
   const [previewRequestState, setPreviewRequestState] = useState<DocumentPreviewRequest | null>(null)
   const [deleteCandidate, setDeleteCandidate] = useState<KnowledgeDocument | null>(null)
-  const [librarySection, setLibrarySection] = useState<'library' | 'ocr'>('library')
+  const [librarySection, setLibrarySection] = useNavigationField<'library' | 'ocr'>('documents', 'section', 'library')
   const [bankOpen, setBankOpen] = useState(false)
+  useDismissOnRouteLeave('documents', () => { setPreviewRequestState(null); setDeleteCandidate(null); setBankOpen(false) })
   const bankButton = useRef<HTMLButtonElement>(null)
   const previewDocument = documents.find((item) => item.id === previewRequestState?.documentId)
   const recentFeedback = importFeedback.slice(0, 6)
@@ -168,7 +170,6 @@ export function DocumentsView({ previewRequest, onPreviewRequestHandled }: { pre
           <p>{librarySection === 'library' ? '查看并管理已经导入的简历、JD 与项目资料。' : '准备并管理只在本机运行的扫描 PDF 与图片 OCR。'}</p>
           <div className="page-section-tabs" role="tablist" aria-label="资料库入口">
             <button role="tab" aria-selected={librarySection === 'library'} className={librarySection === 'library' ? 'active' : ''} onClick={() => setLibrarySection('library')}>资料库</button>
-            <button onClick={() => navigateSparkCue('personal', 'profile')}>经历画像</button><button onClick={() => navigateSparkCue('projects')}>能力卡片与准备</button>
             <button role="tab" aria-selected={librarySection === 'ocr'} className={librarySection === 'ocr' ? 'active' : ''} onClick={() => setLibrarySection('ocr')}>导入与 OCR</button>
             <button ref={bankButton} onClick={() => setBankOpen(true)}>共享题库</button>
           </div>
@@ -335,11 +336,15 @@ export function UserProfilePanel({ profile, sessions, onUpdateSettings, onSaveMa
   onClear: () => void
   onOpenSource: (id: string) => void
 }): JSX.Element {
-  const [notesDraft, setNotesDraft] = useState(profile.manualNotes.join('\n'))
+  const [notesDraft, setNotesDraft] = useRetainedState('personal:notes', profile.manualNotes.join('\n'))
   const [clearConfirm, setClearConfirm] = useState(false)
   const [previewRevision, setPreviewRevision] = useState<ProfileRevisionSnapshot | null>(null)
   const [detailKind, setDetailKind] = useState<ProfileDetailKind | null>(null)
-  useEffect(() => setNotesDraft(profile.manualNotes.join('\n')), [profile.manualNotes])
+  useDismissOnRouteLeave('personal', () => { setDetailKind(null); setPreviewRevision(null); setClearConfirm(false) })
+  const savedNotes = useRef(profile.manualNotes)
+  useEffect(() => {
+    if (savedNotes.current !== profile.manualNotes) { setNotesDraft(profile.manualNotes.join('\n')); savedNotes.current = profile.manualNotes }
+  }, [profile.manualNotes])
   const saveNotes = (): void => onSaveManualNotes(notesDraft.split('\n').map((item) => item.trim()).filter(Boolean))
   const trainingQuestions = useMemo(() => collectTrainingQuestionDetails(sessions), [sessions])
   return (

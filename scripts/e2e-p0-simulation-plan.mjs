@@ -1,3 +1,5 @@
+import { captureDesktop } from './lib/capture-desktop.mjs'
+import { assertTextContrast } from './lib/text-contrast.mjs'
 import { _electron as electron } from 'playwright-core'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -53,6 +55,7 @@ try {
   const jd = await fixture('job-description.md')
   const material = await fixture('project-material.md')
   await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify({
+    settings: { uiTheme: 'clear' },
     documents: [
       { id: 'resume-p0', rootId: 'resume-p0', version: 1, shortId: 'CV-P0', contentHash: 'resume-p0-hash', name: '林晓验收简历.md', type: 'resume', content: resume, createdAt: 1_800_000_000_000 },
       { id: 'jd-p0', rootId: 'jd-p0', version: 1, shortId: 'JD-P0', contentHash: 'jd-p0-hash', name: 'AI 产品经理 JD.md', type: 'job-description', content: jd, createdAt: 1_800_000_001_000, metadata: { jobDescription: { companyName: '星云智研', jobTitle: 'AI 产品经理', jobRequirements: jd } } },
@@ -108,10 +111,10 @@ try {
       rootOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth
     }
   })
-  assert(setupGeometry.outerRadius === '20px' && setupGeometry.nestedRadius === '14px', `模拟设置圆角不统一：${JSON.stringify(setupGeometry)}`)
-  assert(setupGeometry.headingColor === 'rgb(36, 27, 75)', `模拟设置卡片文字对比度异常：${JSON.stringify(setupGeometry)}`)
+  assert(setupGeometry.outerRadius === '10px' && setupGeometry.nestedRadius === '14px', `模拟设置圆角不统一：${JSON.stringify(setupGeometry)}`)
+  await assertTextContrast(page.locator('.simulation-config-card h3'))
   assert(!setupGeometry.rootOverflow, '1366×768 模拟设置产生根页面横向溢出')
-  await setup.screenshot({ path: path.join(artifactDir, 'simulation-setup-1366x768.png') })
+  await captureDesktop(application, path.join(artifactDir, 'simulation-setup-1366x768.png'))
 
   await setup.locator('.simulation-setup-footer > button').click()
   const preview = page.getByTestId('simulation-plan-preview')
@@ -138,7 +141,7 @@ try {
   assert(previewGeometry.cardRadius === '14px' && previewGeometry.sourceRadius === '14px', `模拟预览嵌套圆角异常：${JSON.stringify(previewGeometry)}`)
   assert(previewGeometry.questionListHeight >= 180, `模拟问题列表被其他区域挤压：${JSON.stringify(previewGeometry)}`)
   assert(!previewGeometry.rootOverflow, '1366×768 模拟预览产生根页面横向溢出')
-  await preview.screenshot({ path: path.join(artifactDir, 'simulation-preview-1366x768.png') })
+  await captureDesktop(application, path.join(artifactDir, 'simulation-preview-1366x768.png'))
   const confirm = preview.getByRole('button', { name: '确认并保存计划' })
   assert(await confirm.isEnabled(), '来源完整的模拟计划仍被错误阻止确认')
   await confirm.click()
@@ -174,7 +177,7 @@ try {
   assert(await restarted.getByText(/专业面 · 30 分钟 · 深入 · \d+ 道主问题/).isVisible(), '重启后没有恢复最新确认计划摘要')
   const restartOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
   assert(!restartOverflow, '1920×1080 重启后的模拟设置产生根页面横向溢出')
-  await restarted.screenshot({ path: path.join(artifactDir, 'simulation-restored-1920x1080.png') })
+  await captureDesktop(application, path.join(artifactDir, 'simulation-restored-1920x1080.png'))
 
   const result = { passed: true, checked: [
     '项目真实资料生成能力卡片与岗位矩阵', '四类轮次/四档难度入口', '30 分钟深入模拟', '用户取消方向后完全移除',

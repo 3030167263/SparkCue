@@ -1,6 +1,7 @@
 import type { PromptConfigurationRevision, PromptSchemeSnapshot, PromptWorkspace } from './types'
 import { ensureEditablePromptDraft } from './promptEditing'
 import { validateNaturalAnswerSnapshot } from './prompts/naturalAnswerPrompts'
+import { validOutputTokens, outputTokenLimit } from './outputTokens'
 
 export function currentPromptConfiguration(workspace: PromptWorkspace, schemeId = workspace.currentSchemeId): PromptConfigurationRevision | undefined {
   const id = workspace.configuration?.current[schemeId]
@@ -39,7 +40,7 @@ export function migratePromptConfiguration(workspace: PromptWorkspace, now = Dat
 export function validateCurrentPromptSnapshot(snapshot: PromptSchemeSnapshot): void {
   if (!snapshot || !snapshot.model || !snapshot.model.providerId || !snapshot.model.model.trim()) throw new Error('请先选择回答模型。')
   if (!Number.isFinite(snapshot.model.temperature) || snapshot.model.temperature < 0 || snapshot.model.temperature > 2) throw new Error('温度必须为 0～2；未完整输入的值不会覆盖现有设置。')
-  if (!Number.isInteger(snapshot.model.maxOutputTokens) || snapshot.model.maxOutputTokens < 64 || snapshot.model.maxOutputTokens > 8192) throw new Error('输出上限必须为 64～8192 的整数。')
+  if (!validOutputTokens(snapshot.model.maxOutputTokens, snapshot.model)) throw new Error(`输出上限必须为 64～${outputTokenLimit(snapshot.model)} 的整数。`)
   if (!Number.isInteger(snapshot.groundingLevel) || snapshot.groundingLevel < 1 || snapshot.groundingLevel > 10) throw new Error('请选择 1～10 档。')
   if (!['one-line', 'brief', 'standard', 'detailed', 'deep', 'adaptive'].includes(snapshot.answerLength)) throw new Error('回答种类无效。')
   if (!Array.isArray(snapshot.modules) || new Set(snapshot.modules.map((item) => item.id)).size !== snapshot.modules.length) throw new Error('回答模块必须具有唯一编号。')
@@ -49,7 +50,7 @@ export function validateCurrentPromptSnapshot(snapshot: PromptSchemeSnapshot): v
     const issues = validateNaturalAnswerSnapshot(snapshot)
     if (issues.length) throw new Error(issues.join('；'))
     const preparation = snapshot.naturalAnswer.preparationModel
-    if (!preparation?.providerId || !preparation.model.trim() || !Number.isInteger(preparation.maxOutputTokens) || preparation.maxOutputTokens < 64 || preparation.maxOutputTokens > 8192) throw new Error('准备模型及输出上限无效。')
+    if (!preparation?.providerId || !preparation.model.trim() || !validOutputTokens(preparation.maxOutputTokens, preparation)) throw new Error('准备模型及输出上限无效。')
   }
 }
 /** Each autosave is immutable; close edits share a visible history checkpoint. */

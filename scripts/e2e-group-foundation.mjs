@@ -31,8 +31,13 @@ server.on('connection', (socket) => {
 })
 const send = (entry, payload) => entry.socket.send(JSON.stringify(payload))
 let app
+async function capture(name) {
+ const png=await app.evaluate(async({BrowserWindow})=>{const w=BrowserWindow.getAllWindows()[0];w.show();w.focus();w.webContents.invalidate();return(await w.webContents.capturePage(undefined,{stayAwake:true})).toPNG().toString('base64')})
+ await writeFile(path.join(artifacts,name),Buffer.from(png,'base64'))
+}
 try {
-  await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify({ settings: { activeProviderId: 'mock', asr: { mode: 'local-funasr', localEndpoint: endpoint, localAutoStart: false, localAutoRestart: false, localDevice: 'cpu', audioRouting: 'headphones' } }, documents: [
+  await writeFile(path.join(profile,'window-privacy.json'),JSON.stringify({shortcut:'Control+Alt+Shift+F23'}))
+await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify({ settings: { uiTheme: 'clear', activeProviderId: 'mock', asr: { mode: 'local-funasr', localEndpoint: endpoint, localAutoStart: false, localAutoRestart: false, localDevice: 'cpu', audioRouting: 'headphones' } }, documents: [
     { id: 'cv-group', rootId: 'cv-group', shortId: 'CV-GROUP', version: 1, name: '群面测试简历.md', type: 'resume', createdAt: 1, content: '个人信息\n姓名：测试人\n项目经历\n负责产品需求拆解和用户反馈整理。' },
     { id: 'jd-group', rootId: 'jd-group', shortId: 'JD-GROUP', version: 1, name: '群面测试JD.md', type: 'job-description', createdAt: 1, content: '公司名称：测试公司\n岗位名称：产品经理\n负责产品规划。', metadata: { jobDescription: { companyName: '测试公司', jobTitle: '产品经理' } } }
   ], sessions: [], importFeedback: [] }))
@@ -52,9 +57,11 @@ try {
   await page.getByText('资料已准备就绪', { exact: true }).waitFor()
   for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(size[0], size[1]), [width, height])
+    await page.waitForFunction(([w,h])=>Math.abs(innerWidth-w/Math.min(w/1280,h/800))<3&&Math.abs(innerHeight-h/Math.min(w/1280,h/800))<3,[width,height])
+    await page.waitForTimeout(250)
     const toolbar = await page.locator('.live-toolbar').evaluate((element) => ({ width: element.clientWidth, scrollWidth: element.scrollWidth }))
     assert(toolbar.scrollWidth <= toolbar.width + 1, `Ready toolbar clipped at ${width}: ${JSON.stringify(toolbar)}`)
-    await page.screenshot({ path: path.join(artifacts, `ready-${width}.png`), scale: 'css' })
+    await capture(`ready-${width}.png`)
   }
   await page.getByRole('button', { name: '本场面试形式', exact: true }).click()
   assert.equal(await page.getByLabel('启用多人面试').isChecked(), false)
@@ -102,7 +109,9 @@ try {
   assert.equal(changed.sessions[0].groupInterview.participants.find((participant) => participant.id === thirdId).mergedIntoId, secondId)
   for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(size[0], size[1]), [width, height])
-    await page.screenshot({ path: path.join(artifacts, `participants-${width}.png`), scale: 'css' })
+    await page.waitForFunction(([w,h])=>Math.abs(innerWidth-w/Math.min(w/1280,h/800))<3&&Math.abs(innerHeight-h/Math.min(w/1280,h/800))<3,[width,height])
+    await page.waitForTimeout(250)
+    await capture(`participants-${width}.png`)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false)
   }
   await page.keyboard.press('Escape')
@@ -163,13 +172,14 @@ try {
   const groupRecord = (await page.evaluate(() => window.interviewApi.state.load())).sessions[0]
   assert(groupRecord.answers.every((answer) => answer.promptTrace?.modules.some((module) => module.id === 'runtime-group-context' && module.included)))
   assert(groupRecord.answers.every((answer) => answer.promptTrace?.modules.some((module) => module.id === 'group-behavior' && module.included)))
-  await page.screenshot({ path: path.join(artifacts, 'discussion-live.png'), scale: 'css' })
+  await capture('discussion-live.png')
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1366, 768))
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false)
   await page.getByRole('button', { name: '给我一条建议', exact: true }).waitFor()
+  await page.waitForFunction(()=>innerHeight>=797&&innerHeight<=803)
   const answerVisible = await page.locator('.answer-text').evaluate((element) => { const answer = element.getBoundingClientRect(), viewport = element.closest('.answer-content').getBoundingClientRect(); return Math.min(answer.bottom, viewport.bottom) - Math.max(answer.top, viewport.top) })
   assert(answerVisible >= 80, `Actual advice is below the fold at 1366: ${answerVisible}px visible`)
-  await page.screenshot({ path: path.join(artifacts, 'discussion-live-1366.png'), scale: 'css' })
+  await capture('discussion-live-1366.png')
   await page.getByRole('button', { name: /结束面试/ }).click()
   await page.getByText('历史面试', { exact: true }).waitFor()
   await page.getByRole('tab', { name: /多人回合 \/ 节点/ }).click()
@@ -178,14 +188,14 @@ try {
   await page.getByText('多人发言与讨论节点', { exact: true }).waitFor()
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: '关闭 AI 请求详情', exact: true }).waitFor({ state: 'hidden' })
-  await page.screenshot({ path: path.join(artifacts, 'discussion-review.png'), scale: 'css' })
+  await capture('discussion-review.png')
   assert.deepEqual(errors, [])
   await writeFile(path.join(artifacts, 'result.json'), JSON.stringify({ passed: true, physicalHumanAudioQualityValidated: false, protocolFixture: true, checks: ['before-start-toggle', 'real-renderer-PCM-through-controlled-WebSocket', 'text-before-identity', 'six-anonymous-voices', 'roles-confirmed-in-public-UI', 'false-split-merge', 'escape-and-viewport-layout', 'end-preserves-transcripts-and-group-config', 'phone-single-mic-enrollment-and-group-identity', 'ready-toolbar-not-clipped', 'distinct-interviewers-no-question-merge', 'discussion-node-not-every-sentence', 'manual-node', 'group-context-in-actual-trace', 'review-own-speech-separate', 'trace-escape-and-review-1366'], errors }, null, 2))
   console.log('Group foundation E2E passed:', artifacts)
 } catch (error) {
   if (app) {
     const page = await app.firstWindow().catch(() => undefined)
-    if (page) { await page.screenshot({ path: path.join(artifacts, 'failure.png'), scale: 'css' }).catch(() => {}); await writeFile(path.join(artifacts, 'failure.txt'), await page.locator('body').innerText().catch(() => 'unavailable')) }
+    if (page) { await capture('failure.png').catch(() => {}); await writeFile(path.join(artifacts, 'failure.txt'), await page.locator('body').innerText().catch(() => 'unavailable')) }
   }
   throw error
 } finally { if (app) await app.close(); for (const socket of server.clients) socket.terminate(); await new Promise((resolve) => server.close(resolve)) }

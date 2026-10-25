@@ -20,6 +20,7 @@ const server = http.createServer(async (req, res) => {
 })
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
 const stateFile = path.join(profile, 'interview-state.json'), heldFile = `${stateFile}.probe-held`
+await writeFile(path.join(profile,'window-privacy.json'),JSON.stringify({shortcut:'Control+Alt+Shift+F23'}))
 await writeFile(stateFile, JSON.stringify({ providers: [{ id: 'custom', name: '本机材料协议夹具', kind: 'openai-compatible', endpoint: `http://127.0.0.1:${server.address().port}/v1/chat/completions`, model: 'fixture-material', enabled: true, temperature: 0, maxOutputTokens: 1800 }], documents: [
   { id: 'cv', shortId: 'CV-UI', name: '合成候选人简历', type: 'resume', content: '姓名：合成候选人\n项目经历\n负责用户访谈、需求分析、功能验收，与研发协作验证产品。\n教育经历\n测试大学，本科。', createdAt: 1 },
   { id: 'jd', shortId: 'JD-UI', name: '合成产品岗位', type: 'job-description', content: '公司名称：合成科技\n岗位名称：产品经理\n岗位职责：负责用户访谈、需求分析、验证与协作。', metadata: { jobDescription: { companyName: '合成科技', jobTitle: '产品经理', jobRequirements: '' } }, createdAt: 1 },
@@ -172,7 +173,14 @@ try {
   checks.push('six-roots-at-five-viewports-no-global-overflow-and-setup-bottom-reached-by-wheel')
   await app.evaluate(({ BrowserWindow }) => { const w=BrowserWindow.getAllWindows()[0]; w.webContents.setZoomFactor(1); w.setContentSize(1366,768); w.setFullScreen(true) })
   await nav('实时面试'); await tabs.getByRole('button', { name: /声音与后台准备/ }).click(); await inspect('声音与后台准备-全屏')
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setFullScreen(false))
+  await app.evaluate(async ({ BrowserWindow }) => {
+    const w=BrowserWindow.getAllWindows()[0]
+    if (w.isFullScreen()) await new Promise(resolve=>{w.once('leave-full-screen',resolve);w.setFullScreen(false)})
+  })
+  await page.waitForFunction(()=>innerWidth>=1278&&innerHeight>=797)
+  await page.waitForTimeout(300)
+  // Fullscreen restoration and its page zoom finish before measuring navigation.
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
   if (!process.argv.includes('--layout-only')) {
     for (const name of ['面试准备','资料库','历史复盘','设置','个人中心','实时面试']) {
       await inspectMotion(name, '.sidebar nav button', name)

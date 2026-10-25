@@ -109,6 +109,7 @@ export const DEFAULT_PROVIDERS: ProviderProfile[] = [
 export const createDefaultState = (): PersistedState => ({
   schemaVersion: PERSISTED_STATE_SCHEMA_VERSION,
   settings: {
+    uiTheme: 'clear',
     activeProviderId: 'mock',
     answerLength: 'detailed',
     triggerMode: 'balanced',

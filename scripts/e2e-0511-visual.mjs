@@ -26,6 +26,7 @@ async function inspect(name) {
   await page.screenshot({ path: path.join(artifacts, `${name}.png`), scale: 'css' })
 }
 try {
+  await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify({settings:{uiTheme:'clear'}}))
   app = await electron.launch({ executablePath: process.env.E2E_EXECUTABLE || createRequire(import.meta.url)('electron'), args: process.env.E2E_EXECUTABLE ? [`--user-data-dir=${profile}`] : [root], cwd: root,
     env: { ...process.env, APPDATA: profile, LOCALAPPDATA: profile, INTERVIEW_COPILOT_USER_DATA: profile }, timeout: 45000 })
   page = await app.firstWindow(); page.on('pageerror', (error) => errors.push(error.message))
@@ -35,7 +36,7 @@ try {
     for (const name of ['实时面试', '面试准备', '资料库', '历史复盘', '个人中心']) {
       await page.locator('.sidebar nav button').filter({ hasText: name }).click()
       if (name === '个人中心') {
-        for (const selector of ['.user-profile-panel', '.profile-notes', '.profile-version']) assert.ok(await page.locator(selector).first().evaluate((element) => parseFloat(getComputedStyle(element).borderRadius) >= 14), `${selector} missing radius`)
+        for (const selector of ['.user-profile-panel', '.profile-notes', '.profile-version']) assert.ok(await page.locator(selector).first().evaluate((element) => parseFloat(getComputedStyle(element).borderRadius) >= 10), `${selector} missing radius`)
       }
       await inspect(`${name}-${width}-${zoom}`)
     }
@@ -45,7 +46,7 @@ try {
       if (name === 'AI 回答') {
         for (const section of ['常用设置', 'AI 帮我写规则', '十档规则', '上下文与输出', '预览与测试', '历史版本']) {
           await page.getByRole('navigation', { name: 'AI 回答分区' }).getByRole('button', { name: section, exact: true }).click()
-          if (section === '上下文与输出') assert.ok(await page.locator('.prompt-flat-module > .toggle-row').first().evaluate((element) => parseFloat(getComputedStyle(element).borderRadius) >= 14), 'flat module toggle missing radius')
+          if (section === '上下文与输出') assert.ok(await page.locator('.prompt-flat-module > .toggle-row').first().evaluate((element) => parseFloat(getComputedStyle(element).borderRadius) >= 8), 'flat module toggle missing radius')
           await inspect(`回答-${section}-${width}-${zoom}`)
         }
       } else await inspect(`设置-${name}-${width}-${zoom}`)
@@ -62,8 +63,8 @@ try {
   const card = page.locator('.funasr-runtime-card'); await card.waitFor()
   const radii = await card.evaluate((element) => ({ outer: getComputedStyle(element).borderRadius,
     inner: [...element.querySelectorAll('.runtime-status,.runtime-background-note,.toggle-row,.security-note')].map((item) => getComputedStyle(item).borderRadius) }))
-  assert.ok(parseFloat(radii.outer) >= 14)
-  assert.ok(radii.inner.every((value) => parseFloat(value) >= 14), `FunASR radius ${JSON.stringify(radii)}`)
+  assert.ok(parseFloat(radii.outer) >= 10)
+  assert.ok(radii.inner.every((value) => parseFloat(value) >= 8), `FunASR radius ${JSON.stringify(radii)}`)
   await inspect('FunASR-圆角-全屏')
   checks.push('local-funasr-radius-visible-without-preparing-installing-or-starting-engine')
   assert.deepEqual(errors, [])

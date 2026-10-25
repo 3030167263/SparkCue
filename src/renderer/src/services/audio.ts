@@ -499,10 +499,13 @@ export async function startFunAsr(
 export async function enrollLocalVoiceprint(
   endpoint: string,
   onEvent?: (event: LocalVoiceprintEvent) => void,
-  durationMs = 11_000
+  durationMs = 11_000,
+  signal?: AbortSignal
 ): Promise<LocalVoiceprintEnrollment> {
+  if (signal?.aborted) throw new DOMException('声纹注册已取消', 'AbortError')
   const profileId = createLocalVoiceprintProfileId()
   const stream = await captureMicrophone()
+  if (signal?.aborted) { stream.getTracks().forEach(track => track.stop()); throw new DOMException('声纹注册已取消', 'AbortError') }
   const socket = new WebSocket(endpoint, 'binary')
   socket.binaryType = 'arraybuffer'
   let context: AudioContext | undefined
@@ -511,8 +514,10 @@ export async function enrollLocalVoiceprint(
   let silentGain: GainNode | undefined
   let recordingTimer: number | undefined
   let settled = false
+  let onAbort: (() => void) | undefined
 
   const cleanup = async (): Promise<void> => {
+    if (onAbort) signal?.removeEventListener('abort', onAbort)
     if (recordingTimer) window.clearTimeout(recordingTimer)
     processor?.disconnect()
     source?.disconnect()
@@ -527,7 +532,7 @@ export async function enrollLocalVoiceprint(
       if (settled) return
       settled = true
       void cleanup()
-      if (error) reject(error)
+      if (error) { void clearLocalVoiceprint(endpoint, profileId).catch(() => undefined); reject(error) }
       else if (result) resolve(result)
     }
     const timeout = window.setTimeout(() => finish(new Error('声纹注册超时，请检查本地 FunASR 是否运行。')), 35_000)
@@ -536,6 +541,10 @@ export async function enrollLocalVoiceprint(
       callback(error, result)
     }
     const complete = clearTimeoutOnFinish(finish)
+    onAbort = () => complete(new DOMException('声纹注册已取消', 'AbortError'))
+    signal?.addEventListener('abort', onAbort, { once: true })
+    if (signal?.aborted) { onAbort(); return }
+    socket.addEventListener('close', () => complete(new Error('本地声纹连接已断开，请重试注册。')), { once: true })
     socket.addEventListener('open', () => {
       socket.send(JSON.stringify({ voiceprint: { operation: 'enroll', profile_id: profileId } }))
       context = new AudioContext({ sampleRate: 16000 })

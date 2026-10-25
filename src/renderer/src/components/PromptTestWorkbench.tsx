@@ -12,6 +12,8 @@ import {
   X
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useRetainedState } from '../services/useRetainedState'
+import { useDismissOnRouteLeave } from '../services/navigationHistory'
 import { SpeechSupportCard } from './SpeechSupportCard'
 import { pendingSpeechSupport } from '../../../shared/speechAnswer'
 import { fingerprintContent } from '../../../shared/documentIdentity'
@@ -101,15 +103,15 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
   const snapshot = source === 'draft' && scheme.draft ? scheme.draft.snapshot : activeVersion?.snapshot
   const resumes = useMemo(() => documents.filter((document) => document.type === 'resume'), [documents])
   const jobDescriptions = useMemo(() => documents.filter((document) => document.type === 'job-description'), [documents])
-  const [question, setQuestion] = useState('请介绍一次最能体现岗位匹配度的项目经历。')
-  const [role, setRole] = useState('')
+  const [question, setQuestion] = useRetainedState(`prompt:${scheme.id}:test:question`, '请介绍一次最能体现岗位匹配度的项目经历。')
+  const [role, setRole] = useRetainedState(`prompt:${scheme.id}:test:role`, '')
   const [mode, setMode] = useState<InteractionMode>('question')
   const [groundingLevel, setGroundingLevel] = useState<GroundingLevel>(snapshot?.groundingLevel ?? 5)
   const [answerLength, setAnswerLength] = useState<AnswerLength>(snapshot?.answerLength ?? 'standard')
   const [stage, setStage] = useState<'outline' | 'final'>('final')
   const [language, setLanguage] = useState<AnswerLanguage>('zh')
   const [framework, setFramework] = useState<AnswerFramework>('direct')
-  const [transcriptContext, setTranscriptContext] = useState('')
+  const [transcriptContext, setTranscriptContext] = useRetainedState(`prompt:${scheme.id}:test:transcript`, '')
   const [resumeId, setResumeId] = useState('')
   const [jobDescriptionId, setJobDescriptionId] = useState('')
   const [supplementaryIds, setSupplementaryIds] = useState<string[]>([])
@@ -119,6 +121,7 @@ export function PromptTestWorkbench({ scheme, activeVersion, source }: PromptTes
   const [error, setError] = useState('')
   const [trace, setTrace] = useState<PromptExecutionTrace>()
   const [traceOpen, setTraceOpen] = useState(false)
+  useDismissOnRouteLeave('settings', () => setTraceOpen(false))
   const [elapsedMs, setElapsedMs] = useState(0)
   const [notice, setNotice] = useState('')
   const requestIdRef = useRef('')

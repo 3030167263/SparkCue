@@ -95,7 +95,7 @@ async function inspectPreview() {
 try {
   await mkdir(artifacts, { recursive: true })
   const docs = await Promise.all(['resume.md', 'job-description.md', 'project-material.md'].map((name) => readFile(path.join(root, 'docs/p0/fixtures', name), 'utf8')))
-  await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify({ documents: docs.map((content, index) => ({
+  await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify({ settings: { uiTheme: 'clear' }, documents: docs.map((content, index) => ({
     id: ['resume-p0', 'jd-p0', 'material-p0'][index], rootId: ['resume-p0', 'jd-p0', 'material-p0'][index], version: 1,
     shortId: ['CV-P0', 'JD-P0', 'MAT-P0'][index], contentHash: `fixture-${index}`, name: ['验收简历.md', '岗位.md', '项目.md'][index],
     type: ['resume', 'job-description', 'project'][index], content, createdAt: 1800000000000 + index,
@@ -163,7 +163,12 @@ try {
   await page.locator('.sidebar nav button').filter({ hasText: '面试准备' }).click()
   await section('定向练习'); await reconfigure()
   await controls().getByRole('button', { name: '结构化出题厂商', exact: true }).click()
-  await page.getByRole('option', { name: /自定义 OpenAI 兼容接口/ }).click()
+  await page.getByRole('listbox').waitFor()
+  const customOption=page.getByRole('option',{name:'自定义 OpenAI 兼容接口',exact:true})
+  await customOption.scrollIntoViewIfNeeded()
+  await customOption.focus()
+  await customOption.press('Enter')
+  await page.getByRole('listbox').waitFor({state:'hidden'})
   await controls().getByRole('button', { name: 'AI 重新出题', exact: true }).click()
   const previewBody = await inspectPreview()
   await generate(); await plan().waitFor()
@@ -259,7 +264,7 @@ try {
   for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     await application.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width, height])
     const geometry = await bankDialog.evaluate((element) => { const card = element.querySelector('[data-testid="bank-question"]'), footer = element.querySelector('.question-bank-footer').getBoundingClientRect(); return { radius: getComputedStyle(element.querySelector('.question-bank-dialog')).borderRadius, cardRadius: getComputedStyle(card).borderRadius, smallFont: getComputedStyle(card.querySelector('small')).fontSize, visibleList: element.querySelector('.question-bank-list').getBoundingClientRect().height, footerBottom: footer.bottom, height: window.innerHeight, overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth } })
-    assert(geometry.radius === '20px' && geometry.cardRadius === '14px' && parseFloat(geometry.smallFont) >= 13 && geometry.visibleList > 100 && geometry.footerBottom <= geometry.height && !geometry.overflow, `题库视觉与固定操作异常：${JSON.stringify(geometry)}`)
+    assert(geometry.radius === '10px' && geometry.cardRadius === '8px' && parseFloat(geometry.smallFont) >= 13 && geometry.visibleList > 100 && geometry.footerBottom <= geometry.height && !geometry.overflow, `题库视觉与固定操作异常：${JSON.stringify(geometry)}`)
     await page.screenshot({ path: path.join(artifacts, `question-bank-${width}x${height}.png`) })
   }
   await page.keyboard.press('Escape')

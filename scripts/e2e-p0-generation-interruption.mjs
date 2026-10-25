@@ -76,7 +76,7 @@ async function checkFeedbackLayouts(page) {
       window.unmaximize()
       window.setContentSize(size.width, size.height)
     }, { width, height })
-    await page.waitForFunction((size) => innerWidth === size.width && innerHeight === size.height, { width, height }, { timeout: 5_000 })
+    await page.waitForFunction((size) => Math.abs(innerWidth-size.width/Math.min(size.width/1280,size.height/800))<=3 && Math.abs(innerHeight-size.height/Math.min(size.width/1280,size.height/800))<=3, { width, height }, { timeout: 5_000 })
     await checkFeedbackReadability(page, `ready-${width}`)
   }
   await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setFullScreen(true))
@@ -87,7 +87,7 @@ async function checkFeedbackLayouts(page) {
     window.setFullScreen(false)
     window.setContentSize(1586, 992)
   })
-  await page.waitForFunction(() => innerWidth === 1586 && innerHeight === 992, undefined, { timeout: 5_000 })
+  await page.waitForFunction(() => Math.abs(innerWidth-1280)<=2 && Math.abs(innerHeight-992*1280/1586)<=3, undefined, { timeout: 5_000 })
 }
 async function profileHashes() {
   return Promise.all(protectedFiles.map(async (file) => createHash('sha256').update(await readFile(path.join(protectedSourceProfile, file))).digest('hex')))

@@ -314,6 +314,7 @@ export interface PromptTemplateUpdate {
 }
 
 export interface PromptWorkspace {
+  preparationBudgetUpgradeVersion?: 1
   intentUpgradeVersion?: 1 | 2 | 3 | 4 | 5
   configuration?: {
     schemaVersion: 1
@@ -552,6 +553,7 @@ export interface OcrProgress {
 }
 
 export interface AppSettings {
+  uiTheme: import('./uiTheme').UiTheme
   rolePreparation?: import('./rolePreparation').RolePreparationSettings
   modelBindings?: import('./modelCatalog').ModelBindings
   groupInterview?: GroupInterviewConfig

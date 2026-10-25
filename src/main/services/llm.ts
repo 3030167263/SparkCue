@@ -1,4 +1,5 @@
 import type { BrowserWindow } from 'electron'
+import { normalizeOutputTokens } from '../../shared/outputTokens'
 import type {
   GenerateAnswerRequest,
   PromptExecutionTrace,
@@ -65,12 +66,8 @@ function clampTemperature(value: number): number {
   return Math.min(2, Math.max(0, Number.isFinite(value) ? value : 0.25))
 }
 
-function clampMaxTokens(value: number): number {
-  return Math.min(8192, Math.max(64, Math.round(Number.isFinite(value) ? value : 900)))
-}
-
 function outputTokens(provider: ProviderProfile, request: GenerateAnswerRequest): number {
-  const configured = clampMaxTokens(provider.maxOutputTokens)
+  const configured = normalizeOutputTokens(provider.maxOutputTokens, { providerId: provider.id, model: provider.model })
   if (request.stage === 'outline') return Math.min(250, configured)
   if (request.interactionMode === 'chat') return Math.min(request.answerLength === 'brief' ? 180 : 320, configured)
   const cap = request.answerLength === 'brief' ? 240 : request.answerLength === 'standard' ? 520 : 900

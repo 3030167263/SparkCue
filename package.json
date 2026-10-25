@@ -1,7 +1,7 @@
 {
   "name": "interview-copilot-mvp",
-  "version": "0.5.16",
-  "description": "SparkCue · Windows AI 面试思路助手",
+  "version": "0.5.17",
+  "description": "SparkCue · 为面试来点灵感",
   "main": "./out/main/index.js",
   "author": "Interview Copilot Contributors",
   "license": "Apache-2.0",
@@ -14,7 +14,7 @@
     "test:watch": "vitest",
     "requirements:p0": "node scripts/p0-requirements.mjs",
     "test:p0-baseline": "node scripts/p0-requirements.mjs && node scripts/validate-p0-baseline.mjs && vitest run tests/p0Baseline.test.ts",
-    "test:e2e": "npm run build && node scripts/e2e-smoke.mjs",
+    "test:e2e": "npm run dist:win && node scripts/run-intent-release-regression.mjs",
     "test:e2e:prompt-schemes": "npm run build && node scripts/e2e-prompt-schemes.mjs",
     "test:e2e:prompt-versions": "npm run build && node scripts/e2e-prompt-versions.mjs",
     "test:e2e:data": "npm run build && node scripts/e2e-data-reliability.mjs",
@@ -40,7 +40,6 @@
     "test:e2e:deepseek-capabilities": "node scripts/e2e-deepseek-capabilities-real.mjs",
     "test:e2e:deepseek-simulation": "node scripts/e2e-deepseek-simulation-real.mjs",
     "test:e2e:deepseek-practice": "node scripts/e2e-deepseek-practice-real.mjs",
-    "test:e2e:fluid-fallback": "node scripts/e2e-fluid-fallback.mjs",
     "test:e2e:deepseek-formal": "node scripts/e2e-deepseek-formal-real.mjs",
     "test:e2e:provider-errors": "node scripts/e2e-provider-errors-real.mjs",
     "test:e2e:deepseek-stream": "node scripts/e2e-model-stream-real.mjs deepseek",
@@ -88,7 +87,9 @@
       "out/**/*",
       "package.json"
     ],
-    "asarUnpack": ["node_modules/@koromix/koffi-win32-x64/**/*"],
+    "asarUnpack": [
+      "node_modules/@koromix/koffi-win32-x64/**/*"
+    ],
     "extraResources": [
       {
         "from": "assets/sparkcue.png",

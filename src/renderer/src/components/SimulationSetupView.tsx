@@ -14,6 +14,7 @@ import {
   X
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useRetainedState } from '../services/useRetainedState'
 import { generateJobCapabilityMatrix } from '../../../shared/jobCapabilityMatrix'
 import {
   DEFAULT_SIMULATION_ADVANCED_SETTINGS,
@@ -71,16 +72,20 @@ export function SimulationSetupView({ project, onStart }: { project: InterviewPr
   const previousSessions = useMemo(() => practiceSessions.filter((session) => session.projectId === project.id), [practiceSessions, project.id])
   const defaults = useMemo(() => createDefaultSimulationDirections(project, capabilities, previousSessions), [capabilities, previousSessions, project])
   const latestConfirmed = useMemo(() => simulationPlans.filter((plan) => plan.projectId === project.id && plan.confirmedAt).sort((left, right) => right.updatedAt - left.updatedAt)[0], [project.id, simulationPlans])
-  const [settings, setSettings] = useState<SimulationPlanSettings>(() => createSettings(project, defaults))
+  const draftScope = `${project.id}:${project.currentSnapshotId}:simulation:setup`
+  const [settings, setSettings] = useRetainedState<SimulationPlanSettings>(draftScope, () => createSettings(project, defaults))
   const [preview, setPreview] = useState<SimulationPlan>()
   const [advancedOpen, setAdvancedOpen] = useState(false)
-  const [customDirection, setCustomDirection] = useState('')
+  const [customDirection, setCustomDirection] = useRetainedState(`${draftScope}:direction`, '')
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
   const generation = useQuestionGeneration(project, { kind: 'simulation', settings })
 
+  const originalSnapshot = useRef(project.currentSnapshotId)
   useEffect(() => {
+    if (originalSnapshot.current === project.currentSnapshotId) return
+    originalSnapshot.current = project.currentSnapshotId
     setSettings(createSettings(project, defaults))
     setPreview(undefined)
     setMessage('')

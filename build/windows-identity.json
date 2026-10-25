@@ -6,6 +6,6 @@
   "originalFilename": "windows.software.exe",
   "companyName": "Interview Copilot Contributors",
   "icon": "build/windows-application.ico",
-  "iconSource": "Windows generic application icon (not a Windows system component)",
+  "iconSource": "SparkCue monochrome line mark, rendered from src/renderer/src/assets/sparkcue-mark.svg",
   "copyright": "Copyright Interview Copilot Contributors"
 }

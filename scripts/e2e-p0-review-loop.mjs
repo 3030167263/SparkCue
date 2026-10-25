@@ -1,3 +1,5 @@
+import { captureDesktop } from './lib/capture-desktop.mjs'
+import { assertTextContrast } from './lib/text-contrast.mjs'
 import { _electron as electron } from 'playwright-core'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
@@ -128,7 +130,7 @@ try {
   await page.evaluate(async (fixtures) => {
     const state = await window.interviewApi.state.load()
     await window.interviewApi.state.save({
-      ...state, documents: fixtures.documents, projects: [fixtures.project], capabilityCards: fixtures.cards,
+      ...state, settings: { ...state.settings, uiTheme: 'clear' }, documents: fixtures.documents, projects: [fixtures.project], capabilityCards: fixtures.cards,
       jobCapabilities: [], preparationTasks: [], practiceSessions: [], simulationPlans: [fixtures.plan], simulationSessions: fixtures.sessions, sessions: []
     })
   }, { documents: [resume, jd], project, cards, plan: plan(), sessions: [session('session-review-new', NOW, '然后我先推动需求。'), session('session-review-old', NOW - 100_000, '我先推动需求。')] })
@@ -165,9 +167,9 @@ try {
   })
   assert(firstGeometry.outer === '20px' && firstGeometry.nested === '14px', `复盘圆角不统一：${JSON.stringify(firstGeometry)}`)
   assert(firstGeometry.actionFits, '1366×768 再次模拟按钮发生换行')
-  assert(!/rgb\(255, 255, 255\)/u.test(firstGeometry.selectBackground), `历史记录选择器错误使用白色背景：${firstGeometry.selectBackground}`)
+  await assertTextContrast(review.getByLabel('选择模拟复盘记录'))
   assert(!firstGeometry.overflow, '1366×768 逐题复盘产生根页面横向溢出')
-  await review.screenshot({ path: path.join(artifactDir, 'structured-review-1366x768.png') })
+  await captureDesktop(application, path.join(artifactDir, 'structured-review-1366x768.png'))
 
   await review.getByLabel('选择模拟复盘记录').selectOption('session-review-old')
   await waitForReview(page, 'session-review-old')
@@ -212,7 +214,7 @@ try {
   report.comparisonGeometry1366 = comparisonGeometry
   assert(comparisonGeometry.visibleTextMinimumFont >= 13, `比较内部仍有过小文字：${JSON.stringify(comparisonGeometry)}`)
   assert(!comparisonGeometry.rootHorizontalOverflow && !comparisonGeometry.rootVerticalOverflow && comparisonGeometry.internallyScrollable, `比较展开破坏内部滚动：${JSON.stringify(comparisonGeometry)}`)
-  await page.screenshot({ path: path.join(artifactDir, 'comparison-core-1366.png') })
+  await captureDesktop(application, path.join(artifactDir, 'comparison-core-1366.png'))
   report.comparisonGeometry1366 = comparisonGeometry
 
   const questionHeaders = review.locator('.structured-review-question-head')
@@ -225,7 +227,7 @@ try {
   await questionHeaders.nth(1).click()
   await review.getByText('本题没有候选人真实转写，因此不评价表达质量或实际作答，也不会生成虚构回答。').waitFor()
   await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1920, 1080))
-  await review.screenshot({ path: path.join(artifactDir, 'structured-review-comparison-1920x1080.png') })
+  await captureDesktop(application, path.join(artifactDir, 'structured-review-comparison-1920x1080.png'))
   await review.locator('.structured-review-list').evaluate((element) => { element.scrollTop = 0 })
   const largeGeometry = await comparison.evaluate((root) => ({
     radius: getComputedStyle(root).borderRadius,
@@ -237,7 +239,7 @@ try {
   }))
   assert(largeGeometry.radius === '20px' && largeGeometry.minimumFont >= 13 && !largeGeometry.rootHorizontalOverflow && !largeGeometry.rootVerticalOverflow, `1920比较几何异常：${JSON.stringify(largeGeometry)}`)
   report.comparisonGeometry1920 = largeGeometry
-  await page.screenshot({ path: path.join(artifactDir, 'comparison-core-1920.png') })
+  await captureDesktop(application, path.join(artifactDir, 'comparison-core-1920.png'))
 
   const saved = await page.evaluate(() => window.interviewApi.state.load())
   const sessions = saved.simulationSessions.filter((item) => item.projectId === 'project-review-loop')

@@ -15,6 +15,16 @@ import { LocalAsrManager, localAsrRuntimeDirectory, localAsrProgressFromOutput, 
 import type { LocalAsrStatus } from '../src/shared/types'
 
 describe('local FunASR lifecycle manager', () => {
+  it.runIf(process.platform === 'win32')('loads each PowerShell edition standard modules without inheriting another edition module path', async () => {
+    const manager = new LocalAsrManager(() => {}) as unknown as { runProcess(command: string, args: string[], timeout: number): Promise<string> }
+    vi.stubEnv('PSModulePath', 'C:\\unavailable-powershell-edition')
+    try {
+      for (const shell of ['pwsh.exe', 'powershell.exe']) {
+        const result = await manager.runProcess(shell, ['-NoProfile', '-Command', '(Get-FileHash -LiteralPath scripts/funasr-requirements.txt -Algorithm SHA256).Hash'], 15000)
+        expect(result.trim()).toMatch(/^[a-f0-9]{64}$/i)
+      }
+    } finally { vi.unstubAllEnvs() }
+  })
   it('keeps the existing CPU runtime separate from the new GPU runtime', () => {
     const cpu = localAsrRuntimeDirectory('C:\\fixture', 'cpu')
     const gpu = localAsrRuntimeDirectory('C:\\fixture', 'gpu')

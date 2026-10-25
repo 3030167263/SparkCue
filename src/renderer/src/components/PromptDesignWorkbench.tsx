@@ -3,14 +3,15 @@ import type { PromptDesignInput, PromptDesignStatus } from '../../../shared/prom
 import { useAppStore } from '../store/appStore'
 import { AiTaskPanel } from './AiTaskPanel'
 import { effectivePromptSnapshot } from '../../../shared/promptConfiguration'
+import { useRetainedState } from '../services/useRetainedState'
 
 let retained: { input: PromptDesignInput; status?: PromptDesignStatus } | undefined
 export function PromptDesignWorkbench({ beforeStart }: { beforeStart(): Promise<boolean> }): JSX.Element {
   const documents = useAppStore((state) => state.documents)
   const workspace = useAppStore((state) => state.promptWorkspace)
-  const [ids, setIds] = useState<string[]>(retained?.input.documentIds ?? [])
-  const [role, setRole] = useState(retained?.input.role ?? '')
-  const [preferences, setPreferences] = useState(retained?.input.preferences ?? '')
+  const [ids, setIds] = useRetainedState<string[]>('prompt:design:documents', retained?.input.documentIds ?? [])
+  const [role, setRole] = useRetainedState('prompt:design:role', retained?.input.role ?? '')
+  const [preferences, setPreferences] = useRetainedState('prompt:design:preferences', retained?.input.preferences ?? '')
   const [input, setInput] = useState<PromptDesignInput | undefined>(retained?.input)
   const [status, setStatus] = useState<PromptDesignStatus | undefined>(retained?.status)
   const [message, setMessage] = useState('选择本场资料，由 AI 分析后编写专属规则；不会自动替换现有设置。')

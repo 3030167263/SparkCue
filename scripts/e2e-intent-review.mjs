@@ -70,7 +70,7 @@ try {
     await page.waitForTimeout(200)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false)
     await page.getByLabel('意图纠正 1', { exact: true }).scrollIntoViewIfNeeded()
-    const image = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toDataURL())
+    const image = await app.evaluate(async ({ BrowserWindow }) => (await (()=>{const w=BrowserWindow.getAllWindows()[0];w.show();w.focus();w.webContents.invalidate();return w.webContents.capturePage(undefined,{stayAwake:true})})()).toDataURL())
     await writeFile(path.join(artifacts, `review-${width}-${zoom}.png`), Buffer.from(image.split(',')[1], 'base64'))
   }
   await page.getByRole('button', { name: '撤回采用', exact: true }).click()

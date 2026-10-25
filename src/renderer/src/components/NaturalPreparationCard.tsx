@@ -5,10 +5,13 @@ import { AiTaskPanel } from './AiTaskPanel'
 import { useAppStore } from '../store/appStore'
 import { purposeModel } from '../../../shared/modelCatalog'
 import { DEFAULT_ROLE_PREPARATION_INSTRUCTIONS, ROLE_BRIEF_SECTIONS } from '../../../shared/rolePreparation'
+import { navigateRoute } from '../services/navigation'
+import { useDismissOnRouteLeave } from '../services/navigationHistory'
 
 export function NaturalPreparationCard({ input, onStatus, compact = false }: { input: NaturalPreparationInput; onStatus(status: NaturalPreparationStatus): void; compact?: boolean }): JSX.Element {
   const [status, setStatus] = useState<NaturalPreparationStatus>({ requestId: input.requestId, phase: 'idle', message: '准备状态检查中…' })
   const [detailOpen, setDetailOpen] = useState(false)
+  useDismissOnRouteLeave('live', () => setDetailOpen(false))
   const [retry, setRetry] = useState<{ base: string; id: string } | null>(null)
   const requestId = retry?.base === input.requestId ? retry.id : input.requestId
   const settings = useAppStore((state) => state.settings), providers = useAppStore((state) => state.providers)
@@ -94,7 +97,7 @@ export function NaturalPreparationCard({ input, onStatus, compact = false }: { i
       {configurationFeedback && <p role="status">{configurationFeedback}</p>}</>}
     <small>当前准备模型：{providers.find((item) => item.id === model.providerId)?.name ?? model.providerId} · {model.modelId}</small>
     <p role="status" title={status.message}>{status.message}</p>
-    {status.failure && <p className="notice">{status.failure.action} 失败不会清除简历、JD 或已有有效准备结果。</p>}
+    {status.failure && <div className="notice"><p>{status.failure.action} 失败不会清除简历、JD 或已有有效准备结果。</p>{status.failure.code === 'output-limit' && <button className="text-button" onClick={() => navigateRoute({ destination: 'settings', section: 'ai', fields: { promptSection: 'common' } })}>调整准备输出上限</button>}</div>}
     {busy && <progress aria-label="后台准备进行中，完成比例未知" />}
     {!compact && <AiTaskPanel purpose="preparation" compact requestId={requestId} />}
     {compact ? <button className="text-button" onClick={() => setDetailOpen(true)}>查看准备</button> : <><small>准备不阻塞开始面试；完成后仅用于下一次生成，不替换当前口述稿。资料更改后旧结果不生效。</small>

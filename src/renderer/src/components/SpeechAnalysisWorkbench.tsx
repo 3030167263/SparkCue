@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useRetainedState } from '../services/useRetainedState'
 import { LoaderCircle } from 'lucide-react'
 import { DEFAULT_SPEECH_ANALYSIS_PROMPT, type SpeechAnalysisPreview, type SpeechAnalysisContent } from '../../../shared/speechAnalysis'
 import type { SpeechStyleWorkspace } from '../../../shared/speechStyle'
@@ -6,7 +7,7 @@ import type { SpeechStyleWorkspace } from '../../../shared/speechStyle'
 export function SpeechAnalysisWorkbench({ workspace, onUpdated }: { workspace: SpeechStyleWorkspace; onUpdated(workspace: SpeechStyleWorkspace): void }): JSX.Element {
   const [versionId, setVersionId] = useState(workspace.activeVersionId ?? '')
   const [preview, setPreview] = useState<SpeechAnalysisPreview>()
-  const [rules, setRules] = useState(workspace.analysisPrompt ?? DEFAULT_SPEECH_ANALYSIS_PROMPT)
+  const [rules, setRules] = useRetainedState('personal:speech:analysis:rules', workspace.analysisPrompt ?? DEFAULT_SPEECH_ANALYSIS_PROMPT)
   const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')

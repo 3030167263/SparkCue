@@ -22,7 +22,7 @@ const server = http.createServer(async (req, res) => {
 })
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
 await writeFile(path.join(profile, 'window-privacy.json'), JSON.stringify({ shortcut: 'Control+Alt+Shift+F12' }))
-await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify({ settings: { asr: { mode: 'mock', localAutoStart: false } }, providers: [{ id: 'custom', name: '本地岗位协议夹具', kind: 'openai-compatible', endpoint: `http://127.0.0.1:${server.address().port}/v1/chat/completions`, model: 'fixture-role', enabled: true, temperature: 0, maxOutputTokens: 4096 }], documents: [
+await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify({ settings: { uiTheme: 'clear', asr: { mode: 'mock', localAutoStart: false } }, providers: [{ id: 'custom', name: '本地岗位协议夹具', kind: 'openai-compatible', endpoint: `http://127.0.0.1:${server.address().port}/v1/chat/completions`, model: 'fixture-role', enabled: true, temperature: 0, maxOutputTokens: 4096 }], documents: [
   { id: 'cv', shortId: 'CV-ROLE', name: '合成简历', type: 'resume', content: cv, createdAt: 1 },
   { id: 'jd', shortId: 'JD-ROLE', name: '合成岗位', type: 'job-description', content: jd, metadata: { jobDescription: { companyName: '合成科技', jobTitle: '产品经理', jobRequirements: '' } }, createdAt: 1 }
 ], sessions: [] }))
@@ -62,13 +62,13 @@ try {
     const metrics = await page.evaluate(() => { const body = document.querySelector('[data-testid="live-setup-body"]'); return { overflow: document.documentElement.scrollWidth > innerWidth + 1, rootScroll: document.querySelector('.workspace').scrollHeight > document.querySelector('.workspace').clientHeight + 1, bodyHeight: body.clientHeight } })
     assert.equal(metrics.overflow, false); assert.equal(metrics.rootScroll, false); assert.ok(metrics.bodyHeight > 100)
     assert.equal(await card.locator('.speech-support-items').evaluate((el) => getComputedStyle(el).overflowY), 'visible')
-    assert.equal(await card.locator('.role-research-toggle').evaluate((el) => getComputedStyle(el).borderRadius), '14px')
+    assert.equal(await card.locator('.role-research-toggle').evaluate((el) => getComputedStyle(el).borderRadius), '8px')
     report.geometry.push({ width, height, zoom, ...metrics })
     await page.getByTestId('live-setup-body').evaluate((el) => el.scrollTo(0, 0))
     await page.screenshot({ path: path.join(artifacts, `role-${width}-${zoom}.png`), scale: 'css' })
     await card.getByRole('heading', { name: '经历匹配', exact: true }).scrollIntoViewIfNeeded()
     // CDP screenshots can be cropped at Windows scaling + Electron zoom.
-    const surface = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toDataURL())
+    const surface = await app.evaluate(async ({ BrowserWindow }) => (await (()=>{const w=BrowserWindow.getAllWindows()[0];w.show();w.focus();w.webContents.invalidate();return w.webContents.capturePage(undefined,{stayAwake:true})})()).toDataURL())
     await writeFile(path.join(artifacts, `role-results-${width}-${zoom}.png`), Buffer.from(surface.split(',')[1], 'base64'))
   }
   checks.push('1366-1920-and-125-percent-no-root-overflow')

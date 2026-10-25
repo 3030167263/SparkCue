@@ -18,6 +18,59 @@
 .model-picker-directory input { flex-basis: 160px; }
 .model-picker .glass-select-trigger { max-width: 100%; }
 .profile-revision-dialog { max-height: calc(100dvh - 32px); overflow-y: auto; min-height: 0; }
+/* Form controls have an intrinsic minimum width. Keep that width from pushing
+ * a neighbouring column or its label out of the owning card. */
+.form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.form-grid > *, .field, .model-picker > *, .purpose-model-picker > *,
+.section-title > div, .toggle-row > div { min-width: 0; max-width: 100%; }
+.field :is(input,select,textarea) { min-width: 0; max-width: 100%; }
+.field :is(span,small), .section-title :is(h2,p),
+.toggle-row :is(strong,span,p) { overflow-wrap: anywhere; }
+.toggle-row > div { flex: 1 1 0; }
+.toggle-row > :is(input,button) { flex-shrink: 0; }
+.model-picker-directory { flex-wrap: wrap; }
+.model-picker-directory input { flex: 1 1 180px; }
+.model-picker-directory button { flex-shrink: 0; }
+/* Labels with different helper copy must not distribute their spare height
+ * into the input row. Both columns use the same fixed control track. */
+.project-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.project-form-grid > label { min-width: 0; align-content: start; grid-template-rows: auto auto 42px; }
+.project-form-grid > label > :is(em,span) { line-height: 20px; }
+.project-form-grid input { width: 100%; min-width: 0; height: 42px; box-sizing: border-box; }
+/* The slider and its help action own separate columns. Neither may shrink
+ * into the other when the toolbar wraps. */
+.grounding-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; flex: 0 0 280px; min-width: 280px; gap: 8px; }
+.grounding-control.compact { flex-basis: 280px; min-width: 280px; }
+.grounding-control > label { grid-template-columns: auto minmax(0, 1fr); }
+.grounding-control > label b { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.grounding-details-button { align-self: end; }
+.review-overall { display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; align-items: baseline; gap: 10px 4px; }
+.review-overall > span { grid-column: 1 / -1; line-height: 1.5; }
+.review-overall > strong { line-height: 1.2; }
+/* A filename is the card identity. Badges must wrap after it, not squeeze it
+ * down to a single clipped glyph in the two-column library. */
+.document-title-row { flex-wrap: wrap; align-items: flex-start; }
+.document-title-row > strong {
+  flex: 0 0 100%; max-width: 100%; min-height: 3em; line-height: 1.5;
+  white-space: normal; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+/* Setup and preview already own their scroll area. Sticky headers and footers
+ * inside that same area can cover each other in a short project workspace. */
+.projects-workbench :is(.practice-setup,.simulation-setup,.simulation-preview,[data-testid='directed-practice-plan'])
+  :is(.practice-workbench-header,.simulation-workbench-header,.practice-setup-footer,.simulation-setup-footer,.simulation-confirmed-footer) {
+  position: static;
+}
+@media (max-height: 760px) {
+  /* Keep the actual draft visible in a short window. All status and safety
+   * copy stays present; only repeated vertical spacing is reduced. */
+  .live-running .question-card { gap: 4px; padding: 10px 12px; }
+  .live-running .chat-assistance-notice { margin-top: 4px; padding: 5px 7px; }
+  .live-running .answer-badges { margin-top: 4px; }
+  .live-running .final-answer { margin-top: 8px; }
+  .live-speaking-controls { margin-block: 4px; padding-block: 4px; }
+  .live-speaking-controls .secondary-button { padding-block: 6px; }
+}
 @media (max-width: 1100px) {
   .page { padding: 24px 20px; }
   .live-toolbar { padding: 10px 14px; gap: 8px; }

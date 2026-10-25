@@ -2,6 +2,7 @@ import { AlertTriangle, Archive, Check, Cloud, Cpu, DatabaseBackup, Download, Fi
 import { useEffect, useState } from 'react'
 import type { DataOperationResult, DataRecoveryState } from '../../../shared/types'
 import { useAppStore } from '../store/appStore'
+import { useNavigationField } from '../services/navigationHistory'
 
 type DataAction = 'export' | 'import' | 'restore' | 'corrupt' | 'delete'
 
@@ -12,7 +13,7 @@ export function DataPrivacySettings(): JSX.Element {
   const [busy, setBusy] = useState<DataAction | ''>('')
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const [section, setSection] = useState<'privacy' | 'health' | 'backup' | 'delete'>('privacy')
+  const [section, setSection] = useNavigationField<'privacy' | 'health' | 'backup' | 'delete'>('settings', 'dataSection', 'privacy')
   const activeProvider = providers.find((provider) => provider.id === settings.activeProviderId)
   const asrLabel = settings.asr.mode === 'local-funasr'
     ? `本地 FunASR · ${settings.asr.localDevice.toUpperCase()}`

@@ -1,4 +1,5 @@
 import type { ProviderProfile, StructuredModelRequestTrace } from '../../shared/types'
+import { normalizeOutputTokens } from '../../shared/outputTokens'
 import { ModelRequestTimeoutError } from './modelRequestErrors'
 import { latencyTuning, openAiTokenLimit } from './providerOptions'
 import { providerErrorMessage } from '../../shared/providerPrivacy'
@@ -12,7 +13,7 @@ export function prepareStructuredModelRequest(provider: ProviderProfile, prompt:
   provider = normalizeProviderProfile(provider).provider
   prompt = redactCredentialText(prompt)
   if (prompt.length > 80_000) throw new Error(`${purpose}上下文过长，未静默截断；请缩小本题资料范围。`)
-  maxOutputTokens = Math.min(8192, Math.max(64, Math.round(Number.isFinite(maxOutputTokens) ? maxOutputTokens : 1_400)))
+  maxOutputTokens = normalizeOutputTokens(maxOutputTokens, { providerId: provider.id, model: provider.model }, 1_400)
   const messages = [{ role: 'user' as const, content: prompt }]
   let endpoint = provider.endpoint
   let body: Record<string, unknown>

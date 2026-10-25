@@ -1,4 +1,4 @@
-import { Check, Cloud, Cpu, DatabaseBackup, Download, Eye, KeyRound, LoaderCircle, Minimize2, Play, RefreshCw, Save, ShieldCheck, SlidersHorizontal, Square, Wifi, Zap } from 'lucide-react'
+import { Check, Cloud, Cpu, DatabaseBackup, Download, Eye, KeyRound, LoaderCircle, Minimize2, Play, RefreshCw, Save, ShieldCheck, Square, Wifi, Zap } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CLOUD_ASR_PRESETS, REALTIME_ASR_PRESETS, cloudPresetPatch, realtimePresetPatch } from '../../../shared/asrPresets'
 import { normalizeMergeGap } from '../services/questionMachine'
@@ -11,7 +11,8 @@ import { DataPrivacySettings } from './DataPrivacySettings'
 import { CaptureProtectionSettings } from './CaptureProtectionSettings'
 import { WindowPrivacySettings } from './WindowPrivacySettings'
 import { ReadingSettings } from './ReadingSettings'
-import { navigateSparkCue } from '../services/navigation'
+import { AppearanceSettings } from './AppearanceSettings'
+import { useNavigationField } from '../services/navigationHistory'
 
 const localProgressLabel = (phase: LocalAsrProgress['phase']): string => {
   const labels: Record<string, string> = {
@@ -57,11 +58,11 @@ export function SettingsView({ initialSection }: { initialSection?: string }): J
   const [asrKeyConfigured, setAsrKeyConfigured] = useState(false)
   const [asrKeySaved, setAsrKeySaved] = useState(false)
   const [asrKeyError, setAsrKeyError] = useState('')
-  const [settingsSection, setSettingsSection] = useState<'speech' | 'model' | 'ai' | 'runtime' | 'data'>('speech')
+  const [settingsSection, setSettingsSection] = useNavigationField<'speech' | 'model' | 'ai' | 'runtime' | 'data' | 'appearance'>('settings', 'section', 'speech')
   useEffect(() => {
-    if (initialSection && ['speech', 'model', 'ai', 'runtime', 'data'].includes(initialSection)) setSettingsSection(initialSection as typeof settingsSection)
+    if (initialSection && ['speech', 'model', 'ai', 'runtime', 'data', 'appearance'].includes(initialSection)) setSettingsSection(initialSection as typeof settingsSection)
   }, [initialSection])
-  const [speechSection, setSpeechSection] = useState<'service' | 'capture' | 'language'>('service')
+  const [speechSection, setSpeechSection] = useNavigationField<'service' | 'capture' | 'language'>('settings', 'speechSection', 'service')
   const localRuntimeBusy = Boolean(localBusy) || localStatus?.state === 'starting'
   const localPreparationActive = localStatus?.state === 'starting' && localStatus.progress?.total === 6
 
@@ -255,14 +256,15 @@ export function SettingsView({ initialSection }: { initialSection?: string }): J
       <header className="page-header">
         <div>
           <span className="eyebrow">配置中心</span>
-          <h1>{settingsSection === 'speech' ? '语音与设备' : settingsSection === 'model' ? '模型连接' : settingsSection === 'ai' ? 'AI 回答' : settingsSection === 'runtime' ? '实时控制' : '数据与隐私'}</h1>
-          <p>{settingsSection === 'speech' ? '选择语音识别方式、语言、音频来源和本地运行组件。' : settingsSection === 'model' ? '保存密钥后获取模型目录，选择回答与准备模型。' : settingsSection === 'ai' ? '直接编辑回答规则，自动保存；预览实际上下文，随时恢复历史设置。' : settingsSection === 'runtime' ? '管理问题触发节奏、自动拼接和窗口显示方式。' : '查看本地数据健康状态，导出、恢复或清理 SparkCue 业务数据。'}</p>
+          <h1>{settingsSection === 'appearance' ? '外观' : settingsSection === 'speech' ? '语音与设备' : settingsSection === 'model' ? '模型连接' : settingsSection === 'ai' ? 'AI 回答' : settingsSection === 'runtime' ? '实时控制' : '数据与隐私'}</h1>
+          <p>{settingsSection === 'appearance' ? '选择清晰灰白或深灰专注。' : settingsSection === 'speech' ? '选择语音识别方式、语言、音频来源和本地运行组件。' : settingsSection === 'model' ? '保存密钥后获取模型目录，选择回答与准备模型。' : settingsSection === 'ai' ? '直接编辑回答规则，自动保存；预览实际上下文，随时恢复历史设置。' : settingsSection === 'runtime' ? '管理问题触发节奏、自动拼接和窗口显示方式。' : '查看本地数据健康状态，导出、恢复或清理 SparkCue 业务数据。'}</p>
           <div className="page-section-tabs" role="tablist" aria-label="设置入口">
             <button role="tab" aria-selected={settingsSection === 'speech'} className={settingsSection === 'speech' ? 'active' : ''} onClick={() => setSettingsSection('speech')}>语音与设备</button>
             <button role="tab" aria-selected={settingsSection === 'model'} className={settingsSection === 'model' ? 'active' : ''} onClick={() => setSettingsSection('model')}>模型连接</button>
             <button role="tab" aria-selected={settingsSection === 'ai'} className={settingsSection === 'ai' ? 'active' : ''} onClick={() => setSettingsSection('ai')}>AI 回答</button>
             <button role="tab" aria-selected={settingsSection === 'runtime'} className={settingsSection === 'runtime' ? 'active' : ''} onClick={() => setSettingsSection('runtime')}>实时控制</button>
             <button role="tab" aria-selected={settingsSection === 'data'} className={settingsSection === 'data' ? 'active' : ''} onClick={() => setSettingsSection('data')}><DatabaseBackup size={13} />数据与隐私</button>
+            <button role="tab" aria-selected={settingsSection === 'appearance'} className={settingsSection === 'appearance' ? 'active' : ''} onClick={() => setSettingsSection('appearance')}>外观</button>
           </div>
         </div>
       </header>
@@ -396,11 +398,12 @@ export function SettingsView({ initialSection }: { initialSection?: string }): J
         <div className="form-grid model-connection-grid"><PurposeModelPicker purpose="answer" /><PurposeModelPicker purpose="preparation" /></div>
       </section>
 
-      <section className="settings-section panel"><div className="section-title"><SlidersHorizontal size={19} /><div><h2>回答规则已集中管理</h2><p>默认档位、回答种类、温度、输出空间和补充要求，都在 AI 回答中编辑，不再维护两套配置。</p></div></div><button className="secondary-button" onClick={() => setSettingsSection('ai')}>打开 AI 回答设置</button></section></>}
+      </>}
 
       {settingsSection === 'ai' && <PromptSettingsView />}
 
       {settingsSection === 'data' && <DataPrivacySettings />}
+      {settingsSection === 'appearance' && <AppearanceSettings />}
 
       {settingsSection === 'runtime' && <ReadingSettings />}
       {settingsSection === 'runtime' && <WindowPrivacySettings />}

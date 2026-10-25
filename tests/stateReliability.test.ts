@@ -187,6 +187,21 @@ describe('0.5.5 migration and secret-free backup', () => {
     expect(migratePersistedState(migrated).state.settings.captureProtection).toBe(false)
   })
 
+  it('migrates UI themes without altering saved documents or other preferences', async () => {
+    const { migratePersistedState } = await import('../src/main/services/storage')
+    for (const uiTheme of [undefined, 'invalid', 'clear', 'dark', 'ink']) {
+      const state = createDefaultState()
+      state.settings.alwaysOnTop = false
+      state.documents.push({ id: 'theme-resume', name: '简历', type: 'resume', content: '保存的资料', createdAt: 1 })
+      const raw = { ...state, settings: { ...state.settings, uiTheme } }
+      const migrated = migratePersistedState(raw).state
+      expect(migrated.settings.uiTheme).toBe(uiTheme === 'dark' ? 'dark' : 'clear')
+      expect(migrated.settings.alwaysOnTop).toBe(false)
+      expect(migrated.documents[0].content).toBe('保存的资料')
+      expect(migratePersistedState(migrated).state.settings.uiTheme).toBe(migrated.settings.uiTheme)
+    }
+  })
+
   it('applies capture settings only after successful writes and cleans subscriptions', async () => {
     const { saveState, onStateSaved } = await import('../src/main/services/storage')
     const received = vi.fn()

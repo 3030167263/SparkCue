@@ -16,6 +16,8 @@ import {
   X
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { useRetainedState } from '../services/useRetainedState'
+import { useDismissOnRouteLeave } from '../services/navigationHistory'
 import {
   createPreparationArtifact,
   createUserPreparationTask,
@@ -79,19 +81,20 @@ export function PreparationTasksView({
   const cards = useMemo(() => allCards.filter((card) => card.projectId === project.id), [allCards, project.id])
   const matrix = useMemo(() => allCapabilities.filter((item) => item.projectId === project.id), [allCapabilities, project.id])
   const tasks = useMemo(() => sortPreparationTasks(allTasks.filter((task) => task.projectId === project.id)), [allTasks, project.id])
-  const [statusFilter, setStatusFilter] = useState<'all' | PreparationTaskStatus>('all')
-  const [typeFilter, setTypeFilter] = useState<'all' | PreparationTaskType>('all')
+  const [statusFilter, setStatusFilter] = useRetainedState<'all' | PreparationTaskStatus>(`${project.id}:tasks:status`, 'all')
+  const [typeFilter, setTypeFilter] = useRetainedState<'all' | PreparationTaskType>(`${project.id}:tasks:type`, 'all')
   const [selectedId, setSelectedId] = useState(() => tasks.find((task) => task.jobCapabilityId === focusJobCapabilityId)?.id ?? tasks[0]?.id ?? '')
   const [message, setMessage] = useState('')
   const [manualOpen, setManualOpen] = useState(false)
   const [artifactOpen, setArtifactOpen] = useState(false)
-  const [artifactContent, setArtifactContent] = useState('')
+  useDismissOnRouteLeave('projects', () => { setManualOpen(false); setArtifactOpen(false) })
+  const [artifactContent, setArtifactContent] = useRetainedState(`${project.id}:tasks:artifact`, '')
   const [noInformation, setNoInformation] = useState(false)
   const [confirmPersonalFact, setConfirmPersonalFact] = useState(false)
   const [practiceSessionId, setPracticeSessionId] = useState('')
   const [questionReview, setQuestionReview] = useState('')
   const [checks, setChecks] = useState({ systemAudio: false, microphone: false, asr: false, model: false })
-  const [draft, setDraft] = useState({
+  const [draft, setDraft] = useRetainedState(`${project.id}:tasks:manual`, {
     title: '', type: 'fact-completion' as PreparationTaskType, reason: '', completionCriteria: defaultCriteria('fact-completion'),
     question: '', capabilityId: '', targetAnswerLength: 'standard' as AnswerLength
   })

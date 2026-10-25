@@ -1,3 +1,5 @@
+import { captureDesktop } from './lib/capture-desktop.mjs'
+import { assertTextContrast } from './lib/text-contrast.mjs'
 import { _electron as electron } from 'playwright-core'
 import { mkdir, mkdtemp, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -103,12 +105,13 @@ try {
   const jd = await fixture('job-description.md')
   const material = await fixture('project-material.md')
   await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify({
+    settings: { uiTheme: 'clear' },
     documents: [
       { id: 'resume-p0', rootId: 'resume-p0', version: 1, shortId: 'CV-P0', contentHash: 'resume-p0-hash', name: '林晓验收简历.md', type: 'resume', content: resume, createdAt: 1_800_000_000_000 },
       { id: 'jd-p0', rootId: 'jd-p0', version: 1, shortId: 'JD-P0', contentHash: 'jd-p0-hash', name: 'AI 产品经理 JD.md', type: 'job-description', content: jd, createdAt: 1_800_000_001_000, metadata: { jobDescription: { companyName: '星云智研', jobTitle: 'AI 产品经理', jobRequirements: jd } } },
       { id: 'material-p0', rootId: 'material-p0', version: 1, shortId: 'MAT-P0', contentHash: 'material-p0-hash', name: '客户服务智能体项目.md', type: 'project', content: material, createdAt: 1_800_000_002_000 }
     ], importFeedback: [], sessions: [],
-    ...(voiceServer ? { settings: { asr: { mode: 'local-funasr', localEndpoint: `ws://127.0.0.1:${voiceServer.address().port}`, localAutoStart: false } } } : {})
+    ...(voiceServer ? { settings: { uiTheme: 'clear', asr: { mode: 'local-funasr', localEndpoint: `ws://127.0.0.1:${voiceServer.address().port}`, localAutoStart: false } } } : {})
   }, null, 2), 'utf8')
 
   application = await launch()
@@ -147,7 +150,7 @@ try {
   assert(await plan.locator('.practice-plan-question').count() === 3, '选择 3 题后没有生成严格 3 道主问题')
   assert(await plan.getByText('主方向', { exact: true }).count() === 3, '结构化计划没有逐题展示主方向')
   assert(await plan.getByText(/JD 原句|证据缺口|能力卡片|限定通用意图/).count() > 0, '结构化计划没有展示题目来源')
-  await plan.screenshot({ path: path.join(artifactDir, 'directed-practice-plan-1366x768.png') })
+  await captureDesktop(application, path.join(artifactDir, 'directed-practice-plan-1366x768.png'))
   await plan.getByRole('button', { name: '确认并开始' }).click()
 
   if (draftRecoveryTest) {
@@ -230,7 +233,7 @@ try {
     await submitWithLayoutChecks(page, running)
     if (voiceTimeoutTest) {
       await running.getByRole('alert').filter({ hasText: '回答文字需要你核对' }).waitFor()
-      if (index === 0) await running.screenshot({ path: path.join(artifactDir, `practice-voice-timeout-${process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source'}-1366x768.png`) })
+      if (index === 0) await captureDesktop(application, path.join(artifactDir, `practice-voice-timeout-${process.env.E2E_EXECUTABLE?.trim() ? 'win-unpacked' : 'source'}-1366x768.png`))
       assert(await running.getByRole('button', { name: '保存并进入下一题' }).isDisabled(), '收尾超时后仍允许未经核对提交')
       const beforeReview = await page.evaluate(() => window.interviewApi.state.load())
       assert(beforeReview.practiceSessions[0].responses.length === index, '收尾超时被静默保存为完成回答')
@@ -264,10 +267,10 @@ try {
     }
   })
   assert(geometry.primary === '20px' && geometry.nested === '14px', `定向练习圆角不统一：${JSON.stringify(geometry)}`)
-  assert(geometry.headingColor === 'rgb(36, 27, 75)' && geometry.answerColor === 'rgb(36, 27, 75)', `定向练习卡片文字对比度异常：${JSON.stringify(geometry)}`)
-  assert(geometry.headerCopyColor === 'rgb(78, 67, 117)', `定向练习标题说明文字对比度异常：${JSON.stringify(geometry)}`)
+  await assertTextContrast(review.locator('.practice-review-list > article h3,.practice-review-list > article section p'))
+  await assertTextContrast(page.locator('.answer-review-session-info'))
   assert(!geometry.rootOverflow, '定向练习产生根页面横向溢出')
-  await review.screenshot({ path: path.join(artifactDir, 'directed-practice-review-1366x768.png') })
+  await captureDesktop(application, path.join(artifactDir, 'directed-practice-review-1366x768.png'))
   const savedState = await page.evaluate(() => window.interviewApi.state.load())
   assert(savedState.practiceSessions.length === 1 && savedState.practiceSessions[0].status === 'completed', '定向练习没有独立持久化')
   assert(savedState.sessions.length === 0, '定向练习错误写入正式面试记录')
@@ -342,7 +345,7 @@ try {
       const fieldDetail = changes.locator('details').first()
       if (await fieldDetail.getAttribute('open') === null) await fieldDetail.locator('summary').click()
       assert(await fieldDetail.getByText('上次：待确认', { exact: true }).isVisible() && await fieldDetail.getByText('本次：已确认', { exact: true }).isVisible(), '无法正常展开原文确认状态')
-      await page.screenshot({ path: path.join(artifactDir, `directed-comparison-${width}.png`) })
+      await captureDesktop(application, path.join(artifactDir, `directed-comparison-${width}.png`))
       const layout = await comparison.evaluate((element) => ({
         width: innerWidth, outerRadius: getComputedStyle(element).borderRadius,
         innerRadius: getComputedStyle(element.querySelector('.comparison-dimension')).borderRadius,
@@ -351,7 +354,8 @@ try {
         rootOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
         scrollable: getComputedStyle(element.closest('.practice-review-list')).overflowY
       }))
-      assert(layout.outerRadius === '20px' && layout.innerRadius === '14px' && layout.minFont >= 13 && layout.quoteInk === 'rgb(231, 236, 251)' && !layout.rootOverflow && ['auto', 'scroll'].includes(layout.scrollable), `比较页面样式异常：${JSON.stringify(layout)}`)
+      assert(layout.outerRadius === '20px' && layout.innerRadius === '14px' && layout.minFont >= 13 && !layout.rootOverflow && ['auto', 'scroll'].includes(layout.scrollable), `比较页面样式异常：${JSON.stringify(layout)}`)
+      await assertTextContrast(page.getByTestId('directed-practice-comparison').locator('blockquote'))
       layouts.push(layout)
       await page.getByTestId('directed-practice-review').locator('.practice-review-list > article').last().scrollIntoViewIfNeeded()
       assert(await page.getByTestId('directed-practice-review').locator('.practice-review-list > article').last().isVisible(), '展开比较后遮挡逐题复盘')
@@ -404,7 +408,7 @@ try {
     for (const width of [1366, 1920]) {
       await application.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setContentSize(size.width, size.height), { width, height: width === 1366 ? 768 : 1080 })
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), '长来源ID造成根页面横向溢出')
-      await setup.screenshot({ path: path.join(artifactDir, `practice-history-direction-${width}.png`) })
+      await captureDesktop(application, path.join(artifactDir, `practice-history-direction-${width}.png`))
       const readability = await setup.evaluate((element) => {
         const luminance = (rgb) => rgb.reduce((sum, value, index) => {
           const channel = value / 255

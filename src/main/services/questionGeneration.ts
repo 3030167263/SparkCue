@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { validOutputTokens } from '../../shared/outputTokens'
 import { createPracticePlan, validatePracticePlan } from '../../shared/practice'
 import { createDefaultSimulationDirections, createSimulationPlan, createUserSimulationDirection, validateSimulationPlan } from '../../shared/simulationPlanner'
 import { bankAdaptationSeed, cachedBankQuestions, questionBankKey, type QuestionBankEntry, type QuestionBankWorkspace, type QuestionGenerationBatch } from '../../shared/questionBank'
@@ -158,7 +159,7 @@ function resolveGeneration(state: PersistedState, input: QuestionGenerationInput
   const configured = providerForModel(state, 'questions')
   if (input.method === 'model' && (!configured || !configured.enabled)) throw new Error('当前模型不可用，请在模型连接选择已启用模型，或主动选择本地题目。')
   const provider = input.method === 'local-explicit' ? { id: 'local', name: '本地模板', kind: 'mock' as const, endpoint: '', model: 'local-question-template-v1', enabled: true, temperature: 0, maxOutputTokens: 900 } : normalizeProviderProfile(configured!).provider
-  if (!nonempty(provider.id) || !nonempty(provider.model) || !Number.isFinite(provider.temperature) || provider.temperature < 0 || provider.temperature > 2 || !Number.isFinite(provider.maxOutputTokens) || provider.maxOutputTokens < 64 || provider.maxOutputTokens > 8192) throw new Error('出题模型参数无效，请检查温度和输出上限。')
+  if (!nonempty(provider.id) || !nonempty(provider.model) || !Number.isFinite(provider.temperature) || provider.temperature < 0 || provider.temperature > 2 || !validOutputTokens(provider.maxOutputTokens, { providerId: provider.id, model: provider.model })) throw new Error('出题模型参数无效，请检查温度和输出上限。')
   // Grading rubrics belong to answer evaluation, not question generation. Keep
   // the existing observation context without repeating five level definitions
   // per slot (a 60-minute plan would otherwise exceed the bounded input size).

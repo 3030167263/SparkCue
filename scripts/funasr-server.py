@@ -17,7 +17,7 @@ from websockets.exceptions import ConnectionClosed
 # Read by the desktop manager and emitted to the renderer diagnostics. This
 # makes it obvious when an existing AppData runtime is older than the packaged
 # low-latency implementation.
-RUNTIME_REVISION = "2026-10-24-stream-queue-pcm-v3"
+RUNTIME_REVISION = "2026-10-25-voiceprint-cancel-v4"
 VOICEPRINT_MODEL = "iic/speech_eres2netv2_sv_zh-cn_16k-common"
 VOICEPRINT_MIN_ENROLL_MS = 5000
 VOICEPRINT_VERIFY_WINDOW_MS = 1200
@@ -112,6 +112,7 @@ voiceprint_model_lock = threading.Lock()
 voiceprint_model_init_lock = threading.Lock()
 voiceprint_model = None
 voiceprint_profiles = {}
+voiceprint_enrollments = {}
 
 print("Loading FunASR streaming model...", flush=True)
 online_model = AutoModel(
@@ -580,8 +581,12 @@ async def complete_voiceprint_enrollment(socket, state):
         return
     await send_voiceprint_status(socket, "analyzing", profile_id=profile_id,
         message="正在本机提取本人声纹特征…")
+    enrollment = {"cancelled": False}
+    voiceprint_enrollments[profile_id] = enrollment
     try:
         embedding, stability, samples = await asyncio.to_thread(build_voiceprint_profile, pcm)
+        if enrollment["cancelled"] or socket.close_code is not None:
+            return
         if stability < 0.55:
             raise ValueError("三段样本差异较大，请保持相同距离和音量重新朗读")
         candidate_threshold, interviewer_threshold = voiceprint_thresholds(stability)
@@ -598,6 +603,7 @@ async def complete_voiceprint_enrollment(socket, state):
     except Exception as error:
         await send_voiceprint_status(socket, "error", profile_id=profile_id, message=str(error))
     finally:
+        voiceprint_enrollments.pop(profile_id, None)
         state["voiceprint_operation"] = ""
         state["voiceprint_buffer"].clear()
         state["voiceprint_collected_ms"] = 0
@@ -828,6 +834,9 @@ async def handler(socket):
                                 model="ERes2NetV2", message="声纹验证已就绪，正在等待有效语音。")
                     if operation == "clear":
                         if profile_id:
+                            pending = voiceprint_enrollments.get(profile_id)
+                            if pending:
+                                pending["cancelled"] = True
                             voiceprint_profiles.pop(profile_id, None)
                         if state["voiceprint_profile_id"] == profile_id:
                             state["voiceprint_profile_id"] = ""

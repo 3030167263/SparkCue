@@ -73,7 +73,7 @@ try {
     assert.ok(geometry.summaryHeight < 240)
     // Electron zoom changes devicePixelRatio; CDP viewport screenshots can crop the
     // compositor frame. Capture the actual app surface, alongside DOM bounds checks.
-    const dataUrl = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toDataURL())
+    const dataUrl = await app.evaluate(async ({ BrowserWindow }) => (await (()=>{const w=BrowserWindow.getAllWindows()[0];w.show();w.focus();w.webContents.invalidate();return w.webContents.capturePage(undefined,{stayAwake:true})})()).toDataURL())
     await writeFile(path.join(artifacts, `memory-${width}-${zoom}.png`), Buffer.from(dataUrl.split(',')[1], 'base64'))
   }
   await page.getByRole('button', { name: '关闭 AI 请求详情', exact: true }).click()

@@ -13,6 +13,7 @@ import {
   Target
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useRetainedState } from '../services/useRetainedState'
 import { explainJobEvidence, generateJobCapabilityMatrix, GENERAL_JOB_CAPABILITIES } from '../../../shared/jobCapabilityMatrix'
 import { providerErrorMessage } from '../../../shared/providerPrivacy'
 import type {
@@ -71,8 +72,8 @@ export function JobCapabilityMatrixView({
   const upsert = useAppStore((state) => state.upsertJobCapabilities)
   const cards = useMemo(() => allCards.filter((card) => card.projectId === project.id), [allCards, project.id])
   const capabilities = useMemo(() => allCapabilities.filter((item) => item.projectId === project.id), [allCapabilities, project.id])
-  const [source, setSource] = useState<'all' | JobCapabilitySourceLevel>('all')
-  const [evidence, setEvidence] = useState<'all' | EvidenceStrength>('all')
+  const [source, setSource] = useRetainedState<'all' | JobCapabilitySourceLevel>(`${project.id}:matrix:source`, 'all')
+  const [evidence, setEvidence] = useRetainedState<'all' | EvidenceStrength>(`${project.id}:matrix:evidence`, 'all')
   const [selectedId, setSelectedId] = useState(capabilities[0]?.id ?? '')
   const [focusedMissing, setFocusedMissing] = useState('')
   const [message, setMessage] = useState('')

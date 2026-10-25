@@ -11,6 +11,9 @@ import { PromptPreviewWorkbench } from './PromptPreviewWorkbench'
 import { PromptTestWorkbench } from './PromptTestWorkbench'
 import { NaturalPreparationSettings } from './NaturalPreparationSettings'
 import { PromptDesignWorkbench } from './PromptDesignWorkbench'
+import { useNavigationField } from '../services/navigationHistory'
+import { useRetainedState } from '../services/useRetainedState'
+import { outputTokenLimit } from '../../../shared/outputTokens'
 
 type Section = 'common' | 'design' | 'levels' | 'context' | 'preview' | 'history'
 const sections: Array<[Section, string]> = [['common', '常用设置'], ['design', 'AI 帮我写规则'], ['levels', '十档规则'], ['context', '上下文与输出'], ['preview', '预览与测试'], ['history', '历史版本']]
@@ -19,15 +22,15 @@ const retainedInputs = new Map<string, PromptSchemeSnapshot>()
 function NumberSetting({ label, value, min, max, integer = false, onChange, onInvalid }: {
   label: string; value: number; min: number; max: number; integer?: boolean; onChange(value: number): void; onInvalid(message: string): void
 }): JSX.Element {
-  const [text, setText] = useState(String(value))
-  const invalid = useRef(false)
+  const [text, setText] = useRetainedState(`prompt:number:${label}`, String(value))
+  const invalid = useRef(!text.trim() || !Number.isFinite(Number(text)) || Number(text) < min || Number(text) > max || (integer && !Number.isInteger(Number(text))))
   useEffect(() => { if (!invalid.current) setText(String(value)) }, [value])
   return <label className="field"><span>{label}</span><input aria-label={label} inputMode="decimal" aria-invalid={invalid.current} value={text} onChange={(event) => {
     const next = event.target.value; setText(next); const parsed = Number(next)
     invalid.current = !next.trim() || !Number.isFinite(parsed) || parsed < min || parsed > max || (integer && !Number.isInteger(parsed))
     if (invalid.current) onInvalid(`${label}尚未完整或超出 ${min}～${max}，保留输入，不覆盖有效设置。`)
     else onChange(parsed)
-  }} /><small>{invalid.current ? '此输入未保存；最后有效值保持不变。' : `${min}～${max}${integer ? '，仅整数' : ''}。上限不代表一定用满；温度不保证答案每次不同。`}</small></label>
+  }} /><small>{invalid.current ? '此输入未保存；最后有效值保持不变。' : `${min}～${max}${integer ? '，仅整数' : ''}。${integer ? '回答种类仍控制实际篇幅；提高上限不会让一句直答变长。' : '温度不保证答案每次不同。'}`}</small></label>
 }
 
 export function PromptSettingsView(): JSX.Element {
@@ -35,15 +38,17 @@ export function PromptSettingsView(): JSX.Element {
   const providers = useAppStore((state) => state.providers)
   const legacyInstructions = useAppStore((state) => state.settings.customInstructions)
   const loadError = useAppStore((state) => state.promptWorkspaceError)
-  const [section, setSection] = useState<Section>('common')
+  const [section, setSection] = useNavigationField<Section>('settings', 'promptSection', 'common')
   const [level, setLevel] = useState<GroundingLevel>(5)
   const [draft, setDraft] = useState<PromptSchemeSnapshot | undefined>(() => workspace ? retainedInputs.get(workspace.currentSchemeId) ?? effectivePromptSnapshot(workspace) : undefined)
   const [status, setStatus] = useState(workspace ? '已生效，下次回答使用；修改会自动保存。' : '正在读取当前配置…')
   const [failure, setFailure] = useState(false)
   const [tick, setTick] = useState(0)
   const [wide, setWide] = useState(false)
-  const [testTab, setTestTab] = useState(false)
-  const [schemeName, setSchemeName] = useState('我的回答方案')
+  const [previewTab, setPreviewTab] = useNavigationField<'preview' | 'test'>('settings', 'previewTab', 'preview')
+  const testTab = previewTab === 'test'
+  const setTestTab = (value: boolean): void => setPreviewTab(value ? 'test' : 'preview')
+  const [schemeName, setSchemeName] = useRetainedState('prompt:scheme-name', '我的回答方案')
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   const dirty = useRef(false), sequence = useRef(0), immediate = useRef(false), saving = useRef(false), mounted = useRef(true), owner = useRef('')
   const pending = useRef<PromptSchemeSnapshot>()
@@ -157,7 +162,7 @@ export function PromptSettingsView(): JSX.Element {
         <label className="field"><span>默认回答档位</span><select aria-label="默认回答档位" value={draft.groundingLevel} onChange={(event) => edit((next) => { next.groundingLevel = Number(event.target.value) as GroundingLevel }, true)}>{Object.values(draft.groundingPrompts).map((item) => <option key={item.level} value={item.level}>{item.level} 档 · {item.name}</option>)}</select><small>{draft.groundingPrompts[draft.groundingLevel].description}</small></label>
         <label className="field"><span>默认回答种类</span><select aria-label="默认回答种类" value={draft.answerLength} onChange={(event) => edit((next) => { next.answerLength = event.target.value as typeof next.answerLength }, true)}>{ANSWER_DETAIL_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><small>{ANSWER_DETAIL[draft.answerLength].description} 仅影响下一次请求，不中断当前答案。</small></label>
         <NumberSetting label="表达变化程度（温度）" value={draft.model.temperature} min={0} max={2} onChange={(value) => edit((next) => { next.model.temperature = value })} onInvalid={setStatus} />
-        <NumberSetting label="回答输出空间上限" value={draft.model.maxOutputTokens} min={64} max={8192} integer onChange={(value) => edit((next) => { next.model.maxOutputTokens = value })} onInvalid={setStatus} />
+        <NumberSetting label="回答输出空间上限" value={draft.model.maxOutputTokens} min={64} max={outputTokenLimit(draft.model)} integer onChange={(value) => edit((next) => { next.model.maxOutputTokens = value })} onInvalid={setStatus} />
         {draft.naturalAnswer && <NaturalPreparationSettings configuration={draft.naturalAnswer} providers={providers} disabled={false} saveMode="quick" onChange={(change) => edit((next) => { next.naturalAnswer = { ...next.naturalAnswer!, ...change } }, true)} />}
       </div><div className="prompt-flat-actions"><input aria-label="方案名称" value={schemeName} onChange={(event) => setSchemeName(event.target.value)} placeholder="新方案或重命名后的名称" /><button onClick={() => action(async () => { if (!(await flushRef.current())) return; const next = copyCurrentPromptScheme(useAppStore.getState().promptWorkspace!, schemeName.trim()); await saveWorkspace(next); await switchScheme(next.currentSchemeId) })}>复制为新方案</button><button disabled={scheme.source === 'system-default'} onClick={() => action(rename)}>重命名我的方案</button>{scheme.source !== 'system-default' && <button className="danger-action" onClick={() => action(removeScheme)}>{deleteConfirm ? '确认删除当前方案' : '删除我的方案'}</button>}</div><p>密钥只在“模型连接”保存，不进入方案、修订或导出。</p></>}
       {section === 'levels' && <><h3>十档规则</h3><p>修改影响所选档位下所有新回答；规则越完整，行为越容易理解和控制。</p><label className="field"><span>查看和编辑哪个档位</span><select aria-label="编辑回答档位" value={level} onChange={(event) => setLevel(Number(event.target.value) as GroundingLevel)}>{Object.values(draft.groundingPrompts).map((item) => <option key={item.level} value={item.level}>{item.level} 档 · {item.name}</option>)}</select><small>{preset.description}</small></label>

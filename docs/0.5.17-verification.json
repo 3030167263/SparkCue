@@ -1,0 +1,19 @@
+{
+  "version": "0.5.17",
+  "passed": true,
+  "unitPassed": 974,
+  "unitSkipped": 2,
+  "offlineRegressionCases": 35,
+  "themeSamples": 390,
+  "layoutCases": 208,
+  "resizeTransitions": 10,
+  "longFilenameCases": 16,
+  "portableResourceFiles": 68,
+  "visibleTextOverlaps": 0,
+  "contrastFindings": 0,
+  "pageErrors": 0,
+  "paidCallsTotal": 3,
+  "portableSigned": false,
+  "portableSha256": "b7b86d2c2d0e38bb6f6555d15e5e95553f4babc619f1914f64a4019fbe44848c",
+  "asarSha256": "b746f961b1f7127d32504ebc9c5c92f6d452529cab242730774b1ad7511302a5"
+}

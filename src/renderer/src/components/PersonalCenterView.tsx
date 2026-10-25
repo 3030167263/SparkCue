@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react'
 import { UserProfilePanel } from './DocumentsView'
 import { SpeechStyleSettings } from './SpeechStyleSettings'
 import { useAppStore } from '../store/appStore'
+import { navigationHistory, useNavigationField } from '../services/navigationHistory'
 
-export function PersonalCenterView({ initialSection = 'profile', sessionId }: { initialSection?: string; sessionId?: string }): JSX.Element {
+export function PersonalCenterView(): JSX.Element {
   const store = useAppStore()
-  const [section, setSection] = useState(initialSection === 'speech' ? 'speech' : 'profile')
-  useEffect(() => { setSection(initialSection === 'speech' ? 'speech' : 'profile') }, [initialSection, sessionId])
+  const [section, setSection] = useNavigationField<'profile' | 'speech'>('personal', 'section', 'profile')
+  const sessionId = navigationHistory.getRoute('personal').sessionId
   return <div className="page personal-center-page">
     <header className="page-header"><div><span className="eyebrow">我的资料与表达</span><h1>个人中心</h1><p>经历画像记录你做过什么；表达偏好学习你怎么说。两者分开保存，不把 AI 稿件变成个人事实。</p>
       <div className="page-section-tabs" role="tablist" aria-label="个人中心入口">

@@ -17,7 +17,8 @@ import type { InterviewSession, PromptExecutionTrace, SessionReview, SessionRoun
 import { useAppStore } from '../store/appStore'
 import { PromptTraceDialog } from './PromptTraceDialog'
 import { SpeechSupportCard } from './SpeechSupportCard'
-import { navigateSparkCue } from '../services/navigation'
+import { navigateRoute, navigateSparkCue } from '../services/navigation'
+import { useNavigationField, useDismissOnRouteLeave } from '../services/navigationHistory'
 import { GroupParticipantsDialog } from './GroupInterviewControls'
 import { participantLabel } from '../../../shared/groupInterview'
 import { IntentReviewPanel } from './IntentReviewPanel'
@@ -28,13 +29,15 @@ export function HistoryView(): JSX.Element {
   const deleteSession = useAppStore((state) => state.deleteSession)
   const toggleAnswerImportant = useAppStore((state) => state.toggleAnswerImportant)
   const [search, setSearch] = useState('')
-  const [selectedId, setSelectedId] = useState(sessions[0]?.id ?? '')
+  const [selectedId] = useNavigationField('history', 'sessionId', sessions[0]?.id ?? '')
+  const setSelectedId = (sessionId: string): void => navigateRoute({ destination: 'history', sessionId, section: 'overview' })
   const [message, setMessage] = useState('')
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [exporting, setExporting] = useState('')
-  const [detailSection, setDetailSection] = useState<'overview' | 'rounds' | 'chat' | 'transcripts' | 'intent'>('overview')
+  const [detailSection, setDetailSection] = useNavigationField<'overview' | 'rounds' | 'chat' | 'transcripts' | 'intent'>('history', 'section', 'overview')
   const [traceView, setTraceView] = useState<{ trace: PromptExecutionTrace; title: string }>()
   const [groupCorrectionOpen, setGroupCorrectionOpen] = useState(false)
+  useDismissOnRouteLeave('history', () => { setTraceView(undefined); setGroupCorrectionOpen(false) })
 
   const filteredSessions = useMemo(() => {
     const keyword = search.trim().toLowerCase()
@@ -48,25 +51,18 @@ export function HistoryView(): JSX.Element {
   }, [search, sessions])
 
   useEffect(() => {
-    if (!filteredSessions.some((session) => session.id === selectedId)) {
-      setSelectedId(filteredSessions[0]?.id ?? '')
-    }
-  }, [filteredSessions, selectedId])
-
-  useEffect(() => {
     const openProject = (event: Event): void => {
       const projectId = (event as CustomEvent<{ projectId?: string }>).detail?.projectId
       const session = sessions.find((item) => item.projectId === projectId)
       if (!session) return
       setSelectedId(session.id)
-      setDetailSection('overview')
       setSearch('')
     }
     window.addEventListener('open-project-history', openProject)
     return () => window.removeEventListener('open-project-history', openProject)
   }, [sessions])
 
-  const selected = sessions.find((session) => session.id === selectedId)
+  const selected = filteredSessions.find((session) => session.id === selectedId) ?? filteredSessions[0]
   const review = useMemo(() => selected ? reviewSession(selected) : null, [selected])
   const displayedRounds = useMemo(() => {
     if (!selected) return []
@@ -130,7 +126,7 @@ export function HistoryView(): JSX.Element {
           {filteredSessions.map((session) => {
             const sessionReview = reviewSession(session)
             return (
-              <button key={session.id} className={selectedId === session.id ? 'selected' : ''} onClick={() => { setSelectedId(session.id); setDeleteConfirm(false); setMessage(''); setDetailSection('overview') }}>
+              <button key={session.id} className={selected?.id === session.id ? 'selected' : ''} onClick={() => { setSelectedId(session.id); setDeleteConfirm(false); setMessage('') }}>
                 <div><strong>{session.title}</strong><span>{new Date(session.startedAt).toLocaleString()}</span></div>
                 <small>{buildSessionRounds(session).length} 回合 · 准备度 {sessionReview.overallScore}</small>
               </button>

@@ -113,7 +113,7 @@ nav button svg { transition: color .22s ease, transform .28s cubic-bezier(.2, .8
 
 .workspace { position: relative; z-index: 1; min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
 .view-frame { min-height: 0; height: 100%; overflow: auto; }
-.view-frame-live.is-parked { display: none; }
+.view-frame.is-parked { display: none; }
 
 .global-hud {
   position: absolute;

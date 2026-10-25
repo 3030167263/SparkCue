@@ -26,6 +26,8 @@ import {
   UsersRound,
   X
 } from 'lucide-react'
+import { useModalFocus } from '../services/useModalFocus'
+import { useNavigationField, useDismissOnRouteLeave } from '../services/navigationHistory'
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { NaturalPreparationCard } from './NaturalPreparationCard'
 import { useAnswerPresentation } from '../services/useAnswerPresentation'
@@ -353,13 +355,17 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const [localAsrLatency, setLocalAsrLatency] = useState<LocalAsrLatency>({})
   const [phoneVoiceprint, setPhoneVoiceprint] = useState<PhoneVoiceprintState>(INITIAL_PHONE_VOICEPRINT)
   const [phoneVoiceprintProfile, setPhoneVoiceprintProfile] = useState<LocalVoiceprintEnrollment | null>(null)
+  const voiceprintEnrollment = useRef<AbortController>()
+  const voiceprintActionEpoch = useRef(0)
+  useEffect(() => () => voiceprintEnrollment.current?.abort(), [])
   const [audioFrame, setAudioFrame] = useState<AudioVisualFrame>(EMPTY_AUDIO_FRAME)
   const [groundingFeedback, setGroundingFeedback] = useState<GroundingFeedback | null>(null)
-  const [setupSection, setSetupSection] = useState<'binding' | 'materials' | 'preparation'>('binding')
+  const [setupSection, setSetupSection] = useNavigationField<'binding' | 'materials' | 'preparation'>('live', 'section', 'binding')
   const [answerLengthFeedback, setAnswerLengthFeedback] = useState<AnswerLengthFeedback | null>(null)
   const [groundingDetailsOpen, setGroundingDetailsOpen] = useState(false)
   const [activePromptTrace, setActivePromptTrace] = useState<PromptExecutionTrace>()
   const [promptTraceDialogOpen, setPromptTraceDialogOpen] = useState(false)
+  useDismissOnRouteLeave('live', () => { setModelPickerOpen(false); setGroupParticipantsOpen(false); setGroupSetupOpen(false); setComparisonOpen(false); setGroundingDetailsOpen(false); setPromptTraceDialogOpen(false) })
   const [pendingPromptReview, setPendingPromptReview] = useState<PendingPromptReview>()
   const [sendingReviewedPrompt, setSendingReviewedPrompt] = useState(false)
   const pendingPromptReviewRef = useRef<PendingPromptReview>()
@@ -650,6 +656,8 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
 
   useEffect(() => {
     if (phoneVoiceprintRequired) return
+    voiceprintEnrollment.current?.abort()
+    voiceprintActionEpoch.current++
     if (phoneVoiceprintProfile) void clearLocalVoiceprint(settings.asr.localEndpoint, phoneVoiceprintProfile.profileId)
     setPhoneVoiceprintProfile(null)
     setPhoneVoiceprint(INITIAL_PHONE_VOICEPRINT)
@@ -658,6 +666,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   useEffect(() => {
     if (!phoneVoiceprintRequired || phoneVoiceprintProfile) return
     let cancelled = false
+    const epoch = ++voiceprintActionEpoch.current
     const prewarm = async (): Promise<void> => {
       setPhoneVoiceprint({ stage: 'connecting', detail: '正在后台准备本地声纹模型…' })
       try {
@@ -666,17 +675,18 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
           device: settings.asr.localDevice,
           autoRestart: settings.asr.localAutoRestart
         })
+        if (cancelled || epoch !== voiceprintActionEpoch.current) return
         if (localStatus.device !== settings.asr.localDevice) useAppStore.getState().setAsrSettings({ localDevice: localStatus.device })
         if (localStatus.state !== 'running') throw new Error(localStatus.message)
         await warmLocalVoiceprint(settings.asr.localEndpoint, (event) => {
-          if (cancelled) return
+          if (cancelled || epoch !== voiceprintActionEpoch.current) return
           setPhoneVoiceprint({
             stage: event.status,
             detail: event.message || (event.status === 'ready' ? '本地声纹模型已预热，等待注册本人声音。' : '正在后台准备本地声纹模型…')
           })
         })
       } catch (prewarmError) {
-        if (cancelled) return
+        if (cancelled || epoch !== voiceprintActionEpoch.current) return
         setPhoneVoiceprint({ stage: 'error', detail: prewarmError instanceof Error ? prewarmError.message : '无法预热本地声纹模型' })
       }
     }
@@ -1673,6 +1683,10 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
       setError('本人声纹验证仅支持“本地 FunASR + 手机/电话单麦克风”模式。')
       return
     }
+    voiceprintEnrollment.current?.abort()
+    voiceprintActionEpoch.current++
+    const controller = new AbortController()
+    voiceprintEnrollment.current = controller
     setError('')
     if (phoneVoiceprintProfile) await clearLocalVoiceprint(settings.asr.localEndpoint, phoneVoiceprintProfile.profileId)
     setPhoneVoiceprintProfile(null)
@@ -1683,10 +1697,12 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         device: settings.asr.localDevice,
         autoRestart: settings.asr.localAutoRestart
       })
+      if (controller.signal.aborted) return
       if (localStatus.device !== settings.asr.localDevice) store.setAsrSettings({ localDevice: localStatus.device })
       if (localStatus.state !== 'running') throw new Error(localStatus.message)
       setPhoneVoiceprint({ stage: 'recording', detail: '请保持与面试时相近的距离，连续朗读约 11 秒。' })
-      const profile = await enrollLocalVoiceprint(settings.asr.localEndpoint, updatePhoneVoiceprint)
+      const profile = await enrollLocalVoiceprint(settings.asr.localEndpoint, updatePhoneVoiceprint, 11_000, controller.signal)
+      if (controller.signal.aborted) { await clearLocalVoiceprint(settings.asr.localEndpoint, profile.profileId); return }
       setPhoneVoiceprintProfile(profile)
       setPhoneVoiceprint({
         stage: 'enrolled',
@@ -1694,10 +1710,13 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         similarity: profile.confidence
       })
     } catch (registrationError) {
+      if (controller.signal.aborted) return
       const detail = registrationError instanceof Error ? registrationError.message : '无法注册本人声纹'
       setPhoneVoiceprintProfile(null)
       setPhoneVoiceprint({ stage: 'error', detail })
       setError(`声纹注册未完成：${detail}`)
+    } finally {
+      if (voiceprintEnrollment.current === controller) voiceprintEnrollment.current = undefined
     }
   }
 
@@ -2133,6 +2152,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         state={phoneVoiceprint}
         registered={Boolean(phoneVoiceprintProfile)}
         onRegister={() => void registerPhoneVoiceprint()}
+        onCancel={() => { voiceprintActionEpoch.current++; voiceprintEnrollment.current?.abort(); setPhoneVoiceprint({ stage: 'idle', detail: '注册已取消。可以重新注册。' }); setError('') }}
       />}
       {naturalPreparationInput && <NaturalPreparationCard input={naturalPreparationInput} compact={running} onStatus={setNaturalPreparation} />}
       {naturalMode && speechStyles && <div className="live-speaking-controls">
@@ -2317,6 +2337,7 @@ function GroundingControl({ level, onChange, compact = false, onOpenDetails, sna
 }
 
 function GroundingStrategyDialog({ currentLevel, onClose, snapshot }: { currentLevel: GroundingLevel; onClose: () => void; snapshot?: PromptSchemeSnapshot }): JSX.Element {
+  const modal = useModalFocus(onClose)
   const natural = Boolean(snapshot?.naturalAnswer)
   const strategies = Array.from({ length: 10 }, (_, index) => {
     const level = (index + 1) as GroundingLevel
@@ -2324,7 +2345,7 @@ function GroundingStrategyDialog({ currentLevel, onClose, snapshot }: { currentL
   })
   return createPortal(
     <div className="document-preview-layer grounding-strategy-layer" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) onClose() }}>
-      <aside className="profile-revision-dialog grounding-strategy-dialog" role="dialog" aria-modal="true" aria-label={natural ? '10 档表达策略' : '10 档资料约束策略'}>
+      <aside ref={modal} className="profile-revision-dialog grounding-strategy-dialog" role="dialog" aria-modal="true" aria-label={natural ? '10 档表达策略' : '10 档资料约束策略'}>
         <header><div><span className="eyebrow">回答策略透明说明</span><h2>{natural ? '10 档表达：具体→发散' : '10 档资料约束'}</h2><p>{natural ? '十档仅改变表达范围；事实补充权限独立。新增行动与定性结果始终待核实，不自动成为个人事实。' : '这里展示每档实际影响回答的预设生成策略。它会随本场请求传给模型；无论哪一档，都不会把没有资料依据的内容伪装成真实经历。'}</p></div><button className="icon-button" title="关闭资料约束策略" aria-label="关闭资料约束策略" onClick={onClose}><X size={17} /></button></header>
         <div className="grounding-strategy-list">
           {strategies.map(({ level, guidance }) => <article className={level === currentLevel ? 'active' : ''} key={level}>
@@ -2393,11 +2414,13 @@ function InterviewBindingSetup({
 function PhoneVoiceprintSetup({
   state,
   registered,
-  onRegister
+  onRegister,
+  onCancel
 }: {
   state: PhoneVoiceprintState
   registered: boolean
   onRegister: () => void
+  onCancel: () => void
 }): JSX.Element {
   const busy = state.stage === 'connecting' || state.stage === 'recording' || state.stage === 'analyzing'
   const progress = state.requiredMs && state.collectedMs !== undefined
@@ -2413,6 +2436,7 @@ function PhoneVoiceprintSetup({
         {state.stage === 'recording' && <div className="phone-voiceprint-progress"><span>有效人声采样</span><progress value={progress} max="100" /><b>{progress}%</b></div>}
       </div>
       <button className="primary-button" disabled={busy} onClick={onRegister}>{busy ? <LoaderCircle className="spin" size={15} /> : <Mic size={15} />}{registered ? '重新注册' : '开始注册'}</button>
+      {busy && <button className="secondary-button" onClick={onCancel}>取消注册</button>}
     </section>
   )
 }

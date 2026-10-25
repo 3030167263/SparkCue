@@ -14,6 +14,7 @@ import {
   X
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useRetainedState } from '../services/useRetainedState'
 import {
   cancelPracticeSession,
   completePracticeSession,
@@ -70,12 +71,13 @@ export function DirectedPracticeView({ project }: { project: InterviewProject })
   const projectSessions = useMemo(() => allSessions.filter((session) => session.projectId === project.id).sort((left, right) => right.updatedAt - left.updatedAt), [allSessions, project.id])
   const recoverable = projectSessions.find((session) => session.projectSnapshotId === project.currentSnapshotId && (session.status === 'planned' || session.status === 'running'))
   const defaultCapability = capabilities.find((item) => item.importance === 'high' && item.evidenceStrength !== 'strong') ?? capabilities[0]
-  const [primaryJobCapabilityId, setPrimaryJobCapabilityId] = useState(defaultCapability?.id ?? '')
-  const [primaryDirection, setPrimaryDirection] = useState(defaultCapability?.name ?? cards[0]?.capabilityDirections[0] ?? '岗位匹配')
-  const [confirmedCardIds, setConfirmedCardIds] = useState<string[]>([])
-  const [questionCount, setQuestionCount] = useState<PracticeQuestionCount>(3)
-  const [answerLength, setAnswerLength] = useState<AnswerLength>('standard')
-  const [usePreviousWeakQuestions, setUsePreviousWeakQuestions] = useState(true)
+  const draftScope = `${project.id}:${project.currentSnapshotId}:practice:setup`
+  const [primaryJobCapabilityId, setPrimaryJobCapabilityId] = useRetainedState(`${draftScope}:capability`, defaultCapability?.id ?? '')
+  const [primaryDirection, setPrimaryDirection] = useRetainedState(`${draftScope}:direction`, defaultCapability?.name ?? cards[0]?.capabilityDirections[0] ?? '岗位匹配')
+  const [confirmedCardIds, setConfirmedCardIds] = useRetainedState<string[]>(`${draftScope}:cards`, [])
+  const [questionCount, setQuestionCount] = useRetainedState<PracticeQuestionCount>(`${draftScope}:count`, 3)
+  const [answerLength, setAnswerLength] = useRetainedState<AnswerLength>(`${draftScope}:length`, 'standard')
+  const [usePreviousWeakQuestions, setUsePreviousWeakQuestions] = useRetainedState(`${draftScope}:previous`, true)
   const generation = useQuestionGeneration(project, { kind: 'directed', primaryDirection, primaryJobCapabilityId: primaryJobCapabilityId || undefined, confirmedCardIds, questionCount, answerLength, usePreviousWeakQuestions })
   const [selectedSessionId, setSelectedSessionId] = useState('')
   const [creatingNew, setCreatingNew] = useState(false)

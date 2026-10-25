@@ -1,5 +1,6 @@
 import { app } from 'electron'
 import { createHash, randomUUID } from 'node:crypto'
+import { normalizeOutputTokens, isTruncatedFinishReason, preparationTimeoutMs } from '../../shared/outputTokens'
 import path from 'node:path'
 import { DurableJsonStore } from './durableJsonStore'
 import { getSecret, loadState } from './storage'
@@ -51,6 +52,7 @@ function inputContext(input: NaturalPreparationInput, state: PersistedState, wor
   const configured = state.providers.find((provider) => provider.id === configuration.preparationModel.providerId && provider.enabled)
   if (!configured && !state.settings.modelBindings?.preparation) throw new Error('后台准备模型未启用，实时回答仍使用快速模型。')
   const provider = normalizeProviderProfile(state.settings.modelBindings?.preparation ? { ...providerForModel(state, 'preparation'), temperature: configuration.preparationModel.temperature, maxOutputTokens: configuration.preparationModel.maxOutputTokens } : { ...configured!, ...configuration.preparationModel, id: configured!.id }).provider
+  provider.maxOutputTokens = normalizeOutputTokens(provider.maxOutputTokens, { providerId: provider.id, model: provider.model })
   const valid = documents as KnowledgeDocument[]
   const research = rolePreparationSettings(state.settings.rolePreparation)
   const excerpt = preparationExcerpt(valid)
@@ -86,7 +88,7 @@ async function invoke(provider: ProviderProfile, built: ReturnType<typeof reques
   if (!response.ok) throw new Error(`后台准备失败（${response.status}）：${providerErrorMessage(await response.text(), { apiKey, endpoint: built.endpoint })}`)
   const value = await response.json() as { choices?: Array<{ message?: { content?: string } }>; content?: Array<{ text?: string }>; candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> }
   recordProviderResponse(metadata, value, provider.kind === 'anthropic' ? 'anthropic' : provider.kind === 'gemini' ? 'gemini' : 'openai')
-  if (metadata.finishReason === 'length' || metadata.finishReason === 'max_tokens' || metadata.finishReason === 'MAX_TOKENS') throw new PreparationResultError('output-limit', '模型达到准备输出空间上限，返回内容不完整。请提高准备输出上限或选择其他准备模型，再重试。')
+  if (isTruncatedFinishReason(metadata.finishReason)) throw new PreparationResultError('output-limit', `模型达到准备输出空间上限（${provider.maxOutputTokens} tokens），返回内容不完整。请提高准备输出上限或选择其他准备模型，再重试。`)
   return provider.kind === 'anthropic' ? value.content?.map((item) => item.text ?? '').join('') ?? '' : provider.kind === 'gemini' ? value.candidates?.[0]?.content?.parts?.map((item) => item.text ?? '').join('') ?? '' : value.choices?.[0]?.message?.content ?? ''
 }
 
@@ -120,13 +122,17 @@ export function startNaturalPreparation(input: NaturalPreparationInput): Promise
   const job = (async () => {
     let apiKey = '', endpoint = ''
     let timedOut = false
-    const timeout = setTimeout(() => { timedOut = true; controller.abort() }, 120000)
+    let waitLimit = 120000
+    let timeout = setTimeout(() => { timedOut = true; controller.abort() }, waitLimit)
     try {
       update('checking', '检查绑定资料、已发布规则与本地缓存…')
       const [state, workspace] = await Promise.all([loadState(), loadPromptWorkspace()])
       const context = inputContext(input, state, workspace)
+      clearTimeout(timeout)
+      waitLimit = preparationTimeoutMs(context.provider.maxOutputTokens)
+      timeout = setTimeout(() => { timedOut = true; controller.abort() }, waitLimit)
       const cached = (await cacheStore().load())?.value ?? { schemaVersion: 1 as const, plans: [] }
-      const plan = cached.plans.find((item) => item.cacheKey === context.cacheKey)
+      const plan = cached.plans.find((item) => item.cacheKey === context.cacheKey && !isTruncatedFinishReason(item.finishReason))
       if (controller.signal.aborted) return update('cancelled', '准备已取消，实时回答不受影响。')
       if (plan && !input.force) {
         parseNaturalPreparation(JSON.stringify(plan), context.excerpt.documents, context.research.enabled)
@@ -134,7 +140,7 @@ export function startNaturalPreparation(input: NaturalPreparationInput): Promise
       }
       const built = requestBody(context.provider, context.documents, input, context.rules, context.research.enabled ? context.research.instructions : '')
       endpoint = built.endpoint
-      update('generating', context.research.enabled ? '准备模型正在整理公司线索、岗位画像与经历匹配；不阻塞实时面试。' : '准备模型正在后台整理答题方向；不阻塞实时面试。')
+      update('generating', (context.research.enabled ? '准备模型正在整理公司线索、岗位画像与经历匹配；不阻塞实时面试。' : '准备模型正在后台整理答题方向；不阻塞实时面试。') + (waitLimit > 120000 ? ' 本次为高额度准备，最长等待 10 分钟；可随时取消。' : ''))
       apiKey = context.provider.kind === 'mock' ? '' : await getSecret(context.provider.id)
       if (context.provider.kind !== 'mock' && !apiKey) throw new Error('后台准备模型缺少API Key。')
       const metadata: Partial<NaturalPreparationPlan> = {}
@@ -171,7 +177,7 @@ export function startNaturalPreparation(input: NaturalPreparationInput): Promise
       await write
       return controller.signal.aborted ? update('cancelled', '准备已取消。') : update('ready', '准备已完成；仅从下一次生成开始采用。', { cacheHit: false, plan: result })
     } catch (error) {
-      if (timedOut) return update('failed', '准备请求超过 120 秒，已停止等待；可重试或更换准备模型。实时回答仍可使用原始资料。', { failure: { code: 'timeout', action: '检查连接，或选择更快的准备模型后重试。' } })
+      if (timedOut) return update('failed', `准备请求超过 ${waitLimit / 1000} 秒，已停止等待；可重试或更换准备模型。实时回答仍可使用原始资料。`, { failure: { code: 'timeout', action: '检查连接，或选择更快的准备模型后重试。' } })
       if (controller.signal.aborted) return update('cancelled', '准备已取消，实时回答仍使用原始资料。')
       return update('failed', providerErrorMessage(error, { apiKey, endpoint }, '后台准备失败；实时回答不受影响。'), { failure: { code: error instanceof PreparationResultError ? error.code : 'request-failed', action: error instanceof PreparationResultError && error.code === 'invalid-source' ? '模型引用与原文不一致；请重试或更换准备模型，不要放宽事实校验。' : error instanceof PreparationResultError && error.code === 'output-limit' ? '在 AI 回答设置中提高准备输出上限，或更换准备模型。' : '点击“重试准备”重新发起请求；也可先检查或更换准备模型。' } })
     } finally { clearTimeout(timeout); tasks.delete(input.requestId); jobs.delete(input.requestId) }
@@ -191,7 +197,7 @@ export async function hydrateNaturalPreparation(request: GenerateAnswerRequest, 
     if (!source.snapshot.naturalAnswer) return clean
     const context = inputContext({ requestId: request.requestId, schemeId: source.scheme.id, versionId: source.versionId, documentIds: ref.documentIds, role: request.role }, state, workspace)
     const plan = (await cacheStore().load())?.value.plans.find((item) => item.id === ref.id && item.cacheKey === context.cacheKey)
-    if (!plan) return clean
+    if (!plan || isTruncatedFinishReason(plan.finishReason)) return clean
     parseNaturalPreparation(JSON.stringify(plan), context.excerpt.documents, context.research.enabled)
     return { ...clean, resolvedPreparation: { id: plan.id, content: preparationContext(plan) } }
   } catch { return clean }

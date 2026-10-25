@@ -1,5 +1,6 @@
 import { assemblePrompt } from '../../shared/promptAssembler'
 import { ANSWER_DETAIL } from '../../shared/answerDetail'
+import { normalizeOutputTokens } from '../../shared/outputTokens'
 import { providerForModel } from '../../shared/modelCatalog'
 import { setAiTaskModel } from './aiTasks'
 import { normalizeProviderProfile } from '../../shared/providerNormalization'
@@ -27,12 +28,8 @@ function clampTemperature(value: number): number {
   return Math.min(2, Math.max(0, Number.isFinite(value) ? value : 0.25))
 }
 
-function clampMaxTokens(value: number): number {
-  return Math.min(8192, Math.max(64, Math.round(Number.isFinite(value) ? value : 900)))
-}
-
 export function outputTokens(provider: ProviderProfile, request: GenerateAnswerRequest, naturalFinal = false): number {
-  const configured = clampMaxTokens(provider.maxOutputTokens)
+  const configured = normalizeOutputTokens(provider.maxOutputTokens, { providerId: provider.id, model: provider.model })
   if (request.stage === 'outline') return Math.min(250, configured)
   const cap = ANSWER_DETAIL[request.answerLength]?.tokens ?? 520
   // A separate tail budget prevents the verification JSON from displacing prose.

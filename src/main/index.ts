@@ -23,6 +23,7 @@ import { evaluateSimulationAnswer } from './services/simulationEvaluation'
 import { registerQuestionGenerationIpc } from './services/questionGenerationIpc'
 import { registerQuestionBankIpc } from './services/questionBankIpc'
 import { CompactWindowController } from './services/compactWindow'
+import { WindowUiScale } from './services/windowUiScale'
 import { TransparentPanelController } from './services/transparentPanel'
 import { CaptureProtectionController } from './services/captureProtection'
 import { createDisplayAffinityBackend } from './services/windowsDisplayAffinity'
@@ -84,6 +85,7 @@ function applicationIconPath(): string {
 let mainWindow: BrowserWindow | null = null
 let selectedSourceId = ''
 let compactWindow: CompactWindowController | null = null
+let windowUiScale: WindowUiScale | null = null
 let transparentPanel: TransparentPanelController | null = null
 let privacy: WindowPrivacyController | null = null
 let readingControl: ReadingControl | null = null
@@ -279,8 +281,16 @@ function registerIpc(): void {
     // compatibility with existing settings state, but normalize every request.
     mainWindow?.setOpacity(1)
   })
-  ipcMain.handle('media:setCompactMode', (_event, value: boolean) => {
-    return compactWindow?.setCompact(Boolean(value))
+  ipcMain.handle('media:setCompactMode', async (_event, value: boolean) => {
+    const previous = windowUiScale?.compact ?? false
+    windowUiScale?.setCompact(Boolean(value))
+    try {
+      await compactWindow?.setCompact(Boolean(value))
+      windowUiScale?.sync()
+    } catch (error) {
+      windowUiScale?.setCompact(previous)
+      throw error
+    }
   })
   ipcMain.handle('media:setCompactInterview', (event, value: boolean) => { if (event.sender.id === mainWindow?.webContents.id) transparentPanel?.show(Boolean(value)) })
   ipcMain.handle('transparent:publish', (event, state) => { if (event.sender.id === mainWindow?.webContents.id) transparentPanel?.update(state) })
@@ -326,7 +336,7 @@ function createWindow(): void {
     minWidth: 900,
     minHeight: 620,
     backgroundColor: '#ffffff',
-    title: 'SparkCue · 面试思路助手',
+    title: 'SparkCue · 为面试来点灵感',
     icon: applicationIconPath(),
     frame: false,
     autoHideMenuBar: true,
@@ -342,6 +352,7 @@ function createWindow(): void {
     }
   })
 
+  windowUiScale = new WindowUiScale(mainWindow)
   compactWindow = new CompactWindowController(mainWindow)
   transparentPanel = new TransparentPanelController(mainWindow, path.join(currentDirectory, '../preload/index.cjs'), (window) => {
     if (process.env.ELECTRON_RENDERER_URL) void window.loadURL(`${process.env.ELECTRON_RENDERER_URL}?surface=overlay`).catch(() => window.destroy())
@@ -372,7 +383,8 @@ function createWindow(): void {
   // Some Windows display drivers do not consistently surface the native
   // fullscreen events. Resize is emitted for those transitions, so publish
   // the same small state update as a second signal.
-  mainWindow.on('resize', publishLargeSurface)
+  mainWindow.on('resize', () => { windowUiScale?.sync(); publishLargeSurface() })
+  mainWindow.webContents.on('did-finish-load', () => windowUiScale?.sync())
   mainWindow.webContents.on('preload-error', (_event, preloadPath, error) => {
     console.error('Preload failed:', preloadPath, error)
   })

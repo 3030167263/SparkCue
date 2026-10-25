@@ -59,7 +59,7 @@ try {
         content: '补充的项目经历与跨团队协作说明。'
       }
     ],
-    importFeedback: [], sessions: [], settings: { asr: { mode: 'demo', localAutoStart: false } }
+    importFeedback: [], sessions: [], settings: { uiTheme: 'clear', asr: { mode: 'demo', localAutoStart: false } }
   }), 'utf8')
   application = await electron.launch({
     executablePath: electronExecutable,
@@ -123,7 +123,7 @@ try {
   assert(await page.getByRole('button', { name: '开始面试' }).isVisible(), '实时面试页未正确加载')
   assert(await page.getByText('SparkCue', { exact: true }).first().isVisible(), '品牌名称未显示为 SparkCue')
   assert(await page.getByRole('img', { name: 'SparkCue 标志' }).isVisible(), '左侧 SparkCue 标志未显示')
-  assert((await page.title()) === 'SparkCue · 面试思路助手', '窗口文档标题未更新为 SparkCue')
+  assert((await page.title()) === 'SparkCue · 为面试来点灵感', '窗口文档标题未更新为 SparkCue')
   assert(await page.getByTestId('window-chrome').isVisible(), '沉浸式窗口顶框未显示')
   assert(await page.getByRole('button', { name: '最小化窗口' }).isVisible(), '窗口最小化按钮未显示')
   assert(await page.getByRole('button', { name: /最大化窗口|还原窗口/ }).isVisible(), '窗口最大化按钮未显示')

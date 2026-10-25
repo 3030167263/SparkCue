@@ -17,6 +17,6 @@ describe('default external Windows identity', () => {
     expect(main).toContain("path.join(app.getPath('appData'), 'interview-copilot-mvp')")
     const ui = readFileSync(new URL('../src/renderer/src/App.tsx', import.meta.url), 'utf8')
     expect(ui).toContain('SparkCue')
-    expect(ui).toContain('sparkcue-logo.png')
+    expect(ui).toContain('sparkcue-mark.svg')
   })
 })

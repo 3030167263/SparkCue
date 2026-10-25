@@ -18,7 +18,7 @@ type LocalAsrFlow = 'prepare' | 'start'
  * before a managed launch; otherwise a previously installed runtime can keep
  * an old VAD threshold and streaming implementation forever.
  */
-export const LOCAL_ASR_RUNTIME_REVISION = '2026-10-24-stream-queue-pcm-v3'
+export const LOCAL_ASR_RUNTIME_REVISION = '2026-10-25-voiceprint-cancel-v4'
 
 export function localAsrRuntimeDirectory(appData: string, device: LocalAsrDevice): string {
   return path.join(appData, 'InterviewCopilot', 'engines', device === 'gpu' ? 'funasr-gpu' : 'funasr')
@@ -291,7 +291,13 @@ export class LocalAsrManager {
     this.outputBuffers.prepare = ''
     let output = ''
     try {
-      output = await this.runProcess('powershell.exe', args, 0, (chunk) => this.updateProgressFromOutput(chunk, 'prepare'))
+      try {
+        output = await this.runProcess('pwsh.exe', args, 0, (chunk) => this.updateProgressFromOutput(chunk, 'prepare'))
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') throw error
+        // Windows without PowerShell 7 still has the built-in 5.1 runtime.
+        output = await this.runProcess('powershell.exe', args, 0, (chunk) => this.updateProgressFromOutput(chunk, 'prepare'))
+      }
     } catch (error) {
       const detail = summarizeLocalAsrFailure(error instanceof Error ? error.message : String(error))
       return this.update({ state: 'error', installed: await this.isInstalled(), managed: false, endpoint: input.endpoint, device: input.device, message: `FunASR 准备失败：${detail}`, progress: progress('error', 0, 6) })
@@ -356,7 +362,9 @@ export class LocalAsrManager {
       const detail = error instanceof Error ? error.message : String(error)
       return this.update({
         state: 'error', installed: true, managed: false, endpoint: input.endpoint, device: input.device,
-        message: `无法同步本地实时识别运行时：${detail}`, progress: progress('error', 1, 3)
+        message: (error as NodeJS.ErrnoException)?.code === 'ENOENT'
+          ? '当前程序的本地语音脚本缺失。请退出旧版便携包，再运行最新完整包；已安装的 CPU/GPU 环境和模型缓存保留。'
+          : `无法同步本地实时识别运行时：${detail}`, progress: progress('error', 1, 3)
       })
     }
     this.update({ state: 'starting', installed: true, managed: false, endpoint: input.endpoint, device: input.device, message: '启动检查：正在验证本地运行环境（1/3）…', progress: progress('checking-runtime', 1, 3) })
@@ -366,7 +374,7 @@ export class LocalAsrManager {
     // A stop can arrive while dependency checks are still awaiting a process.
     // Do not install or spawn a new service after that explicit stop.
     if (this.stopping) return this.statusValue
-    if (issue && !repairAttempted) {
+    if (issue && !repairAttempted && !issue.includes('检查超过')) {
       // A prior runtime can retain CPU torch binaries while its package
       // metadata says CUDA. It then accepts `--device gpu` but decodes on
       // CPU, creating multi-second first partials. Repair before the service
@@ -474,8 +482,8 @@ export class LocalAsrManager {
   private async runtimeIssue(device: LocalAsrDevice, onCheckingDevice?: () => void): Promise<string | null> {
     try {
       await this.runProcess(this.pythonExecutable(), [
-        '-c', 'import funasr, kaldi_native_fbank, modelscope, numpy, soundfile, torch, torchaudio, websockets; print(torch.__version__); print(torchaudio.__version__)'
-      ], 20_000)
+        '-c', 'import importlib.util; required = ["funasr", "kaldi_native_fbank", "modelscope", "numpy", "soundfile", "torch", "torchaudio", "websockets"]; missing = [name for name in required if importlib.util.find_spec(name) is None]; assert not missing, "Missing components: " + ", ".join(missing); import torch, torchaudio; print(torch.__version__); print(torchaudio.__version__)'
+      ], 60_000)
       if (device === 'gpu') {
         onCheckingDevice?.()
         if (!(await this.cudaAvailable())) return 'GPU 模式要求的 CUDA PyTorch 未实际启用（当前会退回 CPU）'
@@ -490,7 +498,11 @@ export class LocalAsrManager {
 
   private runProcess(command: string, args: string[], timeoutMs = 0, onOutput?: (chunk: string) => void): Promise<string> {
     return new Promise((resolve, reject) => {
-      const child = spawn(command, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+      const env = { ...process.env }
+      // A shell started by another PowerShell edition can inherit incompatible
+      // module paths. Let each edition construct its own standard module path.
+      if (/(?:pwsh|powershell)(?:\.exe)?$/i.test(command)) delete env.PSModulePath
+      const child = spawn(command, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env })
       let output = ''
       let settled = false
       const finish = (callback: () => void): void => {

@@ -3,22 +3,23 @@ import { createPortal } from 'react-dom'
 import { createSpeechStyleWorkspace, speechStyleContext, type SpeechStyleWorkspace, type SpeechSampleMode } from '../../../shared/speechStyle'
 import { SpeechHistoryWorkbench } from './SpeechHistoryWorkbench'
 import { SpeechAnalysisWorkbench } from './SpeechAnalysisWorkbench'
+import { useNavigationField } from '../services/navigationHistory'
+import { useRetainedState } from '../services/useRetainedState'
 
 const labels: Record<SpeechSampleMode, string> = { 'read-aloud': '朗读（只学测得的节奏）', natural: '自由表达', 'user-rewrite': '本人改写', 'user-example': '本人示例' }
 export function SpeechStyleSettings({ initialSessionId }: { initialSessionId?: string } = {}): JSX.Element {
   const workbenchRef = useRef<HTMLDivElement>(null)
   const [workspace, setWorkspace] = useState<SpeechStyleWorkspace>(createSpeechStyleWorkspace)
-  const [tab, setTab] = useState<'settings' | 'samples' | 'versions' | 'history' | 'analysis'>(initialSessionId ? 'history' : 'settings')
+  const [tab, setTab] = useNavigationField<'settings' | 'samples' | 'versions' | 'history' | 'analysis'>('personal', 'speechTab', initialSessionId ? 'history' : 'settings')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [loaded, setLoaded] = useState(false)
-  const [text, setText] = useState('')
+  const [text, setText] = useRetainedState('personal:speech:sample', '')
   const [sampleMode, setSampleMode] = useState<SpeechSampleMode>('user-example')
   const [own, setOwn] = useState(false)
   const [page, setPage] = useState(0)
   const [clearOpen, setClearOpen] = useState(false)
   useEffect(() => { workbenchRef.current?.closest('.prompt-editor-pane')?.scrollTo({ top: 0 }) }, [tab])
-  useEffect(() => { if (initialSessionId) setTab('history') }, [initialSessionId])
   useEffect(() => {
     let active = true
     const update = (next: SpeechStyleWorkspace): void => { if (active) { setWorkspace(next); setLoaded(true) } }

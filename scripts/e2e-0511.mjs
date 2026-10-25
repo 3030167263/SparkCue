@@ -98,7 +98,8 @@ try {
   await page.locator('html.transparent-interview-surface').waitFor()
   const nativeAlpha = await app.evaluate(async ({ BrowserWindow }) => {
     const window = BrowserWindow.getAllWindows().find((item) => item.webContents.getURL().includes('surface=overlay'))
-    const bitmap = (await window.webContents.capturePage()).toBitmap()
+    window.show(); window.focus(); window.webContents.invalidate()
+    const bitmap = (await window.webContents.capturePage(undefined,{stayAwake:true})).toBitmap()
     let transparent = 0; for (let index = 3; index < bitmap.length; index += 4) if (bitmap[index] < 10) transparent++
     return { pixels: bitmap.length / 4, transparent, primaryCount: BrowserWindow.getAllWindows().filter((item) => !item.webContents.getURL().includes('surface=overlay')).length }
   })

@@ -1,4 +1,5 @@
 import type { PromptMessage, ProviderProfile } from '../../shared/types'
+import { normalizeOutputTokens } from '../../shared/outputTokens'
 import type { QuestionModelRequestTrace } from '../../shared/questionGeneration'
 import { normalizeProviderProfile } from '../../shared/providerNormalization'
 import { providerErrorMessage } from '../../shared/providerPrivacy'
@@ -18,7 +19,7 @@ export function prepareQuestionRequest(provider: ProviderProfile, messages: Prom
   messages = messages.map((message) => ({ ...message, content: redactCredentialText(message.content) }))
   const system = messages.filter((message) => message.role === 'system').map((message) => message.content).join('\n\n')
   const users = messages.filter((message) => message.role === 'user')
-  const maxTokens = Math.min(8192, Math.max(64, Math.round(provider.maxOutputTokens)))
+  const maxTokens = normalizeOutputTokens(provider.maxOutputTokens, { providerId: provider.id, model: provider.model })
   let endpoint = provider.endpoint
   let body: Record<string, unknown>
   if (provider.kind === 'anthropic') {

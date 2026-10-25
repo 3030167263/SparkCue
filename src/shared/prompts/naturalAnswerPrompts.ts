@@ -1,5 +1,6 @@
 import type { GroundingLevel, GroundingPromptPreset, PromptModelConfig, PromptModule, PromptSchemeSnapshot, PromptWorkspace } from '../types'
 import { DEFAULT_NATURAL_PREPARATION_RULES } from '../naturalPreparation'
+import { DEFAULT_PREPARATION_TOKENS, knownModelOutputLimit, validOutputTokens } from '../outputTokens'
 import { withIntentStrategy } from './intentAnswerStrategy'
 
 export const NATURAL_SCHEME_ID = 'scheme-sparkcue-natural-0.5.8'
@@ -40,6 +41,7 @@ function module(id: string, label: string, description: string, category: Prompt
 
 export function naturalDefaultSnapshot(model: PromptModelConfig, preparationModel?: PromptModelConfig): PromptSchemeSnapshot {
   const legacy = legacyNaturalDefaultSnapshot(model, preparationModel)
+  if (!preparationModel && (knownModelOutputLimit(legacy.naturalAnswer!.preparationModel) ?? 0) >= DEFAULT_PREPARATION_TOKENS) legacy.naturalAnswer!.preparationModel.maxOutputTokens = DEFAULT_PREPARATION_TOKENS
   return withIntentStrategy(legacy, legacy)
 }
 
@@ -81,7 +83,7 @@ export function validateNaturalAnswerSnapshot(snapshot: PromptSchemeSnapshot): s
   if (config?.intentPolicyVersion !== undefined && ![1, 2, 3, 4, 5].includes(config.intentPolicyVersion)) errors.push('意图规则版本无效。')
   if (!config || !['natural', 'personal'].includes(config.styleMode)) errors.push('个人口语模式无效。')
   const model = config?.preparationModel
-  if (!model || !model.providerId?.trim() || !model.model?.trim() || !Number.isFinite(model.temperature) || model.temperature < 0 || model.temperature > 2 || !Number.isInteger(model.maxOutputTokens) || model.maxOutputTokens < 64 || model.maxOutputTokens > 8192) errors.push('后台准备模型配置无效。')
+  if (!model || !model.providerId?.trim() || !model.model?.trim() || !Number.isFinite(model.temperature) || model.temperature < 0 || model.temperature > 2 || !validOutputTokens(model.maxOutputTokens, model)) errors.push('后台准备模型配置无效。')
   for (let level = 1; level <= 10; level += 1) if (!snapshot.groundingPrompts?.[level as GroundingLevel]) errors.push(`缺少表达档位${level}。`)
   return errors
 }

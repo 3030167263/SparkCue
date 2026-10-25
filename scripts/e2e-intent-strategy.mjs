@@ -114,7 +114,7 @@ try {
     })
     assert.equal(prepVisible, true, 'preparation action must not be clipped by toolbar growth')
     report.geometry.push({ width, height, zoom, ...geometry })
-    const image = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toDataURL())
+    const image = await app.evaluate(async ({ BrowserWindow }) => (await (()=>{const w=BrowserWindow.getAllWindows()[0];w.show();w.focus();w.webContents.invalidate();return w.webContents.capturePage(undefined,{stayAwake:true})})()).toDataURL())
     await writeFile(path.join(artifacts, `intent-${width}-${zoom}.png`), Buffer.from(image.split(',')[1], 'base64'))
   }
   await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.webContents.setZoomFactor(1); win.setContentSize(1366, 768) })

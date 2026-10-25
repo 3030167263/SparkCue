@@ -5,6 +5,7 @@ import type { CapabilityCard, CapabilityFact, InterviewProject } from '../../../
 import { useAppStore } from '../store/appStore'
 import { SourceQualityReview } from './SourceQualityReview'
 import { AiTaskPanel } from './AiTaskPanel'
+import { useRetainedState } from '../services/useRetainedState'
 
 const STATUS_LABEL: Record<CapabilityCard['status'], string> = {
   pending: '待确认', confirmed: '已确认', partial: '部分确认', rejected: '已拒绝', 'source-stale': '来源已过期'
@@ -15,13 +16,13 @@ export function CapabilityCardsView({ project, focusCardId }: { project: Intervi
   const cards = useMemo(() => allCards.filter((card) => card.projectId === project.id), [allCards, project.id])
   const upsert = useAppStore((state) => state.upsertCapabilityCards)
   const update = useAppStore((state) => state.updateCapabilityCard)
-  const [selectedId, setSelectedId] = useState(cards.find((card) => card.status !== 'rejected')?.id ?? cards[0]?.id ?? '')
-  const [direction, setDirection] = useState('全部能力')
+  const [selectedId, setSelectedId] = useRetainedState(`${project.id}:cards:selected`, cards.find((card) => card.status !== 'rejected')?.id ?? cards[0]?.id ?? '')
+  const [direction, setDirection] = useRetainedState(`${project.id}:cards:direction`, '全部能力')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [useModel, setUseModel] = useState(false)
   const activeRequest = useRef('')
-  const [edits, setEdits] = useState<Record<string, string>>({})
+  const [edits, setEdits] = useRetainedState<Record<string, string>>(`${project.id}:cards:edits`, {})
   const directions = useMemo(() => ['全部能力', ...new Set(cards.flatMap((card) => card.capabilityDirections))], [cards])
   const filtered = cards.filter((card) => direction === '全部能力' || card.capabilityDirections.includes(direction))
   const selected = filtered.find((card) => card.id === selectedId) ?? filtered[0]
