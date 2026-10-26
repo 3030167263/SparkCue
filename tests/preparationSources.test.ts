@@ -15,6 +15,14 @@ describe('preparation format compatibility with source ranges', () => {
     expect(matchPreparationQuote('系统编号为10 00，已经确认', '系统编号为1000，已经确认')).toBeUndefined()
     expect(matchPreparationQuote('We collect user\nfeedback every day.', 'We collect user feedback every day.')?.match).toBe('format-compatible')
   })
+  it('rejects literal excerpts that drop a negation, sign, decimal or percent boundary', () => {
+    expect(matchPreparationQuote('本人未负责系统方案设计。', '负责系统方案设计')).toBeUndefined()
+    expect(matchPreparationQuote('本人没有参与性能方案设计。', '参与性能方案设计')).toBeUndefined()
+    expect(matchPreparationQuote('We were not responsible for delivery.', 'responsible for delivery')).toBeUndefined()
+    expect(matchPreparationQuote('最终指标为-12.5%的下降。', '12.5%的下降')).toBeUndefined()
+    expect(matchPreparationQuote('系统成功率90.5%达到预期。', '系统成功率90')).toBeUndefined()
+    expect(matchPreparationQuote('系统成功率90%达到预期。', '系统成功率90')).toBeUndefined()
+  })
   it('anchors preserve every original source location including long lines', () => {
     const doc = { id: 'cv', name: '简历', type: 'resume' as const, content: '负责用户访谈。\n' + '甲'.repeat(1300), createdAt: 1, version: 2 }
     const anchors = preparationAnchors([doc]); expect(anchors.length).toBe(4)

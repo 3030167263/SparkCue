@@ -1831,6 +1831,8 @@ export interface BackupManifest {
     questionGenerationBatches?: number
     speechSamples?: number
     speechStyleVersions?: number
+    preparationDrafts?: number
+    preparationRuns?: number
   }
   excluded: string[]
 }
@@ -1842,6 +1844,7 @@ export interface SparkCueDataBackup {
   /** Absent in pre-question-bank archives; omission must not erase a new bank. */
   questionBank?: QuestionBankWorkspace
   speechStyle?: SpeechStyleWorkspace
+  preparationWorkspace?: import('./preparationWorkbench').PreparationWorkspace
 }
 
 export interface DataOperationResult {

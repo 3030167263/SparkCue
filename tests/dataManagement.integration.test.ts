@@ -83,11 +83,15 @@ describe('full local backup lifecycle', () => {
     await storage.saveState(state)
     await prompts.savePromptWorkspace(workspace)
     await storage.setSecret('deepseek', 'never-export-this-secret')
+    const preparation = await import('../src/main/services/preparationWorkbench')
+    const { DEFAULT_PREPARATION_OPTIONS } = await import('../src/shared/preparationWorkbench')
+    const preparationDraft = { id: 'saved-preparation', company: '合成公司', role: '产品经理', round: '业务面', primaryResumeId: 'resume-1', jobDescriptionId: 'jd-1', materialIds: [] }
+    await preparation.savePreparationDraft(preparationDraft, { ...DEFAULT_PREPARATION_OPTIONS })
     const now = Date.now()
     const { runAiOperation, listAiTasks } = await import('../src/main/services/aiTasks')
     await runAiOperation('job-analysis', async () => ({ capabilities: [{ text: '诊断记录中的私人内容' }] }), 'delete-audit-fixture')
     await writeFile(path.join(runtime.userData, 'material-preparations.json'), JSON.stringify([{ id: 'delete-material-fixture', analyses: [{ quote: '私人材料缓存' }] }]))
-    for (const name of ['ai-tasks.json.corrupt-fixture.json', 'material-preparations.json.corrupt-fixture.json', 'unrelated-user-file.json']) await writeFile(path.join(runtime.userData, name), '保留范围测试')
+    for (const name of ['ai-tasks.json.corrupt-fixture.json', 'material-preparations.json.corrupt-fixture.json', 'preparation-workbench.json.corrupt-fixture.json', 'unrelated-user-file.json']) await writeFile(path.join(runtime.userData, name), '保留范围测试')
     const bankEntry: QuestionBankEntry = { id: 'bank-saved', text: '请说明一段真实经历中的个人贡献。', questionType: 'behavioral', direction: '本人行动', dimensionLabels: ['本人行动'], scope: 'general', company: '', role: '', origins: [{ kind: 'manual', company: '', role: '' }], favorite: true, createdAt: now, updatedAt: now }
     await localQuestionBank().add([bankEntry])
 
@@ -97,6 +101,7 @@ describe('full local backup lifecycle', () => {
     expect(backupText).not.toContain('never-export-this-secret')
     expect(backupText).not.toContain('encrypted:never-export-this-secret')
     expect(JSON.parse(backupText).questionBank.entries[0].favorite).toBe(true)
+    expect(JSON.parse(backupText).preparationWorkspace.drafts[0]).toEqual(preparationDraft)
 
     const deleted = await management.deleteAllBusinessData()
     expect(deleted.ok).toBe(true)
@@ -106,7 +111,8 @@ describe('full local backup lifecycle', () => {
     expect((await localQuestionBank().load()).entries).toEqual([])
     expect(await listAiTasks()).toEqual([])
     expect(JSON.parse(await readFile(path.join(runtime.userData, 'material-preparations.json'), 'utf8'))).toEqual([])
-    for (const name of ['ai-tasks.json.corrupt-fixture.json', 'material-preparations.json.corrupt-fixture.json']) await expect(readFile(path.join(runtime.userData, name), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    expect((await preparation.loadPreparationWorkbench()).drafts).toEqual([])
+    for (const name of ['ai-tasks.json.corrupt-fixture.json', 'material-preparations.json.corrupt-fixture.json', 'preparation-workbench.json.corrupt-fixture.json']) await expect(readFile(path.join(runtime.userData, name), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
     expect(await readFile(path.join(runtime.userData, 'unrelated-user-file.json'), 'utf8')).toBe('保留范围测试')
 
     const imported = await management.importFullDataBackup({} as never)
@@ -122,6 +128,7 @@ describe('full local backup lifecycle', () => {
     expect(await storage.hasSecret('deepseek')).toBe(true)
     expect((await localQuestionBank().load()).entries[0]?.id).toBe('bank-saved')
     expect((await localQuestionBank().load()).entries[0]?.favorite).toBe(true)
+    expect((await preparation.loadPreparationWorkbench()).drafts[0]).toEqual(preparationDraft)
 
     // Old archives cannot silently erase a bank they never contained.
     const legacy = JSON.parse(backupText)

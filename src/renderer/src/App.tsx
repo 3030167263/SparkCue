@@ -6,7 +6,7 @@ import { LiveView } from './components/LiveView'
 import { HistoryView } from './components/HistoryView'
 import { LiquidAudioSignal } from './components/LiquidAudioSignal'
 import { SettingsView } from './components/SettingsView'
-import { InterviewProjectsView } from './components/InterviewProjectsView'
+import { PreparationWorkbenchView } from './components/PreparationWorkbenchView'
 import { PersonalCenterView } from './components/PersonalCenterView'
 import type { AppNavigationRequest } from './services/navigation'
 import { navigationHistory, useNavigationRoute } from './services/navigationHistory'
@@ -325,7 +325,7 @@ export default function App(): JSX.Element {
         </div>
         {visited.filter(item => item !== 'live').map(item => <div className={`view-frame view-frame-${item} ${view === item ? 'is-current' : 'is-parked'}`} aria-hidden={view !== item} key={item}>
           {item === 'documents' && <DocumentsView previewRequest={documentPreviewRequest} onPreviewRequestHandled={() => setDocumentPreviewRequest(undefined)} />}
-          {item === 'projects' && <InterviewProjectsView onStartInterview={startProjectInterview} onOpenHistory={openProjectHistory} />}
+          {item === 'projects' && <PreparationWorkbenchView onStartInterview={startProjectInterview} onOpenHistory={openProjectHistory} />}
           {item === 'history' && <HistoryView />}
           {item === 'settings' && <SettingsView />}
           {item === 'personal' && <PersonalCenterView />}

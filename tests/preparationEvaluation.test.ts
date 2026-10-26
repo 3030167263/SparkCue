@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from 'vitest'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { appendFile, mkdtemp, readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
 import { preparationEvaluationUsage, reservePreparationEvaluationRequest } from '../src/main/services/preparationEvaluation'
@@ -12,6 +12,13 @@ it('counts concurrent requests durably and blocks model/search limits separately
   for (let n = 0; n < 20; n++) await reservePreparationEvaluationRequest('https://api.deepseek.com/v1/tools/search')
   await expect(reservePreparationEvaluationRequest('https://api.deepseek.com/v1/tools/search')).rejects.toThrow('20次')
   expect(await preparationEvaluationUsage(file)).toEqual({ model: 60, search: 20 })
+  const original = await readFile(file, 'utf8')
+  await appendFile(file, `${JSON.stringify({ type: 'authorization-extension', campaign: 'sparkcue-0.5.19-followup', additionalModelLimit: 60, additionalSearchLimit: 0, at: Date.now() })}\n`)
+  for (let n = 0; n < 60; n++) await reservePreparationEvaluationRequest('https://api.deepseek.com/chat/completions')
+  expect((await readFile(file, 'utf8')).startsWith(original)).toBe(true)
+  expect(await preparationEvaluationUsage(file)).toEqual({ model: 120, search: 20 })
+  await expect(reservePreparationEvaluationRequest('https://api.deepseek.com/chat/completions')).rejects.toThrow('120次')
+  await expect(reservePreparationEvaluationRequest('https://api.deepseek.com/v1/tools/search')).rejects.toThrow('20次')
   await reservePreparationEvaluationRequest('http://127.0.0.1/chat/completions')
-  expect(await preparationEvaluationUsage(file)).toEqual({ model: 60, search: 20 })
-})
+  expect(await preparationEvaluationUsage(file)).toEqual({ model: 120, search: 20 })
+}, 30000)

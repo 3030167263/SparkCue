@@ -6700,6 +6700,37 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .preparation-purpose p { margin: 8px 0; }
 .preparation-purpose ul { margin: 8px 0; padding-left: 24px; }
 .preparation-purpose li { margin: 6px 0; }
+.preparation-workbench { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 20px; gap: 12px; color: var(--sc-text); }
+.preparation-workbench-header, .preparation-workbench-selection { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; flex-shrink: 0; }
+.preparation-workbench-header h1, .preparation-workbench-header p, .preparation-workbench-selection p { margin: 4px 0; }
+.preparation-workbench .button-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.preparation-workbench-selection .field { min-width: 180px; max-width: 300px; flex: 1; }
+.preparation-workbench-selection > [role="status"] { flex: 2; min-width: 200px; overflow-wrap: anywhere; }
+.preparation-workbench-feedback { margin: 0; min-height: 20px; flex-shrink: 0; }
+.preparation-workbench-body { display: grid; grid-template-columns: 160px minmax(0, 1fr); min-height: 0; flex: 1; gap: 20px; border-top: 1px solid var(--sc-line); padding-top: 16px; }
+.preparation-workbench-body > nav { display: flex; flex-direction: column; gap: 6px; }
+.preparation-workbench-body > nav button { text-align: left; padding: 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: inherit; }
+.preparation-workbench-body > nav button.selected { border-color: var(--sc-line); background: var(--sc-surface); font-weight: 700; }
+.preparation-workbench-content { min-width: 0; min-height: 0; overflow-y: auto; padding: 0 12px 20px 0; overflow-wrap: anywhere; }
+.preparation-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: 20px 0; }
+.preparation-workbench .field { min-width: 0; }
+.preparation-workbench .field input, .preparation-workbench .field select, .preparation-workbench .field textarea { width: 100%; box-sizing: border-box; }
+.preparation-material-list { display: grid; gap: 10px; margin: 12px 0; }
+.preparation-material-list label { display: flex; gap: 10px; align-items: center; }
+.preparation-result-section, .preparation-search-source { border-bottom: 1px solid var(--sc-line); padding: 0 0 20px; margin: 0 0 22px; }
+.preparation-result-section article { padding: 14px 0; border-top: 1px solid var(--sc-line); }
+.preparation-workbench pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
+.preparation-source-details { margin: 10px 0; }
+.preparation-source-details blockquote { margin: 10px 0; padding: 12px; border: 1px solid var(--sc-line); border-radius: 8px; }
+.preparation-source-details small { display: block; }
+.preparation-trial-answer { white-space: pre-wrap; padding: 20px 0; line-height: 1.9; }
+.preparation-issue-dialog > div { overflow-y: auto; min-height: 0; padding: 20px; }
+.preparation-issue-dialog > header { flex-shrink: 0; }
+.preparation-issue-dialog section { border: 1px solid var(--sc-line); border-radius: 8px; padding: 12px; margin: 12px 0; }
+.preparation-issue-dialog small { display: block; margin-top: 12px; }
+.desktop-identity-settings .button-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.desktop-executable-path { overflow-wrap: anywhere; }
+@media (max-width: 900px) { .preparation-workbench { padding: 12px; gap: 8px; } .preparation-workbench-body { grid-template-columns: 130px minmax(0, 1fr); gap: 12px; } .preparation-fields { grid-template-columns: minmax(0, 1fr); } }
 .preparation-failure-issue, .preparation-recovery-model { margin: 12px 0; padding: 12px; border: 1px solid var(--sc-line); border-radius: 8px; }
 .preparation-failure-guide pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 200px; overflow: auto; }
 .preparation-failure-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }

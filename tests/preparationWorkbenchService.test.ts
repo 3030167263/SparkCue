@@ -7,8 +7,8 @@ import { DEFAULT_PREPARATION_OPTIONS, type PreparationDraft } from '../src/share
 const runtime = vi.hoisted(() => ({ root: '', state: undefined as unknown as PersistedState }))
 vi.mock('electron', () => ({ app: { getPath: () => runtime.root } }))
 vi.mock('../src/main/services/storage', () => ({ loadState: async () => structuredClone(runtime.state), getSecret: async () => 'fixture-key-not-real' }))
-vi.mock('../src/main/services/aiTasks', () => ({ aiFetch: (...args: Parameters<typeof fetch>) => fetch(...args), runAiOperation: async (_: unknown, operation: () => Promise<unknown>) => operation(), setAiTaskModel: () => {} }))
-import { buildPreparationRequest, flushPreparationWorkbench, hydrateWorkbenchPreparation, loadPreparationWorkbench, preparationWorkbenchStatus, startPreparationWorkbench } from '../src/main/services/preparationWorkbench'
+vi.mock('../src/main/services/aiTasks', () => ({ aiFetch: (...args: Parameters<typeof fetch>) => fetch(...args), observeAiTransport: (sent: (at: number) => void, operation: () => Promise<unknown>) => { sent(Date.now()); return operation() }, runAiOperation: async (_: unknown, operation: () => Promise<unknown>) => operation(), setAiTaskModel: () => {} }))
+import { buildPreparationRequest, changePreparationQuestion, flushPreparationWorkbench, hydrateWorkbenchPreparation, loadPreparationWorkbench, preparationWorkbenchStatus, startPreparationWorkbench } from '../src/main/services/preparationWorkbench'
 const draft: PreparationDraft = { id: 'test', company: '合成公司', role: '产品经理', round: '业务面', primaryResumeId: 'cv', jobDescriptionId: 'jd', materialIds: [] }
 function modules(invalid = false): unknown[] { return [
   { module: 'company', items: [{ text: '岗位要求用户研究。', sourceIds: ['D2S1'] }] },
@@ -16,7 +16,7 @@ function modules(invalid = false): unknown[] { return [
   { module: 'round', items: [{ text: '业务面重点解释行动与验证。', sourceIds: [] }] },
   { module: 'gaps', items: [{ text: '未提供公司文化，建议手动补充。', sourceIds: [] }] },
   { module: 'directions', items: [{ text: '按本人访谈经历说明判断。', sourceIds: ['D1S1'] }] },
-  { module: 'questions', questions: [1, 2, 3].map((n) => ({ question: `第${n}次访谈时如何验证需求？`, text: '岗位要求用户研究。', intent: '判断验证方法', dimension: '用户研究', sourceIds: ['D2S1'], followUps: ['如何排除偏差？'] })) }
+  { module: 'questions', questions: ['如何从用户访谈中发现值得解决的问题？', '业务要求与调研结论冲突时，你会如何取舍？', '上线后用哪些信号验证方案是否有效？'].map((question) => ({ question, text: '岗位要求用户研究。', intent: '判断验证方法', dimension: '用户研究', sourceIds: ['D2S1'], followUps: ['如何排除偏差？'] })) }
 ] }
 function generated(rows = modules()): Response { return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: rows.map((row) => JSON.stringify(row)).join('\n') } }] })}\n\ndata: ${JSON.stringify({ choices: [{ finish_reason: 'stop', delta: {} }] })}\n\ndata: [DONE]\n\n`, { headers: { 'content-type': 'text/event-stream' } }) }
 async function finished(id: string) { for (let n = 0; n < 100; n++) { const run = await preparationWorkbenchStatus(id); if (run && !['preparing', 'searching', 'generating', 'repairing'].includes(run.phase)) return run; await new Promise((resolve) => setTimeout(resolve, 10)) } throw new Error('Test preparation did not finish') }
@@ -62,5 +62,25 @@ describe('independent preparation service', () => {
     vi.mocked(fetch).mockResolvedValue(new Response('invalid key', { status: 401 }))
     const result = await finished((await startPreparationWorkbench({ draft, options: { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 } })).id)
     expect(result.phase).toBe('failed'); expect(result.calls).toBe(1); expect(result.message).toContain('未完整通过')
+  })
+  it('reads long sources in bounded batches and reports complete actual coverage', async () => {
+    runtime.state.documents[0].content = '访谈记录与需求验证过程'.repeat(10000)
+    runtime.state.providers.push({ ...runtime.state.providers[0], id: 'deepseek', endpoint: 'https://api.deepseek.com/chat/completions' })
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (String(url).includes('/tools/search')) return new Response('{"results":[]}')
+      const prompt = JSON.parse(String(init?.body)).messages[0].content as string
+      if (prompt.includes('你在分段阅读本场面试资料')) { const ids = [...prompt.matchAll(/\[(D\d+S\d+)\]/gu)].map((match) => match[1]); return generated([{ module: 'reading', items: [{ text: '本批原文涉及访谈过程与需求验证，保留原文编号。', sourceIds: [...new Set([ids[0], ...ids.filter((id) => id.startsWith('D2'))])].slice(0, 3) }] }]) }
+      return generated()
+    })
+    const result = await finished((await startPreparationWorkbench({ draft, options: { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 } })).id)
+    expect(result.phase).toBe('complete'); expect(result.reading!.total).toBeGreaterThan(1); expect(result.reading!.completed).toBe(result.reading!.total)
+    expect(result.calls).toBe(result.reading!.total + 1)
+    expect(result.coverage.every((row) => row.sentCharacters === row.totalCharacters)).toBe(true)
+  })
+  it('retains the original question if replacement changes its evidence or repeats it', async () => {
+    const result = await finished((await startPreparationWorkbench({ draft, options: { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 } })).id)
+    vi.mocked(fetch).mockResolvedValue(generated([{ module: 'questions', questions: [{ question: '换个角度谈谈访谈判断依据好吗？', text: '依据改变', intent: '判断', dimension: '错误维度', sourceIds: ['D2S1'], followUps: [] }] }]))
+    await expect(changePreparationQuestion({ runId: result.id, questionId: 'Q1' })).rejects.toThrow('原题保留')
+    expect((await preparationWorkbenchStatus(result.id))!.modules.questions!.questions![0].dimension).toBe('用户研究')
   })
 })
