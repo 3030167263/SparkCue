@@ -18,6 +18,7 @@ import { recordProviderResponse } from '../../shared/providerUsage'
 import type { PreparationAnchor } from '../../shared/preparationSources'
 import { findQuestionDuplicates } from '../../shared/questionDiversity'
 import { loadModelCatalog } from './modelCatalog'
+import { reusePreparationModules } from '../../shared/preparationReuse'
 
 const active = new Map<string, { run: PreparationRun; controller: AbortController; job?: Promise<void> }>()
 const replacingQuestions = new Set<string>()
@@ -249,22 +250,28 @@ export async function startPreparationWorkbench(input: PreparationStart): Promis
       const publicDocuments: KnowledgeDocument[] = run.search.results.filter((row) => row.contentAvailable).map((row) => ({ id: row.id, name: row.title, type: 'other', content: row.content, createdAt: row.retrievedAt, metadata: { publicSource: { url: row.url, title: row.title, retrievedAt: row.retrievedAt, originalCharacters: row.content.length, importedCharacters: row.content.length } } }))
       const allDocuments = [...documents, ...publicDocuments]
       run.anchors = preparationAnchors(allDocuments); run.coverage = allDocuments.map((doc) => ({ documentId: doc.id, name: doc.name, sentCharacters: 0, totalCharacters: doc.content.length }))
-      run.phase = 'generating'; run.message = '准备模型正在分析，完整模块通过校验后立即显示。'; await saveRun(run)
-      const reading = await readLongMaterials(provider, run, controller.signal)
-      const prompt = preparationWorkbenchPrompt(input.draft, options, reading.anchors, run.coverage, run.search) + (reading.notes ? `\n\n以下为分段阅读分析，不是个人新事实；判断仍以编号原文为依据：\n${reading.notes}` : '')
+      const previous = workspace.runs.find((row) => row.draft.id === run.draft.id && ['complete', 'partial', 'failed'].includes(row.phase) && Object.values(row.modules).some((module) => module?.phase === 'ready'))
+      const reused = reusePreparationModules(previous, run, sanitizeEndpoint(buildPreparationRequest(provider, options, '').endpoint))
+      const missing = (): PreparationModuleId[] => (Object.keys(PREPARATION_MODULES) as PreparationModuleId[]).filter((id) => run.modules[id]?.phase !== 'ready')
+      const requested = new Set(missing())
+      run.phase = 'generating'; run.message = reused.length ? `已复用${reused.length}个有效模块，只更新${requested.size}个受影响模块。` : '准备模型正在分析，完整模块通过校验后立即显示。'; await saveRun(run)
+      const reading = requested.size ? await readLongMaterials(provider, run, controller.signal) : { anchors: run.anchors, notes: '' }
+      if (!requested.size && previous) { run.coverage = structuredClone(previous.coverage); run.coverageReused = true }
+      const prompt = preparationWorkbenchPrompt(input.draft, options, reading.anchors, run.coverage, run.search, reused.length ? [...requested] : undefined) + (reading.notes ? `\n\n以下为分段阅读分析，不是个人新事实；判断仍以编号原文为依据：\n${reading.notes}` : '')
       const accept = (raw: unknown): void => {
         const id = (raw as { module?: PreparationModuleId })?.module
+        if (id && !requested.has(id)) return
         try { const module = validatePreparationModule(raw, reading.anchors, options.questionCount); run.modules[module.id] = module; run.timing.firstModuleMs ??= Date.now() - run.createdAt; run.updatedAt = Date.now() }
         catch (error) { if (id && id in PREPARATION_MODULES) { const reason = providerErrorMessage(error, {}, '模块校验失败。'); run.modules[id] = { id, phase: 'failed', items: [], error: reason, updatedAt: Date.now() }; run.rejectedModules = [...(run.rejectedModules ?? []), { id, reason, modelOutput: sanitizeRequestBody(raw), at: Date.now() }].slice(-12) } }
       }
       let transportError: unknown
-      try { await receivePreparation(provider, options, prompt, run, controller.signal, accept) } catch (error) { transportError = error; run.errors.push(providerErrorMessage(error, {}, '准备请求失败。')) }
-      const missing = (): PreparationModuleId[] => (Object.keys(PREPARATION_MODULES) as PreparationModuleId[]).filter((id) => run.modules[id]?.phase !== 'ready')
+      if (requested.size) try { await receivePreparation(provider, options, prompt, run, controller.signal, accept) } catch (error) { transportError = error; run.errors.push(providerErrorMessage(error, {}, '准备请求失败。')) }
       if (missing().length && !run.repairUsed && !controller.signal.aborted && (!transportError || !/准备服务返回\d/u.test(String(transportError)) && /格式|模块|JSON|截断/iu.test(String(transportError)))) {
         run.repairUsed = true
         run.phase = 'repairing'; run.message = `正在用原模型修复${missing().map((id) => PREPARATION_MODULES[id]).join('、')}；最多自动修复一次。`; await saveRun(run)
         const repairPrompt = `${prompt}\n\n仅修复以下失败或缺失模块，不重复其他模块：${missing().join('、')}。错误：${JSON.stringify(missing().map((id) => run.modules[id]?.error ?? '未返回'))}。严格使用已有片段编号。`
-        try { await receivePreparation(provider, options, repairPrompt, run, controller.signal, accept) } catch (error) { run.errors.push(providerErrorMessage(error, {}, '模块修复失败。')) }
+        const repairTargets = new Set(missing())
+        try { await receivePreparation(provider, options, repairPrompt, run, controller.signal, (raw) => { if (repairTargets.has((raw as { module: PreparationModuleId }).module)) accept(raw) }) } catch (error) { run.errors.push(providerErrorMessage(error, {}, '模块修复失败。')) }
       }
       if (controller.signal.aborted) throw controller.signal.reason
       const failed = missing(), searchFailed = ['failed', 'unreadable'].includes(run.search.phase)

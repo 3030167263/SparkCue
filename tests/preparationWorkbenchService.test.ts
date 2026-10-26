@@ -96,9 +96,10 @@ describe('independent preparation service', () => {
   it('makes one search and one targeted repair, preserving valid modules', async () => {
     runtime.state.providers.push({ ...runtime.state.providers[0], id: 'deepseek', endpoint: 'https://api.deepseek.com/chat/completions' })
     let calls = 0
-    vi.mocked(fetch).mockImplementation(async (url) => { if (String(url).includes('/tools/search')) return new Response('{"results":[]}'); calls++; return calls === 1 ? generated(modules(true)) : generated([modules()[1]]) })
+    vi.mocked(fetch).mockImplementation(async (url) => { if (String(url).includes('/tools/search')) return new Response('{"results":[]}'); calls++; return calls === 1 ? generated(modules(true)) : generated([modules()[1], { module: 'company', items: [{ text: '不能用这个额外模块覆盖已通过的结果。', sourceIds: ['missing'] }] }]) })
     const result = await finished((await startPreparationWorkbench({ draft, options: { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 } })).id)
     expect(result.phase).toBe('complete'); expect(result.calls).toBe(2); expect(result.search.phase).toBe('empty')
+    expect(result.modules.company?.items[0].text).toBe('岗位要求用户研究。')
     expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/tools/search'))).toHaveLength(1)
     const prompt = JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)![1]!.body)).messages[0].content
     expect(prompt).toContain('仅修复以下失败或缺失模块'); expect(prompt).toContain('capabilities')
@@ -114,6 +115,20 @@ describe('independent preparation service', () => {
     vi.mocked(fetch).mockResolvedValue(new Response('invalid key', { status: 401 }))
     const result = await finished((await startPreparationWorkbench({ draft, options: { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 } })).id)
     expect(result.phase).toBe('failed'); expect(result.calls).toBe(1); expect(result.message).toContain('未完整通过')
+  })
+  it('manually retries only invalid modules and ignores replacements for reused modules', async () => {
+    runtime.state.providers.push({ ...runtime.state.providers[0], id: 'deepseek', endpoint: 'https://api.deepseek.com/chat/completions' })
+    let requests = 0
+    vi.mocked(fetch).mockImplementation(async (url) => { if (String(url).includes('/tools/search')) return new Response('{"results":[]}'); requests++; return generated(requests <= 2 ? modules(true) : [modules()[1], { module: 'company', items: [{ text: '不应覆盖复用模块。', sourceIds: ['D2S1'] }] }]) })
+    const options = { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 }
+    const first = await finished((await startPreparationWorkbench({ draft, options })).id)
+    expect(first.phase).toBe('partial'); expect(first.calls).toBe(2)
+    const second = await finished((await startPreparationWorkbench({ draft, options, force: true })).id)
+    expect(second.phase).toBe('complete'); expect(second.calls).toBe(1); expect(second.reusedModules).toHaveLength(5)
+    expect(second.modules.company?.items[0].text).toBe(first.modules.company?.items[0].text)
+    const prompt = JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)![1]!.body)).messages[0].content
+    expect(prompt).toContain('本次增量分析只返回capabilities模块')
+    expect((await preparationWorkbenchStatus(first.id))!.modules.capabilities!.phase).toBe('failed')
   })
   it('reads long sources in bounded batches and reports complete actual coverage', async () => {
     runtime.state.documents[0].content = '访谈记录与需求验证过程'.repeat(10000)
