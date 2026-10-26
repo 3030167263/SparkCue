@@ -13,6 +13,12 @@ const provider = (id: string) => ({ ...DEFAULT_PROVIDERS.find((item) => item.id 
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status })
 
 describe('model catalogs without paid inference', () => {
+  it('keeps a provider-declared output limit without inventing missing capabilities', async () => {
+    const transport = vi.fn<typeof fetch>().mockResolvedValue(json({ data: [{ id: 'claude-fixture', display_name: 'Claude fixture', max_tokens: 64000, max_input_tokens: 200000 }, { id: 'unknown', max_tokens: 0 }] }))
+    const models = await discoverModels({ ...provider('deepseek'), kind: 'anthropic', endpoint: 'https://api.anthropic.com/v1/messages' }, 'fixture', transport)
+    expect(models.find((row) => row.id === 'claude-fixture')).toEqual({ id: 'claude-fixture', name: 'Claude fixture', maxOutputTokens: 64000, maxInputTokens: 200000 })
+    expect(models.find((row) => row.id === 'unknown')).not.toHaveProperty('maxOutputTokens')
+  })
   afterEach(async () => {
     vi.unstubAllGlobals()
     if (runtime.root) { await rm(runtime.root, { recursive: true, force: true }); runtime.root = '' }

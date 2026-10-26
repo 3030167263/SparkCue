@@ -13,7 +13,7 @@ function validate() {
 function prepareIcon() {
   validate()
   const destination = path.join(root, identity.icon)
-  if (identity.icon === 'build/windows-application.ico' && !fs.existsSync(destination)) execFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe'), ['-NoProfile', '-File', path.join(root, 'scripts/prepare-windows-icon.ps1'), '-OutputPath', destination], { windowsHide: true, stdio: 'pipe' })
+  if (['build/windows-application.ico', 'build/windows-generic.ico'].includes(identity.icon) && !fs.existsSync(destination)) execFileSync('pwsh', ['-NoProfile', '-File', path.join(root, 'scripts/prepare-windows-icon.ps1'), '-OutputPath', destination], { windowsHide: true, stdio: 'pipe' })
   const data = fs.readFileSync(destination)
   if (data.readUInt16LE(0) !== 0 || data.readUInt16LE(2) !== 1 || data.readUInt16LE(4) < 1) throw new Error('Configured icon is not a valid ICO container.')
   return destination

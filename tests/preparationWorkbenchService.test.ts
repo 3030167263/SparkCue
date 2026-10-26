@@ -8,7 +8,8 @@ const runtime = vi.hoisted(() => ({ root: '', state: undefined as unknown as Per
 vi.mock('electron', () => ({ app: { getPath: () => runtime.root } }))
 vi.mock('../src/main/services/storage', () => ({ loadState: async () => structuredClone(runtime.state), getSecret: async () => 'fixture-key-not-real' }))
 vi.mock('../src/main/services/aiTasks', () => ({ aiFetch: (...args: Parameters<typeof fetch>) => fetch(...args), observeAiTransport: (sent: (at: number) => void, operation: () => Promise<unknown>) => { sent(Date.now()); return operation() }, runAiOperation: async (_: unknown, operation: () => Promise<unknown>) => operation(), setAiTaskModel: () => {} }))
-import { buildPreparationRequest, changePreparationQuestion, flushPreparationWorkbench, hydrateWorkbenchPreparation, loadPreparationWorkbench, preparationWorkbenchStatus, startPreparationWorkbench } from '../src/main/services/preparationWorkbench'
+import { buildPreparationRequest, changePreparationQuestion, flushPreparationWorkbench, hydrateWorkbenchPreparation, loadPreparationWorkbench, preparationForInterview, preparationWorkbenchStatus, retryPreparationSearch, startPreparationWorkbench } from '../src/main/services/preparationWorkbench'
+import { preparationRunContext } from '../src/shared/preparationWorkbench'
 const draft: PreparationDraft = { id: 'test', company: '合成公司', role: '产品经理', round: '业务面', primaryResumeId: 'cv', jobDescriptionId: 'jd', materialIds: [] }
 function modules(invalid = false): unknown[] { return [
   { module: 'company', items: [{ text: '岗位要求用户研究。', sourceIds: ['D2S1'] }] },
@@ -27,12 +28,59 @@ beforeEach(async () => {
 })
 afterEach(async () => { await flushPreparationWorkbench(); vi.unstubAllGlobals(); await rm(runtime.root, { recursive: true, force: true }) })
 describe('independent preparation service', () => {
+  it('shares one repair allowance between long reading and the final modules', async () => {
+    runtime.state.providers.push({ ...runtime.state.providers[0], id: 'deepseek', endpoint: 'https://api.deepseek.com/chat/completions' })
+    runtime.state.documents[0].content = '访谈记录与需求核对过程。'.repeat(10000)
+    let readingCalls = 0
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (String(url).includes('/tools/search')) return new Response('{"results":[]}')
+      const prompt = JSON.parse(String(init?.body)).messages[0].content as string
+      if (prompt.includes('你在分段阅读本场面试资料')) {
+        readingCalls++
+        const id = [...prompt.matchAll(/\[(D\d+S\d+)\]/gu)][0][1]
+        return generated([{ module: 'reading', items: [{ text: '本批围绕访谈记录与需求核对，保留原文依据。', sourceIds: [readingCalls === 1 ? 'invented' : id] }] }])
+      }
+      return generated(modules(true))
+    })
+    const result = await finished((await startPreparationWorkbench({ draft, options: { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 } })).id)
+    expect(result.phase).toBe('partial'); expect(result.repairUsed).toBe(true)
+    expect(result.reading!.completed).toBe(result.reading!.total)
+    expect(result.calls).toBe(result.reading!.total + 2)
+    expect(result.modules.capabilities?.phase).toBe('failed')
+  })
+  it('never relabels old analysis quotes with the URL from a new search', async () => {
+    runtime.state.providers.push({ ...runtime.state.providers[0], id: 'deepseek', endpoint: 'https://api.deepseek.com/chat/completions' })
+    let url = 'https://old.example/company'
+    vi.mocked(fetch).mockImplementation(async (endpoint) => String(endpoint).includes('/tools/search') ? new Response(JSON.stringify({ results: [{ title: '合成公司公开岗位', url, content: '合成公司介绍与岗位要求。' }] })) : generated())
+    const original = await finished((await startPreparationWorkbench({ draft, options: { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 } })).id)
+    url = 'https://new.example/company'
+    const updated = await retryPreparationSearch(original.id)
+    expect(updated.search.results[0].url).toBe(url)
+    expect(updated.analysisSearch?.results[0].url).toBe('https://old.example/company')
+    expect(preparationRunContext(updated)).toContain('https://old.example/company')
+    expect(preparationRunContext(updated)).not.toContain(url)
+    expect(updated.stale).toBe(true)
+  })
+  it('continues using the previous valid result when a same-input reprepare fails', async () => {
+    runtime.state.providers.push({ ...runtime.state.providers[0], id: 'deepseek', endpoint: 'https://api.deepseek.com/chat/completions' })
+    const result = await finished((await startPreparationWorkbench({ draft, options: { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 } })).id)
+    expect(result.phase).toBe('complete')
+    vi.mocked(fetch).mockRejectedValueOnce(new Error('fixture network failure'))
+    const failed = await finished((await startPreparationWorkbench({ draft, options: { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 }, force: true })).id)
+    expect(failed.phase).toBe('failed')
+    const current = await preparationForInterview({ primaryResumeId: 'cv', jobDescriptionId: 'jd', materialIds: [] })
+    expect(current).toMatchObject({ id: result.id, phase: 'complete', usingPrevious: true, stale: false })
+    runtime.state.documents[0].content += '资料已经改变。'
+    expect((await preparationForInterview({ primaryResumeId: 'cv', jobDescriptionId: 'jd', materialIds: [] }))?.stale).toBe(true)
+  })
   it('does not inherit live limits or force high thinking', () => {
     const provider = { ...runtime.state.providers[0], id: 'deepseek', model: 'deepseek-v4-pro' } as ProviderProfile
     const body = buildPreparationRequest(provider, DEFAULT_PREPARATION_OPTIONS, 'test').body
     expect(body).toMatchObject({ stream: true, thinking: { type: 'enabled' }, reasoning_effort: 'low' })
     expect(body).not.toHaveProperty('max_tokens'); expect(body).not.toHaveProperty('temperature')
     expect(buildPreparationRequest(provider, { ...DEFAULT_PREPARATION_OPTIONS, effort: 'off' }, 'test').body).toMatchObject({ thinking: { type: 'disabled' }, temperature: 0.3 })
+    const anthropic = { ...provider, kind: 'anthropic', model: 'claude-fixture', maxOutputTokens: 100 } as ProviderProfile
+    expect(buildPreparationRequest(anthropic, DEFAULT_PREPARATION_OPTIONS, 'test').body.max_tokens).toBe(65536)
   })
   it('keeps successful model modules but does not count failed search as complete', async () => {
     const start = await startPreparationWorkbench({ draft, options: { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 } })
@@ -41,6 +89,9 @@ describe('independent preparation service', () => {
     expect(Object.values(result.modules).every((row) => row?.phase === 'ready')).toBe(true)
     expect(result.timing.firstModuleMs).toBeGreaterThanOrEqual(0)
     expect((await loadPreparationWorkbench()).runs[0].id).toBe(result.id)
+    const live = await preparationForInterview({ primaryResumeId: 'cv', jobDescriptionId: 'jd', materialIds: [], round: '业务面' })
+    expect(live?.id).toBe(result.id); expect(live).not.toHaveProperty('anchors'); expect(live).not.toHaveProperty('requests')
+    expect(JSON.stringify(live).length).toBeLessThan(2000)
   })
   it('makes one search and one targeted repair, preserving valid modules', async () => {
     runtime.state.providers.push({ ...runtime.state.providers[0], id: 'deepseek', endpoint: 'https://api.deepseek.com/chat/completions' })
@@ -53,8 +104,9 @@ describe('independent preparation service', () => {
     expect(prompt).toContain('仅修复以下失败或缺失模块'); expect(prompt).toContain('capabilities')
     const again = await startPreparationWorkbench({ draft, options: { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 } })
     expect(again.id).toBe(result.id); expect(calls).toBe(2)
-    const answer = { role: draft.role, preparationRef: { id: result.id, documentIds: ['cv', 'jd'] }, candidateContext: { sourceDocumentIds: ['cv'] } } as unknown as Parameters<typeof hydrateWorkbenchPreparation>[0]
+    const answer = { question: '如何开展访谈？', role: draft.role, preparationRef: { id: result.id, documentIds: ['cv', 'jd'] }, candidateContext: { sourceDocumentIds: ['cv'], facts: [] } } as unknown as Parameters<typeof hydrateWorkbenchPreparation>[0]
     expect((await hydrateWorkbenchPreparation(answer, runtime.state)).resolvedPreparation?.content).toContain('本场准备')
+    expect((await hydrateWorkbenchPreparation(answer, runtime.state)).candidateContext?.facts.some((fact) => fact.includes('本场准备原文'))).toBe(true)
     runtime.state.documents[0].content += '用户后来修改了资料。'
     expect((await hydrateWorkbenchPreparation(answer, runtime.state)).resolvedPreparation).toBeUndefined()
   })

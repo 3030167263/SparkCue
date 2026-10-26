@@ -21,4 +21,8 @@ it('counts concurrent requests durably and blocks model/search limits separately
   await expect(reservePreparationEvaluationRequest('https://api.deepseek.com/v1/tools/search')).rejects.toThrow('20次')
   await reservePreparationEvaluationRequest('http://127.0.0.1/chat/completions')
   expect(await preparationEvaluationUsage(file)).toEqual({ model: 120, search: 20 })
+  await appendFile(file, `${JSON.stringify({ type: 'authorization-extension', campaign: 'sparkcue-0.5.19-balance-recovery', additionalModelLimit: 30, additionalSearchLimit: 0, at: Date.now() })}\n`)
+  for (let n = 0; n < 30; n++) await reservePreparationEvaluationRequest('https://api.deepseek.com/chat/completions')
+  expect(await preparationEvaluationUsage(file)).toEqual({ model: 150, search: 20 })
+  await expect(reservePreparationEvaluationRequest('https://api.deepseek.com/chat/completions')).rejects.toThrow('150次')
 }, 30000)

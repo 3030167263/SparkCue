@@ -12,7 +12,7 @@ export interface ModelBindings {
   preparation?: ModelRef
   overrides?: Partial<Record<Exclude<ModelPurpose, 'answer' | 'preparation'>, ModelRef>>
 }
-export interface CatalogModel { id: string; name: string }
+export interface CatalogModel { id: string; name: string; maxOutputTokens?: number; maxInputTokens?: number }
 export interface ModelCatalog {
   providerId: string
   models: CatalogModel[]

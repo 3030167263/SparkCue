@@ -2,6 +2,7 @@ import { app, dialog, shell } from 'electron'
 import { cp, mkdir, readFile, readdir, rename, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
+import { createRequire } from 'node:module'
 import { Data, NtExecutable, NtExecutableResource, Resource } from 'resedit'
 import { DurableJsonStore } from './durableJsonStore'
 import { DEFAULT_DESKTOP_IDENTITY, validateDesktopIdentity } from '../../shared/desktopIdentity'
@@ -28,9 +29,19 @@ export async function editDesktopExecutable(executable: string, iconPath: string
   resources.outputResource(exe); await writeFile(executable, Buffer.from(exe.generate()))
 }
 async function refreshManifest(resources: string): Promise<void> {
+  const fs = createRequire(import.meta.url)('original-fs') as typeof import('node:fs')
   const file = path.join(resources, 'sparkcue-resources.json'), manifest = JSON.parse(await readFile(file, 'utf8')) as { version: number; files: Array<{ path: string; bytes: number; sha256: string }> }
-  for (const row of manifest.files) { if (!isChildPath(resources, path.join(resources, row.path))) throw new Error('资源清单路径无效。'); const bytes = await readFile(path.join(resources, row.path)); row.bytes = bytes.length; row.sha256 = createHash('sha256').update(bytes).digest('hex') }
+  for (const row of manifest.files) { if (!isChildPath(resources, path.join(resources, row.path))) throw new Error('资源清单路径无效。'); const bytes = await fs.promises.readFile(path.join(resources, row.path)); row.bytes = bytes.length; row.sha256 = createHash('sha256').update(bytes).digest('hex') }
   await writeFile(file, JSON.stringify(manifest, null, 2))
+}
+async function copyRuntimeTree(source: string, destination: string): Promise<void> {
+  // Electron's patched fs treats app.asar as a virtual directory. Copy the
+  // actual archive bytes with original-fs, preserving native resource hashes.
+  const fs = createRequire(import.meta.url)('original-fs') as typeof import('node:fs')
+  const info = await fs.promises.lstat(source)
+  if (info.isSymbolicLink()) throw new Error(`应用资源含符号链接，未复制外部文件：${source}`)
+  if (info.isDirectory()) { await fs.promises.mkdir(destination); for (const entry of await fs.promises.readdir(source)) await copyRuntimeTree(path.join(source, entry), path.join(destination, entry)) }
+  else await fs.promises.copyFile(source, destination, fs.constants.COPYFILE_EXCL)
 }
 export async function createDesktopIdentityCopy(options: DesktopIdentityOptions, destination?: string): Promise<DesktopIdentityStatus> {
   if (busy) throw new Error('正在生成副本，请等待完成。')
@@ -49,7 +60,7 @@ export async function createDesktopIdentityCopy(options: DesktopIdentityOptions,
     const files = new Set(['chrome_100_percent.pak', 'chrome_200_percent.pak', 'd3dcompiler_47.dll', 'dxcompiler.dll', 'dxil.dll', 'ffmpeg.dll', 'icudtl.dat', 'LICENSE.electron.txt', 'LICENSES.chromium.html', 'resources.pak', 'snapshot_blob.bin', 'v8_context_snapshot.bin', 'version', 'vk_swiftshader_icd.json', 'vk_swiftshader.dll', 'vulkan-1.dll'])
     for (const entry of await readdir(source, { withFileTypes: true })) {
       if (entry.name === path.basename(sourceExe)) await cp(sourceExe, path.join(staging, valid.executableName), { errorOnExist: true, force: false })
-      else if ((entry.isDirectory() && ['resources', 'locales', 'swiftshader'].includes(entry.name)) || (entry.isFile() && files.has(entry.name))) await cp(path.join(source, entry.name), path.join(staging, entry.name), { recursive: true, errorOnExist: true, force: false })
+      else if ((entry.isDirectory() && ['resources', 'locales', 'swiftshader'].includes(entry.name)) || (entry.isFile() && files.has(entry.name))) await copyRuntimeTree(path.join(source, entry.name), path.join(staging, entry.name))
     }
     message = '正在写入自定义名称与图标，并校验64位文件…'
     const iconPath = valid.iconPath ?? path.join(source, 'resources/assets/windows-generic.ico')

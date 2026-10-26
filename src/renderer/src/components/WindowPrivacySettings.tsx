@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LogOut, RefreshCw, Shield } from 'lucide-react'
 import type { WindowPrivacyStatus } from '../../../shared/windowPrivacy'
+import { DesktopIdentitySettings } from './DesktopIdentitySettings'
 
 export function WindowPrivacySettings(): JSX.Element {
   const [status, setStatus] = useState<WindowPrivacyStatus>()
@@ -19,7 +20,7 @@ export function WindowPrivacySettings(): JSX.Element {
     catch (error) { setError(error instanceof Error ? error.message : String(error)) }
     finally { setBusy(false) }
   }
-  return <section className="settings-section panel window-privacy-settings" aria-label="窗口隐私与后台运行">
+  return <><section className="settings-section panel window-privacy-settings" aria-label="窗口隐私与后台运行">
     <div className="section-title"><Shield size={19} /><div><h2>窗口隐私与后台运行</h2><p>隐藏的是窗口入口，不隐藏真实进程。任务管理器仍可找到并结束 SparkCue。</p></div></div>
     {status && <>
       <label className="toggle-row"><div><strong>不显示任务栏图标</strong><span>快捷键正常注册后生效；注册失败时恢复任务栏入口，避免无法唤起。</span></div><input type="checkbox" aria-label="不显示任务栏图标" disabled={busy} checked={status.settings.hideTaskbar} onChange={(event) => void configure({ hideTaskbar: event.target.checked })} /></label>
@@ -30,7 +31,7 @@ export function WindowPrivacySettings(): JSX.Element {
     <p role="status">{busy ? '正在保存与应用…' : status?.message ?? '正在读取后台设置…'}</p>
     {error && <p className="inline-error" role="alert">{error}</p>}
     <div className="window-privacy-actions"><button className="secondary-button" disabled={busy} onClick={() => void window.interviewApi.windowPrivacy.retryShortcut().then(setStatus).catch((error) => setError(String(error)))}><RefreshCw size={15} />重新注册快捷键</button><button className="secondary-button" onClick={() => void window.interviewApi.window.quit()}><LogOut size={15} />保存并退出 SparkCue</button></div>
-    <small>名称与 ICO 在源码 build/windows-identity.json 中集中配置，重新打包后生效。默认文件名 windows.software.exe，通用应用图标，产品来源仍明确标注 SparkCue。</small>
+    <small>默认文件名windows.software.exe，使用Windows通用应用图标。可在下方“桌面名称与图标”生成自定义应用副本。</small>
     {status?.windows.some((item) => !item.styleVerified) && <p className="notice">部分窗口样式未通过原生读取校验：{status.windows.filter((item) => !item.styleVerified).map((item) => item.error).join('；')}</p>}
-  </section>
+  </section><DesktopIdentitySettings /></>
 }

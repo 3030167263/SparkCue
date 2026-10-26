@@ -3,6 +3,9 @@ import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { appendFile, mkdir } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
+import { validateDesktopIdentity } from '../shared/desktopIdentity'
+import { desktopIdentityStatus, saveDesktopIdentity, pickDesktopIcon, createDesktopIdentityCopy, restartDesktopIdentityCopy, showDesktopIdentityCopy } from './services/desktopIdentity'
 import type { GenerateAnswerRequest, PersistedState, PromptPreviewInput, PromptTestInput, PromptWorkspace } from '../shared/types'
 import { transcribeCloud } from './services/asr'
 import { DocumentService } from './services/documents'
@@ -11,6 +14,7 @@ import { LocalAsrManager } from './services/localAsrManager'
 import { OcrManager } from './services/ocrManager'
 import { acknowledgeAnswerPresentation, cancelAnswer, generateAnswer, generatePromptTest, previewPrompt, testProvider } from './services/llm'
 import { startNaturalPreparation, naturalPreparationStatus, cancelNaturalPreparation } from './services/naturalPreparation'
+import { loadPreparationWorkbench, savePreparationDraft, startPreparationWorkbench, preparationWorkbenchStatus, preparationForInterview, cancelPreparationWorkbench, changePreparationQuestion, retryPreparationSearch, flushPreparationWorkbench } from './services/preparationWorkbench'
 import { generateIntentReview, cancelIntentReview } from './services/intentReview'
 import { fetchPublicCompanySource } from './services/publicCompanySource'
 import { loadSpeechStyle, configureSpeechStyle, saveSpeechSample, includeSpeechSample, relearnSpeechStyle, useSpeechStyleVersion, clearSpeechStyle, learnSpeechFromState, onSpeechStyleSaved, previewHistorySpeech, importHistorySpeech, editSpeechAnalysis } from './services/speechStyle'
@@ -75,7 +79,15 @@ if (!primaryInstance) app.quit()
 // Task Manager's friendly process label follows FileDescription, not merely the
 // on-disk basename. Keep its runtime name aligned; ProductName/CompanyName still
 // identify SparkCue and the established user-data directory remains unchanged.
-app.setName(windowsIdentity.fileDescription)
+let desktopName = windowsIdentity.fileDescription
+if (app.isPackaged) {
+  try {
+    const raw = JSON.parse(readFileSync(path.join(path.dirname(app.getPath('exe')), 'desktop-identity.json'), 'utf8'))
+    const identity = validateDesktopIdentity(raw)
+    if (path.basename(app.getPath('exe')) === identity.executableName) desktopName = identity.displayName
+  } catch { /* Standard releases use their built-in identity. */ }
+}
+app.setName(desktopName)
 
 function applicationIconPath(): string {
   return app.isPackaged
@@ -241,6 +253,20 @@ function registerIpc(): void {
   })
   ipcMain.handle('llm:test', (_event, provider) => testProvider(provider))
   ipcMain.handle('natural-preparation:start', (_event, input) => runAiOperation('preparation', () => startNaturalPreparation(input), input.requestId))
+  ipcMain.handle('preparation:load', () => loadPreparationWorkbench())
+  ipcMain.handle('preparation:for-interview', (_event, input) => preparationForInterview(input))
+  ipcMain.handle('desktop-identity:status', () => desktopIdentityStatus())
+  ipcMain.handle('desktop-identity:save', (_event, options) => saveDesktopIdentity(options))
+  ipcMain.handle('desktop-identity:pick-icon', () => pickDesktopIcon())
+  ipcMain.handle('desktop-identity:create', (_event, options) => createDesktopIdentityCopy(options))
+  ipcMain.handle('desktop-identity:restart', () => restartDesktopIdentityCopy())
+  ipcMain.handle('desktop-identity:show-copy', () => showDesktopIdentityCopy())
+  ipcMain.handle('preparation:save', (_event, draft, options) => savePreparationDraft(draft, options))
+  ipcMain.handle('preparation:start', (_event, input) => startPreparationWorkbench(input))
+  ipcMain.handle('preparation:status', (_event, id) => preparationWorkbenchStatus(id))
+  ipcMain.handle('preparation:cancel', (_event, id) => cancelPreparationWorkbench(id))
+  ipcMain.handle('preparation:retry-search', (_event, id) => retryPreparationSearch(id))
+  ipcMain.handle('preparation:change-question', (_event, input) => changePreparationQuestion(input))
   ipcMain.handle('materials:public-source', (_event, url: string) => fetchPublicCompanySource(url))
   ipcMain.handle('natural-preparation:status', (_event, id: string) => naturalPreparationStatus(id))
   ipcMain.handle('intent-review:generate', (_event, id: string) => generateIntentReview(id))
@@ -422,6 +448,7 @@ async function requestRendererFlush(): Promise<void> {
 async function quitApplication(): Promise<void> {
   await requestRendererFlush()
   privacy?.beginQuit()
+  await flushPreparationWorkbench(true)
   await Promise.allSettled([flushStateWrites(), flushPromptWrites(), flushAiTaskWrites(), readingControl?.flush()])
   // Bounded cleanup; hide/close-to-background never reaches this path.
   let timeout: ReturnType<typeof setTimeout> | undefined

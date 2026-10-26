@@ -81,6 +81,7 @@ const api: AppApi = {
   },
   preparation: {
     load: () => ipcRenderer.invoke('preparation:load'),
+    forInterview: (input) => ipcRenderer.invoke('preparation:for-interview', input),
     save: (draft, options) => ipcRenderer.invoke('preparation:save', draft, options),
     start: (input) => ipcRenderer.invoke('preparation:start', input),
     status: (id) => ipcRenderer.invoke('preparation:status', id),

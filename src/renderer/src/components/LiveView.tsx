@@ -35,7 +35,7 @@ import { captureActualDialogue, type ActualDialogueSnapshot } from '../../../sha
 import { GroupSetupDialog, GroupParticipantsDialog } from './GroupInterviewControls'
 import { DEFAULT_GROUP_CONFIG, createGroupInterview, participantLabel, participantSpeaker, resolvedParticipant, type GroupIdentityEvent } from '../../../shared/groupInterview'
 import { buildGroupPromptContext, detectDiscussionNode, groupAdviceNode, shouldRetractGroupAdvice, GROUP_NODE_LABELS, type GroupAdviceNode } from '../../../shared/groupAssistance'
-import type { PreparationRun } from '../../../shared/preparationWorkbench'
+import type { PreparationInterviewStatus } from '../../../shared/preparationWorkbench'
 import { fingerprintContent } from '../../../shared/documentIdentity'
 import type { SpeechStyleWorkspace } from '../../../shared/speechStyle'
 import { createPortal } from 'react-dom'
@@ -428,7 +428,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     && analyzedBinding.jobDescriptionId === bindingDraft.jobDescriptionId
     && analyzedBinding.supplementaryResumeIds.join('|') === bindingDraft.supplementaryResumeIds.join('|'))
   const naturalMode = Boolean(livePromptVersion?.snapshot.naturalAnswer)
-  const [workbenchPreparation, setWorkbenchPreparation] = useState<PreparationRun>()
+  const [workbenchPreparation, setWorkbenchPreparation] = useState<PreparationInterviewStatus>()
   const [speechStyles, setSpeechStyles] = useState<SpeechStyleWorkspace>()
   const [retainedSpeech, setRetainedSpeech] = useState<{ text: string; question: string }>()
   const speechStylesRef = useRef<SpeechStyleWorkspace>()
@@ -2147,7 +2147,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         onRegister={() => void registerPhoneVoiceprint()}
         onCancel={() => { voiceprintActionEpoch.current++; voiceprintEnrollment.current?.abort(); setPhoneVoiceprint({ stage: 'idle', detail: '注册已取消。可以重新注册。' }); setError('') }}
       />}
-      <PreparationStatusLink resumeId={primaryResume?.id ?? ''} jdId={jobDescription?.id ?? ''} materialIds={supplementaryMaterialIds} round={store.projects.find((project) => project.id === activeProjectId)?.round} onChange={setWorkbenchPreparation} />
+      <PreparationStatusLink compact={running} resumeId={primaryResume?.id ?? ''} jdId={jobDescription?.id ?? ''} materialIds={supplementaryMaterialIds} round={store.projects.find((project) => project.id === activeProjectId)?.round} onChange={setWorkbenchPreparation} />
       {naturalMode && speechStyles && <div className="live-speaking-controls">
         <label><span>回答口语</span><select aria-label="实时口语模式" value={speechStyles.mode} onChange={(event) => { void window.interviewApi.speechStyle.configure({ mode: event.target.value as 'natural' | 'personal' }).catch((error) => setError(String(error))) }}><option value="natural">通用自然口语</option><option value="personal">本人表达偏好</option></select></label>
         <label><span>本人当前表达</span><select aria-label="本轮表达来源" value={speechStyles.deliveryMode} onChange={(event) => { void window.interviewApi.speechStyle.configure({ deliveryMode: event.target.value as 'natural' | 'read-aloud' }).catch((error) => setError(String(error))) }}><option value="natural">自由表达／本人改写</option><option value="read-aloud">朗读AI稿（只学节奏）</option></select></label>

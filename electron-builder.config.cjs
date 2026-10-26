@@ -10,10 +10,7 @@ module.exports = {
   copyright: identity.copyright,
   icon: identity.icon,
   artifactName: identity.originalFilename,
-  // In the installed builder, true omits UNPACK_DIR_NAME and uses the unique
-  // per-launch NSIS $PLUGINSDIR. A shared per-build folder is unsafe on re-launch.
-  portable: { ...base.portable, unpackDirName: true },
-  extraResources: [...base.extraResources, { from: identity.icon, to: 'assets/windows-application.ico' }],
+  extraResources: [...base.extraResources, { from: identity.icon, to: 'assets/windows-application.ico' }, { from: 'build/windows-generic.ico', to: 'assets/windows-generic.ico' }],
   // Our resource hook writes all four requested identity strings, including
   // OriginalFilename, which the standard builder deliberately leaves empty.
   win: { ...base.win, executableName: identity.executableName, icon: identity.icon, signAndEditExecutable: false },

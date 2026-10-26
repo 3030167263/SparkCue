@@ -1,7 +1,7 @@
 import type { KnowledgeDocument } from './types'
 import { matchPreparationQuote } from './preparationSources'
 
-export type PreparationFailureCode = 'invalid-json' | 'invalid-source' | 'output-limit' | 'timeout' | 'request-failed' | 'authentication' | 'quota' | 'rate-limit' | 'network' | 'configuration' | 'stale-input' | 'model-unavailable'
+export type PreparationFailureCode = 'invalid-json' | 'invalid-source' | 'output-limit' | 'timeout' | 'request-failed' | 'authentication' | 'quota' | 'rate-limit' | 'network' | 'configuration' | 'stale-input' | 'model-unavailable' | 'unsupported-parameters'
 export interface PreparationIssue {
   field: string
   reason: 'unknown-document' | 'document-type' | 'quote-format' | 'quote-short' | 'quote-long' | 'quote-mismatch' | 'role-structure' | 'source-scope'
@@ -44,6 +44,7 @@ export function preparationFailureGuide(code: PreparationFailureCode): { title: 
     timeout: { title: '等待准备结果超时', explanation: '等待时间结束，未把未完成结果当作成功。', steps: ['检查网络，或选择较快的准备模型。', '减少本次材料后重试；也可先直接开始面试。'] },
     authentication: { title: '模型服务未接受密钥', explanation: '本次收到401或403响应。', steps: ['进入模型连接，检查当前厂商的Key及模型权限。', '保存后再重新准备，不需要重新导入简历。'] },
     quota: { title: '模型服务额度不足', explanation: '本次收到额度不足响应。', steps: ['检查该厂商账户余额和可用额度，或选择其他已配置模型。', '处理后手动重试。'] },
+    'unsupported-parameters': { title: '模型未接受准备参数', explanation: '服务返回400或422，请查看本次错误指出的字段。', steps: ['打开“模型与规则 → 查看实际请求”，核对错误字段、模型及接口。', '按该模型支持范围调整准备输出额度或思考设置。若没有指出字段，请保留详情反馈，不要反复改写简历。'] },
     'rate-limit': { title: '模型服务限制了请求频率', explanation: '本次收到429响应。', steps: ['稍后再试，避免连续点击重试。', '也可更换可用的准备模型。'] },
     network: { title: '未能完成网络连接', explanation: '本次没有取得可用的完整模型响应。', steps: ['检查网络、代理和当前厂商连接地址。', '连接恢复后手动重试。'] },
     configuration: { title: '准备条件尚未就绪', explanation: '资料绑定、准备规则或模型配置需要检查。', steps: ['确认主简历和唯一JD都已绑定。', '检查准备规则是否启用、模型是否已配置Key。'] },

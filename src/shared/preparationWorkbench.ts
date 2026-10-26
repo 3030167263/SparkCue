@@ -33,12 +33,18 @@ export interface PreparationRun {
   errors: string[]; stale?: boolean; legacyPlanId?: string
   reading?: { completed: number; total: number }
   questionHistory?: PreparationQuestion[]
+  analysisSearch?: PreparationSearch
+  repairUsed?: boolean
   rejectedModules?: Array<{ id: PreparationModuleId; reason: string; modelOutput: unknown; at: number }>
 }
 export interface PreparationWorkspace { schemaVersion: 1; drafts: PreparationDraft[]; options: PreparationOptions; runs: PreparationRun[]; selectedId?: string }
+export type PreparationInterviewStatus = Pick<PreparationRun, 'id' | 'draft' | 'model' | 'phase' | 'message' | 'updatedAt' | 'stale'> & { usingPrevious?: boolean }
+export interface PreparationInterviewInput { primaryResumeId: string; jobDescriptionId: string; materialIds: string[]; round?: string }
 export interface PreparationStart { draft: PreparationDraft; options: PreparationOptions; model?: ModelRef; force?: boolean; retrySearch?: boolean }
 export interface PreparationQuestionChange { runId: string; questionId: string }
 export function preparationModuleRecovery(error = ''): string[] {
+  if (/直接引语|准确编号/u.test(error)) return ['在实际失败模块中核对引号内的原话和所引编号。要求模型引用包含这段原话的片段；没有原句就删去引语，不要改写来源。', '重试仍失败时，可补充包含该信息的可靠网页正文，再重新准备。已通过模块仍保留。']
+  if (/未知事实|闭环不足/u.test(error)) return ['把“能力不足／流程缺失”改为“现有材料尚未展示，需要补充核实”。资料没写，不能说明本人没有做过。', '如果确有该经历，在补充材料中写清本人行动与结果，再重新准备。不要为了通过校验编造经历。']
   if (/必须引用本场JD/u.test(error)) return ['在“模型与规则 → 补充准备要求”中增加：每一条能力分析、每道预计问题都必须引用本场JD编号，可同时引用简历。', '确认本场JD选对，再手动重新准备。不要把简历改成岗位要求。']
   if (/个人经历断言/u.test(error)) return ['准备规则中要求：分析写岗位要求、核对方向或未来建议；本人事实只通过编号原文展示。', '资料没写不等于没有经历。不要为通过校验而编写经历；需要时补充真实过程材料，再重试。']
   if (/编号|资料依据/u.test(error)) return ['准备规则中要求：sourceIds必须是本次发送的编号数组，每项最多8个编号；不要新造编号。', '核对是否绑定了正确材料，再重试。已经通过的原文依据仍保留。']
@@ -54,7 +60,9 @@ export function validatePreparationWorkspace(value: PreparationWorkspace): void 
     if (!run || typeof run.id !== 'string' || ids.has(run.id) || !run.draft || !Array.isArray(run.anchors) || !run.modules || !Array.isArray(run.search?.results)) throw new Error('面试准备记录格式无效。')
     ids.add(run.id)
     for (const anchor of run.anchors) if (typeof anchor.id !== 'string' || typeof anchor.documentId !== 'string' || typeof anchor.quote !== 'string' || !Number.isInteger(anchor.start) || !Number.isInteger(anchor.end) || anchor.start < 0 || anchor.end <= anchor.start) throw new Error('准备来源片段格式无效。')
-    for (const module of Object.values(run.modules)) if (module?.phase === 'ready') validatePreparationModule({ module: module.id, items: module.items, ...(module.questions ? { questions: module.questions } : {}) }, run.anchors, run.options.questionCount)
+    // A backup is a historical original. New business rules must not make an
+    // older, structurally sound record impossible to restore.
+    for (const module of Object.values(run.modules)) if (module && (!(module.id in PREPARATION_MODULES) || !['pending', 'ready', 'failed'].includes(module.phase) || !Array.isArray(module.items) || module.items.some((item) => !item || typeof item.text !== 'string' || !Array.isArray(item.sourceIds) || item.sourceIds.some((source) => typeof source !== 'string')))) throw new Error('准备模块记录格式无效。')
   }
 }
 
@@ -122,6 +130,21 @@ export function validatePreparationModule(raw: unknown, anchors: PreparationAnch
     if (sourceIds.some((source) => !known.has(source))) throw new Error(`${PREPARATION_MODULES[id]}引用了未发送的原文编号：${sourceIds.filter((source) => !known.has(source)).join('、')}。`)
     if (['company', 'capabilities', 'questions'].includes(id) && !sourceIds.length) throw new Error(`${PREPARATION_MODULES[id]}必须有资料依据。`)
     if (id === 'company' && sourceIds.some((source) => known.get(source)!.type === 'resume')) throw new Error('公司信息不能套用简历中的旧公司。')
+    if (id === 'company' && /网页|网站|公开|官网|文章|来源|标签|口号|使命|愿景|价值观/u.test(row.text)) {
+      for (const quoted of row.text.matchAll(/[“「]([^”」\n]{2,60})[”」]/gu)) {
+        // A proposed interview question is not a claim that the webpage says it.
+        if (/^(?:为什么|怎么|如何|是否|能否|请说明|假设)/u.test(quoted[1])) continue
+        const normalize = (text: string): string => text.replace(/[\s\p{P}]/gu, '').toLowerCase()
+        const literal = normalize(quoted[1])
+        if (literal && !sourceIds.some((source) => { const anchor = known.get(source)!; return normalize(anchor.quote).includes(literal) || normalize(anchor.documentName).includes(literal) })) throw new Error(`公司信息的直接引语“${quoted[1]}”不在所引片段中。请引用包含该原句的准确编号，或删除没有依据的引语；不能只引用同网页的其他段落。`)
+      }
+    }
+    if (['gaps', 'capabilities', 'directions'].includes(id)) {
+      for (const clause of row.text.split(/[，。；！？\n]/u)) {
+        if (!/(?:能力|方法|流程|闭环|机制|实践)(?:明显)?(?:缺失|不足|不完整|薄弱)/u.test(clause) || /资料|材料|简历|证据|记录|展示|不能|不要|不代表|不表示|待核|尚需/u.test(clause)) continue
+        if (!sourceIds.some((source) => { const anchor = known.get(source)!; return anchor.type === 'resume' && matchPreparationQuote(anchor.quote, clause.trim()) })) throw new Error('不能由材料没展示过程，断言实际能力、方法或工作闭环不足。请明确写为“材料尚未展示，需补充核实”，不要评价未知事实。')
+      }
+    }
     if (['capabilities', 'questions'].includes(id) && !sourceIds.some((source) => known.get(source)!.type === 'job-description')) throw new Error(`${PREPARATION_MODULES[id]}必须引用本场JD。`)
     return { text: row.text.trim(), sourceIds: [...new Set(sourceIds)] }
   }
@@ -163,12 +186,24 @@ export function preparationWorkbenchPrompt(draft: PreparationDraft, options: Pre
 }
 
 export function preparationRunContext(run: PreparationRun): string {
+  const used = new Set<string>(), sources = new Map(run.anchors.map((row) => [row.id, row]))
+  const analyses = Object.values(run.modules).filter((module) => module?.phase === 'ready').flatMap((module) => module!.items.map((item) => {
+    item.sourceIds.forEach((id) => used.add(id))
+    const question = module!.id === 'questions' ? item as PreparationQuestion : undefined
+    return `[准备分析·非个人新事实 / ${PREPARATION_MODULES[module!.id]}] ${question ? `预测题：${question.question}；考察意图：${question.intent}；可能追问：${question.followUps.join('；')}\n` : ''}${item.text}【依据${item.sourceIds.join('、') || '通用建议'}】`
+  }))
   return [
     `本场准备：${run.draft.company} / ${run.draft.role} / ${run.draft.round}。预测仅供参考，面试官当前要求优先。`,
-    ...Object.values(run.modules).filter((module) => module?.phase === 'ready').flatMap((module) => module!.items.map((item) => {
-      const sources = item.sourceIds.map((id) => run.anchors.find((row) => row.id === id)).filter((row): row is PreparationAnchor => Boolean(row))
-      return `[准备分析·非个人新事实 / ${PREPARATION_MODULES[module!.id]}] ${item.text}\n${sources.map((source) => `[原文 ${source.documentName} ${source.id}] ${source.quote}`).join('\n')}`
-    })),
-    ...run.search.results.map((row) => `[公开来源·${row.nature === 'official' ? '用户指定官网的来源主张' : row.nature === 'employee' ? '员工或社区评价' : '第三方主张'}] ${row.title} ${row.url} 抓取时间${new Date(row.retrievedAt).toISOString()}`)
+    '下面的分析完整保留；相同编号原文只发送一次，不重复填充上下文。个人事实仍须通过本轮可核验事实片段作答。',
+    ...analyses,
+    ...[...used].flatMap((id) => { const source = sources.get(id); return source ? [`[原文 ${source.documentName} ${source.id}] ${source.quote}`] : [] }),
+    ...(run.analysisSearch ?? run.search).results.map((row) => `[公开来源·${row.nature === 'official' ? '用户指定官网的来源主张' : row.nature === 'employee' ? '员工或社区评价' : '第三方主张'}] ${row.title} ${row.url} 抓取时间${new Date(row.retrievedAt).toISOString()}`)
   ].join('\n\n')
+}
+export function preparationResumeFacts(run: PreparationRun, question: string): string[] {
+  const terms = [...new Set(question.toLowerCase().match(/[a-z0-9]{2,}|[\p{Script=Han}]{2}/gu) ?? [])]
+  return run.anchors.filter((row) => row.documentId === run.draft.primaryResumeId && row.type === 'resume')
+    .map((row) => ({ row, score: terms.filter((term) => row.quote.toLowerCase().includes(term)).length }))
+    .filter((entry) => entry.score > 0).sort((a, b) => b.score - a.score).slice(0, 4)
+    .map(({ row }) => `${row.documentName} · 本场准备原文：${row.quote}`)
 }

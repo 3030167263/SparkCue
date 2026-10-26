@@ -1962,6 +1962,7 @@ export interface AppApi {
     showCopy(): Promise<void>
   }
   preparation: {
+    forInterview(input: import('./preparationWorkbench').PreparationInterviewInput): Promise<import('./preparationWorkbench').PreparationInterviewStatus | undefined>
     load(): Promise<import('./preparationWorkbench').PreparationWorkspace>
     save(draft: import('./preparationWorkbench').PreparationDraft, options: import('./preparationWorkbench').PreparationOptions): Promise<import('./preparationWorkbench').PreparationWorkspace>
     start(input: import('./preparationWorkbench').PreparationStart): Promise<import('./preparationWorkbench').PreparationRun>

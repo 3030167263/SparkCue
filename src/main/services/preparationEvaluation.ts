@@ -13,8 +13,10 @@ async function readLedger(file: string): Promise<{ usage: { model: number; searc
   const usage = { model: 0, search: 0 }, limits = { ...PREPARATION_EVALUATION_LIMITS } as { model: number; search: number }, ids = new Set<string>()
   for (const row of rows.slice(1)) {
     if (row.type === 'authorization-extension') {
-      if (limits.model !== 60 || row.campaign !== 'sparkcue-0.5.19-followup' || row.additionalModelLimit !== 60 || row.additionalSearchLimit !== 0 || !Number.isFinite(row.at)) throw new Error('0.5.19追加验收授权无效，停止请求。')
-      limits.model += 60; continue
+      const first = limits.model === 60 && row.campaign === 'sparkcue-0.5.19-followup' && row.additionalModelLimit === 60
+      const recovery = limits.model === 120 && row.campaign === 'sparkcue-0.5.19-balance-recovery' && row.additionalModelLimit === 30
+      if ((!first && !recovery) || row.additionalSearchLimit !== 0 || !Number.isFinite(row.at)) throw new Error('0.5.19追加验收授权无效，停止请求。')
+      limits.model += row.additionalModelLimit; continue
     }
     if (row.type !== 'request' || !['model', 'search'].includes(row.kind) || ids.has(row.id) || row.ordinal !== usage[(row as Receipt).kind] + 1) throw new Error('0.5.19验收账本次序异常，不能重置次数。')
     usage[(row as Receipt).kind]++; ids.add(row.id)

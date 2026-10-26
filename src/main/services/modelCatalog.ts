@@ -87,7 +87,8 @@ export async function discoverModels(provider: ProviderProfile, key: string, tra
         const rawId = item.id ?? item.name ?? item.model_name
         if (typeof rawId !== 'string' || !rawId.trim() || rawId.length > 300) continue
         const id = kind === 'gemini' ? rawId.replace(/^models\//u, '') : rawId
-        models.set(id, { id, name: typeof item.displayName === 'string' ? item.displayName : id })
+        const maximum = (value: unknown): number | undefined => typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= 16777216 ? value : undefined
+        models.set(id, { id, name: typeof item.displayName === 'string' ? item.displayName : typeof item.display_name === 'string' ? item.display_name : id, ...(maximum(item.max_tokens) ? { maxOutputTokens: maximum(item.max_tokens) } : {}), ...(maximum(item.max_input_tokens) ? { maxInputTokens: maximum(item.max_input_tokens) } : {}) })
       }
       const token = kind === 'gemini' ? body.nextPageToken : kind === 'anthropic' && body.has_more ? body.last_id : undefined
       if (typeof token === 'string' && token) { url.searchParams.set(kind === 'gemini' ? 'pageToken' : 'after_id', token); continue }

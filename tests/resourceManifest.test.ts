@@ -18,12 +18,12 @@ describe('complete portable resource manifest', () => {
       await expect(verifyResourceManifest(root)).rejects.toThrow()
     } finally { await rm(root, { recursive: true, force: true }) }
   })
-  it('uses the installed builder per-launch extraction branch', async () => {
+  it('ships an x64 application directory without the 32-bit NSIS launcher', async () => {
     const config = createRequire(import.meta.url)('../electron-builder.config.cjs')
-    const builder = await readFile('node_modules/app-builder-lib/out/targets/nsis/NsisTarget.js', 'utf8')
-    expect(config.portable.unpackDirName).toBe(true)
-    expect(builder).toContain('typeof unpackDirName === "string" || !unpackDirName')
-    const unpackDirName = config.portable.unpackDirName
-    expect(typeof unpackDirName === 'string' || !unpackDirName).toBe(false)
+    const pkg = JSON.parse(await readFile('package.json', 'utf8'))
+    expect(config.win.target).toBe('dir')
+    expect(config.portable).toBeUndefined()
+    expect(pkg.scripts['dist:win']).toContain('--win dir --x64')
+    expect(pkg.scripts['dist:win']).not.toContain('--win portable')
   })
 })

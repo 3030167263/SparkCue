@@ -1,15 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_PREPARATION_OPTIONS, PreparationModuleDecoder, preparationWorkbenchPrompt, preparationModuleRecovery, validatePreparationModule, validatePreparationOptions } from '../src/shared/preparationWorkbench'
+import { DEFAULT_PREPARATION_OPTIONS, PreparationModuleDecoder, preparationWorkbenchPrompt, preparationModuleRecovery, preparationResumeFacts, preparationRunContext, validatePreparationModule, validatePreparationOptions, validatePreparationWorkspace, type PreparationRun, type PreparationWorkspace } from '../src/shared/preparationWorkbench'
 import { preparationAnchors } from '../src/shared/preparationSources'
 const docs = [{ id: 'cv', name: '简历', type: 'resume' as const, content: '负责用户访谈与方案验证。', createdAt: 1 }, { id: 'jd', name: 'JD', type: 'job-description' as const, content: '负责用户研究与需求判断。', createdAt: 1 }]
 const anchors = preparationAnchors(docs)
 describe('preparation workbench contracts', () => {
+  it('deduplicates original context without dropping analysis and selects only bound-resume facts', () => {
+    const run = { draft: { primaryResumeId: 'cv', company: '合成公司', role: '产品经理', round: '业务面' }, anchors, modules: { round: { id: 'round', phase: 'ready', items: [{ text: '准备访谈方法', sourceIds: ['D1S1'] }] }, directions: { id: 'directions', phase: 'ready', items: [{ text: '解释验证证据', sourceIds: ['D1S1'] }] } }, search: { results: [] } } as unknown as PreparationRun
+    const context = preparationRunContext(run)
+    expect(context).toContain('准备访谈方法'); expect(context).toContain('解释验证证据')
+    expect(context.match(/\[原文 简历 D1S1\]/gu)).toHaveLength(1)
+    const facts = preparationResumeFacts(run, '如何负责用户访谈？')
+    expect(facts).toHaveLength(1); expect(facts[0]).toContain('负责用户访谈与方案验证')
+    expect(facts[0]).not.toContain('岗位需要')
+  })
   it('shows remedies for the actual module failure rather than listing unrelated failures', () => {
     expect(preparationModuleRecovery('能力与核心素质必须引用本场JD。').join('')).toContain('每一条')
     expect(preparationModuleRecovery('资料缺口把分析写成了个人经历断言。').join('')).toContain('资料没写不等于没有经历')
     expect(preparationModuleRecovery('引用了未发送的原文编号').join('')).toContain('最多8个')
     expect(preparationModuleRecovery('预计问题存在重复题干').join('')).toContain('不同场景')
     expect(preparationModuleRecovery('预计问题应为6题').join('')).toContain('题量')
+    expect(preparationModuleRecovery('直接引语不在所引片段中，请引用准确编号').join('')).toContain('原话')
+    expect(preparationModuleRecovery('不要评价未知事实').join('')).toContain('尚未展示')
   })
   it('decodes arbitrary chunk boundaries, escaped braces and root objects', () => {
     const decoder = new PreparationModuleDecoder(), content = '{"module":"gaps","items":[{"text":"缺少{数字}，\\\"待补\\\"","sourceIds":[]}]}\n{"module":"company","items":[]}'
@@ -47,5 +58,19 @@ describe('preparation workbench contracts', () => {
     expect(() => validatePreparationOptions({ questionCount: 0 })).toThrow()
     const prompt = preparationWorkbenchPrompt({ id: 'test', company: '目标公司', role: '产品经理', round: 'HR面', primaryResumeId: 'cv', jobDescriptionId: 'jd', materialIds: [] }, DEFAULT_PREPARATION_OPTIONS, anchors, [], { phase: 'empty', query: '目标公司', results: [], message: '未找到' })
     expect(prompt).toContain('HR面'); expect(prompt).toContain('[D1S1]'); expect(prompt).toContain('不能使用简历中的旧雇主')
+  })
+  it('rejects unsupported direct quotations and missing-evidence judgments', () => {
+    const sources = preparationAnchors([{ id: 'jd', name: 'JD', type: 'job-description', content: '目标公司招聘产品经理。', createdAt: 1 }, { id: 'web', name: '公开网页', type: 'other', content: '扁平管理\n高新技术企业', createdAt: 1 }])
+    expect(() => validatePreparationModule({ module: 'company', items: [{ text: '公开网站称“高新技术企业”。', sourceIds: ['D2S1'] }] }, sources, 3)).toThrow('准确编号')
+    expect(validatePreparationModule({ module: 'company', items: [{ text: '公开网站称“高新技术企业”，仅为来源主张。', sourceIds: ['D2S2'] }] }, sources, 3).phase).toBe('ready')
+    expect(validatePreparationModule({ module: 'company', items: [{ text: '公开背景可用于准备“为什么关注这家公司”的回答。', sourceIds: ['D2S1'] }] }, sources, 3).phase).toBe('ready')
+    expect(validatePreparationModule({ module: 'company', items: [{ text: '“公开网页”中的介绍仅为来源主张。', sourceIds: ['D2S1'] }] }, sources, 3).phase).toBe('ready')
+    for (const text of ['根因未确定，说明异常核查闭环缺失。', '简历未展示过程，异常复盘方法不完整。']) expect(() => validatePreparationModule({ module: 'gaps', items: [{ text, sourceIds: [] }] }, sources, 3)).toThrow('未知事实')
+    expect(validatePreparationModule({ module: 'gaps', items: [{ text: '材料中的方法记录不完整，需补充核实，不表示能力不足。', sourceIds: [] }] }, sources, 3).phase).toBe('ready')
+  })
+  it('restores historical records without retroactively applying new business rules', () => {
+    const workspace = { schemaVersion: 1, options: DEFAULT_PREPARATION_OPTIONS, drafts: [], runs: [{ id: 'legacy-result', draft: {}, anchors, modules: { gaps: { id: 'gaps', phase: 'ready', items: [{ text: '异常复盘方法不完整。', sourceIds: [] }] } }, search: { results: [] } }] } as unknown as PreparationWorkspace
+    expect(() => validatePreparationWorkspace(workspace)).not.toThrow()
+    expect(() => validatePreparationModule({ module: 'gaps', items: workspace.runs[0].modules.gaps!.items }, anchors, 3)).toThrow('未知事实')
   })
 })
