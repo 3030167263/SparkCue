@@ -14,7 +14,8 @@ const valid = () => ({ ...mockRoleBrief(), company: [{ text: '官网强调可靠
 describe('source-backed role preparation', () => {
   it('keeps analysis visibly separate from quoted evidence and priorities explicit', () => {
     const brief = parseRolePreparation(valid(), documents)
-    expect(brief.matches[0].sources).toEqual([source('jd'), source('cv')])
+    expect(brief.matches[0].sources).toMatchObject([source('jd'), source('cv')])
+    expect(brief.matches[0].sources.every((item) => item.match === 'exact')).toBe(true)
     const text = roleBriefContext(brief)
     expect(text).toContain('待核实分析')
     expect(text).toContain('当前明确问题与实际对话优先')

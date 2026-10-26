@@ -24,7 +24,7 @@ export interface NaturalPreparationPlan {
   documentIds: string[]
   model: PromptModelConfig
   /** Verbatim quotes, not model-created candidate facts. */
-  facts: Array<{ documentId: string; quote: string }>
+  facts: Array<{ documentId: string; quote: string; match?: 'exact' | 'format-compatible'; modelQuote?: string }>
   directions: string[]
   providerRequest: PromptProviderRequestSnapshot
 }

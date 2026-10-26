@@ -1,4 +1,5 @@
 import type { KnowledgeDocument } from './types'
+import { matchPreparationQuote } from './preparationSources'
 
 export type PreparationFailureCode = 'invalid-json' | 'invalid-source' | 'output-limit' | 'timeout' | 'request-failed' | 'authentication' | 'quota' | 'rate-limit' | 'network' | 'configuration' | 'stale-input' | 'model-unavailable'
 export interface PreparationIssue {
@@ -14,8 +15,8 @@ export class PreparationResultError extends Error {
   constructor(readonly code: PreparationFailureCode, message: string, readonly issue?: PreparationIssue) { super(message); this.name = 'PreparationResultError' }
 }
 
-/** Exact matching is unchanged. Diagnostics explain the first rejection, not a guessed repair. */
-export function preparationSource(source: unknown, documents: KnowledgeDocument[], field: string, max: number, allowedTypes?: string[]): { documentId: string; quote: string } {
+/** Cosmetic compatibility returns the original range, never model-created facts. */
+export function preparationSource(source: unknown, documents: KnowledgeDocument[], field: string, max: number, allowedTypes?: string[]): { documentId: string; quote: string; match: 'exact' | 'format-compatible'; modelQuote: string } {
   const item = source as { documentId?: unknown; quote?: unknown } | null
   const documentId = typeof item?.documentId === 'string' ? item.documentId : undefined
   const document = documents.find((doc) => doc.id === documentId)
@@ -30,11 +31,9 @@ export function preparationSource(source: unknown, documents: KnowledgeDocument[
   if (quote === undefined) reject('quote-format', '模型没有返回文字形式的原文引用。')
   if (quote!.trim().length < 6) reject('quote-short', '引用少于6个字，不符合当前准备格式。需要模型选择更完整的连续原文，不需要你修改真实经历。')
   if (quote!.length > max) reject('quote-long', `引用超过本项${max}字上限。需要模型选取较短的连续原文。`)
-  if (!document!.content.includes(quote!)) {
-    const whitespaceOnly = document!.content.replace(/\s/gu, '').includes(quote!.replace(/\s/gu, ''))
-    reject('quote-mismatch', whitespaceOnly ? '忽略空格和换行后可以匹配，但逐字引用不同。当前结果未采用，不能按近似匹配放行。' : '引用无法在这份材料中连续逐字找到；可能被改写、拼接，或引用了错误材料。')
-  }
-  return { documentId: document!.id, quote: quote! }
+  const matched = matchPreparationQuote(document!.content, quote!)
+  if (!matched) reject('quote-mismatch', '引用无法在对应材料中定位；已兼容空白与等价标点，事实改写、拼接或错误来源仍不通过。')
+  return { documentId: document!.id, quote: matched!.quote, match: matched!.match, modelQuote: quote! }
 }
 
 export function preparationFailureGuide(code: PreparationFailureCode): { title: string; explanation: string; steps: string[] } {

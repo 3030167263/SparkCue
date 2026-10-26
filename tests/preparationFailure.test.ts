@@ -15,10 +15,9 @@ describe('preparation failure diagnosis without relaxing evidence', () => {
     try { preparationSource(input, documents, '第1条事实引用', 600, ['resume']); expect.fail('invalid source accepted') }
     catch (error) { expect(error).toBeInstanceOf(PreparationResultError); expect((error as PreparationResultError).issue).toMatchObject({ field: '第1条事实引用', reason }); expect((error as PreparationResultError).code).toBe('invalid-source') }
   })
-  it('explains whitespace differences but does not accept a normalized quote', () => {
+  it('accepts cosmetic whitespace differences and returns the source wording', () => {
     expect(preparationSource({ documentId: 'cv', quote: documents[0].content }, documents, '引用', 600).quote).toBe(documents[0].content)
-    try { preparationSource({ documentId: 'cv', quote: '负责需求访谈，整理用户反馈。' }, documents, '引用', 600); expect.fail('normalized source accepted') }
-    catch (error) { expect((error as PreparationResultError).issue).toMatchObject({ documentName: '测试简历', reason: 'quote-mismatch', explanation: expect.stringContaining('空格和换行') }) }
+    expect(preparationSource({ documentId: 'cv', quote: '负责需求访谈，整理用户反馈。' }, documents, '引用', 600)).toMatchObject({ quote: documents[0].content, match: 'format-compatible' })
   })
   it('locates role-brief evidence instead of labelling every failure a resume problem', () => {
     try { parseRolePreparation({ ...mockRoleBrief(), culture: [{ text: '候选解释', sources: [{ documentId: 'jd', quote: '模型自己改写的文化描述' }] }] }, documents); expect.fail('invented source accepted') }

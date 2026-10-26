@@ -1,7 +1,7 @@
 import type { KnowledgeDocument } from './types'
 import { preparationSource, PreparationResultError } from './preparationFailure'
 
-export interface PreparationSource { documentId: string; quote: string }
+export interface PreparationSource { documentId: string; quote: string; match?: 'exact' | 'format-compatible'; modelQuote?: string }
 export interface RoleInsight {
   /** Always model interpretation; only the accompanying verbatim source is evidence. */
   text: string
