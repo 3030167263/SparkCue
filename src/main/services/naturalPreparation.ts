@@ -13,6 +13,7 @@ import { providerErrorMessage } from '../../shared/providerPrivacy'
 import { recordProviderResponse } from '../../shared/providerUsage'
 import { naturalPreparationPrompt, parseNaturalPreparation, preparationContext, preparationExcerpt, preparationSignature, PreparationResultError } from '../../shared/naturalPreparation'
 import { mockRoleBrief, rolePreparationSettings } from '../../shared/rolePreparation'
+import { preparationFailureGuide, type PreparationFailureCode, type PreparationIssue } from '../../shared/preparationFailure'
 import type { NaturalPreparationInput, NaturalPreparationPlan, NaturalPreparationStatus } from '../../shared/naturalPreparation'
 import type { GenerateAnswerRequest, KnowledgeDocument, PersistedState, PromptWorkspace, ProviderProfile } from '../../shared/types'
 
@@ -23,6 +24,9 @@ const tasks = new Map<string, AbortController>()
 const statuses = new Map<string, NaturalPreparationStatus>()
 const jobs = new Map<string, Promise<NaturalPreparationStatus>>()
 let cacheWriteQueue: Promise<void> = Promise.resolve()
+class PreparationHttpError extends Error {
+  constructor(readonly status: number, message: string) { super(message) }
+}
 
 function cacheStore(): DurableJsonStore<PreparationStore> {
   const nextPath = path.join(app.getPath('userData'), 'natural-preparation.json')
@@ -85,7 +89,7 @@ async function invoke(provider: ProviderProfile, built: ReturnType<typeof reques
   else if (provider.kind === 'gemini') headers['x-goog-api-key'] = apiKey
   else headers.Authorization = `Bearer ${apiKey}`
   const response = await fetch(built.endpoint, { method: 'POST', headers, body: JSON.stringify(built.body), signal })
-  if (!response.ok) throw new Error(`后台准备失败（${response.status}）：${providerErrorMessage(await response.text(), { apiKey, endpoint: built.endpoint })}`)
+  if (!response.ok) throw new PreparationHttpError(response.status, `后台准备失败（${response.status}）：${providerErrorMessage(await response.text(), { apiKey, endpoint: built.endpoint })}`)
   const value = await response.json() as { choices?: Array<{ message?: { content?: string } }>; content?: Array<{ text?: string }>; candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> }
   recordProviderResponse(metadata, value, provider.kind === 'anthropic' ? 'anthropic' : provider.kind === 'gemini' ? 'gemini' : 'openai')
   if (isTruncatedFinishReason(metadata.finishReason)) throw new PreparationResultError('output-limit', `模型达到准备输出空间上限（${provider.maxOutputTokens} tokens），返回内容不完整。请提高准备输出上限或选择其他准备模型，再重试。`)
@@ -121,6 +125,7 @@ export function startNaturalPreparation(input: NaturalPreparationInput): Promise
   }
   const job = (async () => {
     let apiKey = '', endpoint = ''
+    let outputLimit: number | undefined
     let timedOut = false
     let waitLimit = 120000
     let timeout = setTimeout(() => { timedOut = true; controller.abort() }, waitLimit)
@@ -128,6 +133,7 @@ export function startNaturalPreparation(input: NaturalPreparationInput): Promise
       update('checking', '检查绑定资料、已发布规则与本地缓存…')
       const [state, workspace] = await Promise.all([loadState(), loadPromptWorkspace()])
       const context = inputContext(input, state, workspace)
+      outputLimit = context.provider.maxOutputTokens
       clearTimeout(timeout)
       waitLimit = preparationTimeoutMs(context.provider.maxOutputTokens)
       timeout = setTimeout(() => { timedOut = true; controller.abort() }, waitLimit)
@@ -179,7 +185,12 @@ export function startNaturalPreparation(input: NaturalPreparationInput): Promise
     } catch (error) {
       if (timedOut) return update('failed', `准备请求超过 ${waitLimit / 1000} 秒，已停止等待；可重试或更换准备模型。实时回答仍可使用原始资料。`, { failure: { code: 'timeout', action: '检查连接，或选择更快的准备模型后重试。' } })
       if (controller.signal.aborted) return update('cancelled', '准备已取消，实时回答仍使用原始资料。')
-      return update('failed', providerErrorMessage(error, { apiKey, endpoint }, '后台准备失败；实时回答不受影响。'), { failure: { code: error instanceof PreparationResultError ? error.code : 'request-failed', action: error instanceof PreparationResultError && error.code === 'invalid-source' ? '模型引用与原文不一致；请重试或更换准备模型，不要放宽事实校验。' : error instanceof PreparationResultError && error.code === 'output-limit' ? '在 AI 回答设置中提高准备输出上限，或更换准备模型。' : '点击“重试准备”重新发起请求；也可先检查或更换准备模型。' } })
+      const message = providerErrorMessage(error, { apiKey, endpoint }, '后台准备失败；实时回答不受影响。')
+      const code: PreparationFailureCode = error instanceof PreparationResultError ? error.code
+        : error instanceof PreparationHttpError ? [401, 403].includes(error.status) ? 'authentication' : error.status === 402 ? 'quota' : error.status === 429 ? 'rate-limit' : error.status === 404 ? 'model-unavailable' : 'request-failed'
+        : /资料或规则已变化/u.test(message) ? 'stale-input' : !endpoint || /缺少API Key|准备规则已关闭|准备模型未启用/u.test(message) ? 'configuration' : /fetch failed|ENOTFOUND|ECONN|网络|TLS|certificate/iu.test(message) ? 'network' : 'request-failed'
+      const issue = error instanceof PreparationResultError && error.issue ? Object.fromEntries(Object.entries(error.issue).map(([key, value]) => [key, typeof value === 'string' ? providerErrorMessage(value, { apiKey, endpoint }, '', 800) : value])) as unknown as PreparationIssue : undefined
+      return update('failed', message, { failure: { code, action: preparationFailureGuide(code).steps[0], ...(issue ? { issue } : {}), ...(error instanceof PreparationHttpError ? { httpStatus: error.status } : {}), ...(outputLimit ? { outputLimit } : {}) } })
     } finally { clearTimeout(timeout); tasks.delete(input.requestId); jobs.delete(input.requestId) }
   })()
   jobs.set(input.requestId, job)

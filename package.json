@@ -1,6 +1,6 @@
 {
   "name": "interview-copilot-mvp",
-  "version": "0.5.17",
+  "version": "0.5.18",
   "description": "SparkCue · 为面试来点灵感",
   "main": "./out/main/index.js",
   "author": "Interview Copilot Contributors",

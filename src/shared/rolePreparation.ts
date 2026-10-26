@@ -1,4 +1,5 @@
 import type { KnowledgeDocument } from './types'
+import { preparationSource, PreparationResultError } from './preparationFailure'
 
 export interface PreparationSource { documentId: string; quote: string }
 export interface RoleInsight {
@@ -46,19 +47,17 @@ export function parseRolePreparation(raw: unknown, documents: KnowledgeDocument[
   for (const section of Object.keys(ROLE_BRIEF_SECTIONS) as Array<keyof typeof ROLE_BRIEF_SECTIONS>) {
     const values = object[section]
     if (!Array.isArray(values) || values.length > 3) throw new Error(`岗位准备的${ROLE_BRIEF_SECTIONS[section]}格式无效。`)
-    result[section] = values.map((value: unknown) => {
+    result[section] = values.map((value: unknown, itemIndex) => {
       const item = value as Partial<RoleInsight> | null
       if (!item || typeof item.text !== 'string' || !item.text.trim() || item.text.length > 180 || !Array.isArray(item.sources) || !item.sources.length || item.sources.length > 3) throw new Error('岗位分析必须有简短解释及可定位原文。')
-      const sources = item.sources.map((source) => {
-        const doc = documents.find((entry) => entry.id === source?.documentId)
-        if (!doc || typeof source.quote !== 'string' || source.quote.trim().length < 6 || source.quote.length > 240 || !doc.content.includes(source.quote)) throw new Error('岗位分析引用不在实际发送的原文中，未采用。')
-        return { documentId: doc.id, quote: source.quote }
-      })
+      const field = `${ROLE_BRIEF_SECTIONS[section]}第${itemIndex + 1}项`
+      const sources = item.sources.map((source, index) => preparationSource(source, documents, `${field}第${index + 1}条引用`, 240))
       const types = sources.map((source) => documents.find((doc) => doc.id === source.documentId)!.type)
-      if (['competencies', 'talentProfile', 'matches', 'probes'].includes(section) && !types.includes('job-description')) throw new Error('岗位能力、画像、匹配与深挖必须以本场 JD 为依据。')
-      if (section === 'matches' && !types.includes('resume')) throw new Error('经历匹配缺少本场简历依据。')
-      if (['company', 'culture'].includes(section) && types.includes('resume')) throw new Error('不能把简历中的旧公司信息当成目标公司情况。')
-      if (section === 'conflicts' && sources.length < 2) throw new Error('资料冲突必须保留至少两处原文。')
+      const rejectScope = (explanation: string): never => { throw new PreparationResultError('invalid-source', explanation, { field, reason: 'source-scope', explanation }) }
+      if (['competencies', 'talentProfile', 'matches', 'probes'].includes(section) && !types.includes('job-description')) rejectScope('这项岗位分析没有引用本场JD，不能只按简历推定岗位要求。')
+      if (section === 'matches' && !types.includes('resume')) rejectScope('经历匹配缺少本场简历依据。')
+      if (['company', 'culture'].includes(section) && types.includes('resume')) rejectScope('引用包含简历中的旧公司信息，不能作为目标公司文化。')
+      if (section === 'conflicts' && sources.length < 2) rejectScope('资料冲突必须保留至少两处原文。')
       return { text: item.text.trim(), sources }
     })
   }

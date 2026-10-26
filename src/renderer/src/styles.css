@@ -6691,11 +6691,26 @@ body .app-shell .projects-workbench .project-detail-panel [data-testid^='directe
 .natural-preparation-card .speech-support-items blockquote small { display: block; margin-top: 6px; }
 .public-company-source { margin-block: 12px; }
 .natural-preparation-card pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.preparation-failure-guide { display: block; min-width: 0; padding: 16px; overflow-wrap: anywhere; }
+.preparation-failure-guide h3 { margin: 0 0 8px; }
+.preparation-failure-guide ol { padding-left: 24px; }
+.preparation-failure-guide li { margin: 6px 0; }
+.preparation-failure-guide .button-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0; }
+.preparation-purpose { min-width: 0; overflow-wrap: anywhere; }
+.preparation-purpose p { margin: 8px 0; }
+.preparation-purpose ul { margin: 8px 0; padding-left: 24px; }
+.preparation-purpose li { margin: 6px 0; }
+.preparation-failure-issue, .preparation-recovery-model { margin: 12px 0; padding: 12px; border: 1px solid var(--sc-line); border-radius: 8px; }
+.preparation-failure-guide pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 200px; overflow: auto; }
+.preparation-failure-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.natural-preparation-card.compact > .preparation-failure-guide { display: none; }
 .natural-preparation-card.compact { display: flex; align-items: center; gap: 12px; padding: 8px 14px; }
 .natural-preparation-card.compact p { margin: 0; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .natural-preparation-card.compact strong { white-space: nowrap; }
 .natural-preparation-dialog .speech-support-items { overflow: auto; max-height: 65vh; padding: 16px; }
 .natural-preparation-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.natural-preparation-dialog > header { flex-shrink: 0; }
+.natural-preparation-dialog > .preparation-failure-guide { min-height: 0; overflow-y: auto; flex: 1 1 auto; }
 .speech-style-workbench { padding: 18px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .speech-style-workbench .prompt-scheme-scope-note { display: flex; flex-wrap: wrap; gap: 10px; }
 .speech-style-workbench .speech-support-card > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }

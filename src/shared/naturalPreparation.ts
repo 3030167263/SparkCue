@@ -1,5 +1,7 @@
 import type { KnowledgeDocument, PromptModelConfig, PromptSchemeSnapshot, PromptProviderRequestSnapshot, ProviderTokenUsage } from './types'
 import { parseRolePreparation, roleBriefContext, type RolePreparationBrief } from './rolePreparation'
+import { preparationSource, PreparationResultError, type PreparationFailure } from './preparationFailure'
+export { PreparationResultError } from './preparationFailure'
 
 export interface NaturalPreparationInput {
   requestId: string
@@ -31,12 +33,9 @@ export interface NaturalPreparationStatus {
   phase: 'idle' | 'checking' | 'generating' | 'validating' | 'ready' | 'failed' | 'cancelled'
   message: string
   cacheHit?: boolean
+  restored?: boolean
   plan?: NaturalPreparationPlan
-  failure?: { code: 'invalid-json' | 'invalid-source' | 'output-limit' | 'timeout' | 'request-failed'; action: string }
-}
-
-export class PreparationResultError extends Error {
-  constructor(readonly code: 'invalid-json' | 'invalid-source' | 'output-limit', message: string) { super(message); this.name = 'PreparationResultError' }
+  failure?: PreparationFailure
 }
 
 export function preparationSignature(snapshot: PromptSchemeSnapshot): string {
@@ -79,12 +78,7 @@ export function parseNaturalPreparation(text: string, documents: KnowledgeDocume
   try { raw = JSON.parse(text.trim().replace(/^```(?:json)?\s*/iu, '').replace(/\s*```$/u, '')) as Record<string, unknown> }
   catch { throw new PreparationResultError('invalid-json', '模型返回的准备结果不是完整、合法的 JSON，未采用该结果。') }
   if (!raw || !Array.isArray(raw.facts) || !Array.isArray(raw.directions) || raw.facts.length > 4 || raw.directions.length > 4) throw new PreparationResultError('invalid-json', '模型返回的准备结构不完整，未采用该结果。')
-  const facts = raw.facts.map((value) => {
-    const item = value as { documentId?: string; quote?: string }
-    const document = documents.find((entry) => entry.id === item?.documentId && ['resume', 'project', 'portfolio'].includes(entry.type))
-    if (!document || typeof item.quote !== 'string' || item.quote.trim().length < 6 || item.quote.length > 600 || !document.content.includes(item.quote)) throw new PreparationResultError('invalid-source', '准备内容无法逐字定位到真实资料，未采用该结果。')
-    return { documentId: document.id, quote: item.quote }
-  })
+  const facts = raw.facts.map((value, index) => preparationSource(value, documents, `第${index + 1}条事实引用`, 600, ['resume', 'project', 'portfolio']))
   const directions = raw.directions.map((value) => {
     if (typeof value !== 'string' || !value.trim() || value.length > 200) throw new PreparationResultError('invalid-json', '模型返回的准备方向格式无效，未采用该结果。')
     return value.trim()
@@ -92,7 +86,10 @@ export function parseNaturalPreparation(text: string, documents: KnowledgeDocume
   let roleBrief: RolePreparationBrief | undefined
   if (requireRoleBrief) {
     try { roleBrief = parseRolePreparation(raw.roleBrief, documents) }
-    catch (error) { throw new PreparationResultError('invalid-source', error instanceof Error ? error.message : '岗位准备依据无效。') }
+    catch (error) {
+      if (error instanceof PreparationResultError) throw error
+      throw new PreparationResultError('invalid-source', error instanceof Error ? error.message : '岗位准备依据无效。', { field: '公司与岗位画像', reason: 'role-structure', explanation: error instanceof Error ? error.message : '岗位准备依据无效。' })
+    }
   }
   return { facts, directions, ...(roleBrief ? { roleBrief } : {}) }
 }

@@ -1,0 +1,113 @@
+{
+  "version": "0.5.18",
+  "date": "2026-10-26",
+  "passed": true,
+  "typecheckAndProductionBuild": "passed",
+  "unitTests": {
+    "skipped": 2,
+    "skipReason": "可选OCR依赖",
+    "passed": 990
+  },
+  "focusedTests": {
+    "passed": 43,
+    "files": 4
+  },
+  "unpackedPreparation": {
+    "passed": true,
+    "paidCalls": 0,
+    "realModelQualityValidated": false,
+    "checks": [
+      "visible-purpose-input-output-usage-and-actual-result-counts",
+      "actual-local-transport-sourced-result-and-unknown-culture-visible",
+      "1366-1920-and-125-percent-no-root-overflow",
+      "editable-rule-persisted-and-invalidates-cache",
+      "one-failure-popup-with-specific-remedies-and-no-extra-call-on-guidance-or-model-picker",
+      "failure-opens-the-correct-source-and-dismisses-the-old-modal-without-model-calls",
+      "failure-diagnostics-survive-restart-without-automatic-model-calls",
+      "new-failure-shows-only-output-limit-remedies-and-manual-retry-recovers",
+      "successful-retry-survives-restart-without-restoring-older-failure",
+      "public-source-entry-explicit-and-local-address-rejected-before-network"
+    ],
+    "errors": [],
+    "geometry": [
+      {
+        "width": 1366,
+        "height": 768,
+        "zoom": 1,
+        "overflow": false,
+        "rootScroll": false,
+        "bodyHeight": 513
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "zoom": 1,
+        "overflow": false,
+        "rootScroll": false,
+        "bodyHeight": 827
+      },
+      {
+        "width": 1366,
+        "height": 768,
+        "zoom": 1.25,
+        "overflow": false,
+        "rootScroll": false,
+        "bodyHeight": 319
+      }
+    ]
+  },
+  "navigation": {
+    "passed": true,
+    "checks": [
+      "root-and-three-level-history",
+      "context-link-dismisses-old-portals",
+      "draft-and-nested-tab-restoration",
+      "scroll-restoration",
+      "keyboard-navigation",
+      "project-context-and-tabs",
+      "filter-restoration",
+      "live-session-kept-running",
+      "modal-does-not-navigate"
+    ],
+    "errors": []
+  },
+  "runtimeIdentity": {
+    "name": "windows.software.exe",
+    "userData": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-identity-yZF3ly",
+    "pid": 10732,
+    "exe": "C:\\Users\\ccq\\Documents\\Codex\\2026-08-29\\github\\work\\interview-copilot-mvp\\dist\\win-unpacked\\windows.software.exe",
+    "title": "SparkCue · 为面试来点灵感"
+  },
+  "portableStartup": {
+    "normalProcessTerminationValidated": true,
+    "identicalPayloadValidated": true,
+    "passed": true
+  },
+  "artifact": {
+    "passed": true,
+    "testBuildOnly": true,
+    "executable": "C:\\Users\\ccq\\Documents\\Codex\\2026-08-29\\github\\work\\interview-copilot-mvp\\dist\\windows.software.exe",
+    "bytes": 115137308,
+    "sha256": "498E9E33E3A0B355318AFD681D36E11E6E81A780DB4CD570ABE4A874F616B298",
+    "expectedVersion": "0.5.18",
+    "productVersion": "0.5.18",
+    "fileVersion": "0.5.18",
+    "versionMatches": true,
+    "iconExtracted": true,
+    "signatureStatus": "NotSigned",
+    "signerSubject": null,
+    "signerThumbprint": null
+  },
+  "asarSha256": "4b7ac168009b90c9953f785029e05adfe18fdeff3a54e0d17d526d951ca1eed2",
+  "paidModelCalls": 0,
+  "realModelQualityValidated": false,
+  "review": [
+    "未更改原文逐字校验",
+    "失败不增加自动模型修复",
+    "只显示当前失败及对应措施",
+    "失败恢复不自动重试",
+    "重试成功优先于旧失败",
+    "资料入口关闭旧弹窗",
+    "保留当前主题和ASR环境"
+  ]
+}

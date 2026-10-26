@@ -132,6 +132,9 @@ export async function runAiOperation<T>(purpose: ModelPurpose, operation: () => 
       const detail = result && typeof result === 'object' ? result as Record<string, unknown> : {}
       if (purpose === 'prompt-design' && detail.result) task.result = JSON.parse(redactCredentialText(JSON.stringify(detail)))
       if (purpose === 'job-analysis' && Array.isArray(detail.capabilities)) task.result = JSON.parse(redactCredentialText(JSON.stringify({ capabilities: detail.capabilities })))
+      // Preparation failures contain bounded, redacted diagnostics, not a raw
+      // model response. Keep them so returning to the page does not auto-call AI.
+      if (purpose === 'preparation' && detail.phase === 'failed') task.result = structuredClone({ requestId: detail.requestId, phase: 'failed', message: detail.message, failure: detail.failure })
       task.cacheHit = detail.fromCache === true || detail.cacheHit === true
       if (detail.phase === 'failed') { task.phase = 'failed'; task.message = typeof detail.message === 'string' ? redactCredentialText(detail.message) : '结果核验失败，原结果保留。' }
       else if (detail.cancelled || detail.phase === 'cancelled') { task.phase = 'cancelled'; task.message = '任务已取消；原有效结果保留。' }

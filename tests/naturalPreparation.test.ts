@@ -163,6 +163,19 @@ describe('independent background preparation and validated cache', () => {
     expect((await startNaturalPreparation(input('truncated'))).failure?.code).toBe('output-limit')
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2)
   })
+  it('returns the failed field and redacts its quote without calling AI to repair it', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ facts: [{ documentId: 'cv', quote: '不在资料内 local-fixture-only-secret' }], directions: [] }) } }] }), { status: 200 }))
+    const result = await startNaturalPreparation(input('source-details'))
+    expect(result.failure?.issue).toMatchObject({ field: '第1条事实引用', reason: 'quote-mismatch', documentName: runtime.state!.documents[0].name })
+    expect(JSON.stringify(result)).not.toContain('local-fixture-only-secret')
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1)
+  })
+  it.each([[401, 'authentication'], [402, 'quota'], [429, 'rate-limit'], [404, 'model-unavailable']] as const)('diagnoses HTTP %s without automatic retry', async (status, code) => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('fixture service error', { status }))
+    const result = await startNaturalPreparation(input(`http-${status}`))
+    expect(result.failure).toMatchObject({ code, httpStatus: status })
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1)
+  })
   it('retains the last valid preparation when a retry is truncated, even if its JSON is parseable', async () => {
     const first = await startNaturalPreparation(input('valid-before-truncation'))
     vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ choices: [{ finish_reason: 'length', message: { content: JSON.stringify({ facts: [], directions: ['incomplete'] }) } }] }), { status: 200 }))

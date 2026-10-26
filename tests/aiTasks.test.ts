@@ -17,6 +17,14 @@ describe('truthful AI task receipts', () => {
     vi.mocked(getSecret).mockResolvedValue('fixture-private-key')
   })
   afterEach(async () => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); await rm(runtime.root, { recursive: true, force: true }) })
+  it('persists preparation failure guidance without sending another request', async () => {
+    const failure = { code: 'invalid-source', action: '查看原文', issue: { field: '第1条事实引用', reason: 'quote-mismatch', explanation: '引用不匹配' } }
+    const transport = vi.fn<typeof fetch>(); vi.stubGlobal('fetch', transport)
+    await runAiOperation('preparation', async () => ({ requestId: 'failure-guide', phase: 'failed', message: '引用不匹配', failure }), 'failure-guide')
+    const rows = JSON.parse(await readFile(path.join(runtime.root, 'ai-tasks.json'), 'utf8'))
+    expect(rows[0].result).toMatchObject({ requestId: 'failure-guide', phase: 'failed', failure })
+    expect(transport).not.toHaveBeenCalled()
+  })
   it('guards even unscoped requests, counts network failure, and never sends call 101', async () => {
     const ledger = path.join(runtime.root, 'budget.jsonl')
     vi.stubEnv('SPARKCUE_EVALUATION_LEDGER', ledger)
