@@ -1,0 +1,66 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import type { PersistedState, ProviderProfile } from '../src/shared/types'
+import { DEFAULT_PREPARATION_OPTIONS, type PreparationDraft } from '../src/shared/preparationWorkbench'
+const runtime = vi.hoisted(() => ({ root: '', state: undefined as unknown as PersistedState }))
+vi.mock('electron', () => ({ app: { getPath: () => runtime.root } }))
+vi.mock('../src/main/services/storage', () => ({ loadState: async () => structuredClone(runtime.state), getSecret: async () => 'fixture-key-not-real' }))
+vi.mock('../src/main/services/aiTasks', () => ({ aiFetch: (...args: Parameters<typeof fetch>) => fetch(...args), runAiOperation: async (_: unknown, operation: () => Promise<unknown>) => operation(), setAiTaskModel: () => {} }))
+import { buildPreparationRequest, flushPreparationWorkbench, hydrateWorkbenchPreparation, loadPreparationWorkbench, preparationWorkbenchStatus, startPreparationWorkbench } from '../src/main/services/preparationWorkbench'
+const draft: PreparationDraft = { id: 'test', company: '合成公司', role: '产品经理', round: '业务面', primaryResumeId: 'cv', jobDescriptionId: 'jd', materialIds: [] }
+function modules(invalid = false): unknown[] { return [
+  { module: 'company', items: [{ text: '岗位要求用户研究。', sourceIds: ['D2S1'] }] },
+  { module: 'capabilities', items: [{ text: '需要用户研究能力。', sourceIds: [invalid ? 'missing' : 'D2S1'] }] },
+  { module: 'round', items: [{ text: '业务面重点解释行动与验证。', sourceIds: [] }] },
+  { module: 'gaps', items: [{ text: '未提供公司文化，建议手动补充。', sourceIds: [] }] },
+  { module: 'directions', items: [{ text: '按本人访谈经历说明判断。', sourceIds: ['D1S1'] }] },
+  { module: 'questions', questions: [1, 2, 3].map((n) => ({ question: `第${n}次访谈时如何验证需求？`, text: '岗位要求用户研究。', intent: '判断验证方法', dimension: '用户研究', sourceIds: ['D2S1'], followUps: ['如何排除偏差？'] })) }
+] }
+function generated(rows = modules()): Response { return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: rows.map((row) => JSON.stringify(row)).join('\n') } }] })}\n\ndata: ${JSON.stringify({ choices: [{ finish_reason: 'stop', delta: {} }] })}\n\ndata: [DONE]\n\n`, { headers: { 'content-type': 'text/event-stream' } }) }
+async function finished(id: string) { for (let n = 0; n < 100; n++) { const run = await preparationWorkbenchStatus(id); if (run && !['preparing', 'searching', 'generating', 'repairing'].includes(run.phase)) return run; await new Promise((resolve) => setTimeout(resolve, 10)) } throw new Error('Test preparation did not finish') }
+beforeEach(async () => {
+  runtime.root = await mkdtemp(path.join(tmpdir(), 'sparkcue-prepare-unit-'))
+  runtime.state = { settings: { activeProviderId: 'custom' }, providers: [{ id: 'custom', name: '本地夹具', kind: 'openai-compatible', model: 'fixture', endpoint: 'http://127.0.0.1/chat/completions', enabled: true, temperature: 1.5, maxOutputTokens: 100 }], documents: [{ id: 'cv', type: 'resume', name: '合成简历', content: '参与访谈并整理产品需求。', createdAt: 1 }, { id: 'jd', type: 'job-description', name: '合成JD', content: '岗位需要用户研究能力。', createdAt: 1 }], sessions: [] } as unknown as PersistedState
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => url.includes('/tools/search') ? new Response('{"results":[]}') : generated()))
+})
+afterEach(async () => { await flushPreparationWorkbench(); vi.unstubAllGlobals(); await rm(runtime.root, { recursive: true, force: true }) })
+describe('independent preparation service', () => {
+  it('does not inherit live limits or force high thinking', () => {
+    const provider = { ...runtime.state.providers[0], id: 'deepseek', model: 'deepseek-v4-pro' } as ProviderProfile
+    const body = buildPreparationRequest(provider, DEFAULT_PREPARATION_OPTIONS, 'test').body
+    expect(body).toMatchObject({ stream: true, thinking: { type: 'enabled' }, reasoning_effort: 'low' })
+    expect(body).not.toHaveProperty('max_tokens'); expect(body).not.toHaveProperty('temperature')
+    expect(buildPreparationRequest(provider, { ...DEFAULT_PREPARATION_OPTIONS, effort: 'off' }, 'test').body).toMatchObject({ thinking: { type: 'disabled' }, temperature: 0.3 })
+  })
+  it('keeps successful model modules but does not count failed search as complete', async () => {
+    const start = await startPreparationWorkbench({ draft, options: { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 } })
+    const result = await finished(start.id)
+    expect(result.phase).toBe('partial'); expect(result.search.phase).toBe('failed'); expect(result.calls).toBe(1)
+    expect(Object.values(result.modules).every((row) => row?.phase === 'ready')).toBe(true)
+    expect(result.timing.firstModuleMs).toBeGreaterThanOrEqual(0)
+    expect((await loadPreparationWorkbench()).runs[0].id).toBe(result.id)
+  })
+  it('makes one search and one targeted repair, preserving valid modules', async () => {
+    runtime.state.providers.push({ ...runtime.state.providers[0], id: 'deepseek', endpoint: 'https://api.deepseek.com/chat/completions' })
+    let calls = 0
+    vi.mocked(fetch).mockImplementation(async (url) => { if (String(url).includes('/tools/search')) return new Response('{"results":[]}'); calls++; return calls === 1 ? generated(modules(true)) : generated([modules()[1]]) })
+    const result = await finished((await startPreparationWorkbench({ draft, options: { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 } })).id)
+    expect(result.phase).toBe('complete'); expect(result.calls).toBe(2); expect(result.search.phase).toBe('empty')
+    expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/tools/search'))).toHaveLength(1)
+    const prompt = JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)![1]!.body)).messages[0].content
+    expect(prompt).toContain('仅修复以下失败或缺失模块'); expect(prompt).toContain('capabilities')
+    const again = await startPreparationWorkbench({ draft, options: { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 } })
+    expect(again.id).toBe(result.id); expect(calls).toBe(2)
+    const answer = { role: draft.role, preparationRef: { id: result.id, documentIds: ['cv', 'jd'] }, candidateContext: { sourceDocumentIds: ['cv'] } } as unknown as Parameters<typeof hydrateWorkbenchPreparation>[0]
+    expect((await hydrateWorkbenchPreparation(answer, runtime.state)).resolvedPreparation?.content).toContain('本场准备')
+    runtime.state.documents[0].content += '用户后来修改了资料。'
+    expect((await hydrateWorkbenchPreparation(answer, runtime.state)).resolvedPreparation).toBeUndefined()
+  })
+  it('does not retry an HTTP authentication failure or switch model', async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response('invalid key', { status: 401 }))
+    const result = await finished((await startPreparationWorkbench({ draft, options: { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 } })).id)
+    expect(result.phase).toBe('failed'); expect(result.calls).toBe(1); expect(result.message).toContain('未完整通过')
+  })
+})

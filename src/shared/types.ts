@@ -1950,6 +1950,23 @@ export interface IngestResult {
 }
 
 export interface AppApi {
+  desktopIdentity: {
+    status(): Promise<import('./desktopIdentity').DesktopIdentityStatus>
+    save(options: import('./desktopIdentity').DesktopIdentityOptions): Promise<import('./desktopIdentity').DesktopIdentityStatus>
+    pickIcon(): Promise<string | undefined>
+    create(options: import('./desktopIdentity').DesktopIdentityOptions): Promise<import('./desktopIdentity').DesktopIdentityStatus>
+    restart(): Promise<void>
+    showCopy(): Promise<void>
+  }
+  preparation: {
+    load(): Promise<import('./preparationWorkbench').PreparationWorkspace>
+    save(draft: import('./preparationWorkbench').PreparationDraft, options: import('./preparationWorkbench').PreparationOptions): Promise<import('./preparationWorkbench').PreparationWorkspace>
+    start(input: import('./preparationWorkbench').PreparationStart): Promise<import('./preparationWorkbench').PreparationRun>
+    status(id: string): Promise<import('./preparationWorkbench').PreparationRun | undefined>
+    cancel(id: string): Promise<void>
+    retrySearch(id: string): Promise<import('./preparationWorkbench').PreparationRun>
+    changeQuestion(input: import('./preparationWorkbench').PreparationQuestionChange): Promise<import('./preparationWorkbench').PreparationRun>
+  }
   reading: {
     status(): Promise<import('./reading').ReadingStatus>
     configure(settings: import('./reading').ReadingSettings): Promise<import('./reading').ReadingStatus>

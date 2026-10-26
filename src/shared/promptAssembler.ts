@@ -306,7 +306,7 @@ export function assemblePrompt(
   if (conversationMemory) modules.push(runtimeModule('runtime-dialogue-memory', '较早实际对话 · 本地原文回忆', '按当前问题、纠正与限制从本场最终转写选取原文；不是模型推演，不保证涵盖所有旧发言，全文保存在本地复盘。', dialogueExcerptText(conversationMemory.recalled), 121, conversationMemory.recalled.length > 0))
   modules.push(runtimeModule('runtime-candidate-facts', '候选人已确认事实', '来自已绑定简历与本场书面确认信息；书面信息不视为实际转写。', candidateFacts(request), 130))
   modules.push(runtimeModule('runtime-materials', '补充参考材料与准备摘要', '根据本轮相关性检索非简历/JD的补充资料，明确区分参考、预测、他人案例和待核实信息。', request.resolvedMaterials?.content ?? '', 131, Boolean(request.resolvedMaterials?.content), request.resolvedMaterials?.content ? '本次发送选中材料的相关原文与有效准备摘要。' : '没有选中补充材料，未发送。'))
-  if (resolved.snapshot.naturalAnswer) modules.push(runtimeModule('runtime-preparation', '后台准备结果', '强模型预先整理的原文引用与通用方向；不是新增个人事实。', request.resolvedPreparation?.content ?? '', 132, Boolean(request.resolvedPreparation), request.resolvedPreparation ? '已校验资料与规则缓存；本次采用准备结果。' : '准备未就绪、无引用或已失效，直接使用原始资料。'))
+  if (request.resolvedPreparation || resolved.snapshot.naturalAnswer) modules.push(runtimeModule('runtime-preparation', '本场面试准备', '本场岗位、轮次、预测与原文依据；分析不是新增个人事实。', request.resolvedPreparation?.content ?? '', 132, Boolean(request.resolvedPreparation), request.resolvedPreparation ? '已校验本场资料；本次采用准备结果。' : '准备未就绪、无引用或已失效，直接使用原始资料。'))
   if (resolved.snapshot.naturalAnswer) modules.push(runtimeModule('runtime-speaking-style', '本人表达偏好', '使用本地表达统计及本人已采用的有依据表达建议；不复制样本经历事实、音色或情绪。', request.resolvedSpeakingStyle?.content ?? '', 133, Boolean(request.resolvedSpeakingStyle?.available), request.resolvedSpeakingStyle?.notice ?? '当前使用通用自然口语，不发送本人风格统计。'))
   const capabilities = request.capabilityContext?.length ?? 0
   modules.push(runtimeModule(

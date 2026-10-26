@@ -71,6 +71,23 @@ const api: AppApi = {
       return () => ipcRenderer.removeListener('speech-style:updated', listener)
     }
   },
+  desktopIdentity: {
+    status: () => ipcRenderer.invoke('desktop-identity:status'),
+    save: (options) => ipcRenderer.invoke('desktop-identity:save', options),
+    pickIcon: () => ipcRenderer.invoke('desktop-identity:pick-icon'),
+    create: (options) => ipcRenderer.invoke('desktop-identity:create', options),
+    restart: () => ipcRenderer.invoke('desktop-identity:restart'),
+    showCopy: () => ipcRenderer.invoke('desktop-identity:show-copy')
+  },
+  preparation: {
+    load: () => ipcRenderer.invoke('preparation:load'),
+    save: (draft, options) => ipcRenderer.invoke('preparation:save', draft, options),
+    start: (input) => ipcRenderer.invoke('preparation:start', input),
+    status: (id) => ipcRenderer.invoke('preparation:status', id),
+    cancel: (id) => ipcRenderer.invoke('preparation:cancel', id),
+    retrySearch: (id) => ipcRenderer.invoke('preparation:retry-search', id),
+    changeQuestion: (input) => ipcRenderer.invoke('preparation:change-question', input)
+  },
   naturalPreparation: {
     start: (input) => ipcRenderer.invoke('natural-preparation:start', input),
     status: (id) => ipcRenderer.invoke('natural-preparation:status', id),

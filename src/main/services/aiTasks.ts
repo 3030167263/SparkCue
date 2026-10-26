@@ -10,6 +10,7 @@ import { redactCredentialText } from '../../shared/sourceQuality'
 import { DurableJsonStore } from './durableJsonStore'
 import { getSecret, loadState } from './storage'
 import { evaluationLedgerForRequest, finishEvaluationCall, reserveEvaluationCall } from './evaluationBudget'
+import { reservePreparationEvaluationRequest } from './preparationEvaluation'
 
 const context = new AsyncLocalStorage<AiTaskRecord>()
 const transportObserver = new AsyncLocalStorage<(at: number) => void>()
@@ -67,6 +68,7 @@ async function persist(task: AiTaskRecord): Promise<void> {
 export async function aiFetch(input: string, init: RequestInit): Promise<Response> {
   const task = context.getStore()
   init.signal?.throwIfAborted()
+  await reservePreparationEvaluationRequest(input)
   const ledgerPath = evaluationLedgerForRequest(input)
   const receipt = ledgerPath ? await reserveEvaluationCall(ledgerPath, task?.purpose) : undefined
   const transmit = async (): Promise<Response> => {
