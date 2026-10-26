@@ -46,12 +46,11 @@ try{
    for(const name of ['实时面试','面试准备','资料库','历史复盘','个人中心']){await nav(name);await inspect(`${theme}-${name}`,width,height)}
    await nav('设置')
    for(const name of ['语音与设备','模型连接','AI 回答','实时控制','数据与隐私','外观']){await page.getByRole('tab',{name,exact:true}).click();await inspect(`${theme}-设置-${name}`,width,height)}
-   await nav('面试准备');await page.getByRole('button',{name:'新建项目',exact:true}).click()
-   const wizard=page.getByTestId('project-wizard')
-   const inputs=await wizard.locator('.project-form-grid input').evaluateAll(items=>items.map(e=>{const r=e.getBoundingClientRect();return{top:r.top,height:r.height}}))
-   if(Math.abs(inputs[0].top-inputs[1].top)>1||Math.abs(inputs[0].height-inputs[1].height)>1)throw Error('新建项目输入框未对齐')
-   await inspect(`${theme}-新建项目`,width,height)
-   await wizard.getByRole('button',{name:'关闭',exact:true}).click()
+   await nav('面试准备');await page.getByRole('button',{name:'新建准备',exact:true}).click()
+   const workbench=page.getByTestId('preparation-workbench'), sections=workbench.getByRole('navigation',{name:'面试准备分区'})
+   const inputs=await workbench.locator('input[aria-label="准备公司名称"],input[aria-label="准备岗位名称"]').evaluateAll(items=>items.map(e=>{const r=e.getBoundingClientRect();return{top:r.top,height:r.height}}))
+   if(Math.abs(inputs[0].top-inputs[1].top)>1||Math.abs(inputs[0].height-inputs[1].height)>1)throw Error('本场准备输入框未对齐')
+   for(const section of ['本场资料','模型与规则','公司信息','能力与预测题','试答']){await sections.getByRole('button',{name:section,exact:true}).click();await inspect(`${theme}-面试准备-${section}`,width,height)}
    await nav('实时面试')
    const grounding=await page.locator('.grounding-control').evaluate(e=>{const range=e.querySelector('input').getBoundingClientRect(),button=e.querySelector('button').getBoundingClientRect();return{right:range.right,left:button.left}})
    if(grounding.right>grounding.left-2)throw Error('档位滑杆与十档说明重叠')

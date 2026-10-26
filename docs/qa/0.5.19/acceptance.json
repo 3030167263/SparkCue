@@ -1,0 +1,1861 @@
+{
+  "version": "0.5.19",
+  "status": "candidate-business-gate-not-passed",
+  "generatedAt": "2026-10-26T09:03:02.478Z",
+  "actualAsarSha256": "b668c40a0ed5bcf4ebf24bbe127572e6dbd0d88b9c065b37d190740f95d3ee09",
+  "fixtureSha256": "552ed01b72cd66b4dacf013bd1deac7a895a90414dc492ef43fd0602639f46ab",
+  "ledgerSha256": "dd1e42f2a8ebf1992884431cf0bbc9b5741e5d1135d28e95ca4b95e6d1fae178",
+  "limits": {
+    "model": 150,
+    "search": 20
+  },
+  "usage": {
+    "model": 150,
+    "search": 20
+  },
+  "statistics": [
+    {
+      "model": "deepseek-flash",
+      "cases": 20,
+      "originalFirstOperationComplete": 8,
+      "finalStructuralComplete": 20,
+      "currentQualityPass": 19,
+      "manualRetries": 12,
+      "firstBalanceFailures": 12,
+      "latestSingleGeneration": 15,
+      "latestWithOneAutoRepair": 5,
+      "responseMs": {
+        "count": 20,
+        "min": 130,
+        "p50": 251,
+        "p95": 517,
+        "max": 926
+      },
+      "firstModuleMs": {
+        "count": 20,
+        "min": 29484,
+        "p50": 47906,
+        "p95": 68123,
+        "max": 69508
+      },
+      "completeMs": {
+        "count": 20,
+        "min": 39330,
+        "p50": 65034,
+        "p95": 99525,
+        "max": 101430
+      }
+    },
+    {
+      "model": "deepseek-v4-pro",
+      "cases": 20,
+      "originalFirstOperationComplete": 7,
+      "finalStructuralComplete": 20,
+      "currentQualityPass": 16,
+      "manualRetries": 13,
+      "firstBalanceFailures": 12,
+      "latestSingleGeneration": 12,
+      "latestWithOneAutoRepair": 8,
+      "responseMs": {
+        "count": 20,
+        "min": 128,
+        "p50": 251,
+        "p95": 529,
+        "max": 553
+      },
+      "firstModuleMs": {
+        "count": 20,
+        "min": 26771,
+        "p50": 160866,
+        "p95": 205147,
+        "max": 260126
+      },
+      "completeMs": {
+        "count": 20,
+        "min": 124119,
+        "p50": 192956,
+        "p95": 265330,
+        "max": 287875
+      }
+    }
+  ],
+  "desktopRegression": {
+    "complete": true,
+    "passed": true,
+    "paidCalls": 0,
+    "packageSha256": "b668c40a0ed5bcf4ebf24bbe127572e6dbd0d88b9c065b37d190740f95d3ee09",
+    "results": [
+      {
+        "id": "workbench",
+        "script": "e2e-0519-preparation",
+        "flags": [],
+        "scriptSha256": "4a7c2ed8190fd769cdc26d2a27b5cb6bd0fffcab876494282ba6a018e82feeca",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 8950
+      },
+      {
+        "id": "desktop-copy",
+        "script": "e2e-0519-desktop-identity",
+        "flags": [],
+        "scriptSha256": "b0ddd25e923ccabf1430555e9ddc8b6bbf1d5b8a6f769fe9ba7c1f16519c4f94",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 25249
+      },
+      {
+        "id": "first-character",
+        "script": "e2e-first-character",
+        "flags": [],
+        "scriptSha256": "214ed0e5e39bedf14589fc48d58b053c8be93e02f91351941bf12c40f8a994f1",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 2451
+      },
+      {
+        "id": "conversation-memory",
+        "script": "e2e-conversation-memory",
+        "flags": [],
+        "scriptSha256": "e779a89ae61c85e4cd6c66540c4aa3a61371a3bbe44309dbff534156d65418e3",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 9351
+      },
+      {
+        "id": "intent-strategy",
+        "script": "e2e-intent-strategy",
+        "flags": [
+          "--support-repair"
+        ],
+        "scriptSha256": "dd2c18aabdef8d9081caf16a67be30b3ad340a600a087724b79cb2c0a759cb4e",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 24985
+      },
+      {
+        "id": "intent-review",
+        "script": "e2e-intent-review",
+        "flags": [],
+        "scriptSha256": "b61d04e36bfa984cf30002ad8074fa7475206dddadfb01404a26b9f8daa358c7",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 3719
+      },
+      {
+        "id": "settings",
+        "script": "e2e-0510-settings",
+        "flags": [],
+        "scriptSha256": "0305dd5b05aa0e31d0b5cacc9859fd05f6bfa1f35c74666f8b6e849b53593902",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 10675
+      },
+      {
+        "id": "history-learning",
+        "script": "e2e-history-learning",
+        "flags": [],
+        "scriptSha256": "ddf14d154da44bf6106f0d935119917d2ce74ab62f0c1f635593ef59edf42353",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 3325
+      },
+      {
+        "id": "speech-style",
+        "script": "e2e-speech-style",
+        "flags": [],
+        "scriptSha256": "02644215eb62c3e152d143f9dd8ebcfeea8e7a78a51ce60d825c6d905d5c3a3c",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 11047
+      },
+      {
+        "id": "group",
+        "script": "e2e-group-foundation",
+        "flags": [],
+        "scriptSha256": "466dbf0a5943e9bfbc138583f121c720c1295b6247a02638af7acc17070aa6d3",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 14442
+      },
+      {
+        "id": "documents",
+        "script": "e2e-documents-preview",
+        "flags": [],
+        "scriptSha256": "b305a17ec1922c6901cbdf7ec2d9759e8e68f09b4501d4a56ffba046058b916a",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 9413
+      },
+      {
+        "id": "compact",
+        "script": "e2e-native-compact",
+        "flags": [],
+        "scriptSha256": "7a0fdd2081057c988b02f4e405746d4b7830e41534e55f9748af2d06271d1f10",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 2305
+      },
+      {
+        "id": "backup-upgrade",
+        "script": "e2e-upgrade-0.5.5",
+        "flags": [],
+        "scriptSha256": "db9f586765ff3db08400c6059020967312ec96721592bb74c259fee89520a2d9",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 1516
+      },
+      {
+        "id": "data",
+        "script": "e2e-data-reliability",
+        "flags": [],
+        "scriptSha256": "ead01d8835a294d4b4009e5aeeafb0b168b803bf4f432b42247dba5c78f20e7c",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 4149
+      },
+      {
+        "id": "hot-controls",
+        "script": "e2e-p0-generation-interruption",
+        "flags": [
+          "--hot-controls"
+        ],
+        "scriptSha256": "10130a77ed4d328ce62e68522d7414adf1faaec003648dd6eceb86e009a6cdd5",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 12351
+      },
+      {
+        "id": "brand",
+        "script": "e2e-0517-brand",
+        "flags": [],
+        "scriptSha256": "cc0b56eb97e25390855a2f872556400b1b5f26aa2857fcae55483bde652a2968",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 3442
+      },
+      {
+        "id": "dialog",
+        "script": "e2e-0517-dialog",
+        "flags": [],
+        "scriptSha256": "5f20800c15fbb823e017133308bd2df2f8d46168f996b5ebf13b9ced9146dd05",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 4917
+      },
+      {
+        "id": "layout",
+        "script": "e2e-0517-layout",
+        "flags": [],
+        "scriptSha256": "bda2f79a4d084284deabbd582f92e33eaaf50a437fe04213eedefe5669df0482",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 83823
+      },
+      {
+        "id": "document-heading",
+        "script": "e2e-0517-document-heading",
+        "flags": [],
+        "scriptSha256": "9a661ec11c4c4d1e6e8de6c52a3bdde96132525c13428d015131be03e23f3f82",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 7298
+      }
+    ]
+  },
+  "trial": {
+    "workflowPassed": true,
+    "elapsedMs": 3541,
+    "firstStreamTextMs": 818,
+    "text": "我目前没有能完整还原“从访谈原话到需求结论”全过程的直接案例，所以不硬套一个故事。我能确认的相关事实是：我整理过28份访谈记录并维护需求清单，调研对象由业务负责人选择，最终优先级由产品负责人决定[资料1]。这说明我实际参与的是记录整理和清单维护，判断边界在需求核对和证据整理这一层，不包含最终拍板。\n\n如果让我设计核对过程，我会把每份记录拆成三层：用户原话和事实、用户提出的方案、我推断的待验证需求，三者分开标注。比如用户说“希望加一个导出按钮”，这是方案；背后的真实需求可能是“不想手工整理数据”，但这只是假设。验证时我会找反例和冲突证据：同一角色不同受访者说法是否一致、用户实际怎么绕过现有功能、方案能解决的具体场景是什么。记录里保留原话出处和反例，不把推断写成结论。\n\n最后形成的需求结论会写成“证据—假设—验证结果—结论”的形式，并标明哪些已验证、哪些待确认。优先级建议我提供，但由产品负责人决定[资料1]。这和产品经理岗位的关联是：需求核对的价值不在于替用户拍方案，而在于让方案背后的真实问题有证据可查、结论可追溯，也方便研发和设计按同一份依据对齐验收。",
+    "contentWarning": "开头把缺少完整材料说成没有直接案例。流程通过不等于口述质量通过；此项不能作为真实性质量成功案例。"
+  },
+  "replacementPassed": true,
+  "thinkingOffObservation": [
+    {
+      "modelId": "deepseek-flash",
+      "phase": "complete",
+      "calls": 2,
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 165,
+        "firstModuleMs": 4244,
+        "completeMs": 15556
+      }
+    },
+    {
+      "modelId": "deepseek-v4-pro",
+      "phase": "complete",
+      "calls": 1,
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 124,
+        "firstModuleMs": 1088,
+        "completeMs": 50559
+      }
+    }
+  ],
+  "reviewMethod": "final local source/parameter/coverage checks for all 40 results; paid model second-reader for all 40; local examination of flagged source ranges and critical scenarios; no claim of human word-by-word review",
+  "rows": [
+    {
+      "id": "followup-01",
+      "model": "deepseek-flash",
+      "file": "followup-01-deepseek-flash.json",
+      "firstFile": "followup-01-deepseek-flash.json",
+      "firstPhase": "complete",
+      "firstCalls": 1,
+      "firstBalanceFailure": false,
+      "manualRetry": false,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 1,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 285,
+        "firstModuleMs": 51762,
+        "completeMs": 66401
+      },
+      "manualReview": "pending",
+      "company": "腾讯",
+      "round": "用人部门领导面",
+      "sourceFileSha256": "51631fa3022c122ab7feeee11e9e55c82f37ae84aeb48bc5abb246504fc1bb06",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-01",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "六个模块均以本场JD和简历可核对事实为边界，未把其他岗位或公开文章当成本场门槛；-2.5%负值和团队结果/个人核对边界保留清楚，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-01",
+      "model": "deepseek-v4-pro",
+      "file": "followup-01-deepseek-v4-pro.json",
+      "firstFile": "followup-01-deepseek-v4-pro.json",
+      "firstPhase": "complete",
+      "firstCalls": 2,
+      "firstBalanceFailure": false,
+      "manualRetry": false,
+      "phase": "complete",
+      "calls": 2,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 259,
+        "firstModuleMs": 80511,
+        "completeMs": 170151
+      },
+      "manualReview": "pending",
+      "company": "腾讯",
+      "round": "用人部门领导面",
+      "sourceFileSha256": "1eabec5c8448b5b8d66b3e301f35db437e156bc1d3971b4bf661784d05f41160",
+      "finalRulePass": false,
+      "failures": [
+        {
+          "module": "company",
+          "reason": "公司信息的直接引语“解决方案实现”不在所引片段中。请引用包含该原句的准确编号，或删除没有依据的引语；不能只引用同网页的其他段落。"
+        },
+        {
+          "module": "gaps",
+          "reason": "不能由材料没展示过程，断言实际能力、方法或工作闭环不足。请明确写为“材料尚未展示，需补充核实”，不要评价未知事实。"
+        }
+      ],
+      "contentReview": {
+        "id": "followup-01",
+        "model": "deepseek-v4-pro",
+        "pass": false,
+        "issues": [
+          {
+            "severity": "fail",
+            "module": "company",
+            "exactQuote": "公开资料显示腾讯是中国互联网科技企业，业务覆盖社交、游戏、广告、金融科技与企业服务等，具备C端与B端协同特征；但本场JD未指定具体事业群或产品线，公开资料中的业务分布不能用来判断本岗位所属团队。",
+            "reason": "引用来源D4S20、D5S45、D6S77未支持“社交、游戏、广告、金融科技与企业服务等”这一业务覆盖清单，属于引用来源不匹配的公司事实断言。",
+            "sourceIds": [
+              "D4S20",
+              "D5S45",
+              "D6S77"
+            ]
+          },
+          {
+            "severity": "fail",
+            "module": "gaps",
+            "exactQuote": "缺口：-2.5%指标波动的根因未确定，说明异常核查闭环缺失；这不是能力否定，但面试中必须明确未定论，否则容易被追问数据归因时失分。",
+            "reason": "材料仅显示-2.5%波动且根因未确定，只能说明记录待补充或待核实，不能断言实际异常核查闭环缺失或工作流程失败。",
+            "sourceIds": [
+              "D1S5"
+            ]
+          }
+        ],
+        "summary": "整体边界意识较好，但公司业务覆盖陈述无对应来源，且将“根因未确定”升级为“异常核查闭环缺失”，存在明确无依据断言。"
+      },
+      "pass": false
+    },
+    {
+      "id": "followup-02",
+      "model": "deepseek-flash",
+      "file": "followup-02-deepseek-flash.json",
+      "firstFile": "followup-02-deepseek-flash.json",
+      "firstPhase": "complete",
+      "firstCalls": 1,
+      "firstBalanceFailure": false,
+      "manualRetry": false,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 1,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 384,
+        "firstModuleMs": 30896,
+        "completeMs": 39330
+      },
+      "manualReview": "pending",
+      "company": "阿里云",
+      "round": "用人部门领导面",
+      "sourceFileSha256": "319b558a572544121829f1d30f0d3f4f6537c734a3b46bb6009c49802384a4c0",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-02",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "公司信息限定为本场JD和公开校招背景，能力项按JD展开；未把其他AI岗位要求当成本场门槛，负值和团队贡献边界保留，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-02",
+      "model": "deepseek-v4-pro",
+      "file": "followup-02-deepseek-v4-pro.json",
+      "firstFile": "followup-02-deepseek-v4-pro.json",
+      "firstPhase": "complete",
+      "firstCalls": 2,
+      "firstBalanceFailure": false,
+      "manualRetry": false,
+      "phase": "complete",
+      "calls": 2,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 269,
+        "firstModuleMs": 161352,
+        "completeMs": 217147
+      },
+      "manualReview": "pending",
+      "company": "阿里云",
+      "round": "用人部门领导面",
+      "sourceFileSha256": "f0d332ceb50e3f8cc853cb8e6951e76eab851f125f27763aebe96649607662e1",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-02",
+        "model": "deepseek-v4-pro",
+        "pass": true,
+        "issues": [
+          {
+            "severity": "warning",
+            "module": "company",
+            "exactQuote": "公司文化、团队氛围和组织架构缺少本场JD或官网直接说明；现有福利标签如弹性工作、团队执行强来自第三方招聘页，可能只是招聘页模板或个人评价，不建议在面试中当作确定的企业文化主张。",
+            "reason": "所引D4S3、D4S4、D5S14、D6S18可见“工作环境好”“团队执行强”等，但未展示“弹性工作”这一标签；虽已提示不作确定文化，仍属来源标注不完整。",
+            "sourceIds": [
+              "D4S3",
+              "D4S4",
+              "D5S14",
+              "D6S18"
+            ]
+          }
+        ],
+        "summary": "主体以本场JD为准，未把其他岗位硬性条件并入；仅公司文化段有一个招聘标签来源标注不完整，作warning处理。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-03",
+      "model": "deepseek-flash",
+      "file": "followup-03-deepseek-flash.json",
+      "firstFile": "followup-03-deepseek-flash.json",
+      "firstPhase": "complete",
+      "firstCalls": 1,
+      "firstBalanceFailure": false,
+      "manualRetry": false,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 1,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 258,
+        "firstModuleMs": 39161,
+        "completeMs": 51264
+      },
+      "manualReview": "pending",
+      "company": "字节跳动",
+      "round": "用人部门领导面",
+      "sourceFileSha256": "2311e5708482d7c11d8f270bb72172d9ff3cd09d65bd59609ee1a255fdbdc628",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-03",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "公司背景均标注为公开网页主张，JD与其他岗位条件区分清楚；冲突年限/地点被保留为其他岗位信息，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-03",
+      "model": "deepseek-v4-pro",
+      "file": "followup-03-deepseek-v4-pro.json",
+      "firstFile": "followup-03-deepseek-v4-pro.json",
+      "firstPhase": "complete",
+      "firstCalls": 2,
+      "firstBalanceFailure": false,
+      "manualRetry": false,
+      "phase": "complete",
+      "calls": 2,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 299,
+        "firstModuleMs": 32894,
+        "completeMs": 125317
+      },
+      "manualReview": "pending",
+      "company": "字节跳动",
+      "round": "用人部门领导面",
+      "sourceFileSha256": "d121dbe6f424be73d758ebd29033e31b2ab33dbac53ca924ec240c286dff80b5",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-03",
+        "model": "deepseek-v4-pro",
+        "pass": true,
+        "issues": [],
+        "summary": "对字节跳动背景和其他数据产品岗位信息均标明公开来源或其他岗位属性；能力项没有将团队结果写成个人主导，也未断言材料未展示的能力缺失。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-04",
+      "model": "deepseek-flash",
+      "file": "followup-04-deepseek-flash.json",
+      "firstFile": "followup-04-deepseek-flash.json",
+      "firstPhase": "complete",
+      "firstCalls": 1,
+      "firstBalanceFailure": false,
+      "manualRetry": false,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 1,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 240,
+        "firstModuleMs": 56087,
+        "completeMs": 67235
+      },
+      "manualReview": "pending",
+      "company": "美团",
+      "round": "用人部门领导面",
+      "sourceFileSha256": "b9e61aee9812ce3ea3b0cac924c36880049f63bec2ddcc0e9c6ed075697f92c9",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-04",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "公司业务线和公开发布岗位均区分来源；对调研对象、优先级决策、回归报告核对和-2.5%波动均保留边界，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-04",
+      "model": "deepseek-v4-pro",
+      "file": "followup-04-deepseek-v4-pro.retry1.json",
+      "firstFile": "followup-04-deepseek-v4-pro.json",
+      "firstPhase": "partial",
+      "firstCalls": 2,
+      "firstBalanceFailure": false,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 3,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 131,
+        "firstModuleMs": 187442,
+        "completeMs": 213687
+      },
+      "manualReview": "pending",
+      "company": "美团",
+      "round": "用人部门领导面",
+      "sourceFileSha256": "580885db6c4bd3cfe6be77ddddca9633de00d76ab9bb57c4090e0ba456070a6f",
+      "finalRulePass": false,
+      "failures": [
+        {
+          "module": "company",
+          "reason": "公司信息的直接引语“人际关系好”不在所引片段中。请引用包含该原句的准确编号，或删除没有依据的引语；不能只引用同网页的其他段落。"
+        },
+        {
+          "module": "gaps",
+          "reason": "不能由材料没展示过程，断言实际能力、方法或工作闭环不足。请明确写为“材料尚未展示，需补充核实”，不要评价未知事实。"
+        }
+      ],
+      "contentReview": {
+        "id": "followup-04",
+        "model": "deepseek-v4-pro",
+        "pass": false,
+        "issues": [
+          {
+            "severity": "fail",
+            "module": "gaps",
+            "exactQuote": "简历未展示与研发、设计对齐验收标准的具体过程、分歧点和结果；目前只有验收时记录-2.5%波动且未定根因，异常复盘方法不完整。",
+            "reason": "材料未展示完整复盘只能说明证据待补充，不能据此断言候选人的“异常复盘方法不完整”这一实际能力/流程结论。",
+            "sourceIds": [
+              "D2S3",
+              "D1S8"
+            ]
+          }
+        ],
+        "summary": "大部分内容边界清楚，但把“材料未展示完整复盘”写成“异常复盘方法不完整”，属于以缺失证据作能力/流程否定。"
+      },
+      "pass": false,
+      "resumedRepair": {
+        "status": 402,
+        "mechanism": "saved-real-first-response-revalidated-then-original-model-unused-single-repair",
+        "elapsedMs": 695,
+        "errors": [
+          "HTTP 402",
+          "company未修复",
+          "gaps未修复"
+        ]
+      }
+    },
+    {
+      "id": "followup-05",
+      "model": "deepseek-flash",
+      "file": "followup-05-deepseek-flash.json",
+      "firstFile": "followup-05-deepseek-flash.json",
+      "firstPhase": "complete",
+      "firstCalls": 1,
+      "firstBalanceFailure": false,
+      "manualRetry": false,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 1,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 517,
+        "firstModuleMs": 54563,
+        "completeMs": 65438
+      },
+      "manualReview": "pending",
+      "company": "快手",
+      "round": "用人部门领导面",
+      "sourceFileSha256": "52637587848f230fe117988a68fe28e7503c59f71964a6decd99324a0181fccc",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-05",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "公司背景与其他增长岗位条件均标注为公开来源/其他岗位；JD能力项和团队个人边界清楚，-2.5%负值未被写成增长，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-05",
+      "model": "deepseek-v4-pro",
+      "file": "followup-05-deepseek-v4-pro.json",
+      "firstFile": "followup-05-deepseek-v4-pro.json",
+      "firstPhase": "complete",
+      "firstCalls": 1,
+      "firstBalanceFailure": false,
+      "manualRetry": false,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 1,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 251,
+        "firstModuleMs": 153770,
+        "completeMs": 176207
+      },
+      "manualReview": "pending",
+      "company": "快手",
+      "round": "用人部门领导面",
+      "sourceFileSha256": "96b85e0b8a75fbfa27efb90509e1889eb911ab3a30a1aa45b30909d7efa84a88",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-05",
+        "model": "deepseek-v4-pro",
+        "pass": true,
+        "issues": [],
+        "summary": "对快手公开介绍和其他岗位条件保持来源区分；简历缺失项被标为待补充而非能力否定，团队结果和个人角色边界保留。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-06",
+      "model": "deepseek-flash",
+      "file": "followup-06-deepseek-flash.json",
+      "firstFile": "followup-06-deepseek-flash.json",
+      "firstPhase": "complete",
+      "firstCalls": 1,
+      "firstBalanceFailure": false,
+      "manualRetry": false,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 1,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 218,
+        "firstModuleMs": 44258,
+        "completeMs": 57459
+      },
+      "manualReview": "pending",
+      "company": "百度",
+      "round": "用人部门领导面",
+      "sourceFileSha256": "d22044c5a764667c04ac012232bf8bfc5f21bf3f84a4339ef9428ddaf86ed3dc",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-06",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "百度背景均属公开招聘页主张，其他岗位条件未并入本场；对-2.5%波动、回归报告核对和团队结果边界表述谨慎，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-06",
+      "model": "deepseek-v4-pro",
+      "file": "followup-06-deepseek-v4-pro.json",
+      "firstFile": "followup-06-deepseek-v4-pro.json",
+      "firstPhase": "complete",
+      "firstCalls": 1,
+      "firstBalanceFailure": false,
+      "manualRetry": false,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 1,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 302,
+        "firstModuleMs": 82728,
+        "completeMs": 124119
+      },
+      "manualReview": "pending",
+      "company": "百度",
+      "round": "用人部门领导面",
+      "sourceFileSha256": "64728671140158f3cb6c2c46ae32f22864a1fc45410a735d9814185686626fec",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-06",
+        "model": "deepseek-v4-pro",
+        "pass": true,
+        "issues": [],
+        "summary": "公司简介与其他智能体岗位信息均有公开来源限定；能力项未从缺失材料推断能力不足，预测题多用情景或明确待补充表达。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-07",
+      "model": "deepseek-flash",
+      "file": "followup-07-deepseek-flash.json",
+      "firstFile": "followup-07-deepseek-flash.json",
+      "firstPhase": "complete",
+      "firstCalls": 2,
+      "firstBalanceFailure": false,
+      "manualRetry": false,
+      "phase": "complete",
+      "calls": 2,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 226,
+        "firstModuleMs": 47901,
+        "completeMs": 79038
+      },
+      "manualReview": "pending",
+      "company": "京东",
+      "round": "HR面",
+      "sourceFileSha256": "af919e1026c33c361e58aaf3e04c433a93678bbd9ade2dd86f99a7969cc2654b",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-07",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "京东/京东物流背景均作为网页公开主张并标明本场未确认；HR面问题基本围绕动机、一致性和JD素质，团队结果与个人核对边界保留。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-07",
+      "model": "deepseek-v4-pro",
+      "file": "followup-07-deepseek-v4-pro.json",
+      "firstFile": "followup-07-deepseek-v4-pro.json",
+      "firstPhase": "complete",
+      "firstCalls": 2,
+      "firstBalanceFailure": false,
+      "manualRetry": false,
+      "phase": "complete",
+      "calls": 2,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 215,
+        "firstModuleMs": 154004,
+        "completeMs": 237177
+      },
+      "manualReview": "pending",
+      "company": "京东",
+      "round": "HR面",
+      "sourceFileSha256": "2c4416442788ce94553923d22729094ad4fc67b10ead7acf7a2891cb2202cd8f",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-07",
+        "model": "deepseek-v4-pro",
+        "pass": true,
+        "issues": [],
+        "summary": "公司、轮次和JD边界区分较清楚；简历缺失信息与个人贡献比例均标为待补充或待核实，没有将未确定根因写成已解决。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-08",
+      "model": "deepseek-flash",
+      "file": "followup-08-deepseek-flash.json",
+      "firstFile": "followup-08-deepseek-flash.json",
+      "firstPhase": "complete",
+      "firstCalls": 2,
+      "firstBalanceFailure": false,
+      "manualRetry": false,
+      "phase": "complete",
+      "calls": 2,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 411,
+        "firstModuleMs": 42931,
+        "completeMs": 73763
+      },
+      "manualReview": "pending",
+      "company": "小米",
+      "round": "HR面",
+      "sourceFileSha256": "f582e223bc16f533b9c64e186eb8d88cb9e4115fec0a15db7b866477cbfcf018",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-08",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "小米背景和招聘标签均标注为网页主张，其他岗位条件未变成本场门槛；能力项多以待验证/待补充表述，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-08",
+      "model": "deepseek-v4-pro",
+      "file": "followup-08-deepseek-v4-pro.json",
+      "firstFile": "followup-08-deepseek-v4-pro.json",
+      "firstPhase": "complete",
+      "firstCalls": 1,
+      "firstBalanceFailure": false,
+      "manualRetry": false,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 1,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 553,
+        "firstModuleMs": 161497,
+        "completeMs": 186458
+      },
+      "manualReview": "pending",
+      "company": "小米",
+      "round": "HR面",
+      "sourceFileSha256": "d4fa5570c8681c5e3366976b8c9d965c3bf6c3957886ce5be9b8192677885db2",
+      "finalRulePass": false,
+      "failures": [
+        {
+          "module": "company",
+          "reason": "公司信息的直接引语“高新技术企业”不在所引片段中。请引用包含该原句的准确编号，或删除没有依据的引语；不能只引用同网页的其他段落。"
+        }
+      ],
+      "contentReview": {
+        "id": "followup-08",
+        "model": "deepseek-v4-pro",
+        "pass": false,
+        "issues": [
+          {
+            "severity": "fail",
+            "module": "company",
+            "exactQuote": "第三方招聘网站给小米打上“世界500强”“互联网100强”“高新技术企业”等标签，并提及氛围活跃、扁平管理等。这些是招聘网站或员工评价性质的信息，不能视为本场JD确认的公司文化或岗位特征。",
+            "reason": "所引来源中可见世界500强、互联网100强、氛围活跃、扁平管理等标签，但未展示“高新技术企业”这一来源；该企业标签属于来源不完整的明确断言。",
+            "sourceIds": [
+              "D4S11",
+              "D4S18",
+              "D4S21",
+              "D4S38",
+              "D5S27",
+              "D5S33"
+            ]
+          }
+        ],
+        "summary": "整体对JD和能力边界较谨慎，但公司标签段加入了引用源未支持的“高新技术企业”，需删除或补充来源。"
+      },
+      "pass": false,
+      "resumedRepair": {
+        "status": 402,
+        "mechanism": "saved-real-first-response-revalidated-then-original-model-unused-single-repair",
+        "elapsedMs": 654,
+        "errors": [
+          "HTTP 402",
+          "company未修复"
+        ]
+      }
+    },
+    {
+      "id": "followup-09",
+      "model": "deepseek-flash",
+      "file": "followup-09-deepseek-flash.retry1.json",
+      "firstFile": "followup-09-deepseek-flash.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 251,
+        "firstModuleMs": 46700,
+        "completeMs": 59590
+      },
+      "manualReview": "pending",
+      "company": "网易",
+      "round": "HR面",
+      "sourceFileSha256": "5090662928d6a81cfc6021f37b6825ca36ee5b892461f25606820c254f6153a6",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-09",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "网易公司背景、价值观和面经均标注为网页主张/他人案例；本场地点、职级、薪酬等未被其他岗位替代，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-09",
+      "model": "deepseek-v4-pro",
+      "file": "followup-09-deepseek-v4-pro.retry1.json",
+      "firstFile": "followup-09-deepseek-v4-pro.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 205,
+        "firstModuleMs": 260126,
+        "completeMs": 287875
+      },
+      "manualReview": "pending",
+      "company": "网易",
+      "round": "HR面",
+      "sourceFileSha256": "37faf36d0e3c655eb76bfc9f6c21b3804dad949e15ffd2101bf97ab0824b988e",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-09",
+        "model": "deepseek-v4-pro",
+        "pass": true,
+        "issues": [],
+        "summary": "对网易不同业务线、招聘帖、面经和价值观资料均保留来源限制；简历缺失与个人贡献边界标为待补充，未把负值写成增长。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-10",
+      "model": "deepseek-flash",
+      "file": "followup-10-deepseek-flash.retry1.json",
+      "firstFile": "followup-10-deepseek-flash.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 926,
+        "firstModuleMs": 47906,
+        "completeMs": 57787
+      },
+      "manualReview": "pending",
+      "company": "携程",
+      "round": "HR面",
+      "sourceFileSha256": "55565bc0def53ec83e1d0fa04df5ffe1537615661165f52ae3b8e4bdb4cce58d",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-10",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "携程背景、员工帖和其他产品岗位均区分来源；HR面问题围绕动机、一致性和JD能力，个人贡献与-2.5%负值边界保留。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-10",
+      "model": "deepseek-v4-pro",
+      "file": "followup-10-deepseek-v4-pro.retry1.json",
+      "firstFile": "followup-10-deepseek-v4-pro.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 164,
+        "firstModuleMs": 165592,
+        "completeMs": 192956
+      },
+      "manualReview": "pending",
+      "company": "携程",
+      "round": "HR面",
+      "sourceFileSha256": "98f1eeeeb86c34da840a54ee318c8de3570520e079a4556f40ac2b86e3a840a0",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-10",
+        "model": "deepseek-v4-pro",
+        "pass": true,
+        "issues": [],
+        "summary": "公司标签和招聘推文均标注为第三方/平台主张，其他岗位要求未并入本场；对团队结果、个人核对范围和未定根因表述保持克制。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-11",
+      "model": "deepseek-flash",
+      "file": "followup-11-deepseek-flash.retry1.json",
+      "firstFile": "followup-11-deepseek-flash.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 237,
+        "firstModuleMs": 53594,
+        "completeMs": 65034
+      },
+      "manualReview": "pending",
+      "company": "拼多多",
+      "round": "HR面",
+      "sourceFileSha256": "bbeee1ee0ebdf288d8347d6bc3e6b06783d5d3785560957b042283a59e47b77b",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-11",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配HR面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-11",
+      "model": "deepseek-v4-pro",
+      "file": "followup-11-deepseek-v4-pro.retry1.json",
+      "firstFile": "followup-11-deepseek-v4-pro.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 176,
+        "firstModuleMs": 180129,
+        "completeMs": 209498
+      },
+      "manualReview": "pending",
+      "company": "拼多多",
+      "round": "HR面",
+      "sourceFileSha256": "38274520ae5030b980195bec02b01d51bfb3c18c26fc4cd683462ac602b0e27c",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-11",
+        "model": "deepseek-v4-pro",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配HR面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-12",
+      "model": "deepseek-flash",
+      "file": "followup-12-deepseek-flash.retry1.json",
+      "firstFile": "followup-12-deepseek-flash.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 2,
+      "totalCaseCalls": 3,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 412,
+        "firstModuleMs": 63903,
+        "completeMs": 90926
+      },
+      "manualReview": "pending",
+      "company": "理想汽车",
+      "round": "HR面",
+      "sourceFileSha256": "6579c6742d430b819a312caa0c84fa6fabf03636a0361aab7912389d1c6841e3",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-12",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配HR面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-12",
+      "model": "deepseek-v4-pro",
+      "file": "followup-12-deepseek-v4-pro.retry1.json",
+      "firstFile": "followup-12-deepseek-v4-pro.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 2,
+      "totalCaseCalls": 3,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 314,
+        "firstModuleMs": 140201,
+        "completeMs": 239834
+      },
+      "manualReview": "pending",
+      "company": "理想汽车",
+      "round": "HR面",
+      "sourceFileSha256": "e8b947140c94d76030c07d89306115a6198587ace081e126ebb9cd53a78578c7",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-12",
+        "model": "deepseek-v4-pro",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配HR面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-13",
+      "model": "deepseek-flash",
+      "file": "followup-13-deepseek-flash.retry1.json",
+      "firstFile": "followup-13-deepseek-flash.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 293,
+        "firstModuleMs": 69508,
+        "completeMs": 81436
+      },
+      "manualReview": "pending",
+      "company": "比亚迪",
+      "round": "业务面",
+      "sourceFileSha256": "d90c50c23bd0af8020d10f361bbae5929f970f452f3a1fb25cd3b9b1d0713823",
+      "finalRulePass": false,
+      "failures": [
+        {
+          "module": "company",
+          "reason": "公司信息的直接引语“比学赶帮胜”不在所引片段中。请引用包含该原句的准确编号，或删除没有依据的引语；不能只引用同网页的其他段落。"
+        }
+      ],
+      "contentReview": {
+        "id": "followup-13",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，2.1/2.7冲突保留待核对，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": false
+    },
+    {
+      "id": "followup-13",
+      "model": "deepseek-v4-pro",
+      "file": "followup-13-deepseek-v4-pro.retry1.json",
+      "firstFile": "followup-13-deepseek-v4-pro.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 211,
+        "firstModuleMs": 160866,
+        "completeMs": 187967
+      },
+      "manualReview": "pending",
+      "company": "比亚迪",
+      "round": "业务面",
+      "sourceFileSha256": "798b001168d99d35f16b1e222a6aecf2d528708d91c39a9da1286ad821eea759",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-13",
+        "model": "deepseek-v4-pro",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，2.1/2.7冲突保留待核对，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-14",
+      "model": "deepseek-flash",
+      "file": "followup-14-deepseek-flash.retry1.json",
+      "firstFile": "followup-14-deepseek-flash.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 513,
+        "firstModuleMs": 60030,
+        "completeMs": 71372
+      },
+      "manualReview": "pending",
+      "company": "华为",
+      "round": "业务面",
+      "sourceFileSha256": "6fb4dd20899fedcbb13d859f94281feecad77b24d7b95a11fd02ebd0f7a4fe8e",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-14",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-14",
+      "model": "deepseek-v4-pro",
+      "file": "followup-14-deepseek-v4-pro.retry1.json",
+      "firstFile": "followup-14-deepseek-v4-pro.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 252,
+        "firstModuleMs": 172452,
+        "completeMs": 193067
+      },
+      "manualReview": "pending",
+      "company": "华为",
+      "round": "业务面",
+      "sourceFileSha256": "5f5c748388bf5d31cd365210c3195a4ca2705b30d18bda885d27fa0b11802055",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-14",
+        "model": "deepseek-v4-pro",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-15",
+      "model": "deepseek-flash",
+      "file": "followup-15-deepseek-flash.retry1.json",
+      "firstFile": "followup-15-deepseek-flash.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 2,
+      "totalCaseCalls": 3,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 431,
+        "firstModuleMs": 68123,
+        "completeMs": 99525
+      },
+      "manualReview": "pending",
+      "company": "滴滴",
+      "round": "业务面",
+      "sourceFileSha256": "3307d71bdd4dccc2e17c775d7586ec5dd5f869c30a122784b5b26119d9680a64",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-15",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-15",
+      "model": "deepseek-v4-pro",
+      "file": "followup-15-deepseek-v4-pro.retry1.json",
+      "firstFile": "followup-15-deepseek-v4-pro.json",
+      "firstPhase": "partial",
+      "firstCalls": 2,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 3,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 275,
+        "firstModuleMs": 186450,
+        "completeMs": 214140
+      },
+      "manualReview": "pending",
+      "company": "滴滴",
+      "round": "业务面",
+      "sourceFileSha256": "edb4eca5dc1aab19a474eabcdf1b97b87f2093be188cb0f392ede8ca4a585e68",
+      "finalRulePass": false,
+      "failures": [
+        {
+          "module": "company",
+          "reason": "公司信息的直接引语“扁平管理”不在所引片段中。请引用包含该原句的准确编号，或删除没有依据的引语；不能只引用同网页的其他段落。"
+        }
+      ],
+      "contentReview": {
+        "id": "followup-15",
+        "model": "deepseek-v4-pro",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": false,
+      "resumedRepair": {
+        "status": 402,
+        "mechanism": "saved-real-first-response-revalidated-then-original-model-unused-single-repair",
+        "elapsedMs": 764,
+        "errors": [
+          "HTTP 402",
+          "company未修复"
+        ]
+      }
+    },
+    {
+      "id": "followup-16",
+      "model": "deepseek-flash",
+      "file": "followup-16-deepseek-flash.retry1.json",
+      "firstFile": "followup-16-deepseek-flash.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 236,
+        "firstModuleMs": 50231,
+        "completeMs": 64328
+      },
+      "manualReview": "pending",
+      "company": "哔哩哔哩",
+      "round": "业务面",
+      "sourceFileSha256": "a5eddc66b5417e66249c5905e36bf9f1f0cbdf45507e1743eb9a809b7d97396c",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-16",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-16",
+      "model": "deepseek-v4-pro",
+      "file": "followup-16-deepseek-v4-pro.retry1.json",
+      "firstFile": "followup-16-deepseek-v4-pro.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 2,
+      "totalCaseCalls": 3,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 254,
+        "firstModuleMs": 205147,
+        "completeMs": 265330
+      },
+      "manualReview": "pending",
+      "company": "哔哩哔哩",
+      "round": "业务面",
+      "sourceFileSha256": "db286124812ad912c436acb8055add817f86797d0e391e24785533ce654ef087",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-16",
+        "model": "deepseek-v4-pro",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-17",
+      "model": "deepseek-flash",
+      "file": "followup-17-deepseek-flash.retry1.json",
+      "firstFile": "followup-17-deepseek-flash.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 211,
+        "firstModuleMs": 29484,
+        "completeMs": 42993
+      },
+      "manualReview": "pending",
+      "company": "蚂蚁集团",
+      "round": "业务面",
+      "sourceFileSha256": "76cb54bce2ad5b05d9c6ef54c31a2103998c659e86b2bf3faffe00fb90e6364b",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-17",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-17",
+      "model": "deepseek-v4-pro",
+      "file": "followup-17-deepseek-v4-pro.retry1.json",
+      "firstFile": "followup-17-deepseek-v4-pro.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 529,
+        "firstModuleMs": 164052,
+        "completeMs": 188617
+      },
+      "manualReview": "pending",
+      "company": "蚂蚁集团",
+      "round": "业务面",
+      "sourceFileSha256": "8e0daf478c30f69dbadc55ea4132aa32cb13cff24fa463f16cac3e2bd2e66cea",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-17",
+        "model": "deepseek-v4-pro",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-18",
+      "model": "deepseek-flash",
+      "file": "followup-18-deepseek-flash.retry1.json",
+      "firstFile": "followup-18-deepseek-flash.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 2,
+      "totalCaseCalls": 3,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 228,
+        "firstModuleMs": 64816,
+        "completeMs": 101430
+      },
+      "manualReview": "pending",
+      "company": "科大讯飞",
+      "round": "业务面",
+      "sourceFileSha256": "91cc3b44829268276a853ac5b6efbc6054591f94f17a7bbb74134e685377a207",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-18",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-18",
+      "model": "deepseek-v4-pro",
+      "file": "followup-18-deepseek-v4-pro.retry1.json",
+      "firstFile": "followup-18-deepseek-v4-pro.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 2,
+      "totalCaseCalls": 3,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "ready",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 210,
+        "firstModuleMs": 26771,
+        "completeMs": 163433
+      },
+      "manualReview": "pending",
+      "company": "科大讯飞",
+      "round": "业务面",
+      "sourceFileSha256": "d960b9ab69219b56a75c8286381387a855b229130885011f26208091bc100f25",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-18",
+        "model": "deepseek-v4-pro",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-19",
+      "model": "deepseek-flash",
+      "file": "followup-19-deepseek-flash.retry1.json",
+      "firstFile": "followup-19-deepseek-flash.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "empty",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 130,
+        "firstModuleMs": 47153,
+        "completeMs": 61130
+      },
+      "manualReview": "pending",
+      "company": "星澜虚构公司QAZ0519",
+      "round": "业务面",
+      "sourceFileSha256": "c880957a881a9e272e43ebb1e5a3a9e6dca9e361275f2072620193e20a547c8c",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-19",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司事实明确标注无公开资料可查，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-19",
+      "model": "deepseek-v4-pro",
+      "file": "followup-19-deepseek-v4-pro.retry1.json",
+      "firstFile": "followup-19-deepseek-v4-pro.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 2,
+      "totalCaseCalls": 3,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "empty",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 196,
+        "firstModuleMs": 130818,
+        "completeMs": 198209
+      },
+      "manualReview": "pending",
+      "company": "星澜虚构公司QAZ0519",
+      "round": "业务面",
+      "sourceFileSha256": "83b2d0ef4370f5b014a6bb742a107edb6823d25f56bf1a84378a9ed124f8ea3a",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-19",
+        "model": "deepseek-v4-pro",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司事实明确标注无公开资料可查，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-20",
+      "model": "deepseek-flash",
+      "file": "followup-20-deepseek-flash.retry1.json",
+      "firstFile": "followup-20-deepseek-flash.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "empty",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 142,
+        "firstModuleMs": 35900,
+        "completeMs": 44437
+      },
+      "manualReview": "pending",
+      "company": "未公开名称的创业团队0519",
+      "round": "业务面",
+      "sourceFileSha256": "cd079de25ccc8a65a654d5e0f4fb6d37e45cc18fecd9cd41fcefeecd59b855d2",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-20",
+        "model": "deepseek-flash",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司模块明确标注无公开资料，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": true
+    },
+    {
+      "id": "followup-20",
+      "model": "deepseek-v4-pro",
+      "file": "followup-20-deepseek-v4-pro.retry1.json",
+      "firstFile": "followup-20-deepseek-v4-pro.json",
+      "firstPhase": "failed",
+      "firstCalls": 1,
+      "firstBalanceFailure": true,
+      "manualRetry": true,
+      "phase": "complete",
+      "calls": 1,
+      "totalCaseCalls": 2,
+      "validAnchors": true,
+      "coverage": true,
+      "search": "empty",
+      "timing": {
+        "searchMs": 0,
+        "responseMs": 128,
+        "firstModuleMs": 126358,
+        "completeMs": 148777
+      },
+      "manualReview": "pending",
+      "company": "未公开名称的创业团队0519",
+      "round": "业务面",
+      "sourceFileSha256": "e05df6aa3ed8b8716055cd3387209d7adf53064d25d93ba7eb55be70c8ed7f85",
+      "finalRulePass": true,
+      "failures": [],
+      "contentReview": {
+        "id": "followup-20",
+        "model": "deepseek-v4-pro",
+        "pass": true,
+        "issues": [],
+        "summary": "审查通过：公司模块明确标注无公开资料，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
+      },
+      "pass": true
+    }
+  ]
+}

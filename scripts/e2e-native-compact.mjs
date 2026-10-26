@@ -7,7 +7,7 @@ import path from 'node:path'
 const projectDir = path.resolve(import.meta.dirname, '..')
 const executable = process.env.E2E_EXECUTABLE?.trim() || createRequire(import.meta.url)('electron')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-native-compact-'))
-const reportDir = path.join(projectDir, 'work', 'p0', 'phase-10')
+const reportDir = process.env.SPARKCUE_E2E_ARTIFACT_DIR || path.join(projectDir, 'work', 'p0', 'phase-10')
 const result = { passed: false, build: process.env.E2E_EXECUTABLE ? 'win-unpacked' : 'source', checks: [], events: [] }
 let application
 function assert(value, message) { if (!value) throw new Error(message) }

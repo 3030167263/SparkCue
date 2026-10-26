@@ -109,10 +109,10 @@ try {
     assert.equal(geometry.overflow, false); assert.ok(geometry.fieldRight <= geometry.width + 1)
     const prepVisible = await page.evaluate(() => {
       const region = document.querySelector('.live-runtime-context').getBoundingClientRect()
-      const button = document.querySelector('.natural-preparation-card .speech-support-header button').getBoundingClientRect()
+      const button = document.querySelector('.preparation-runtime-link').getBoundingClientRect()
       return button.top >= region.top && button.bottom <= region.bottom
     })
-    assert.equal(prepVisible, true, 'preparation action must not be clipped by toolbar growth')
+    assert.equal(prepVisible, true, 'workbench entry must not be clipped by toolbar growth')
     report.geometry.push({ width, height, zoom, ...geometry })
     const image = await app.evaluate(async ({ BrowserWindow }) => (await (()=>{const w=BrowserWindow.getAllWindows()[0];w.show();w.focus();w.webContents.invalidate();return w.webContents.capturePage(undefined,{stayAwake:true})})()).toDataURL())
     await writeFile(path.join(artifacts, `intent-${width}-${zoom}.png`), Buffer.from(image.split(',')[1], 'base64'))
