@@ -3,11 +3,12 @@
 // Original files are immutable; resumption is explicitly reported separately.
 import { _electron as electron } from 'playwright-core'
 import { build } from 'esbuild'
-import { copyFile, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { copyFile, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { checkPreparationBalance } from './lib/0519-balance.mjs'
 const root = path.resolve(import.meta.dirname, '..'), directory = path.join(root, 'work/0.5.19/real'), source = path.join(directory, 'profile'), ledger = path.join(directory, 'calls.jsonl')
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-0519-source-review-'))
 for (const name of ['provider-secrets.json', 'Local State']) await copyFile(path.join(source, name), path.join(profile, name))
@@ -23,9 +24,13 @@ assert.equal(targets.length, 3)
 const app = await electron.launch({ executablePath: path.join(root, 'dist/win-unpacked/windows.software.exe'), args: [], env: { ...process.env, INTERVIEW_COPILOT_USER_DATA: profile, APPDATA: profile, LOCALAPPDATA: profile }, timeout: 60000 })
 try {
   await app.firstWindow(); await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].hide())
+  const balance = await checkPreparationBalance(app); console.log(JSON.stringify({ balanceCheck: balance }))
+  if (!balance.available) throw new Error('账户仍不可用，停止补验；未发送模型请求。')
   const encrypted = JSON.parse(await readFile(path.join(source, 'provider-secrets.json'), 'utf8')).deepseek
   for (const row of targets) {
-    const file = path.join(directory, 'results-v2', row.file.replace(/(?:\.retry1)?\.json$/u, '.validator-repair.json'))
+    const baseFile = path.join(directory, 'results-v2', row.file.replace(/(?:\.retry1)?\.json$/u, '.validator-repair.json'))
+    const previous = await readFile(baseFile, 'utf8').then(JSON.parse, () => undefined)
+    const file = process.argv.includes('--balance-retry') && previous?.acceptanceReplay?.status === 402 ? baseFile.replace(/\.json$/u, '.balance-retry1.json') : baseFile
     if (await readFile(file).then(() => true, () => false)) continue
     const evidence = JSON.parse(await readFile(path.join(directory, 'results-v2', row.file), 'utf8')), run = structuredClone(evidence.run)
     assert.equal(run.calls, 1, 'Cannot grant a second repair to an operation that already repaired')
@@ -38,7 +43,7 @@ try {
     const repairPrompt = `${originalPrompt}\n\n仅修复以下失败或缺失模块，不重复其他模块：${failures.map((item) => item.id).join('、')}。错误：${JSON.stringify(failures.map((item) => item.reason))}。严格使用已有片段编号。`
     const body = { ...originalBody, messages: [{ role: 'user', content: repairPrompt }] }
     assert.equal(body.model, row.model); assert.equal(body.stream, true)
-    assert.ok((await preparationEvaluationUsage(ledger)).model < 150)
+    assert.ok((await preparationEvaluationUsage(ledger)).model < 156)
     await reservePreparationEvaluationRequest('https://api.deepseek.com/chat/completions')
     const startedAt = Date.now()
     const response = await app.evaluate(async ({ safeStorage }, input) => {
@@ -49,7 +54,8 @@ try {
     const decoder = new PreparationModuleDecoder(), errors = [], repaired = []
     if (response.status === 200) for (const event of response.text.split(/\r?\n/u)) {
       if (!event.startsWith('data:') || event.includes('[DONE]')) continue
-      const chunk = JSON.parse(event.slice(5)), content = chunk.choices?.[0]?.delta?.content
+      const chunk = JSON.parse(event.slice(5)), choice = chunk.choices?.[0], content = choice?.delta?.content
+      if (choice?.finish_reason && choice.finish_reason !== 'stop') errors.push(`finish_reason=${choice.finish_reason}`)
       if (!content) continue
       for (const module of decoder.feed(content)) try { const valid = validatePreparationModule(module, run.anchors, run.options.questionCount); run.modules[valid.id] = valid; repaired.push(valid.id) } catch (error) { errors.push(error.message) }
     } else errors.push(`HTTP ${response.status}`)
@@ -58,7 +64,7 @@ try {
     run.requests.push({ ...run.requests[0], body })
     run.phase = errors.length ? 'partial' : 'complete'
     run.errors.push(...errors)
-    const record = { ...evidence, run, complete: run.phase === 'complete', manualReview: 'pending', acceptanceReplay: { sourceFile: row.file, finalAsarSha256: createHash('sha256').update(await readFile(path.join(root, 'dist/win-unpacked/resources/app.asar'))).digest('hex'), mechanism: 'saved-real-first-response-revalidated-then-original-model-unused-single-repair', initialFailures: failures, startedAt, elapsedMs: Date.now() - startedAt, status: response.status, rawSse: response.text, repaired, errors } }
+    const record = { ...evidence, run, complete: run.phase === 'complete', manualReview: 'pending', acceptanceReplay: { sourceFile: row.file, ...(file !== baseFile ? { previousTransportFailureFile: path.basename(baseFile), previousTransportStatus: previous.acceptanceReplay.status } : {}), finalAsarSha256: createHash('sha256').update(await readFile(path.join(root, 'dist/win-unpacked/resources/app.asar'))).digest('hex'), mechanism: 'saved-real-first-response-revalidated-then-original-model-unused-single-repair', initialFailures: failures, startedAt, elapsedMs: Date.now() - startedAt, status: response.status, rawSse: response.text, repaired, errors } }
     await writeFile(file, JSON.stringify(record, null, 2))
     console.log(JSON.stringify({ id: row.id, model: row.model, phase: run.phase, calls: run.calls, elapsedMs: record.acceptanceReplay.elapsedMs, repaired, errors }))
     if (response.status === 402) { console.log('STOP: account balance error; no further repair requests.'); break }

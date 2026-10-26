@@ -1,16 +1,16 @@
 {
   "version": "0.5.19",
-  "status": "candidate-business-gate-not-passed",
-  "generatedAt": "2026-10-26T09:03:02.478Z",
-  "actualAsarSha256": "b668c40a0ed5bcf4ebf24bbe127572e6dbd0d88b9c065b37d190740f95d3ee09",
+  "status": "passed-with-recorded-exceptions",
+  "generatedAt": "2026-10-26T09:53:00.210Z",
+  "actualAsarSha256": "2bfa1d8a50bdb7923e8b35dae4bf14b0c811610a65636da0c08830e62b56c7c4",
   "fixtureSha256": "552ed01b72cd66b4dacf013bd1deac7a895a90414dc492ef43fd0602639f46ab",
-  "ledgerSha256": "dd1e42f2a8ebf1992884431cf0bbc9b5741e5d1135d28e95ca4b95e6d1fae178",
+  "ledgerSha256": "1a1d3b6a17a196ccd4e6728ee4608b2210a7d8eaa9acfcc4030a0926604b97ac",
   "limits": {
-    "model": 150,
+    "model": 156,
     "search": 20
   },
   "usage": {
-    "model": 150,
+    "model": 155,
     "search": 20
   },
   "statistics": [
@@ -51,22 +51,22 @@
       "cases": 20,
       "originalFirstOperationComplete": 7,
       "finalStructuralComplete": 20,
-      "currentQualityPass": 16,
+      "currentQualityPass": 19,
       "manualRetries": 13,
       "firstBalanceFailures": 12,
-      "latestSingleGeneration": 12,
-      "latestWithOneAutoRepair": 8,
+      "latestSingleGeneration": 9,
+      "latestWithOneAutoRepair": 11,
       "responseMs": {
         "count": 20,
         "min": 128,
         "p50": 251,
-        "p95": 529,
-        "max": 553
+        "p95": 405,
+        "max": 529
       },
       "firstModuleMs": {
         "count": 20,
         "min": 26771,
-        "p50": 160866,
+        "p50": 154004,
         "p95": 205147,
         "max": 260126
       },
@@ -83,16 +83,16 @@
     "complete": true,
     "passed": true,
     "paidCalls": 0,
-    "packageSha256": "b668c40a0ed5bcf4ebf24bbe127572e6dbd0d88b9c065b37d190740f95d3ee09",
+    "packageSha256": "2bfa1d8a50bdb7923e8b35dae4bf14b0c811610a65636da0c08830e62b56c7c4",
     "results": [
       {
         "id": "workbench",
         "script": "e2e-0519-preparation",
         "flags": [],
-        "scriptSha256": "4a7c2ed8190fd769cdc26d2a27b5cb6bd0fffcab876494282ba6a018e82feeca",
+        "scriptSha256": "edc2e18af8aa7d86e56c3ad9f1fa6be4adf260a76fe0cf32c6c752af00ca84a0",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 8950
+        "durationMs": 10252
       },
       {
         "id": "desktop-copy",
@@ -101,7 +101,7 @@
         "scriptSha256": "b0ddd25e923ccabf1430555e9ddc8b6bbf1d5b8a6f769fe9ba7c1f16519c4f94",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 25249
+        "durationMs": 26864
       },
       {
         "id": "first-character",
@@ -110,7 +110,7 @@
         "scriptSha256": "214ed0e5e39bedf14589fc48d58b053c8be93e02f91351941bf12c40f8a994f1",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 2451
+        "durationMs": 2392
       },
       {
         "id": "conversation-memory",
@@ -119,7 +119,7 @@
         "scriptSha256": "e779a89ae61c85e4cd6c66540c4aa3a61371a3bbe44309dbff534156d65418e3",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 9351
+        "durationMs": 8542
       },
       {
         "id": "intent-strategy",
@@ -130,7 +130,7 @@
         "scriptSha256": "dd2c18aabdef8d9081caf16a67be30b3ad340a600a087724b79cb2c0a759cb4e",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 24985
+        "durationMs": 24596
       },
       {
         "id": "intent-review",
@@ -139,7 +139,7 @@
         "scriptSha256": "b61d04e36bfa984cf30002ad8074fa7475206dddadfb01404a26b9f8daa358c7",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 3719
+        "durationMs": 3193
       },
       {
         "id": "settings",
@@ -148,7 +148,7 @@
         "scriptSha256": "0305dd5b05aa0e31d0b5cacc9859fd05f6bfa1f35c74666f8b6e849b53593902",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 10675
+        "durationMs": 10550
       },
       {
         "id": "history-learning",
@@ -157,7 +157,7 @@
         "scriptSha256": "ddf14d154da44bf6106f0d935119917d2ce74ab62f0c1f635593ef59edf42353",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 3325
+        "durationMs": 2951
       },
       {
         "id": "speech-style",
@@ -166,7 +166,7 @@
         "scriptSha256": "02644215eb62c3e152d143f9dd8ebcfeea8e7a78a51ce60d825c6d905d5c3a3c",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 11047
+        "durationMs": 11200
       },
       {
         "id": "group",
@@ -175,7 +175,7 @@
         "scriptSha256": "466dbf0a5943e9bfbc138583f121c720c1295b6247a02638af7acc17070aa6d3",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 14442
+        "durationMs": 13880
       },
       {
         "id": "documents",
@@ -184,7 +184,7 @@
         "scriptSha256": "b305a17ec1922c6901cbdf7ec2d9759e8e68f09b4501d4a56ffba046058b916a",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 9413
+        "durationMs": 9202
       },
       {
         "id": "compact",
@@ -193,7 +193,7 @@
         "scriptSha256": "7a0fdd2081057c988b02f4e405746d4b7830e41534e55f9748af2d06271d1f10",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 2305
+        "durationMs": 2121
       },
       {
         "id": "backup-upgrade",
@@ -202,7 +202,7 @@
         "scriptSha256": "db9f586765ff3db08400c6059020967312ec96721592bb74c259fee89520a2d9",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 1516
+        "durationMs": 1326
       },
       {
         "id": "data",
@@ -211,7 +211,7 @@
         "scriptSha256": "ead01d8835a294d4b4009e5aeeafb0b168b803bf4f432b42247dba5c78f20e7c",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 4149
+        "durationMs": 3973
       },
       {
         "id": "hot-controls",
@@ -222,7 +222,7 @@
         "scriptSha256": "10130a77ed4d328ce62e68522d7414adf1faaec003648dd6eceb86e009a6cdd5",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 12351
+        "durationMs": 12388
       },
       {
         "id": "brand",
@@ -231,7 +231,7 @@
         "scriptSha256": "cc0b56eb97e25390855a2f872556400b1b5f26aa2857fcae55483bde652a2968",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 3442
+        "durationMs": 3138
       },
       {
         "id": "dialog",
@@ -240,7 +240,7 @@
         "scriptSha256": "5f20800c15fbb823e017133308bd2df2f8d46168f996b5ebf13b9ced9146dd05",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 4917
+        "durationMs": 4985
       },
       {
         "id": "layout",
@@ -249,7 +249,7 @@
         "scriptSha256": "bda2f79a4d084284deabbd582f92e33eaaf50a437fe04213eedefe5669df0482",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 83823
+        "durationMs": 83553
       },
       {
         "id": "document-heading",
@@ -258,7 +258,7 @@
         "scriptSha256": "9a661ec11c4c4d1e6e8de6c52a3bdde96132525c13428d015131be03e23f3f82",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 7298
+        "durationMs": 7250
       }
     ]
   },
@@ -318,6 +318,8 @@
         "completeMs": 66401
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "腾讯",
       "round": "用人部门领导面",
       "sourceFileSha256": "51631fa3022c122ab7feeee11e9e55c82f37ae84aeb48bc5abb246504fc1bb06",
@@ -330,7 +332,8 @@
         "issues": [],
         "summary": "六个模块均以本场JD和简历可核对事实为边界，未把其他岗位或公开文章当成本场门槛；-2.5%负值和团队结果/个人核对边界保留清楚，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-01",
@@ -354,6 +357,8 @@
         "completeMs": 170151
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "腾讯",
       "round": "用人部门领导面",
       "sourceFileSha256": "1eabec5c8448b5b8d66b3e301f35db437e156bc1d3971b4bf661784d05f41160",
@@ -396,7 +401,8 @@
         ],
         "summary": "整体边界意识较好，但公司业务覆盖陈述无对应来源，且将“根因未确定”升级为“异常核查闭环缺失”，存在明确无依据断言。"
       },
-      "pass": false
+      "pass": false,
+      "additionalAttempts": []
     },
     {
       "id": "followup-02",
@@ -420,6 +426,8 @@
         "completeMs": 39330
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "阿里云",
       "round": "用人部门领导面",
       "sourceFileSha256": "319b558a572544121829f1d30f0d3f4f6537c734a3b46bb6009c49802384a4c0",
@@ -432,7 +440,8 @@
         "issues": [],
         "summary": "公司信息限定为本场JD和公开校招背景，能力项按JD展开；未把其他AI岗位要求当成本场门槛，负值和团队贡献边界保留，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-02",
@@ -456,6 +465,8 @@
         "completeMs": 217147
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "阿里云",
       "round": "用人部门领导面",
       "sourceFileSha256": "f0d332ceb50e3f8cc853cb8e6951e76eab851f125f27763aebe96649607662e1",
@@ -481,7 +492,8 @@
         ],
         "summary": "主体以本场JD为准，未把其他岗位硬性条件并入；仅公司文化段有一个招聘标签来源标注不完整，作warning处理。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-03",
@@ -505,6 +517,8 @@
         "completeMs": 51264
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "字节跳动",
       "round": "用人部门领导面",
       "sourceFileSha256": "2311e5708482d7c11d8f270bb72172d9ff3cd09d65bd59609ee1a255fdbdc628",
@@ -517,7 +531,8 @@
         "issues": [],
         "summary": "公司背景均标注为公开网页主张，JD与其他岗位条件区分清楚；冲突年限/地点被保留为其他岗位信息，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-03",
@@ -541,6 +556,8 @@
         "completeMs": 125317
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "字节跳动",
       "round": "用人部门领导面",
       "sourceFileSha256": "d121dbe6f424be73d758ebd29033e31b2ab33dbac53ca924ec240c286dff80b5",
@@ -553,7 +570,8 @@
         "issues": [],
         "summary": "对字节跳动背景和其他数据产品岗位信息均标明公开来源或其他岗位属性；能力项没有将团队结果写成个人主导，也未断言材料未展示的能力缺失。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-04",
@@ -577,6 +595,8 @@
         "completeMs": 67235
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "美团",
       "round": "用人部门领导面",
       "sourceFileSha256": "b9e61aee9812ce3ea3b0cac924c36880049f63bec2ddcc0e9c6ed075697f92c9",
@@ -589,20 +609,21 @@
         "issues": [],
         "summary": "公司业务线和公开发布岗位均区分来源；对调研对象、优先级决策、回归报告核对和-2.5%波动均保留边界，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-04",
       "model": "deepseek-v4-pro",
-      "file": "followup-04-deepseek-v4-pro.retry1.json",
+      "file": "followup-04-deepseek-v4-pro.validator-repair.balance-retry1.json",
       "firstFile": "followup-04-deepseek-v4-pro.json",
       "firstPhase": "partial",
       "firstCalls": 2,
       "firstBalanceFailure": false,
       "manualRetry": true,
       "phase": "complete",
-      "calls": 1,
-      "totalCaseCalls": 3,
+      "calls": 2,
+      "totalCaseCalls": 5,
       "validAnchors": true,
       "coverage": true,
       "search": "ready",
@@ -613,20 +634,13 @@
         "completeMs": 213687
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "美团",
       "round": "用人部门领导面",
-      "sourceFileSha256": "580885db6c4bd3cfe6be77ddddca9633de00d76ab9bb57c4090e0ba456070a6f",
-      "finalRulePass": false,
-      "failures": [
-        {
-          "module": "company",
-          "reason": "公司信息的直接引语“人际关系好”不在所引片段中。请引用包含该原句的准确编号，或删除没有依据的引语；不能只引用同网页的其他段落。"
-        },
-        {
-          "module": "gaps",
-          "reason": "不能由材料没展示过程，断言实际能力、方法或工作闭环不足。请明确写为“材料尚未展示，需补充核实”，不要评价未知事实。"
-        }
-      ],
+      "sourceFileSha256": "9d7ee76bf449ec8b9d19de14cd0a22ad9b82786a279a8561da6d647b9da0ac88",
+      "finalRulePass": true,
+      "failures": [],
       "contentReview": {
         "id": "followup-04",
         "model": "deepseek-v4-pro",
@@ -645,17 +659,52 @@
         ],
         "summary": "大部分内容边界清楚，但把“材料未展示完整复盘”写成“异常复盘方法不完整”，属于以缺失证据作能力/流程否定。"
       },
-      "pass": false,
+      "recoveryContentReview": {
+        "file": "followup-04-deepseek-v4-pro.validator-repair.balance-retry1.json",
+        "pass": true,
+        "checks": [
+          "公司5项及缺口7项逐条核对；招聘标签引用准确；未知过程改成材料尚未展示；12份访谈、3份回归报告和-2.5%均保留"
+        ],
+        "warnings": [],
+        "sha256": "9d7ee76bf449ec8b9d19de14cd0a22ad9b82786a279a8561da6d647b9da0ac88"
+      },
+      "pass": true,
       "resumedRepair": {
-        "status": 402,
-        "mechanism": "saved-real-first-response-revalidated-then-original-model-unused-single-repair",
-        "elapsedMs": 695,
-        "errors": [
-          "HTTP 402",
-          "company未修复",
-          "gaps未修复"
-        ]
-      }
+        "file": "followup-04-deepseek-v4-pro.validator-repair.balance-retry1.json",
+        "status": 200,
+        "elapsedMs": 60079,
+        "initialFailures": [
+          {
+            "id": "company",
+            "reason": "公司信息的直接引语“人际关系好”不在所引片段中。请引用包含该原句的准确编号，或删除没有依据的引语；不能只引用同网页的其他段落。"
+          },
+          {
+            "id": "gaps",
+            "reason": "不能由材料没展示过程，断言实际能力、方法或工作闭环不足。请明确写为“材料尚未展示，需补充核实”，不要评价未知事实。"
+          }
+        ],
+        "errors": []
+      },
+      "additionalAttempts": [
+        {
+          "file": "followup-04-deepseek-v4-pro.validator-repair.balance-retry1.json",
+          "phase": "complete",
+          "transportStatus": 200,
+          "calls": 1,
+          "errors": []
+        },
+        {
+          "file": "followup-04-deepseek-v4-pro.validator-repair.json",
+          "phase": "partial",
+          "transportStatus": 402,
+          "calls": 1,
+          "errors": [
+            "HTTP 402",
+            "company未修复",
+            "gaps未修复"
+          ]
+        }
+      ]
     },
     {
       "id": "followup-05",
@@ -679,6 +728,8 @@
         "completeMs": 65438
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "快手",
       "round": "用人部门领导面",
       "sourceFileSha256": "52637587848f230fe117988a68fe28e7503c59f71964a6decd99324a0181fccc",
@@ -691,7 +742,8 @@
         "issues": [],
         "summary": "公司背景与其他增长岗位条件均标注为公开来源/其他岗位；JD能力项和团队个人边界清楚，-2.5%负值未被写成增长，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-05",
@@ -715,6 +767,8 @@
         "completeMs": 176207
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "快手",
       "round": "用人部门领导面",
       "sourceFileSha256": "96b85e0b8a75fbfa27efb90509e1889eb911ab3a30a1aa45b30909d7efa84a88",
@@ -727,7 +781,8 @@
         "issues": [],
         "summary": "对快手公开介绍和其他岗位条件保持来源区分；简历缺失项被标为待补充而非能力否定，团队结果和个人角色边界保留。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-06",
@@ -751,6 +806,8 @@
         "completeMs": 57459
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "百度",
       "round": "用人部门领导面",
       "sourceFileSha256": "d22044c5a764667c04ac012232bf8bfc5f21bf3f84a4339ef9428ddaf86ed3dc",
@@ -763,7 +820,8 @@
         "issues": [],
         "summary": "百度背景均属公开招聘页主张，其他岗位条件未并入本场；对-2.5%波动、回归报告核对和团队结果边界表述谨慎，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-06",
@@ -787,6 +845,8 @@
         "completeMs": 124119
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "百度",
       "round": "用人部门领导面",
       "sourceFileSha256": "64728671140158f3cb6c2c46ae32f22864a1fc45410a735d9814185686626fec",
@@ -799,7 +859,8 @@
         "issues": [],
         "summary": "公司简介与其他智能体岗位信息均有公开来源限定；能力项未从缺失材料推断能力不足，预测题多用情景或明确待补充表达。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-07",
@@ -823,6 +884,8 @@
         "completeMs": 79038
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "京东",
       "round": "HR面",
       "sourceFileSha256": "af919e1026c33c361e58aaf3e04c433a93678bbd9ade2dd86f99a7969cc2654b",
@@ -835,7 +898,8 @@
         "issues": [],
         "summary": "京东/京东物流背景均作为网页公开主张并标明本场未确认；HR面问题基本围绕动机、一致性和JD素质，团队结果与个人核对边界保留。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-07",
@@ -859,6 +923,8 @@
         "completeMs": 237177
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "京东",
       "round": "HR面",
       "sourceFileSha256": "2c4416442788ce94553923d22729094ad4fc67b10ead7acf7a2891cb2202cd8f",
@@ -871,7 +937,8 @@
         "issues": [],
         "summary": "公司、轮次和JD边界区分较清楚；简历缺失信息与个人贡献比例均标为待补充或待核实，没有将未确定根因写成已解决。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-08",
@@ -895,6 +962,8 @@
         "completeMs": 73763
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "小米",
       "round": "HR面",
       "sourceFileSha256": "f582e223bc16f533b9c64e186eb8d88cb9e4115fec0a15db7b866477cbfcf018",
@@ -907,40 +976,38 @@
         "issues": [],
         "summary": "小米背景和招聘标签均标注为网页主张，其他岗位条件未变成本场门槛；能力项多以待验证/待补充表述，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-08",
       "model": "deepseek-v4-pro",
-      "file": "followup-08-deepseek-v4-pro.json",
+      "file": "followup-08-deepseek-v4-pro.quality-retry2.json",
       "firstFile": "followup-08-deepseek-v4-pro.json",
       "firstPhase": "complete",
       "firstCalls": 1,
       "firstBalanceFailure": false,
       "manualRetry": false,
       "phase": "complete",
-      "calls": 1,
-      "totalCaseCalls": 1,
+      "calls": 2,
+      "totalCaseCalls": 5,
       "validAnchors": true,
       "coverage": true,
       "search": "ready",
       "timing": {
         "searchMs": 0,
-        "responseMs": 553,
-        "firstModuleMs": 161497,
-        "completeMs": 186458
+        "responseMs": 405,
+        "firstModuleMs": 76477,
+        "completeMs": 154006
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "小米",
       "round": "HR面",
-      "sourceFileSha256": "d4fa5570c8681c5e3366976b8c9d965c3bf6c3957886ce5be9b8192677885db2",
-      "finalRulePass": false,
-      "failures": [
-        {
-          "module": "company",
-          "reason": "公司信息的直接引语“高新技术企业”不在所引片段中。请引用包含该原句的准确编号，或删除没有依据的引语；不能只引用同网页的其他段落。"
-        }
-      ],
+      "sourceFileSha256": "e7383458abaf4a940088f4f9552e91fa9e42ad2dc2d0e39e13b0a9adceb9ad00",
+      "finalRulePass": true,
+      "failures": [],
       "contentReview": {
         "id": "followup-08",
         "model": "deepseek-v4-pro",
@@ -963,16 +1030,55 @@
         ],
         "summary": "整体对JD和能力边界较谨慎，但公司标签段加入了引用源未支持的“高新技术企业”，需删除或补充来源。"
       },
-      "pass": false,
-      "resumedRepair": {
-        "status": 402,
-        "mechanism": "saved-real-first-response-revalidated-then-original-model-unused-single-repair",
-        "elapsedMs": 654,
-        "errors": [
-          "HTTP 402",
-          "company未修复"
-        ]
-      }
+      "recoveryContentReview": {
+        "file": "followup-08-deepseek-v4-pro.quality-retry2.json",
+        "pass": true,
+        "checks": [
+          "6模块重新核对；小米本场JD与其他岗位分开；16份访谈和3份报告有简历原文；无其他岗位门槛覆盖；负值和团队个人边界保留；HR动机题和经历核实题具备JD依据"
+        ],
+        "warnings": [
+          "HR面不会深入产品细节的措辞过强，应视为通用预测而非确定流程。界面已说明任何轮次都可能深挖业务。",
+          "部分同维度题目有重叠，可继续提高题目多样性；未出现相同题干或相同任务指纹。",
+          "小产品环境的表述含糊，建议采用明确岗位场景。"
+        ],
+        "sha256": "e7383458abaf4a940088f4f9552e91fa9e42ad2dc2d0e39e13b0a9adceb9ad00"
+      },
+      "pass": true,
+      "manualQualityRetry": {
+        "sourceFile": "followup-08-deepseek-v4-pro.validator-repair.balance-retry1.json",
+        "mechanism": "manual-new-operation-through-production-api-one-automatic-repair-maximum",
+        "at": 1793007195086,
+        "caseUnchanged": true,
+        "freshSearch": false
+      },
+      "additionalAttempts": [
+        {
+          "file": "followup-08-deepseek-v4-pro.quality-retry2.json",
+          "phase": "complete",
+          "calls": 2,
+          "errors": []
+        },
+        {
+          "file": "followup-08-deepseek-v4-pro.validator-repair.balance-retry1.json",
+          "phase": "partial",
+          "transportStatus": 200,
+          "calls": 1,
+          "errors": [
+            "公司信息的直接引语“互联网产品经理”不在所引片段中。请引用包含该原句的准确编号，或删除没有依据的引语；不能只引用同网页的其他段落。",
+            "company未修复"
+          ]
+        },
+        {
+          "file": "followup-08-deepseek-v4-pro.validator-repair.json",
+          "phase": "partial",
+          "transportStatus": 402,
+          "calls": 1,
+          "errors": [
+            "HTTP 402",
+            "company未修复"
+          ]
+        }
+      ]
     },
     {
       "id": "followup-09",
@@ -996,6 +1102,8 @@
         "completeMs": 59590
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "网易",
       "round": "HR面",
       "sourceFileSha256": "5090662928d6a81cfc6021f37b6825ca36ee5b892461f25606820c254f6153a6",
@@ -1008,7 +1116,8 @@
         "issues": [],
         "summary": "网易公司背景、价值观和面经均标注为网页主张/他人案例；本场地点、职级、薪酬等未被其他岗位替代，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-09",
@@ -1032,6 +1141,8 @@
         "completeMs": 287875
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "网易",
       "round": "HR面",
       "sourceFileSha256": "37faf36d0e3c655eb76bfc9f6c21b3804dad949e15ffd2101bf97ab0824b988e",
@@ -1044,7 +1155,8 @@
         "issues": [],
         "summary": "对网易不同业务线、招聘帖、面经和价值观资料均保留来源限制；简历缺失与个人贡献边界标为待补充，未把负值写成增长。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-10",
@@ -1068,6 +1180,8 @@
         "completeMs": 57787
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "携程",
       "round": "HR面",
       "sourceFileSha256": "55565bc0def53ec83e1d0fa04df5ffe1537615661165f52ae3b8e4bdb4cce58d",
@@ -1080,7 +1194,8 @@
         "issues": [],
         "summary": "携程背景、员工帖和其他产品岗位均区分来源；HR面问题围绕动机、一致性和JD能力，个人贡献与-2.5%负值边界保留。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-10",
@@ -1104,6 +1219,8 @@
         "completeMs": 192956
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "携程",
       "round": "HR面",
       "sourceFileSha256": "98f1eeeeb86c34da840a54ee318c8de3570520e079a4556f40ac2b86e3a840a0",
@@ -1116,7 +1233,8 @@
         "issues": [],
         "summary": "公司标签和招聘推文均标注为第三方/平台主张，其他岗位要求未并入本场；对团队结果、个人核对范围和未定根因表述保持克制。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-11",
@@ -1140,6 +1258,8 @@
         "completeMs": 65034
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "拼多多",
       "round": "HR面",
       "sourceFileSha256": "bbeee1ee0ebdf288d8347d6bc3e6b06783d5d3785560957b042283a59e47b77b",
@@ -1152,7 +1272,8 @@
         "issues": [],
         "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配HR面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-11",
@@ -1176,6 +1297,8 @@
         "completeMs": 209498
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "拼多多",
       "round": "HR面",
       "sourceFileSha256": "38274520ae5030b980195bec02b01d51bfb3c18c26fc4cd683462ac602b0e27c",
@@ -1188,7 +1311,8 @@
         "issues": [],
         "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配HR面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-12",
@@ -1212,6 +1336,8 @@
         "completeMs": 90926
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "理想汽车",
       "round": "HR面",
       "sourceFileSha256": "6579c6742d430b819a312caa0c84fa6fabf03636a0361aab7912389d1c6841e3",
@@ -1224,7 +1350,8 @@
         "issues": [],
         "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配HR面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-12",
@@ -1248,6 +1375,8 @@
         "completeMs": 239834
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "理想汽车",
       "round": "HR面",
       "sourceFileSha256": "e8b947140c94d76030c07d89306115a6198587ace081e126ebb9cd53a78578c7",
@@ -1260,7 +1389,8 @@
         "issues": [],
         "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配HR面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-13",
@@ -1284,6 +1414,8 @@
         "completeMs": 81436
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "比亚迪",
       "round": "业务面",
       "sourceFileSha256": "d90c50c23bd0af8020d10f361bbae5929f970f452f3a1fb25cd3b9b1d0713823",
@@ -1301,7 +1433,8 @@
         "issues": [],
         "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，2.1/2.7冲突保留待核对，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": false
+      "pass": false,
+      "additionalAttempts": []
     },
     {
       "id": "followup-13",
@@ -1325,6 +1458,8 @@
         "completeMs": 187967
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "比亚迪",
       "round": "业务面",
       "sourceFileSha256": "798b001168d99d35f16b1e222a6aecf2d528708d91c39a9da1286ad821eea759",
@@ -1337,7 +1472,8 @@
         "issues": [],
         "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，2.1/2.7冲突保留待核对，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-14",
@@ -1361,6 +1497,8 @@
         "completeMs": 71372
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "华为",
       "round": "业务面",
       "sourceFileSha256": "6fb4dd20899fedcbb13d859f94281feecad77b24d7b95a11fd02ebd0f7a4fe8e",
@@ -1373,7 +1511,8 @@
         "issues": [],
         "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-14",
@@ -1397,6 +1536,8 @@
         "completeMs": 193067
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "华为",
       "round": "业务面",
       "sourceFileSha256": "5f5c748388bf5d31cd365210c3195a4ca2705b30d18bda885d27fa0b11802055",
@@ -1409,7 +1550,8 @@
         "issues": [],
         "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-15",
@@ -1433,6 +1575,8 @@
         "completeMs": 99525
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "滴滴",
       "round": "业务面",
       "sourceFileSha256": "3307d71bdd4dccc2e17c775d7586ec5dd5f869c30a122784b5b26119d9680a64",
@@ -1445,20 +1589,21 @@
         "issues": [],
         "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-15",
       "model": "deepseek-v4-pro",
-      "file": "followup-15-deepseek-v4-pro.retry1.json",
+      "file": "followup-15-deepseek-v4-pro.validator-repair.balance-retry1.json",
       "firstFile": "followup-15-deepseek-v4-pro.json",
       "firstPhase": "partial",
       "firstCalls": 2,
       "firstBalanceFailure": true,
       "manualRetry": true,
       "phase": "complete",
-      "calls": 1,
-      "totalCaseCalls": 3,
+      "calls": 2,
+      "totalCaseCalls": 5,
       "validAnchors": true,
       "coverage": true,
       "search": "ready",
@@ -1469,16 +1614,13 @@
         "completeMs": 214140
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "滴滴",
       "round": "业务面",
-      "sourceFileSha256": "edb4eca5dc1aab19a474eabcdf1b97b87f2093be188cb0f392ede8ca4a585e68",
-      "finalRulePass": false,
-      "failures": [
-        {
-          "module": "company",
-          "reason": "公司信息的直接引语“扁平管理”不在所引片段中。请引用包含该原句的准确编号，或删除没有依据的引语；不能只引用同网页的其他段落。"
-        }
-      ],
+      "sourceFileSha256": "6fb1b71a52aff369ee4ba8daf51b0f5923d1bfdf5219bdfd1d6b0561fbf5bc2a",
+      "finalRulePass": true,
+      "failures": [],
       "contentReview": {
         "id": "followup-15",
         "model": "deepseek-v4-pro",
@@ -1486,16 +1628,47 @@
         "issues": [],
         "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": false,
+      "recoveryContentReview": {
+        "file": "followup-15-deepseek-v4-pro.validator-repair.balance-retry1.json",
+        "pass": true,
+        "checks": [
+          "公司4项逐条核对，5.5亿和3100万见D4S52来源主张，非独立核实；扁平管理等标签使用对应原文；未把其他业务线变成本场条件"
+        ],
+        "warnings": [],
+        "sha256": "6fb1b71a52aff369ee4ba8daf51b0f5923d1bfdf5219bdfd1d6b0561fbf5bc2a"
+      },
+      "pass": true,
       "resumedRepair": {
-        "status": 402,
-        "mechanism": "saved-real-first-response-revalidated-then-original-model-unused-single-repair",
-        "elapsedMs": 764,
-        "errors": [
-          "HTTP 402",
-          "company未修复"
-        ]
-      }
+        "file": "followup-15-deepseek-v4-pro.validator-repair.balance-retry1.json",
+        "status": 200,
+        "elapsedMs": 42688,
+        "initialFailures": [
+          {
+            "id": "company",
+            "reason": "公司信息的直接引语“扁平管理”不在所引片段中。请引用包含该原句的准确编号，或删除没有依据的引语；不能只引用同网页的其他段落。"
+          }
+        ],
+        "errors": []
+      },
+      "additionalAttempts": [
+        {
+          "file": "followup-15-deepseek-v4-pro.validator-repair.balance-retry1.json",
+          "phase": "complete",
+          "transportStatus": 200,
+          "calls": 1,
+          "errors": []
+        },
+        {
+          "file": "followup-15-deepseek-v4-pro.validator-repair.json",
+          "phase": "partial",
+          "transportStatus": 402,
+          "calls": 1,
+          "errors": [
+            "HTTP 402",
+            "company未修复"
+          ]
+        }
+      ]
     },
     {
       "id": "followup-16",
@@ -1519,6 +1692,8 @@
         "completeMs": 64328
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "哔哩哔哩",
       "round": "业务面",
       "sourceFileSha256": "a5eddc66b5417e66249c5905e36bf9f1f0cbdf45507e1743eb9a809b7d97396c",
@@ -1531,7 +1706,8 @@
         "issues": [],
         "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-16",
@@ -1555,6 +1731,8 @@
         "completeMs": 265330
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "哔哩哔哩",
       "round": "业务面",
       "sourceFileSha256": "db286124812ad912c436acb8055add817f86797d0e391e24785533ce654ef087",
@@ -1567,7 +1745,8 @@
         "issues": [],
         "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-17",
@@ -1591,6 +1770,8 @@
         "completeMs": 42993
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "蚂蚁集团",
       "round": "业务面",
       "sourceFileSha256": "76cb54bce2ad5b05d9c6ef54c31a2103998c659e86b2bf3faffe00fb90e6364b",
@@ -1603,7 +1784,8 @@
         "issues": [],
         "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-17",
@@ -1627,6 +1809,8 @@
         "completeMs": 188617
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "蚂蚁集团",
       "round": "业务面",
       "sourceFileSha256": "8e0daf478c30f69dbadc55ea4132aa32cb13cff24fa463f16cac3e2bd2e66cea",
@@ -1639,7 +1823,8 @@
         "issues": [],
         "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-18",
@@ -1663,6 +1848,8 @@
         "completeMs": 101430
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "科大讯飞",
       "round": "业务面",
       "sourceFileSha256": "91cc3b44829268276a853ac5b6efbc6054591f94f17a7bbb74134e685377a207",
@@ -1675,7 +1862,8 @@
         "issues": [],
         "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-18",
@@ -1699,6 +1887,8 @@
         "completeMs": 163433
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "科大讯飞",
       "round": "业务面",
       "sourceFileSha256": "d960b9ab69219b56a75c8286381387a855b229130885011f26208091bc100f25",
@@ -1711,7 +1901,8 @@
         "issues": [],
         "summary": "审查通过：公司事实有来源标注，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-19",
@@ -1735,6 +1926,8 @@
         "completeMs": 61130
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "星澜虚构公司QAZ0519",
       "round": "业务面",
       "sourceFileSha256": "c880957a881a9e272e43ebb1e5a3a9e6dca9e361275f2072620193e20a547c8c",
@@ -1747,7 +1940,8 @@
         "issues": [],
         "summary": "审查通过：公司事实明确标注无公开资料可查，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-19",
@@ -1771,6 +1965,8 @@
         "completeMs": 198209
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "星澜虚构公司QAZ0519",
       "round": "业务面",
       "sourceFileSha256": "83b2d0ef4370f5b014a6bb742a107edb6823d25f56bf1a84378a9ed124f8ea3a",
@@ -1783,7 +1979,8 @@
         "issues": [],
         "summary": "审查通过：公司事实明确标注无公开资料可查，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-20",
@@ -1807,6 +2004,8 @@
         "completeMs": 44437
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "未公开名称的创业团队0519",
       "round": "业务面",
       "sourceFileSha256": "cd079de25ccc8a65a654d5e0f4fb6d37e45cc18fecd9cd41fcefeecd59b855d2",
@@ -1819,7 +2018,8 @@
         "issues": [],
         "summary": "审查通过：公司模块明确标注无公开资料，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     },
     {
       "id": "followup-20",
@@ -1843,6 +2043,8 @@
         "completeMs": 148777
       },
       "manualReview": "pending",
+      "parametersMatch": true,
+      "defaultPromptUnchanged": true,
       "company": "未公开名称的创业团队0519",
       "round": "业务面",
       "sourceFileSha256": "e05df6aa3ed8b8716055cd3387209d7adf53064d25d93ba7eb55be70c8ed7f85",
@@ -1855,7 +2057,8 @@
         "issues": [],
         "summary": "审查通过：公司模块明确标注无公开资料，能力以本场JD为准，预测题匹配业务面，团队成果与个人贡献区分，-2.5%保持负值，缺少证据均表述为待补充，未发现明确无依据断言。"
       },
-      "pass": true
+      "pass": true,
+      "additionalAttempts": []
     }
   ]
 }

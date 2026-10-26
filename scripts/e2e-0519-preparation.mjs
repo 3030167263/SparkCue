@@ -120,6 +120,16 @@ try {
   assert.equal((await page.evaluate((id) => window.interviewApi.preparation.status(id), run.id)).phase, 'partial')
   report.checks.push('failed-search-is-not-empty-or-complete-and-keeps-model-results')
   await page.getByRole('dialog', { name: '本次面试准备问题', exact: true }).getByRole('button', { name: '关闭提示', exact: true }).click()
+  failSearch = false
+  await workbench.getByRole('button', { name: '重新准备', exact: true }).click()
+  await until(() => page.evaluate(async () => { const current = (await window.interviewApi.preparation.load()).runs[0]; return current.phase === 'complete' && current.reusedModules?.length === 6 }))
+  const reused = (await page.evaluate(() => window.interviewApi.preparation.load())).runs[0]
+  assert.equal(reused.calls, 0); assert.equal(calls.length, 3)
+  await workbench.getByText(/已复用6个来源未变/).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false)
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  await page.screenshot({ path: path.join(artifacts, 'incremental-retry.png') })
+  report.checks.push('same-input-retry-reuses-valid-modules-with-visible-provenance-and-no-model-call')
   await workbench.getByRole('button', { name: '旧准备记录', exact: true }).click()
   await workbench.getByRole('heading', { name: '旧准备记录', exact: true }).waitFor()
   report.checks.push('legacy-preparation-is-readonly-archive')

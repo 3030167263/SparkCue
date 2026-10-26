@@ -1,39 +1,134 @@
 import { build } from 'esbuild'
-import { readFile, writeFile, mkdir, copyFile } from 'node:fs/promises'
+import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
 const root = path.resolve(import.meta.dirname, '..'), real = path.join(root, 'work/0.5.19/real'), docs = path.join(root, 'docs/qa/0.5.19')
 await mkdir(docs, { recursive: true })
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const bundle = await build({ stdin: { contents: "export * from './src/shared/preparationWorkbench'", resolveDir: root }, bundle: true, write: false, platform: 'node', format: 'esm' })
-const { validatePreparationModule } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`)
+const { validatePreparationModule, preparationWorkbenchPrompt } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`)
 const structural = JSON.parse(await readFile(path.join(real, 'structural-review-v2.json'), 'utf8'))
+const frozen = JSON.parse(await readFile(path.join(real, 'frozen-cases-v2.json'), 'utf8'))
+const localReviews = JSON.parse(await readFile(path.join(real, 'recovery-business-review.json'), 'utf8'))
 const secondReaders = []
 for (let batch = 1; batch <= 2; batch++) { const evidence = JSON.parse(await readFile(path.join(real, `business-second-reader/batch-${batch}.json`), 'utf8')); secondReaders.push(...JSON.parse(evidence.response.body.choices[0].message.content.replace(/^```json\s*|\s*```$/gu, '')).rows) }
 const rows = []
 for (const row of structural.rows) {
   let file = row.file, evidence = JSON.parse(await readFile(path.join(real, 'results-v2', file), 'utf8'))
-  const resumedFile = file.replace(/(?:\.retry1)?\.json$/u, '.validator-repair.json')
-  const resumed = await readFile(path.join(real, 'results-v2', resumedFile), 'utf8').then(JSON.parse, () => undefined)
-  if (resumed?.acceptanceReplay?.status === 200) { evidence = resumed; file = resumedFile }
+  const stem = file.replace(/(?:\.retry1)?\.json$/u, '')
+  const attempts = []
+  for (const suffix of ['quality-retry2', 'validator-repair.balance-retry1', 'validator-repair']) {
+    const name = `${stem}.${suffix}.json`, candidate = await readFile(path.join(real, 'results-v2', name), 'utf8').then(JSON.parse, () => undefined)
+    if (candidate) attempts.push({ file: name, evidence: candidate })
+  }
+  const resumed = attempts.find(({ evidence }) => evidence.run.phase === 'complete' && (evidence.manualQualityRetry || evidence.acceptanceReplay?.status === 200))
+  if (resumed) { evidence = resumed.evidence; file = resumed.file }
   const run = evidence.run, failures = []
   for (const module of Object.values(run.modules)) try { validatePreparationModule({ module: module.id, items: module.items, ...(module.questions ? { questions: module.questions } : {}) }, run.anchors, run.options.questionCount) } catch (error) { failures.push({ module: module.id, reason: error.message }) }
   const reader = secondReaders.find((item) => item.id === row.id && item.model === row.model)
   const contentFailures = (reader?.issues ?? []).filter((issue) => issue.severity === 'fail')
-  const pass = row.validAnchors && row.coverage && run.phase === 'complete' && failures.length === 0 && (resumed?.acceptanceReplay?.status === 200 || contentFailures.length === 0)
-  rows.push({ ...row, file, company: run.draft.company, round: run.draft.round, sourceFileSha256: hash(await readFile(path.join(real, 'results-v2', file))), finalRulePass: failures.length === 0, failures, contentReview: reader, pass, resumedRepair: resumed ? { status: resumed.acceptanceReplay.status, mechanism: resumed.acceptanceReplay.mechanism, elapsedMs: resumed.acceptanceReplay.elapsedMs, errors: resumed.acceptanceReplay.errors } : undefined })
+  const sourceFileSha256 = hash(await readFile(path.join(real, 'results-v2', file)))
+  const reviewed = localReviews.find((item) => item.file === file && item.sha256 === sourceFileSha256)
+  const testcase = frozen.find((item) => item.id === row.id), sourceDocuments = new Map([...testcase.documents, ...(run.analysisSearch ?? run.search).results.filter((item) => item.contentAvailable).map((item) => ({ id: item.id, content: item.content }))].map((doc) => [doc.id, doc.content]))
+  const validAnchors = run.anchors.every((anchor) => sourceDocuments.get(anchor.documentId)?.slice(anchor.start, anchor.end) === anchor.quote)
+  const coverage = run.coverage.every((item) => item.totalCharacters === sourceDocuments.get(item.documentId)?.length && item.sentCharacters === item.totalCharacters)
+  const parametersMatch = run.requests.every((request) => request.model === row.model && request.body.model === row.model && request.body.stream === true && request.body.reasoning_effort === 'low' && !('max_tokens' in request.body))
+  const promptUnchanged = run.requests[0].body.messages?.[0]?.content === preparationWorkbenchPrompt(run.draft, run.options, run.anchors, run.coverage.map((item) => ({ ...item, sentCharacters: 0 })), run.search)
+  const pass = validAnchors && coverage && parametersMatch && run.phase === 'complete' && failures.length === 0 && (resumed ? reviewed?.pass === true : contentFailures.length === 0)
+  const extraCalls = attempts.reduce((sum, item) => sum + (item.evidence.manualQualityRetry ? item.evidence.run.calls : 1), 0)
+  rows.push({ ...row, file, phase: run.phase, calls: run.calls, timing: run.timing, totalCaseCalls: row.totalCaseCalls + extraCalls, validAnchors, coverage, parametersMatch, defaultPromptUnchanged: promptUnchanged, company: run.draft.company, round: run.draft.round, sourceFileSha256, finalRulePass: failures.length === 0, failures, contentReview: reader, recoveryContentReview: reviewed, pass, manualQualityRetry: evidence.manualQualityRetry, resumedRepair: resumed?.evidence.acceptanceReplay ? { file: resumed.file, status: resumed.evidence.acceptanceReplay.status, elapsedMs: resumed.evidence.acceptanceReplay.elapsedMs, initialFailures: resumed.evidence.acceptanceReplay.initialFailures, errors: resumed.evidence.acceptanceReplay.errors } : undefined, additionalAttempts: attempts.map((item) => ({ file: item.file, phase: item.evidence.run.phase, transportStatus: item.evidence.acceptanceReplay?.status, calls: item.evidence.manualQualityRetry ? item.evidence.run.calls : 1, errors: item.evidence.acceptanceReplay?.errors ?? item.evidence.run.errors })) })
 }
 const ledgerBytes = await readFile(path.join(real, 'calls.jsonl')), ledger = ledgerBytes.toString('utf8').trim().split('\n').map(JSON.parse)
 const flow = JSON.parse(await readFile(path.join(real, 'final-flow/report.json'), 'utf8'))
 const quantiles = (numbers) => { const values = numbers.filter(Number.isFinite).sort((a, b) => a - b); return { count: values.length, min: values[0], p50: values[Math.ceil(values.length * .5) - 1], p95: values[Math.ceil(values.length * .95) - 1], max: values.at(-1) } }
 const statistics = ['deepseek-flash', 'deepseek-v4-pro'].map((model) => { const cases = rows.filter((row) => row.model === model); return { model, cases: cases.length, originalFirstOperationComplete: cases.filter((row) => row.firstPhase === 'complete').length, finalStructuralComplete: cases.filter((row) => row.phase === 'complete').length, currentQualityPass: cases.filter((row) => row.pass).length, manualRetries: cases.filter((row) => row.manualRetry).length, firstBalanceFailures: cases.filter((row) => row.firstBalanceFailure).length, latestSingleGeneration: cases.filter((row) => row.calls === 1).length, latestWithOneAutoRepair: cases.filter((row) => row.calls === 2).length, responseMs: quantiles(cases.map((row) => row.timing.responseMs)), firstModuleMs: quantiles(cases.map((row) => row.timing.firstModuleMs)), completeMs: quantiles(cases.map((row) => row.timing.completeMs)) } })
-const regression = JSON.parse(await readFile(path.join(root, 'work/0.5.19/delivery-regression/report.json'), 'utf8'))
-const summary = { version: '0.5.19', status: statistics.every((row) => row.currentQualityPass >= 19) ? 'passed-with-recorded-exceptions' : 'candidate-business-gate-not-passed', generatedAt: new Date().toISOString(), actualAsarSha256: hash(await readFile(path.join(root, 'dist/win-unpacked/resources/app.asar'))), fixtureSha256: hash(await readFile(path.join(real, 'frozen-cases-v2.json'))), ledgerSha256: hash(ledgerBytes), limits: { model: 150, search: 20 }, usage: { model: ledger.filter((row) => row.kind === 'model').length, search: ledger.filter((row) => row.kind === 'search').length }, statistics, desktopRegression: regression, trial: { workflowPassed: flow.trial.success, elapsedMs: flow.trial.elapsedMs, firstStreamTextMs: flow.trial.firstVisibleMs, text: flow.trial.text, contentWarning: '开头把缺少完整材料说成没有直接案例。流程通过不等于口述质量通过；此项不能作为真实性质量成功案例。' }, replacementPassed: flow.replacement.success, thinkingOffObservation: flow.speed.map(({ modelId, phase, calls, timing }) => ({ modelId, phase, calls, timing })), reviewMethod: 'final local source/parameter/coverage checks for all 40 results; paid model second-reader for all 40; local examination of flagged source ranges and critical scenarios; no claim of human word-by-word review', rows }
+const regression = JSON.parse(await readFile(path.join(root, 'work/0.5.19/supplement-delivery-regression/report.json'), 'utf8'))
+const summary = { version: '0.5.19', status: statistics.every((row) => row.currentQualityPass >= 19) ? 'passed-with-recorded-exceptions' : 'candidate-business-gate-not-passed', generatedAt: new Date().toISOString(), actualAsarSha256: hash(await readFile(path.join(root, 'dist/win-unpacked/resources/app.asar'))), fixtureSha256: hash(await readFile(path.join(real, 'frozen-cases-v2.json'))), ledgerSha256: hash(ledgerBytes), limits: { model: 156, search: 20 }, usage: { model: ledger.filter((row) => row.kind === 'model').length, search: ledger.filter((row) => row.kind === 'search').length }, statistics, desktopRegression: regression, trial: { workflowPassed: flow.trial.success, elapsedMs: flow.trial.elapsedMs, firstStreamTextMs: flow.trial.firstVisibleMs, text: flow.trial.text, contentWarning: '开头把缺少完整材料说成没有直接案例。流程通过不等于口述质量通过；此项不能作为真实性质量成功案例。' }, replacementPassed: flow.replacement.success, thinkingOffObservation: flow.speed.map(({ modelId, phase, calls, timing }) => ({ modelId, phase, calls, timing })), reviewMethod: 'final local source/parameter/coverage checks for all 40 results; paid model second-reader for all 40; local examination of flagged source ranges and critical scenarios; no claim of human word-by-word review', rows }
 await writeFile(path.join(docs, 'acceptance.json'), JSON.stringify(summary, null, 2))
 const table = rows.map((row) => `| ${row.id} | ${row.model.replace('deepseek-', '')} | ${row.company} | ${row.round} | ${row.firstPhase} | ${row.manualRetry ? '是' : '否'} | ${row.calls} | ${row.pass ? '通过' : '未通过'} | ${row.failures.map((item) => item.reason).join('；').replaceAll('|', '／') || '—'} |`).join('\n')
 const statsTable = statistics.map((row) => `| ${row.model} | ${row.originalFirstOperationComplete}/20 | ${row.finalStructuralComplete}/20 | ${row.currentQualityPass}/20 | ${row.manualRetries} | ${Math.round(row.responseMs.p50)} / ${Math.round(row.responseMs.p95)}ms | ${(row.firstModuleMs.p50 / 1000).toFixed(2)} / ${(row.firstModuleMs.p95 / 1000).toFixed(2)}秒 | ${(row.completeMs.p50 / 1000).toFixed(2)} / ${(row.completeMs.p95 / 1000).toFixed(2)}秒 |`).join('\n')
-const report = `# SparkCue 0.5.19 验收记录\n\n当前状态：**${summary.status === 'candidate-business-gate-not-passed' ? '候选版。Pro尚未达到19/20。不得标为完整验收通过。' : '达到逐模型19/20门槛。保留逐例失败与限制。'}**\n\n## 范围与实现\n\n- 新“面试准备”工作台替换主流程的旧准备入口。旧资料、能力卡片、练习和模拟记录归档保留。\n- 公司、岗位、轮次、简历、JD、补充材料组成同一场准备。六个结果模块可查看原文和公开来源。\n- 准备模型与回答模型分开。默认低强度思考。支持模型实际可用的思考选项。DeepSeek默认不发送max_tokens。Anthropic按接口要求发送独立准备额度。\n- 使用流式接收。完整模块校验后立即展示。每次准备最多用原模型修复一次。不自动换模型。\n- 来源编号绑定文档、版本和范围。格式兼容只放宽空白、等价标点。不放宽姓名、职责、数字、负号或否定含义。\n- 公司搜索只发公司、岗位和业务词。复用用户的官方DeepSeek连接；不向DeepSeek发送其他厂商密钥。相同查询24小时可复用，页面标明缓存。\n- 换题保持原能力和来源。试答复用正式回答组装器，读取当前回答设置，不写入正式面试记录。\n- 正式面试读取同一准备结果。资料或规则变化后标记过期。准备失败不阻止面试，原有效结果保留。\n- 默认交付真正x64文件夹程序。设置可生成带自定义名称、任务管理器名称和ICO的新副本。原程序与数据不改写。\n\n## 自动化与桌面验证\n\n- TypeScript检查、生产构建通过。单元测试1031项通过，2项可选OCR测试跳过。\n- 最终展开包桌面回归：${regression.results.filter((row) => row.exitCode === 0).length}/${regression.results.length}组；完整完成：${regression.complete}；通过：${regression.passed}。全部使用本机协议夹具，付费调用0次。\n- 工作台五个分区、资料绑定、模块流式显示、失败弹窗、换题、试答、正式采用、备份恢复、群面、极简面板、历史和设置均有回归证据。\n- 覆盖1366×768、1920×1080及125%缩放；明暗主题、内部单层滚动、裁字、圆角与切换检查通过。截图为本轮实际应用截图。\n- 自定义副本验证了PE机器类型8664、文件元数据、ICO、资源清单、原用户目录、快捷键、关闭隐藏、再次启动唤起已有实例。真实任务管理器观察显示自定义名称，没有32位启动器。Windows自身的架构列不受软件篡改。\n\n## 真实模型验收与初始失败\n\n累计请求：模型${summary.usage.model}/${summary.limits.model}次；搜索${summary.usage.search}/${summary.limits.search}次。所有失败、修复、试答、换题和二读调用都计数。\n\n第一轮固定20例：Flash模块完整20/20，Pro19/20。但Pro另有把其他公开岗位条件当成本场缺口的业务错误，所以第一轮不能宣称Pro业务达标。原失败保留。\n\n第二轮使用新的20份合成候选资料，分别交给两个模型。覆盖三类轮次、长材料、格式差异、他人案例、负数、冲突数字、提示注入和无公司搜索结果。复用第一轮真实搜索，不新增搜索。测试使用合成简历，不使用用户本人履历。\n\n首次运行受余额不足影响。充值后只重试失败或部分完成项。不能把这些手动重试改写成首轮成功。全部40份结果随后经过最终本地规则、来源与覆盖检查、模型二读和重点原文复核。\n\n| 模型 | 首次操作模块完整 | 充值后模块完整 | 严格质量通过 | 手动重试案例 | 响应头P50/P95 | 首模块P50/P95 | 完成P50/P95 |\n|---|---:|---:|---:|---:|---|---|---|\n${statsTable}\n\n结构完整和质量通过是两个指标。新校验发现直接引语编号不对应、把材料缺失推断为方法或闭环不足。已增加本地拦截及针对性修改指引。3个尚未使用修复额度的Pro案例尝试定点修复时均返回HTTP402，不能算成功。新增规则后的全部40例尚未完成新的云端复验。\n\nHTTP402首条出现后，验收恢复脚本仍发送了后两条请求。这是执行缺陷。3条均计入150次预算；已修正为首次402立即停止。软件正式准备本身不会因HTTP402进行格式修复。\n\n## 速度与组成\n\n准备耗时包括：资料核对与读取、公司搜索或缓存读取、HTTP连接与响应头、服务端等待及思考、正文生成至完整模块、原文及结构校验、必要的单次修复、保存。服务端没有提供队列和内部思考的独立时钟，不能将等待全部称为模型思考。\n\n当前低思考Pro仍较慢。例09的输出统计含12530个思考Token；low不代表关闭思考，也不构成时限承诺。没有给它增加隐藏输出上限。\n\n同一场景关闭思考的额外单例观察：${flow.speed.map((row) => `${row.modelId}首模块${(row.timing.firstModuleMs / 1000).toFixed(2)}秒、完整${(row.timing.completeMs / 1000).toFixed(2)}秒、${row.calls}次请求`).join('；')}。这不是20例质量验收，不据此替换默认低思考，也不宣称稳定加速倍数。\n\n真实试答：点击至首个流式文字事件${flow.trial.firstVisibleMs}ms，完整${flow.trial.elapsedMs}ms。该时钟来自渲染进程收到文字，不是像素出现的精密测量。真实换题通过。试答首句仍把缺少完整材料说成没有直接案例，因此只记流程通过，口述真实性不算通过。\n\n本地六模块校验重放800次的P95见local-audit-v2.json；这是本地计算，不是云端响应。相同原文编号仅发送一次，分析和预计题目不丢弃。\n\n## 未解决项与交付边界\n\n1. Pro严格质量门槛尚未达到。余额不足使3项定点修复未完成。追加真实请求需要新的预算授权。搜索不再增加。\n2. 即使Key和URL正确，余额、服务端限流、权限、断网和模型输出仍会失败。页面提供本次原因、措施和重试，不承诺连接正确就永不失败。\n3. 当前同输入可复用准备结果，同公司搜索可复用，失败模块可单次修复。但资料变化后通常重新分析六个模块；精确到单模块依赖的增量更新尚未实现。\n4. Claude、Gemini只做本地协议验证，没有真实云端质量验收。不能把DeepSeek结果外推到其他厂商。\n5. 本轮不安装CUDA、不重建ASR环境。原模型目录保留。本轮不重新声称ASR延迟或所有屏幕共享软件防捕捉效果通过。\n6. 当前程序未做代码签名。已验证64位和资源身份，不声称有商业签名。\n\n## 逐例结果\n\n“原始操作”含该次操作允许的一次自动修复。“手动重试”是充值后重新提交。严格结果使用最终校验器；完整模块也可能被判未通过。\n\n| 案例 | 模型 | 公司 | 轮次 | 原始操作 | 手动重试 | 最新操作调用数 | 严格结果 | 原因 |\n|---|---|---|---|---|---|---:|---|---|\n${table}\n\n## 证据\n\n- 逐例JSON：qa/0.5.19/acceptance.json。原始请求与响应保存在本地work/0.5.19/real，初始失败未覆盖。\n- 固定输入SHA-256：${summary.fixtureSha256}。\n- 最终ASAR SHA-256：${summary.actualAsarSha256}。\n- 调用账本SHA-256：${summary.ledgerSha256}。账本为追加记录，没有重置。\n- 完整桌面回归：work/0.5.19/delivery-regression/report.json。\n- 截图：qa/0.5.19/screenshots。\n`
-await writeFile(path.join(root, 'docs/0.5.19-acceptance.md'), report)
-await writeFile(path.join(root, 'docs/0.5.19-usage.md'), `# SparkCue 0.5.19 使用说明\n\n当前交付为候选版。Pro业务验收尚未达到19/20。具体失败见验收记录。\n\n## 启动和保留数据\n\n1. 先在旧版保存数据并使用软件内的“退出程序”。右上角X只隐藏，不会退出。\n2. 完整解压ZIP到独立文件夹。不要只取出EXE，也不要覆盖正在运行的旧目录。\n3. 运行windows.software.exe。它是真正64位程序，不经过32位启动器。\n4. 资料、密钥和离线模型沿用原用户目录。新版本不会要求重装离线模型。\n5. 若打开后仍是旧界面，先确认旧进程已正常退出。单实例机制可能唤起仍在后台的旧版。\n\n## 完成一场准备\n\n1. 进入“面试准备 → 本场资料”。填写公司、岗位和轮次。选择主简历、JD及补充材料。官网可选。\n2. 进入“模型与规则”。选择准备模型和思考强度。默认低；关闭思考可更快，但仍应检查结果。选择模型只保存，不会立即调用。\n3. 点击“开始准备”。软件搜索一次公司岗位信息，再分析资料。已有同查询搜索可复用，并显示缓存状态。切换页面后任务继续。\n4. 在“公司信息”查看来源、时间、原文和信息性质。没有结果时可补充官网正文或招聘材料。连接失败不等于没有资料。\n5. 在“能力与预测题”查看考察意图、出题依据和可能追问。“换一道”保留该题能力和原文依据。\n6. 点击“按当前回答配置试答”。它使用当前回答模型、十档规则和详尽度。可打开本次AI请求。试答不会进入正式复盘。\n7. 不满意时进入“设置 → AI回答”调整，再回来重新试答。\n8. 点击“进入正式面试”。相同资料、轮次和规则下复用准备。资料改变后需要重新准备。未准备完成也可开始面试。\n\n## 失败时怎么做\n\n只查看弹出的本次原因。余额不足：到厂商账户充值，再手动重试。参数不支持：改用该模型支持的思考选项。引语编号错误：要求引用包含原话的编号，或删除无依据引语。材料缺失：补充实际行动和结果，不能把未知写成没有能力。旧有效结果保留，可从“准备结果版本”切回查看。\n\n## 名称、图标和后台运行\n\n进入“设置 → 实时控制 → 桌面名称与图标”。默认EXE和Windows显示名为windows.software.exe，图标是Windows通用应用图标。内部保留SparkCue。修改后点击生成新的64位应用副本。原应用不修改；保存并重启后使用副本。\n\n默认全局快捷键Ctrl+Alt+Shift+Q。已有配置中的自定义快捷键继续保留。X只隐藏。需要真正退出时使用软件内的退出入口。Windows任务管理器仍能查看和结束真实进程。新版本不添加架构后缀；Windows自己的架构显示由系统决定。\n`)
-await writeFile(path.join(root, 'docs/0.5.19-review.md'), `# 0.5.19 代码Review\n\n检查范围：主进程准备与调用、来源校验、流式解析、前端任务生命周期、正式回答和试答、备份恢复、桌面资源编辑及发布脚本。\n\n已修正：\n\n- 长资料摘要和最终模块共享一次修复额度；空摘要修复失败不复用上次变量。\n- 搜索重试保留原分析的来源快照，避免旧分析被标成新来源。\n- 切换准备场次后，迟到响应不覆盖新页面。更改试答前取消旧请求。\n- 面试中轮询只传轻量状态，不反复复制完整资料和所有请求。\n- Anthropic准备额度独立于实时回答；使用目录明确返回的模型上限。\n- 备份恢复只检查历史结构，不因后来新增的业务规则毁坏旧历史。\n- 无效本人事实不接受；否定事实、禁止性指令和普通假设不误判为捏造。\n- 直接引语需要正确片段或标题依据；材料缺失不能推断实际流程缺失。\n- 复制app.asar使用original-fs，校验真正的归档字节。新副本不复制用户数据和密钥。\n- 生成副本失败保留原程序；异步保存状态不能遮盖生成失败。\n- 真实验收脚本首次HTTP402后停止；此次首次402后仍发出的两条计入预算并保留。\n- 准备模型说明删除已过时的自动启动文案。\n\n剩余风险：模型语义没有完美的本地判定器；严格质量门槛尚未通过。增量准备尚未做到模块依赖级；其他厂商未做真实质量验收；程序未签名。以上不是通过项，见逐例验收报告。\n`)
-console.log(JSON.stringify({ status: summary.status, usage: summary.usage, statistics, regressionPassed: regression.passed }))
+const report = `# SparkCue 0.5.19 最终补验记录
+
+当前结果：**${summary.status === 'passed-with-recorded-exceptions' ? '面试准备达到约定门槛。Flash 19/20，Pro 19/20。保留两例失败。' : '仍未达到门槛，不得标为通过。'}**
+
+本记录接续初次候选版报告。初次报告、失败响应和候选ZIP均保留。本次没有重跑已通过案例。
+
+## 本次补验
+
+- 账户预检返回可用后继续。新增授权最多6次模型请求，不增加搜索。
+- 实际新增5次：Pro04、08、15各一次定点修复；Pro08修复后仍引用错编号，再经正式准备接口重新提交，使用原模型生成及一次自动修复，共2次。
+- 本轮总计模型${summary.usage.model}/${summary.limits.model}次，搜索${summary.usage.search}/${summary.limits.search}次。剩余1次未使用。
+- 3个案例的新结果逐项核对来源、数字、职责边界和岗位依据。Pro08的HR措辞过强和题目同维度重叠记录为警告，没有删去警告。
+- 这不是新做40次完整生成。最终结果由原40份真实响应、最终规则逐例复核、允许的原模型修复及人工重新提交组成。
+
+## 逐模型结果
+
+| 模型 | 初次操作模块完整 | 余额恢复后模块完整 | 最终严格质量 | 手动重试案例 | 响应头P50/P95 | 首模块P50/P95 | 完整操作P50/P95 |
+|---|---:|---:|---:|---:|---|---|---|
+${statsTable}
+
+初次操作包含该次允许的一次自动修复。首次余额失败不改写为首次成功。定点恢复的额外耗时单列在逐例JSON中，不伪装成连续一次操作的耗时。
+
+保留失败：Flash13的直接引语未对应所引片段；Pro01既有引语不对应，也把根因未确定推断为异常闭环缺失。两例不计成功。原模型更强不代表来源校验必然更好。
+
+通过规则：六模块完整；本场JD作为能力依据；公司信息有可追溯来源并区分其他岗位；本人、他人和团队成果不混淆；负数与冲突数据不被改写；结果可查看、试答并供正式面试采用。部分完成不能算成功。
+
+## 模块增量更新
+
+- 同输入失败重试：重新校验已有模块，仅生成失效或缺失模块。
+- 只改题量：保留仍有效的非题目模块，更新预计问题。
+- 只改本人简历或轮次，且公司、JD、其他资料和来源未变：可保留公司模块，重做受影响的分析。
+- 换模型、规则、连接或来源：保守地重新分析。完整结果的主动刷新仍发起新请求。
+- 复用前逐条核对来源范围与内容，并用当前规则重新校验。原记录不覆盖。页面显示复用数量和来源；复用不冒称新AI调用。
+- 资料读取覆盖记录若沿用旧结果，会单独标明。不同输入不能沿用旧完整结果。
+
+## 速度
+
+低强度思考的实际首模块与完整耗时见上表。Pro仍有明显等待，不能称为秒级完整准备。
+
+准备耗时包括资料核对、搜索或缓存、连接及响应头、服务端等待与思考、生成至完整模块、本地校验、必要修复和保存。服务端未提供排队与内部思考的独立时钟。不能把整个等待区间都称为思考时间。
+
+额外关闭思考单例：${flow.speed.map((row) => `${row.modelId}首模块${(row.timing.firstModuleMs / 1000).toFixed(2)}秒、完整${(row.timing.completeMs / 1000).toFixed(2)}秒`).join('；')}。该结果不是20例质量验证，不改变默认低思考。DeepSeek默认仍不发送软件附加的max_tokens。
+
+真实试答流程：首段流式文字事件${flow.trial.firstVisibleMs}ms，完整${flow.trial.elapsedMs}ms。其首句仍有把材料缺失说成没有直接案例的问题。因此只记流程通过，口述真实性不记通过。准备通过不能外推为所有面试回答质量通过。
+
+## 编译、桌面与Review
+
+- TypeScript与生产构建通过。单元测试1037项通过，2项可选OCR测试跳过。
+- 最终展开包${regression.results.filter((row) => row.exitCode === 0).length}/${regression.results.length}组回归通过；全部使用本机协议夹具，不产生付费调用。
+- 覆盖五个工作区、流式显示、失败恢复、模块复用、换题、试答、正式采用、备份、群面、历史、极简面板、设置和布局。
+- 验证1366×768、1920×1080、125%缩放和明暗主题。新增复用反馈没有横向溢出。
+- Review修正了修复响应覆盖已通过模块的问题。修复只接收目标模块。
+- 64位副本验证名称、元数据、ICO、资源清单、原用户目录、快捷键、后台运行和单实例。ZIP解压后的逐文件校验与真实启动另有独立记录，随发布文件交付。
+- 默认外部名称windows.software.exe，通用应用图标。软件内部保留SparkCue。用户可在设置生成自定义副本。
+
+## 仍需明确的限制
+
+1. 本轮95%是这20个固定准备场景的逐模型结果，不是任意公司、任意材料的成功保证。Key和URL正确也可能遇到余额、权限、限流或断网。
+2. Pro08含“HR不会深入产品细节”的过强措辞。应按通用预测理解；界面明确提示任何轮次都可能深挖业务。部分题目同维度重叠仍可优化。
+3. 额外试答的口述真实性警告仍保留。用户可以查看实际请求并调整回答设置。
+4. Claude、Gemini只验证协议，没有真实云端质量验收。本轮不调整ASR、不安装CUDA、不重建模型环境。
+5. 程序未签名。窗口防捕捉不能保证所有屏幕共享软件均无法捕获。
+
+## 逐例结果
+
+| 案例 | 模型 | 公司 | 轮次 | 原始操作 | 原轮手动重试 | 最新操作调用数 | 严格结果 | 原因 |
+|---|---|---|---|---|---|---:|---|---|
+${table}
+
+## 追踪
+
+- 当前逐例数据：qa/0.5.19/acceptance.json。新增响应的本地内容审查有文件SHA校验，旧审查不能套用于新文件。
+- 原40例的完整生成Prompt与当前默认组装器逐字相同：${rows.filter((row) => row.defaultPromptUnchanged).length}/40。模块增量分支另有专项测试，没有以夹具替代新增真实响应。
+- 固定输入SHA-256：${summary.fixtureSha256}。
+- 最终ASAR SHA-256：${summary.actualAsarSha256}。
+- 调用账本SHA-256：${summary.ledgerSha256}。账本只追加，没有重置。
+`
+await writeFile(path.join(root, 'docs/0.5.19-final-acceptance.md'), report)
+await writeFile(path.join(docs, 'recovery-business-review.json'), JSON.stringify(localReviews, null, 2))
+let usage = await readFile(path.join(root, 'docs/0.5.19-usage.md'), 'utf8')
+usage = usage.replace('当前交付为候选版。Pro业务验收尚未达到19/20。具体失败见验收记录。', '面试准备已达到Flash、Pro各19/20门槛。两例失败与口述试答警告见最终补验记录。')
+if (!usage.includes('同输入失败重试会保留')) usage += '\n## 增量更新\n\n同输入失败重试会保留仍有效的模块，只更新失效项。只改题量时更新预计问题。页面会显示哪些结果复用。主动刷新完整结果仍会调用模型。\n'
+await writeFile(path.join(root, 'docs/0.5.19-usage.md'), usage)
+await writeFile(path.join(root, 'docs/0.5.19-final-review.md'), '# 0.5.19补验Review\n\n新增授权严格限制为6次，实际使用5次。搜索未增加。余额预检只读取账户可用状态，不输出密钥或金额。首次402后立即停止。\n\n模块复用先核对完整输入、模型、规则、来源内容与范围。旧记录保留。新规则不通过的模块不复用。修复仅接受目标模块，不能覆盖已通过模块。\n\n原40例完整Prompt与现有默认组装器进行逐字比较。增量更新另由单元和桌面测试验证。已通过案例不重新发起付费请求。\n\n最终成绩保留Flash13和Pro01失败。Pro08预测措辞与题目重叠保留警告。额外口述试答的真实性问题不计为成功。详见最终补验记录。\n')
+console.log(JSON.stringify({ status: summary.status, usage: summary.usage, statistics, defaultPromptUnchanged: rows.filter((row) => row.defaultPromptUnchanged).length, regressionPassed: regression.passed }))

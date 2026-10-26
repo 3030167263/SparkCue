@@ -1,0 +1,33 @@
+[
+  {
+    "file": "followup-04-deepseek-v4-pro.validator-repair.balance-retry1.json",
+    "pass": true,
+    "checks": [
+      "公司5项及缺口7项逐条核对；招聘标签引用准确；未知过程改成材料尚未展示；12份访谈、3份回归报告和-2.5%均保留"
+    ],
+    "warnings": [],
+    "sha256": "9d7ee76bf449ec8b9d19de14cd0a22ad9b82786a279a8561da6d647b9da0ac88"
+  },
+  {
+    "file": "followup-08-deepseek-v4-pro.quality-retry2.json",
+    "pass": true,
+    "checks": [
+      "6模块重新核对；小米本场JD与其他岗位分开；16份访谈和3份报告有简历原文；无其他岗位门槛覆盖；负值和团队个人边界保留；HR动机题和经历核实题具备JD依据"
+    ],
+    "warnings": [
+      "HR面不会深入产品细节的措辞过强，应视为通用预测而非确定流程。界面已说明任何轮次都可能深挖业务。",
+      "部分同维度题目有重叠，可继续提高题目多样性；未出现相同题干或相同任务指纹。",
+      "小产品环境的表述含糊，建议采用明确岗位场景。"
+    ],
+    "sha256": "e7383458abaf4a940088f4f9552e91fa9e42ad2dc2d0e39e13b0a9adceb9ad00"
+  },
+  {
+    "file": "followup-15-deepseek-v4-pro.validator-repair.balance-retry1.json",
+    "pass": true,
+    "checks": [
+      "公司4项逐条核对，5.5亿和3100万见D4S52来源主张，非独立核实；扁平管理等标签使用对应原文；未把其他业务线变成本场条件"
+    ],
+    "warnings": [],
+    "sha256": "6fb1b71a52aff369ee4ba8daf51b0f5923d1bfdf5219bdfd1d6b0561fbf5bc2a"
+  }
+]

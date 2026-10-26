@@ -1,21 +1,21 @@
 {
   "version": "0.5.19",
-  "status": "candidate-business-gate-not-passed",
+  "status": "passed-with-recorded-exceptions",
   "paidCalls": 0,
-  "zip": "C:\\Users\\ccq\\Documents\\Codex\\2026-08-29\\github\\outputs\\0.5.19-面试准备工作台-候选版-20261026\\SparkCue-Windows-x64-0.5.19-候选版.zip",
-  "zipSha256": "f07775a86ed0687042341ea14dc3a74747c34604ae49ccd8db201fcb18fb4e4d",
-  "exeSha256": "3fc6227bd2e86e8c4214a972d0f377df367692b599503f3b8077af2d59a3a515",
-  "asarSha256": "b668c40a0ed5bcf4ebf24bbe127572e6dbd0d88b9c065b37d190740f95d3ee09",
+  "zip": "C:\\Users\\ccq\\Documents\\Codex\\2026-08-29\\github\\outputs\\0.5.19-面试准备工作台-验收版-20261026\\SparkCue-Windows-x64-0.5.19.zip",
+  "zipSha256": "c1596e2318c9fe34e18cb40278d9e76abd98a1a24b6a9cfe19379dfc4414d51d",
+  "exeSha256": "3206d237671735c8e97420e41e33de274d7ddce7f70ac1e1578fe91b2ea5b875",
+  "asarSha256": "2bfa1d8a50bdb7923e8b35dae4bf14b0c811610a65636da0c08830e62b56c7c4",
   "filesVerifiedAfterExtraction": 142,
   "runtime": {
     "version": "0.5.19",
     "name": "windows.software.exe",
     "arch": "x64",
     "title": "SparkCue · 为面试来点灵感",
-    "userData": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-0519-zip-profile-tC1slY"
+    "userData": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-0519-zip-profile-Z4RBTU"
   },
-  "extraction": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-0519-zip-proof-Zi1GZM",
-  "profile": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-0519-zip-profile-tC1slY",
+  "extraction": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-0519-zip-proof-a7HBZv",
+  "profile": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-0519-zip-profile-Z4RBTU",
   "runtimeFiles": [
     {
       "path": "chrome_100_percent.pak",
@@ -339,8 +339,8 @@
     },
     {
       "path": "resources/app.asar",
-      "bytes": 73706541,
-      "sha256": "b668c40a0ed5bcf4ebf24bbe127572e6dbd0d88b9c065b37d190740f95d3ee09"
+      "bytes": 73711666,
+      "sha256": "2bfa1d8a50bdb7923e8b35dae4bf14b0c811610a65636da0c08830e62b56c7c4"
     },
     {
       "path": "resources/app.asar.unpacked/node_modules/@koromix/koffi-win32-x64/index.js",
@@ -685,7 +685,7 @@
     {
       "path": "resources/sparkcue-resources.json",
       "bytes": 12971,
-      "sha256": "36991ea00c5b4357c23c0d9c62eca0c6f84e2b33e6a658066ffb48af6f5c1776"
+      "sha256": "c26977b0c56279cc6f6510da3f3a4503567cc3b0fe786f7022eac7427ba4d96b"
     },
     {
       "path": "resources.pak",
@@ -725,7 +725,7 @@
     {
       "path": "windows.software.exe",
       "bytes": 244480000,
-      "sha256": "3fc6227bd2e86e8c4214a972d0f377df367692b599503f3b8077af2d59a3a515"
+      "sha256": "3206d237671735c8e97420e41e33de274d7ddce7f70ac1e1578fe91b2ea5b875"
     }
   ]
 }
