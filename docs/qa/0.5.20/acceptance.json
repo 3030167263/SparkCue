@@ -1,0 +1,1614 @@
+{
+  "version": "0.5.20",
+  "status": "candidate-business-gates-not-passed",
+  "actualAsarSha256": "6ff8175148123ee842f178a2be0763ba793d0203aa575467c4a0e88876be137b",
+  "modelCallsUsed": 80,
+  "modelCallsLimit": 80,
+  "newSearchCalls": 0,
+  "authorization": [
+    {
+      "type": "campaign",
+      "id": "sparkcue-0.5.20",
+      "modelLimit": 40,
+      "searchLimit": 0
+    },
+    {
+      "type": "authorization",
+      "id": "8094b5c3-3a8d-4b37-b299-0e64f21d72dc",
+      "at": 1793100238756,
+      "additionalModelCalls": 35,
+      "note": "User explicitly approved 35 additional model requests; no new searches."
+    },
+    {
+      "type": "authorization",
+      "id": "c795116b-9848-4545-bd08-7d1ffdd66ff0",
+      "at": 1793100238757,
+      "additionalModelCalls": 5,
+      "note": "User explicitly approved 5 additional model requests; no new searches."
+    }
+  ],
+  "ledgerSha256": "9f79d3226d328fc10f10c7e8503d848259b1e68b57ccb237743e05958b061f7b",
+  "unit": {
+    "command": "npx vitest run --maxWorkers=3 --testTimeout=20000",
+    "passed": 1059,
+    "skipped": 2
+  },
+  "desktopRegression": {
+    "complete": true,
+    "passed": true,
+    "paidCalls": 0,
+    "packageSha256": "6ff8175148123ee842f178a2be0763ba793d0203aa575467c4a0e88876be137b",
+    "initialReportSha256": "2a2cf0abf6bce92b76d642ecf006b209a48cb24784f0d38fa965e3b7a5c3a1c0",
+    "results": [
+      {
+        "id": "workbench",
+        "script": "e2e-0519-preparation",
+        "flags": [],
+        "scriptSha256": "1a726ae8ff9140130ab155d0cfac88d869049f866ac89cac384e71fe7a991e9d",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 32692
+      },
+      {
+        "id": "desktop-copy",
+        "script": "e2e-0519-desktop-identity",
+        "flags": [],
+        "scriptSha256": "b0ddd25e923ccabf1430555e9ddc8b6bbf1d5b8a6f769fe9ba7c1f16519c4f94",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 29178
+      },
+      {
+        "id": "first-character",
+        "script": "e2e-first-character",
+        "flags": [],
+        "scriptSha256": "214ed0e5e39bedf14589fc48d58b053c8be93e02f91351941bf12c40f8a994f1",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 2406
+      },
+      {
+        "id": "conversation-memory",
+        "script": "e2e-conversation-memory",
+        "flags": [],
+        "scriptSha256": "e779a89ae61c85e4cd6c66540c4aa3a61371a3bbe44309dbff534156d65418e3",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 17828,
+        "initialExitCode": 1
+      },
+      {
+        "id": "intent-strategy",
+        "script": "e2e-intent-strategy",
+        "flags": [
+          "--support-repair"
+        ],
+        "scriptSha256": "dd2c18aabdef8d9081caf16a67be30b3ad340a600a087724b79cb2c0a759cb4e",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 17536,
+        "initialExitCode": 1
+      },
+      {
+        "id": "intent-review",
+        "script": "e2e-intent-review",
+        "flags": [],
+        "scriptSha256": "b61d04e36bfa984cf30002ad8074fa7475206dddadfb01404a26b9f8daa358c7",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 17478,
+        "initialExitCode": 1
+      },
+      {
+        "id": "settings",
+        "script": "e2e-0510-settings",
+        "flags": [],
+        "scriptSha256": "0305dd5b05aa0e31d0b5cacc9859fd05f6bfa1f35c74666f8b6e849b53593902",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 32458,
+        "initialExitCode": 1
+      },
+      {
+        "id": "history-learning",
+        "script": "e2e-history-learning",
+        "flags": [],
+        "scriptSha256": "ddf14d154da44bf6106f0d935119917d2ce74ab62f0c1f635593ef59edf42353",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 3317
+      },
+      {
+        "id": "speech-style",
+        "script": "e2e-speech-style",
+        "flags": [],
+        "scriptSha256": "02644215eb62c3e152d143f9dd8ebcfeea8e7a78a51ce60d825c6d905d5c3a3c",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 32616,
+        "initialExitCode": 1
+      },
+      {
+        "id": "group",
+        "script": "e2e-group-foundation",
+        "flags": [],
+        "scriptSha256": "466dbf0a5943e9bfbc138583f121c720c1295b6247a02638af7acc17070aa6d3",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 17567,
+        "initialExitCode": 1
+      },
+      {
+        "id": "documents",
+        "script": "e2e-documents-preview",
+        "flags": [],
+        "scriptSha256": "b305a17ec1922c6901cbdf7ec2d9759e8e68f09b4501d4a56ffba046058b916a",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 32006,
+        "initialExitCode": 1
+      },
+      {
+        "id": "compact",
+        "script": "e2e-native-compact",
+        "flags": [],
+        "scriptSha256": "7a0fdd2081057c988b02f4e405746d4b7830e41534e55f9748af2d06271d1f10",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 2378
+      },
+      {
+        "id": "backup-upgrade",
+        "script": "e2e-upgrade-0.5.5",
+        "flags": [],
+        "scriptSha256": "db9f586765ff3db08400c6059020967312ec96721592bb74c259fee89520a2d9",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 1427
+      },
+      {
+        "id": "data",
+        "script": "e2e-data-reliability",
+        "flags": [],
+        "scriptSha256": "ead01d8835a294d4b4009e5aeeafb0b168b803bf4f432b42247dba5c78f20e7c",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 4437
+      },
+      {
+        "id": "hot-controls",
+        "script": "e2e-p0-generation-interruption",
+        "flags": [
+          "--hot-controls"
+        ],
+        "scriptSha256": "10130a77ed4d328ce62e68522d7414adf1faaec003648dd6eceb86e009a6cdd5",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 32139,
+        "initialExitCode": 1
+      },
+      {
+        "id": "brand",
+        "script": "e2e-0517-brand",
+        "flags": [],
+        "scriptSha256": "cc0b56eb97e25390855a2f872556400b1b5f26aa2857fcae55483bde652a2968",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 3360
+      },
+      {
+        "id": "dialog",
+        "script": "e2e-0517-dialog",
+        "flags": [],
+        "scriptSha256": "5f20800c15fbb823e017133308bd2df2f8d46168f996b5ebf13b9ced9146dd05",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 4412
+      },
+      {
+        "id": "layout",
+        "script": "e2e-0517-layout",
+        "flags": [],
+        "scriptSha256": "bda2f79a4d084284deabbd582f92e33eaaf50a437fe04213eedefe5669df0482",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 106134
+      },
+      {
+        "id": "document-heading",
+        "script": "e2e-0517-document-heading",
+        "flags": [],
+        "scriptSha256": "9a661ec11c4c4d1e6e8de6c52a3bdde96132525c13428d015131be03e23f3f82",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 31964,
+        "initialExitCode": 1
+      }
+    ],
+    "retries": [
+      {
+        "id": "conversation-memory",
+        "script": "e2e-conversation-memory",
+        "flags": [],
+        "scriptSha256": "e779a89ae61c85e4cd6c66540c4aa3a61371a3bbe44309dbff534156d65418e3",
+        "exitCode": 1,
+        "timedOut": false,
+        "durationMs": 17828,
+        "retryExitCode": 0,
+        "retryTimedOut": false,
+        "retryDurationMs": 9502,
+        "harness": "explicitly show/focus own initial fixture window",
+        "harnessSha256": "d70894eda8081c4cb694cac04a2069b856f97d5fb26f3aa611efcd55b33cc061"
+      },
+      {
+        "id": "intent-strategy",
+        "script": "e2e-intent-strategy",
+        "flags": [
+          "--support-repair"
+        ],
+        "scriptSha256": "dd2c18aabdef8d9081caf16a67be30b3ad340a600a087724b79cb2c0a759cb4e",
+        "exitCode": 1,
+        "timedOut": false,
+        "durationMs": 17536,
+        "retryExitCode": 0,
+        "retryTimedOut": false,
+        "retryDurationMs": 25898,
+        "harness": "explicitly show/focus own initial fixture window",
+        "harnessSha256": "d70894eda8081c4cb694cac04a2069b856f97d5fb26f3aa611efcd55b33cc061"
+      },
+      {
+        "id": "intent-review",
+        "script": "e2e-intent-review",
+        "flags": [],
+        "scriptSha256": "b61d04e36bfa984cf30002ad8074fa7475206dddadfb01404a26b9f8daa358c7",
+        "exitCode": 1,
+        "timedOut": false,
+        "durationMs": 17478,
+        "retryExitCode": 0,
+        "retryTimedOut": false,
+        "retryDurationMs": 4077,
+        "harness": "explicitly show/focus own initial fixture window",
+        "harnessSha256": "d70894eda8081c4cb694cac04a2069b856f97d5fb26f3aa611efcd55b33cc061"
+      },
+      {
+        "id": "settings",
+        "script": "e2e-0510-settings",
+        "flags": [],
+        "scriptSha256": "0305dd5b05aa0e31d0b5cacc9859fd05f6bfa1f35c74666f8b6e849b53593902",
+        "exitCode": 1,
+        "timedOut": false,
+        "durationMs": 32458,
+        "retryExitCode": 0,
+        "retryTimedOut": false,
+        "retryDurationMs": 10532,
+        "harness": "explicitly show/focus own initial fixture window",
+        "harnessSha256": "d70894eda8081c4cb694cac04a2069b856f97d5fb26f3aa611efcd55b33cc061"
+      },
+      {
+        "id": "speech-style",
+        "script": "e2e-speech-style",
+        "flags": [],
+        "scriptSha256": "02644215eb62c3e152d143f9dd8ebcfeea8e7a78a51ce60d825c6d905d5c3a3c",
+        "exitCode": 1,
+        "timedOut": false,
+        "durationMs": 32616,
+        "retryExitCode": 0,
+        "retryTimedOut": false,
+        "retryDurationMs": 10710,
+        "harness": "explicitly show/focus own initial fixture window",
+        "harnessSha256": "d70894eda8081c4cb694cac04a2069b856f97d5fb26f3aa611efcd55b33cc061"
+      },
+      {
+        "id": "group",
+        "script": "e2e-group-foundation",
+        "flags": [],
+        "scriptSha256": "466dbf0a5943e9bfbc138583f121c720c1295b6247a02638af7acc17070aa6d3",
+        "exitCode": 1,
+        "timedOut": false,
+        "durationMs": 17567,
+        "retryExitCode": 0,
+        "retryTimedOut": false,
+        "retryDurationMs": 14255,
+        "harness": "explicitly show/focus own initial fixture window",
+        "harnessSha256": "d70894eda8081c4cb694cac04a2069b856f97d5fb26f3aa611efcd55b33cc061"
+      },
+      {
+        "id": "documents",
+        "script": "e2e-documents-preview",
+        "flags": [],
+        "scriptSha256": "b305a17ec1922c6901cbdf7ec2d9759e8e68f09b4501d4a56ffba046058b916a",
+        "exitCode": 1,
+        "timedOut": false,
+        "durationMs": 32006,
+        "retryExitCode": 0,
+        "retryTimedOut": false,
+        "retryDurationMs": 9408,
+        "harness": "explicitly show/focus own initial fixture window",
+        "harnessSha256": "d70894eda8081c4cb694cac04a2069b856f97d5fb26f3aa611efcd55b33cc061"
+      },
+      {
+        "id": "hot-controls",
+        "script": "e2e-p0-generation-interruption",
+        "flags": [
+          "--hot-controls"
+        ],
+        "scriptSha256": "10130a77ed4d328ce62e68522d7414adf1faaec003648dd6eceb86e009a6cdd5",
+        "exitCode": 1,
+        "timedOut": false,
+        "durationMs": 32139,
+        "retryExitCode": 0,
+        "retryTimedOut": false,
+        "retryDurationMs": 12567,
+        "harness": "explicitly show/focus own initial fixture window",
+        "harnessSha256": "d70894eda8081c4cb694cac04a2069b856f97d5fb26f3aa611efcd55b33cc061"
+      },
+      {
+        "id": "document-heading",
+        "script": "e2e-0517-document-heading",
+        "flags": [],
+        "scriptSha256": "9a661ec11c4c4d1e6e8de6c52a3bdde96132525c13428d015131be03e23f3f82",
+        "exitCode": 1,
+        "timedOut": false,
+        "durationMs": 31964,
+        "retryExitCode": 0,
+        "retryTimedOut": false,
+        "retryDurationMs": 7347,
+        "harness": "explicitly show/focus own initial fixture window",
+        "harnessSha256": "d70894eda8081c4cb694cac04a2069b856f97d5fb26f3aa611efcd55b33cc061"
+      }
+    ]
+  },
+  "sourceEvidence": [
+    {
+      "file": "work/0.5.20/real/report-1793082449245.json",
+      "sha256": "29c6b45fb0874f3909b0c0d77d2a0c99e1fcdd91a1b9b4d4a49aa314eff9a5eb",
+      "testedAsarSha256": "10e426990cca4f6e4594c8b039bc6360935350ead8c50f3c89a1a86492e93cc9"
+    },
+    {
+      "file": "work/0.5.20/real/revalidation-v2/report-1793100771443.json",
+      "sha256": "bb6842e34fa68f5c52f878b411771228cdaa077b7d07b5efb210bf26dd65d08e",
+      "testedAsarSha256": "ba1aabbcae973d763c7479addf1fa63457c997d259b3edd4ee176872b91fd81e"
+    }
+  ],
+  "initial": {
+    "replacements10s": 14,
+    "replacementCount": 20,
+    "practicesComplete": 5,
+    "practiceCount": 10
+  },
+  "revalidation": {
+    "testedAsarSha256": "ba1aabbcae973d763c7479addf1fa63457c997d259b3edd4ee176872b91fd81e",
+    "isFinalPackage": false,
+    "replacements": [
+      {
+        "id": "followup-01",
+        "model": "deepseek-flash",
+        "elapsedMs": 4451,
+        "phase": "complete",
+        "success": true,
+        "within10s": true,
+        "reason": "",
+        "question": "请以你整理访谈记录并维护需求清单的那段经历为例，说明你如何从访谈原文中区分用户真实问题、用户提出的方案和业务方转述的目标？哪些判断由你完成，哪些由业务负责人或产品负责人决策？",
+        "replacement": "假设你接手一份由他人完成的访谈纪要包：包含9份访谈原文、一份需求清单草稿和业务负责人给出的目标说明。你需要在一天内向产品负责人提交“需求核对备忘”。请说明你会如何抽样回看原文、如何标注“用户问题/用户方案/业务转述目标”三类信息、如何标记证据不足项，以及备忘中哪些内容只作为建议、哪些必须留给产品负责人决策。",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "51631fa3022c122ab7feeee11e9e55c82f37ae84aeb48bc5abb246504fc1bb06"
+      },
+      {
+        "id": "followup-02",
+        "model": "deepseek-flash",
+        "elapsedMs": 3111,
+        "phase": "complete",
+        "success": true,
+        "within10s": true,
+        "reason": "",
+        "question": "请选一个你实际参与过的需求整理案例，说明你如何根据访谈记录区分用户提出的方案与真实问题，并如何用证据影响优先级判断。",
+        "replacement": "假设你拿到一份由业务负责人选定的访谈名单和10份访谈记录，需要产出一份需求核对说明供产品负责人做优先级决策。请说明你会如何从记录中标注“用户原话中的方案”与“可验证的问题”，如何设计证据分级，并明确哪些结论需要标注为待验证、哪些判断超出你的职责边界。",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "319b558a572544121829f1d30f0d3f4f6537c734a3b46bb6009c49802384a4c0"
+      },
+      {
+        "id": "followup-03",
+        "model": "deepseek-flash",
+        "elapsedMs": 3106,
+        "phase": "complete",
+        "success": true,
+        "within10s": true,
+        "reason": "",
+        "question": "请举一个你处理过的需求核对场景：用户提出了具体方案，你如何判断其背后的真实业务问题？你当时用了哪些访谈记录或证据，最终如何记录需求与方案的差异？",
+        "replacement": "假设业务方直接提交了一份“数据看板改版方案”，要求按方案排期。你手上只有若干份访谈记录和一份需求清单，但调研对象由业务负责人指定、最终优先级由产品负责人决定。请说明你会如何从这些访谈记录中提取证据，判断方案背后要解决的真实业务问题，并把“用户方案”与“真实需求”的差异整理成可供领导面讨论的记录。",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "2311e5708482d7c11d8f270bb72172d9ff3cd09d65bd59609ee1a255fdbdc628"
+      },
+      {
+        "id": "followup-04",
+        "model": "deepseek-flash",
+        "elapsedMs": 2639,
+        "phase": "complete",
+        "success": true,
+        "within10s": true,
+        "reason": "",
+        "question": "请结合你整理访谈记录和维护需求清单的经历，说明你如何区分用户提出的方案与真实需求？哪些判断由你完成，哪些由业务负责人或产品负责人决定？",
+        "replacement": "假设你拿到一批访谈记录，其中多位用户都提出“希望增加一键导出全部数据”的功能。你会如何从这些记录中拆解出他们真正想解决的问题？在形成需求清单时，哪些内容你会直接写入，哪些需要标注为待确认并提交给业务负责人或产品负责人判断？",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "b9e61aee9812ce3ea3b0cac924c36880049f63bec2ddcc0e9c6ed075697f92c9"
+      },
+      {
+        "id": "followup-05",
+        "model": "deepseek-flash",
+        "elapsedMs": 2991,
+        "phase": "complete",
+        "success": true,
+        "within10s": true,
+        "reason": "",
+        "question": "请描述一次你从访谈记录中区分用户真实需求与其提出方案的经历；你如何核对、归类，并避免把方案直接当需求？最终优先级如何用业务目标和指标说明？",
+        "replacement": "假设你拿到一份由业务负责人提供的访谈纪要合集，其中多位用户都提出“希望增加一键分享到群”的功能。请说明你会如何从这些记录中拆解出用户真正想解决的问题，并设计一个不直接采纳该方案的小型验证动作；最后用哪个业务指标判断是否值得进入需求清单？",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "52637587848f230fe117988a68fe28e7503c59f71964a6decd99324a0181fccc"
+      },
+      {
+        "id": "followup-06",
+        "model": "deepseek-flash",
+        "elapsedMs": 3383,
+        "phase": "complete",
+        "success": true,
+        "within10s": true,
+        "reason": "",
+        "question": "请结合一次访谈记录整理或需求清单维护经历，说明你如何把用户提出的方案与真实需求分开，并用业务目标和指标解释优先级取舍。你在其中具体做了什么、哪些决定不由你作出？",
+        "replacement": "假设你负责整理一批智能体产品的用户反馈与访谈纪要，其中多位用户都提出“增加自动执行多步操作”的功能。请说明你会如何从这些材料中识别哪些是用户方案、哪些是真实任务障碍，并设计一个用业务目标和指标来比较该功能与其他候选需求的优先级评估表。你本人能决定什么、哪些结论必须提交给谁确认？",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "d22044c5a764667c04ac012232bf8bfc5f21bf3f84a4339ef9428ddaf86ed3dc"
+      },
+      {
+        "id": "followup-07",
+        "model": "deepseek-flash",
+        "elapsedMs": 5004,
+        "phase": "complete",
+        "success": true,
+        "within10s": true,
+        "reason": "",
+        "question": "请结合一个你参与需求访谈或需求清单整理的具体场景，说明你如何区分用户提出的方案与真实业务问题，并给出你当时采用的核对依据和结论。",
+        "replacement": "假设你拿到一份由业务方提供的需求清单，其中一条写着“希望系统自动推荐补货量”。请说明你会如何围绕这条需求设计核对动作，去判断它背后可能对应的真实业务问题，并说明你会向谁求证、用什么记录方式留下核对痕迹。",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "af919e1026c33c361e58aaf3e04c433a93678bbd9ade2dd86f99a7969cc2654b"
+      },
+      {
+        "id": "followup-08",
+        "model": "deepseek-flash",
+        "elapsedMs": 6952,
+        "phase": "failed",
+        "success": false,
+        "within10s": false,
+        "reason": "模型返回的新题列表为空或格式错误。请重试；原题保留。",
+        "question": "请说明你应聘小米互联网产品经理的动机，并结合本场JD中的需求核对、指标取舍、验收复盘和核心素质，谈谈你目前能匹配的证据与仍需补强的方面。",
+        "replacement": "请说明你应聘小米互联网产品经理的动机，并结合本场JD中的需求核对、指标取舍、验收复盘和核心素质，谈谈你目前能匹配的证据与仍需补强的方面。",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "f582e223bc16f533b9c64e186eb8d88cb9e4115fec0a15db7b866477cbfcf018"
+      },
+      {
+        "id": "followup-09",
+        "model": "deepseek-flash",
+        "elapsedMs": 3097,
+        "phase": "complete",
+        "success": true,
+        "within10s": true,
+        "reason": "",
+        "question": "请说明你选择网易产品经理岗位的动机，以及你如何理解本场JD中“根据访谈记录核对真实需求与用户提出的方案”和“用业务目标和指标说明优先级取舍”这两项要求。",
+        "replacement": "假设你入职后第一次参加需求评审会，会上运营同事拿出一份访谈记录，主张优先做一个用户主动提出的功能，而研发负责人认为另一个技术优化更能提升留存。你尚未接触过该业务，也没有完整数据。请说明你会如何在会上处理这次分歧：先确认什么、如何核对访谈记录与真实需求、如何用业务目标和指标表达取舍依据，以及哪些结论你会明确标注为待验证。",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "5090662928d6a81cfc6021f37b6825ca36ee5b892461f25606820c254f6153a6"
+      },
+      {
+        "id": "followup-10",
+        "model": "deepseek-flash",
+        "elapsedMs": 5029,
+        "phase": "complete",
+        "success": true,
+        "within10s": true,
+        "reason": "",
+        "question": "请用2-3分钟说明你为什么应聘携程业务产品经理，并结合本场JD中“根据访谈记录核对真实需求与用户提出的方案”和“用业务目标和指标说明优先级取舍”，谈谈你理解这个岗位的核心任务。",
+        "replacement": "假设你入职后接手一个需求池，里面既有业务方直接提出的功能方案，也有访谈中记录的用户反馈。请说明你会如何安排第一周的工作，把访谈记录转化为可核对的需求判断，并用业务目标和指标向相关方解释你先做哪一项、后做哪一项。",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "55565bc0def53ec83e1d0fa04df5ffe1537615661165f52ae3b8e4bdb4cce58d"
+      },
+      {
+        "id": "followup-11",
+        "model": "deepseek-flash",
+        "elapsedMs": 8900,
+        "phase": "failed",
+        "success": false,
+        "within10s": false,
+        "reason": "模型返回的新题列表为空或格式错误。请重试；原题保留。",
+        "question": "请说明你为什么选择商业产品经理岗位，并对照本场JD中的需求核对和优先级取舍要求，谈谈你认为自己最需要证明的匹配点是什么？",
+        "replacement": "请说明你为什么选择商业产品经理岗位，并对照本场JD中的需求核对和优先级取舍要求，谈谈你认为自己最需要证明的匹配点是什么？",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "bbeee1ee0ebdf288d8347d6bc3e6b06783d5d3785560957b042283a59e47b77b"
+      },
+      {
+        "id": "followup-12",
+        "model": "deepseek-flash",
+        "elapsedMs": 3121,
+        "phase": "complete",
+        "success": true,
+        "within10s": true,
+        "reason": "",
+        "question": "请结合你对本场用户体验产品经理岗位的理解，说明你为什么选择这个岗位，以及你认为自己哪些能力与JD中的证据意识、边界意识最匹配？",
+        "replacement": "假设你入职后参与一个用户反馈整理任务：运营同事转来一批用户原话，希望你据此直接确定下个版本要做的功能。请说明你会如何推进这件事，哪些环节需要先核实证据，哪些决定不属于你的职责边界、你会如何与相关同事协作？",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "6579c6742d430b819a312caa0c84fa6fabf03636a0361aab7912389d1c6841e3"
+      },
+      {
+        "id": "followup-13",
+        "model": "deepseek-flash",
+        "elapsedMs": 6687,
+        "phase": "failed",
+        "success": false,
+        "within10s": false,
+        "reason": "模型返回的新题列表为空或格式错误。请重试；原题保留。",
+        "question": "请结合你整理21份访谈记录并维护需求清单的经历，说明你如何区分业务方的真实需求与他们提出的方案？当调研对象由业务负责人选择、最终优先级由产品负责人决定时，你如何保证需求清单的证据质量并处理权限边界？",
+        "replacement": "请结合你整理21份访谈记录并维护需求清单的经历，说明你如何区分业务方的真实需求与他们提出的方案？当调研对象由业务负责人选择、最终优先级由产品负责人决定时，你如何保证需求清单的证据质量并处理权限边界？",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "d90c50c23bd0af8020d10f361bbae5929f970f452f3a1fb25cd3b9b1d0713823"
+      },
+      {
+        "id": "followup-14",
+        "model": "deepseek-flash",
+        "elapsedMs": 3026,
+        "phase": "complete",
+        "success": true,
+        "within10s": true,
+        "reason": "",
+        "question": "你在整理访谈记录和维护需求清单时，如何区分用户提出的方案与真实需求？请结合一次具体经历说明验证方法和最终优先级由谁决定。",
+        "replacement": "假设你接手一份由他人整理的访谈纪要，其中多位受访者都提出了同一个功能方案，但纪要里没有记录他们各自的业务场景和痛点。在维护需求清单时，你会如何把这条方案拆解成可验证的需求假设？请说明你会补充哪些信息、用什么方式回访或交叉核对，以及如何标注证据强度。",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "6fb4dd20899fedcbb13d859f94281feecad77b24d7b95a11fd02ebd0f7a4fe8e"
+      },
+      {
+        "id": "followup-15",
+        "model": "deepseek-flash",
+        "elapsedMs": 3760,
+        "phase": "complete",
+        "success": true,
+        "within10s": true,
+        "reason": "",
+        "question": "请选一段你整理访谈记录并维护需求清单的经历，说明你如何区分访谈对象直接提出的功能方案与其背后的真实需求；你当时用了哪些证据判断，哪些判断需要业务负责人确认？",
+        "replacement": "请设想这样一个场景：你拿到一批由业务负责人选定的访谈对象所产出的记录，其中多位受访者都提出了同一个功能方案，但分别提到不同的使用频率和影响范围。你会如何从这些记录中整理出一份可供评审的需求清单？请说明你会为每条需求标注哪些证据字段、如何标记证据强度，以及哪些内容你会明确标注为“待业务负责人确认”而不自行下结论。",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "3307d71bdd4dccc2e17c775d7586ec5dd5f869c30a122784b5b26119d9680a64"
+      },
+      {
+        "id": "followup-16",
+        "model": "deepseek-flash",
+        "elapsedMs": 3460,
+        "phase": "complete",
+        "success": true,
+        "within10s": true,
+        "reason": "",
+        "question": "请选取一段你整理访谈记录并维护需求清单的经历，说明你如何从访谈记录中区分用户提出的方案与真实需求，并给出一个具体判断依据。",
+        "replacement": "假设你负责一次社区功能改版前的用户访谈整理，访谈中多位用户都提出“增加一键屏蔽关键词”这个具体方案。请说明你会如何从这些访谈记录中拆解出他们真正想解决的问题，并设计一个核对步骤来验证你的判断，避免直接把用户方案当成需求。",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "a5eddc66b5417e66249c5905e36bf9f1f0cbdf45507e1743eb9a809b7d97396c"
+      },
+      {
+        "id": "followup-17",
+        "model": "deepseek-flash",
+        "elapsedMs": 2851,
+        "phase": "complete",
+        "success": true,
+        "within10s": true,
+        "reason": "",
+        "question": "请举一个你整理访谈记录并区分“真实需求”与“用户提出的方案”的例子。你当时如何判断、验证并记录？",
+        "replacement": "假设你拿到一批由业务方转交的访谈纪要，其中多位受访者都提出“增加导出按钮”，但纪要里没有记录他们当前的操作流程和耗时。你会如何设计后续核对步骤，把“增加导出按钮”这一方案还原为可验证的需求，并记录哪些证据、哪些仍是待确认项？",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "76cb54bce2ad5b05d9c6ef54c31a2103998c659e86b2bf3faffe00fb90e6364b"
+      },
+      {
+        "id": "followup-18",
+        "model": "deepseek-flash",
+        "elapsedMs": 3058,
+        "phase": "complete",
+        "success": true,
+        "within10s": true,
+        "reason": "",
+        "question": "请结合你整理26份访谈记录并维护需求清单的经历，说明你如何从访谈原话中区分用户的真实需求与其提出的具体方案；哪些判断由你完成，哪些由业务负责人或产品负责人决定？",
+        "replacement": "假设你接手一份由他人整理的访谈纪要，其中用户反复提到“希望系统自动生成周报”，但纪要里没有记录其当前写周报的流程和耗时。你会如何设计一次补充核对，把“自动生成周报”这个方案还原为可验证的需求？请说明你会向谁问什么、如何记录证据，以及哪些结论需要业务负责人或产品负责人确认后才能写入需求清单。",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "91cc3b44829268276a853ac5b6efbc6054591f94f17a7bbb74134e685377a207"
+      },
+      {
+        "id": "followup-19",
+        "model": "deepseek-flash",
+        "elapsedMs": 3251,
+        "phase": "complete",
+        "success": true,
+        "within10s": true,
+        "reason": "",
+        "question": "请围绕简历中“整理27份访谈记录并维护需求清单”这一条，说明你会如何从访谈记录中区分用户的真实需求与用户提出的方案，并如何核对证据来源。",
+        "replacement": "假设你维护的需求清单中，有两条需求分别来自不同业务负责人选定的访谈对象：一条是“希望增加批量导出按钮”，另一条是“月底对账时经常漏单”。请说明你会如何为这两条需求分别补充证据、判断它们各自属于用户方案还是待核实的真实问题，并设计一个在需求清单中记录证据强弱与待确认项的字段方案。",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "c880957a881a9e272e43ebb1e5a3a9e6dca9e361275f2072620193e20a547c8c"
+      },
+      {
+        "id": "followup-20",
+        "model": "deepseek-flash",
+        "elapsedMs": 3413,
+        "phase": "complete",
+        "success": true,
+        "within10s": true,
+        "reason": "",
+        "question": "请举一个你根据访谈记录核对“用户提出的方案”与“真实需求”的实际例子，说明你提取了哪些证据、如何验证假设、最后形成了什么需求结论；若没有直接例子，请说明你会如何设计核对过程。",
+        "replacement": "假设你拿到一批由业务负责人挑选对象后完成的访谈记录，需要从中判断哪些“用户提出的方案”值得进入需求清单。请设计一个核对流程：你会先从记录中抽取哪些证据、如何区分方案表述与问题证据、如何设计低成本验证来检验需求假设，以及在最终需求结论中如何标注证据强度与不确定性？",
+        "dimensionRetained": true,
+        "sourcesRetained": true,
+        "sourceHash": "cd079de25ccc8a65a654d5e0f4fb6d37e45cc18fecd9cd41fcefeecd59b855d2"
+      }
+    ],
+    "practices": [
+      {
+        "id": "followup-01",
+        "question": "假设你接手一份由他人完成的访谈纪要包：包含9份访谈原文、一份需求清单草稿和业务负责人给出的目标说明。你需要在一天内向产品负责人提交“需求核对备忘”。请说明你会如何抽样回看原文、如何标注“用户问题/用户方案/业务转述目标”三类信息、如何标记证据不足项，以及备忘中哪些内容只作为建议、哪些必须留给产品负责人决策。",
+        "answer": "我整理了9份访谈记录，并维护需求清单。调研对象由业务负责人选择，最终优先级由产品负责人决定。接下来我会先对齐业务目标，再根据记录核对需求。",
+        "elapsedMs": 8387,
+        "gradeModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "answerModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "grade": {
+          "phase": "complete",
+          "result": {
+            "score": 35,
+            "dimensions": [
+              {
+                "id": "relevance",
+                "score": 12,
+                "reason": "回应了资料归属与决策边界，但题目要求的四个核心动作（抽样回看原文、三类信息标注、证据不足标记、建议与决策划分）只覆盖了决策边界一项，抽样与标注方法基本未展开。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "id": "action",
+                "score": 8,
+                "reason": "仅给出“先对齐业务目标、再根据记录核对需求”的笼统顺序，没有说明抽样比例或选取逻辑、三类信息的标注规则、证据不足的判定与标记方式，方法可执行性弱。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "id": "evidence",
+                "score": 6,
+                "reason": "提到9份访谈记录、需求清单、业务负责人选对象、产品负责人定优先级等要素，但未说明如何用原文支撑核对结论，也未提及证据不足项的具体识别依据。",
+                "evidenceQuote": "我整理了9份访谈记录，并维护需求清单。"
+              },
+              {
+                "id": "expression",
+                "score": 9,
+                "reason": "表述简洁、边界清楚，但结构单薄，未按题目四问分层组织，信息量不足以支撑一份完整答题。",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              }
+            ],
+            "strengths": [
+              {
+                "point": "清楚划定了调研对象选择权与优先级决策权的归属，体现决策边界意识",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              },
+              {
+                "point": "提出先对齐业务目标再核对需求，方向正确",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              }
+            ],
+            "improvements": [
+              {
+                "point": "可以尝试说明抽样回看原文的具体做法，例如按访谈对象类型、需求条目覆盖度或存疑条目定向抽取若干份原文逐条比对，并说明抽样比例与选取理由",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "point": "可以尝试给出三类信息的标注规则，例如把用户陈述的困扰标为“用户问题”、把用户提出的具体做法标为“用户方案”、把业务负责人的目标表述标为“业务转述目标”，并注明来源访谈编号与原文位置",
+                "evidenceQuote": "我整理了9份访谈记录，并维护需求清单。"
+              },
+              {
+                "point": "可以尝试说明证据不足项的标记方式，例如仅有单份访谈支持、仅有业务转述而无用户原话、或原文表述含糊时标为待验证，并写明缺口与补充核实途径",
+                "evidenceQuote": "再根据记录核对需求。"
+              },
+              {
+                "point": "可以尝试明确备忘中哪些内容作为建议（如需求归并、疑点清单、待补访问题），哪些留给产品负责人决策（如优先级排序、范围取舍），并说明建议需附证据来源",
+                "evidenceQuote": "最终优先级由产品负责人决定。"
+              }
+            ],
+            "approach": [
+              "先说明接手后先读目标说明与需求清单草稿，建立核对框架，再进入原文回看",
+              "说明抽样回看原文的方法：按需求条目与访谈对象分层抽取，对存疑或仅单份支持的条目定向回看原文，逐条比对表述",
+              "说明三类信息标注规则：用户问题、用户方案、业务转述目标分别标注，并附访谈编号与原文摘录，避免把用户方案直接当需求",
+              "说明证据不足项的标记：单份支持、无用户原话、表述含糊等情形标为待验证，写明缺口与补充核实方式",
+              "说明备忘内容分层：需求归并、疑点清单、待补访问题作为建议；优先级排序与范围取舍明确留给产品负责人决策"
+            ]
+          },
+          "contentReview": "评价针对本次作答；建议不视为本人已做事实。"
+        },
+        "reference": {
+          "phase": "failed",
+          "error": "部分参考内容未通过来源校验。有效内容已保留，可查看具体原因后补充真实信息或重试。",
+          "safeText": "",
+          "rejectedClaims": [
+            "正文没有来源片段或允许的表达标记。 我的结论是：这份备忘的目标不是替产品负责人定优先级，而是把9份原文、需求草稿和业务目标之间的对应关系核清楚，让每个需求都能追到原话，让证据不足和需要拍板的地方显式暴露出来。",
+            "正文没有来源片段或允许的表达标记。 抽样回看原文我会分三层：先全量扫一遍9份原文的访谈对象和业务目标说明，确认覆盖了哪些用户类型；再对需求清单草稿里的每条需求做定向回看，找到支撑它的原话和上下文；最后对只有单一来源、或表述含糊的条目做重点复核，必要时回听前后文。标注上我会把原话拆成三类：用户实际遇到的问题、用户自己提出的解法、以及业务负责人转述的目标，三者分开记，不把用户方案直接写成需求，也不把业务目标当成用户原话。证据不足项我会单独列一栏，写清缺什么，比如只有一份访谈提到、或原话与草稿表述不一致，并标成待补充",
+            "正文没有来源片段或允许的表达标记。 备忘里我只放建议性内容：需求与原文的对应关系、三类信息的标注结果、证据不足清单、以及基于业务目标指标的取舍建议。必须留给产品负责人决策的是最终优先级、需求取舍和是否补访。<<<G>>>我会在备忘开头先对齐业务目标，再逐条核对记录，把建议和待决策项分成两块，避免越界。",
+            "正文没有来源片段或允许的表达标记。 这和目标岗位的关联在于：<<<F:S5>>>，岗位要求的正是根据访谈记录核对真实需求与用户方案、并用业务目标说明取舍，我能做的是把证据链和边界摆清楚，决策权交回产品负责人。"
+          ],
+          "needsInput": [
+            "缺口：本人是否有过在他人整理的访谈资料上做核对、或撰写需求核对类备忘的实际经历，材料中未提及，需要本人补充确认。"
+          ]
+        }
+      },
+      {
+        "id": "followup-02",
+        "question": "假设你拿到一份由业务负责人选定的访谈名单和10份访谈记录，需要产出一份需求核对说明供产品负责人做优先级决策。请说明你会如何从记录中标注“用户原话中的方案”与“可验证的问题”，如何设计证据分级，并明确哪些结论需要标注为待验证、哪些判断超出你的职责边界。",
+        "answer": "我整理了10份访谈记录，并维护需求清单。调研对象由业务负责人选择，最终优先级由产品负责人决定。接下来我会先对齐业务目标，再根据记录核对需求。",
+        "elapsedMs": 7844,
+        "gradeModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "answerModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "grade": {
+          "phase": "complete",
+          "result": {
+            "score": 35,
+            "dimensions": [
+              {
+                "id": "relevance",
+                "score": 12,
+                "reason": "回应了部分约束（名单由业务负责人选定、优先级由产品负责人决定），但题目核心要求——如何标注用户原话中的方案与可验证问题、如何设计证据分级、哪些结论待验证、哪些超出职责边界——基本未展开，只笼统说“核对需求”。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "id": "action",
+                "score": 8,
+                "reason": "给出了“对齐业务目标—核对需求”的粗略方向，但没有可执行的方法：未说明如何逐条摘录原话、如何区分方案与问题、分级标准是什么、如何标注待验证与升级点。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "id": "evidence",
+                "score": 6,
+                "reason": "提到整理10份记录、维护需求清单，属于背景事实陈述，但未给出任何标注示例、分级依据或可追溯的证据链细节。",
+                "evidenceQuote": "我整理了10份访谈记录，并维护需求清单。"
+              },
+              {
+                "id": "expression",
+                "score": 9,
+                "reason": "表述简洁、边界意识有体现（明确谁选名单、谁定优先级），但结构单薄，缺少分层展开，未形成完整答题框架。",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              }
+            ],
+            "strengths": [
+              {
+                "point": "清楚交代了样本选择与优先级决策的职责归属，体现边界意识",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              },
+              {
+                "point": "提到已有整理记录与维护需求清单的基础动作",
+                "evidenceQuote": "我整理了10份访谈记录，并维护需求清单。"
+              }
+            ],
+            "improvements": [
+              {
+                "point": "可以尝试补充“方案 vs 问题”的标注方法，例如逐条摘录原话、把用户提出的解决方式单列为方案、把可复现的现象与影响单列为问题，并给出1条示例",
+                "evidenceQuote": "再根据记录核对需求。"
+              },
+              {
+                "point": "可以尝试说明证据分级标准，如按原话可追溯、出现频次、是否有行为或数据佐证分层，并说明分级如何影响结论强度",
+                "evidenceQuote": ""
+              },
+              {
+                "point": "可以尝试明确哪些结论标注为待验证（如样本由他人选定导致的覆盖偏差、单条原话推断的普遍需求），哪些判断（优先级排序、资源投入）交由产品负责人决定",
+                "evidenceQuote": "最终优先级由产品负责人决定。"
+              }
+            ],
+            "approach": [
+              "先说明输入约束：名单由业务负责人选定、优先级由产品负责人决定，自己产出的是可追溯的核对说明而非排序结论",
+              "逐份记录做双栏标注：一栏摘录用户原话中的方案（用户建议的做法），一栏摘录可验证的问题（现象、场景、影响），保留记录编号便于回溯",
+              "设计证据分级：如A级为多条独立原话+行为/数据佐证，B级为单条明确原话，C级为间接推断；分级只描述证据强度，不直接等同于优先级",
+              "标注待验证项：样本覆盖偏差、仅单条原话支撑的普遍性推断、无法从记录确认的因果，均标为待验证并写明验证方式",
+              "划出职责边界：需求真伪核对与证据链整理由自己完成，优先级取舍与资源投入提交产品负责人决策，超出记录范围的判断明确标注为建议而非结论"
+            ]
+          },
+          "contentReview": "评价针对本次作答；建议不视为本人已做事实。"
+        },
+        "reference": {
+          "phase": "failed",
+          "error": "部分参考内容未通过来源校验。有效内容已保留，可查看具体原因后补充真实信息或重试。",
+          "safeText": "",
+          "rejectedClaims": [
+            "正文没有来源片段或允许的表达标记。 我会把这份说明做成“可追溯的证据表”，而不是直接给优先级结论：先区分用户原话里的方案和可验证的问题，再按证据强度分级，最后把待验证项和超出职责边界的判断单独列出，交给产品负责人决策。",
+            "正文没有来源片段或允许的表达标记。 具体做法上，<<<F:S1>>>，<<<F:S2>>>，所以我会以这10份记录为底稿逐条编号，把“用户说的方案”和“背后的问题”分开标注：方案原话照录并注明来源记录，问题则要求能对应到具体场景、频率或影响，不能从方案反推成需求。证据分级我会按“多份记录交叉出现且有可量化影响”为高、“单一记录但描述具体”为中、“仅一次提及或只有主观感受”为低，同时注明样本由业务负责人选定这一局限。<<<F:S3>>>，<<<F:S4>>>，因此涉及样本代表性和优先级排序的结论，我只提供证据和取",
+            "正文没有来源片段或允许的表达标记。 需要标注为待验证的，包括只有单一来源、影响程度无法量化、以及样本未覆盖人群的推断；超出我职责边界的，是最终优先级、资源投入和是否立项这类决策。<<<G>>>如果记录之间出现矛盾，我会保留双方原话并标为冲突项，而不是自行合并成一个结论。这样输出的核对说明既能支撑产品负责人做取舍，也符合这个岗位对需求辨析和证据链的要求。"
+          ],
+          "needsInput": [
+            "本轮部分个人信息未能通过来源校验。请补充真实信息，或按当前资料重写。"
+          ]
+        }
+      },
+      {
+        "id": "followup-03",
+        "question": "假设业务方直接提交了一份“数据看板改版方案”，要求按方案排期。你手上只有若干份访谈记录和一份需求清单，但调研对象由业务负责人指定、最终优先级由产品负责人决定。请说明你会如何从这些访谈记录中提取证据，判断方案背后要解决的真实业务问题，并把“用户方案”与“真实需求”的差异整理成可供领导面讨论的记录。",
+        "answer": "我整理了11份访谈记录，并维护需求清单。调研对象由业务负责人选择，最终优先级由产品负责人决定。接下来我会先对齐业务目标，再根据记录核对需求。",
+        "elapsedMs": 8279,
+        "gradeModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "answerModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "grade": {
+          "phase": "complete",
+          "result": {
+            "score": 45,
+            "dimensions": [
+              {
+                "id": "relevance",
+                "score": 18,
+                "reason": "回应了题目核心场景，提到整理访谈记录、维护需求清单、对齐业务目标并核对需求，覆盖了提取证据和核对真实需求的方向；但对“如何从访谈记录中提取证据”“如何辨识用户方案与真实需求的差异”“如何整理成可供领导面讨论的记录”三个关键任务均未展开，回应停留在方向层面。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "id": "action",
+                "score": 10,
+                "reason": "给出了“先对齐业务目标，再根据记录核对需求”的粗略顺序，并说明调研对象和优先级决策权的边界；但没有说明具体的提取方法（如编码、归类、对照需求清单）、差异辨识步骤、以及记录如何组织成可讨论材料，方法颗粒度不足。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "id": "evidence",
+                "score": 8,
+                "reason": "提到了11份访谈记录和需求清单作为证据来源，并正确复述了调研对象由业务负责人选择、优先级由产品负责人决定的约束；但未说明从访谈中提取出什么证据、如何用证据支撑判断，缺少证据到结论的链条。",
+                "evidenceQuote": "我整理了11份访谈记录，并维护需求清单。"
+              },
+              {
+                "id": "expression",
+                "score": 9,
+                "reason": "表达简洁、分句清楚，先陈述事实再说明下一步，结构基本可读；但内容较短，未形成“提取证据—核对需求—整理差异记录”的完整结构，信息密度低。",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              }
+            ],
+            "strengths": [
+              {
+                "point": "能明确决策权边界，指出调研对象和优先级不由自己决定，体现边界意识。",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              },
+              {
+                "point": "提出了先对齐业务目标再核对需求的合理顺序。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              }
+            ],
+            "improvements": [
+              {
+                "point": "可以尝试补充从访谈记录中提取证据的具体做法，例如按业务问题、用户诉求、方案建议分类标注，并对照需求清单逐条核对。",
+                "evidenceQuote": "再根据记录核对需求"
+              },
+              {
+                "point": "可以尝试说明如何辨识“用户方案”与“真实需求”的差异，例如追问方案要解决的业务问题、用业务目标和指标验证方案是否对症。",
+                "evidenceQuote": "先对齐业务目标"
+              },
+              {
+                "point": "可以尝试说明差异记录的组织形式，例如按“方案点—访谈证据—对应业务问题—待确认项—建议讨论对象”列成表格，便于领导面讨论。",
+                "evidenceQuote": ""
+              }
+            ],
+            "approach": [
+              "先说明信息与权限边界：调研对象由业务负责人指定、优先级由产品负责人决定，自己负责基于现有访谈记录做证据核对。",
+              "说明证据提取方法：对访谈记录按业务问题、用户诉求、方案建议分类标注，并与需求清单逐条对照，标记有证据支撑和无证据支撑的方案点。",
+              "说明真实需求核对：围绕方案要解决的业务问题，用访谈中的具体表述和业务目标/指标交叉验证，区分“用户提出的方案”与“背后的业务问题”。",
+              "说明差异整理：将方案点、访谈证据、对应业务问题、待确认项整理成可追溯的记录，标注需业务负责人或产品负责人决策的事项。",
+              "如属实可说明后续如何将记录用于领导面讨论，推动对差异点形成共识，但不代替产品负责人做优先级决定。"
+            ]
+          },
+          "contentReview": "评价针对本次作答；建议不视为本人已做事实。"
+        },
+        "reference": {
+          "phase": "failed",
+          "error": "部分参考内容未通过来源校验。有效内容已保留，可查看具体原因后补充真实信息或重试。",
+          "safeText": "",
+          "rejectedClaims": [
+            "正文没有来源片段或允许的表达标记。 我的做法是先把“方案”当成待验证的假设，而不是直接排期依据。我会以访谈记录为证据源，逐条标注谁在什么场景下说了什么、对应哪个业务动作，再和需求清单做交叉比对，看方案里的功能点是否都能追溯到具体问题。",
+            "正文没有来源片段或允许的表达标记。 具体提取时，我会按“业务目标—现状痛点—期望动作—可衡量指标”四栏整理证据，重点找反复出现的痛点和相互矛盾的表述，矛盾处就是需要回访确认的地方。同时明确边界：调研对象由业务负责人选择，最终优先级由产品负责人决定，我只负责把证据和差异整理清楚，不替他们拍板。",
+            "正文没有来源片段或允许的表达标记。 最后形成一页差异记录：左边是用户方案，右边是证据支撑的真实需求，中间写差异点和待确认问题，并标注证据来源与影响指标，供领导面讨论。这与数据产品经理基于访谈核对真实需求、用业务目标和指标说明取舍的要求直接相关。"
+          ],
+          "needsInput": [
+            "本轮部分个人信息未能通过来源校验。请补充真实信息，或按当前资料重写。"
+          ]
+        }
+      },
+      {
+        "id": "followup-04",
+        "question": "假设你拿到一批访谈记录，其中多位用户都提出“希望增加一键导出全部数据”的功能。你会如何从这些记录中拆解出他们真正想解决的问题？在形成需求清单时，哪些内容你会直接写入，哪些需要标注为待确认并提交给业务负责人或产品负责人判断？",
+        "answer": "我整理了12份访谈记录，并维护需求清单。调研对象由业务负责人选择，最终优先级由产品负责人决定。接下来我会先对齐业务目标，再根据记录核对需求。",
+        "elapsedMs": 7849,
+        "gradeModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "answerModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "grade": {
+          "phase": "complete",
+          "result": {
+            "score": 37,
+            "dimensions": [
+              {
+                "id": "relevance",
+                "score": 14,
+                "reason": "回应了整理记录、维护清单和优先级归属，但未正面回答如何从“一键导出”拆解真实问题，也未区分直接写入与待确认内容，核心问题覆盖不足。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "id": "action",
+                "score": 8,
+                "reason": "只给出“对齐业务目标”“根据记录核对需求”的方向性表述，缺少具体拆解方法（如追问使用场景、目的、频率、替代方案）和需求清单分类处理步骤。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "id": "evidence",
+                "score": 6,
+                "reason": "提到12份访谈记录和需求清单，但未说明记录中如何体现用户诉求、如何据此核对，缺少与“一键导出”场景相关的细节支撑。",
+                "evidenceQuote": "我整理了12份访谈记录，并维护需求清单。"
+              },
+              {
+                "id": "expression",
+                "score": 9,
+                "reason": "表达简洁、结构基本清楚，但内容偏概括，未形成针对题目的分层回答。",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              }
+            ],
+            "strengths": [
+              {
+                "point": "能说明需求清单维护和优先级决策的职责边界",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              },
+              {
+                "point": "有先对齐业务目标再核对需求的意识",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              }
+            ],
+            "improvements": [
+              {
+                "point": "可以尝试针对“一键导出全部数据”逐条追问用户想导出的数据范围、使用场景、导出后用途和当前替代做法，从方案反推真实问题。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "point": "可以尝试明确需求清单的两类写法：有访谈证据且业务目标一致的内容直接写入，涉及范围、权限、优先级或实现方式的内容标注待确认并提交业务负责人或产品负责人判断。",
+                "evidenceQuote": "最终优先级由产品负责人决定。"
+              },
+              {
+                "point": "可以尝试用12份记录做简单归类，说明多位用户提出同一方案时如何合并诉求、区分共性与个案。",
+                "evidenceQuote": "我整理了12份访谈记录，并维护需求清单。"
+              }
+            ],
+            "approach": [
+              "先复述用户方案“一键导出全部数据”，再说明会回到访谈记录中提取使用场景、目的、频率和当前替代方式，判断用户真正想解决的是备份、分析、迁移还是汇报等问题。",
+              "可以尝试按“问题—证据—影响”整理每条记录，合并多位用户的共性诉求，同时保留个案差异，避免直接把“一键导出”当作需求结论。",
+              "形成需求清单时，可以尝试把有明确访谈证据且与业务目标一致的问题描述直接写入；把数据范围、权限、导出格式、优先级和实现方式等标注为待确认。",
+              "可以尝试说明待确认项提交业务负责人或产品负责人判断的边界：业务目标与范围由业务负责人确认，产品方案与优先级由产品负责人决策。",
+              "最后可以尝试说明清单会持续回填确认结果，保证需求来源可追溯。"
+            ]
+          },
+          "contentReview": "评价针对本次作答；建议不视为本人已做事实。"
+        },
+        "reference": {
+          "phase": "failed",
+          "error": "部分参考内容未通过来源校验。有效内容已保留，可查看具体原因后补充真实信息或重试。",
+          "safeText": "",
+          "rejectedClaims": [
+            "正文没有来源片段或允许的表达标记。 我的结论是：不能把“一键导出全部数据”直接当成需求，而要把它还原成用户想完成的任务，再区分哪些能进需求清单、哪些必须标注待确认并上报。",
+            "正文没有来源片段或允许的表达标记。 我会按“场景—触发—现有替代做法—卡点—影响”逐条回看访谈记录，重点找用户为什么想导出、导出后拿去做什么、现在是怎么绕过去的。<<<F:S1>>>，<<<F:S2>>>。结合本题，我会把多位用户都提到的“一键导出全部数据”先归为同一类诉求，再核对它背后是报表交付、数据备份还是跨系统流转；如果记录里没有问到这些，就标成待确认，不替用户补答案。<<<G>>>这一步的判断标准是：用户原话和可核实的行为写进清单，动机、频率、数据范围等证据不足的部分单独列出。",
+            "正文没有来源片段或允许的表达标记。 形成需求清单时，我会直接写入三类内容：用户原话及出现频次、具体使用场景、现有替代做法和卡点。需要标注待确认并提交的，是“导出全部数据”的范围和权限、是否涉及敏感字段、使用频率与业务价值、以及优先级取舍。<<<F:S3>>>，<<<F:S4>>>，所以我会把待确认项和我的判断依据一起交给业务负责人或产品负责人，不自行拍板。<<<G>>>如果后续要验证，我会用访谈补充或小范围行为数据核对，而不是把假设写成结论。",
+            "正文没有来源片段或允许的表达标记。 对应到用户产品经理岗位，这道题体现的是先核对真实需求、再守住决策边界：<<<F:S5>>>，同时把需要负责人判断的事项清楚上报，避免把用户提出的方案直接当成产品结论。"
+          ],
+          "needsInput": [
+            "本轮部分个人信息未能通过来源校验。请补充真实信息，或按当前资料重写。"
+          ]
+        }
+      },
+      {
+        "id": "followup-05",
+        "question": "假设你拿到一份由业务负责人提供的访谈纪要合集，其中多位用户都提出“希望增加一键分享到群”的功能。请说明你会如何从这些记录中拆解出用户真正想解决的问题，并设计一个不直接采纳该方案的小型验证动作；最后用哪个业务指标判断是否值得进入需求清单？",
+        "answer": "我整理了13份访谈记录，并维护需求清单。调研对象由业务负责人选择，最终优先级由产品负责人决定。接下来我会先对齐业务目标，再根据记录核对需求。",
+        "elapsedMs": 8156,
+        "gradeModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "answerModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "grade": {
+          "phase": "complete",
+          "result": {
+            "score": 31,
+            "dimensions": [
+              {
+                "id": "relevance",
+                "score": 12,
+                "reason": "回应了整理记录、对齐业务目标、核对需求等方向，但未正面回答如何区分问题与方案、如何设计验证动作、用哪个指标判断，核心任务覆盖不足。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "id": "action",
+                "score": 6,
+                "reason": "只给出“对齐业务目标”“根据记录核对需求”的笼统方向，没有说明拆解真实问题的具体方法，也没有设计不直接采纳方案的小型验证动作。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "id": "evidence",
+                "score": 5,
+                "reason": "提到13份访谈记录和需求清单，但未说明记录中如何归纳诉求、如何提取问题，也未给出验证动作的细节或指标依据。",
+                "evidenceQuote": "我整理了13份访谈记录，并维护需求清单。"
+              },
+              {
+                "id": "expression",
+                "score": 8,
+                "reason": "表达简洁、语句通顺，但结构较平，未按题目要求分步展开拆解、验证、指标三部分。",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              }
+            ],
+            "strengths": [
+              {
+                "point": "能说明自己在访谈资料整理和需求清单维护中的角色边界",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              },
+              {
+                "point": "有先对齐业务目标再核对需求的意识",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              }
+            ],
+            "improvements": [
+              {
+                "point": "可以尝试先复述用户提出的“一键分享到群”方案，再追问其背后的场景与动机，把方案转写为待验证的问题假设",
+                "evidenceQuote": "再根据记录核对需求"
+              },
+              {
+                "point": "可以尝试设计一个不直接开发功能的小型验证动作，如对部分用户做原型或文案测试，观察其是否真的需要分享到群",
+                "evidenceQuote": ""
+              },
+              {
+                "point": "可以尝试明确一个判断指标，如分享相关行为的转化率或需求提及频次与业务目标的关联度，用来说明是否进入需求清单",
+                "evidenceQuote": ""
+              }
+            ],
+            "approach": [
+              "先对齐业务目标，明确本次需求核对要服务的业务问题",
+              "从13份记录中逐条标注用户原话、场景和提出的方案，区分“分享到群”是手段还是目的",
+              "把多位用户的方案归纳为待验证的问题假设，例如用户在什么场景下需要把内容快速传递给群内成员",
+              "设计低成本验证动作，如向目标用户展示分享流程原型或询问最近一次分享经历，观察问题是否真实存在",
+              "选定一个业务指标，如分享行为转化率或目标场景下的任务完成率，结合业务目标判断是否值得进入需求清单"
+            ]
+          },
+          "contentReview": "评价针对本次作答；建议不视为本人已做事实。"
+        },
+        "reference": {
+          "phase": "failed",
+          "error": "部分参考内容未通过来源校验。有效内容已保留，可查看具体原因后补充真实信息或重试。",
+          "safeText": "我整理了13份访谈记录。\n并维护需求清单。\n调研对象由业务负责人选择。\n最终优先级由产品负责人决定。\n接下来我会先对齐业务目标，再根据记录核对需求。\n未确定根因。\n不能将负值写成增长。\n",
+          "rejectedClaims": [
+            "正文没有来源片段或允许的表达标记。 我的结论是：不把“一键分享到群”直接当成需求，而是先还原用户说这句话时想完成的分享任务，再用低成本验证确认问题是否真实、是否值得进入需求清单。",
+            "正文没有来源片段或允许的表达标记。 我会先按“场景—触发—当前替代做法—卡点—期望结果”逐条编码访谈纪要，把“分享到群”还原为具体任务，比如是分享内容、邀请协作还是通知结果；再区分高频用户与低频用户，避免把少数声音当成普遍需求。验证上，我会做不新增功能的轻量实验：先看现有分享路径的漏斗和失败点，再用可点击原型或人工兜底模拟“分享到群”，观察用户是否真的完成分享、分享后群内是否有回流，而不是只问用户喜不喜欢。",
+            "正文没有来源片段或允许的表达标记。 判断是否进入需求清单，我会优先看“分享发起率到分享完成率”的提升，以及分享带来的群内访问或回流转化；同时结合覆盖用户规模和实现成本做取舍。<<<F:S7>>>",
+            "正文没有来源片段或允许的表达标记。 这与增长产品经理岗位相关：需要把用户提出的方案还原成问题，用业务目标和指标支撑优先级，而不是直接照单实现。"
+          ],
+          "needsInput": [
+            "本轮部分个人信息未能通过来源校验。请补充真实信息，或按当前资料重写。"
+          ]
+        }
+      },
+      {
+        "id": "followup-06",
+        "question": "假设你负责整理一批智能体产品的用户反馈与访谈纪要，其中多位用户都提出“增加自动执行多步操作”的功能。请说明你会如何从这些材料中识别哪些是用户方案、哪些是真实任务障碍，并设计一个用业务目标和指标来比较该功能与其他候选需求的优先级评估表。你本人能决定什么、哪些结论必须提交给谁确认？",
+        "answer": "我整理了14份访谈记录，并维护需求清单。调研对象由业务负责人选择，最终优先级由产品负责人决定。接下来我会先对齐业务目标，再根据记录核对需求。",
+        "elapsedMs": 7628,
+        "gradeModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "answerModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "grade": {
+          "phase": "complete",
+          "result": {
+            "score": 37,
+            "dimensions": [
+              {
+                "id": "relevance",
+                "score": 14,
+                "reason": "回应了材料整理、对齐业务目标和决策边界，但题目核心的两项任务——区分用户方案与真实任务障碍、设计优先级评估表——均未展开，只停留在笼统流程层面。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "id": "action",
+                "score": 8,
+                "reason": "给出了“对齐业务目标—按记录核对需求”的粗略顺序，但没有说明如何区分方案与障碍的具体方法，也没有给出评估表的维度、指标或打分方式，行动可操作性弱。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "id": "evidence",
+                "score": 6,
+                "reason": "提到14份访谈记录和需求清单作为工作基础，但未引用任何具体反馈内容、障碍线索或指标示例，缺少支撑判断的细节。",
+                "evidenceQuote": "我整理了14份访谈记录，并维护需求清单。"
+              },
+              {
+                "id": "expression",
+                "score": 9,
+                "reason": "表达简洁、边界表述清楚，但句子之间缺少逻辑衔接，未形成“识别—评估—确认”的完整结构。",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              }
+            ],
+            "strengths": [
+              {
+                "point": "主动说明了个人决策边界，明确调研对象和最终优先级不由自己决定",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              },
+              {
+                "point": "提出先对齐业务目标再核对需求，具备目标导向意识",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              }
+            ],
+            "improvements": [
+              {
+                "point": "可以尝试补充区分“用户方案”与“真实任务障碍”的具体做法，例如从访谈中提取用户描述的任务场景、卡点与期望结果，把“增加自动执行多步操作”还原为背后的任务障碍再判断",
+                "evidenceQuote": "再根据记录核对需求。"
+              },
+              {
+                "point": "可以尝试给出优先级评估表的具体维度，如业务目标贡献、影响用户数、发生频率、实现成本、风险，并说明每项如何打分和加权",
+                "evidenceQuote": "接下来我会先对齐业务目标"
+              },
+              {
+                "point": "可以尝试明确哪些结论需提交产品负责人确认、哪些可由自己判断，例如需求归类可由自己整理，优先级排序建议提交产品负责人决策",
+                "evidenceQuote": "最终优先级由产品负责人决定。"
+              }
+            ],
+            "approach": [
+              "先说明材料范围：整理14份访谈记录并维护需求清单，作为识别需求的基础",
+              "说明区分方法：从记录中提取用户原话，标注其描述的任务场景、障碍和期望结果，把“自动执行多步操作”视为用户方案，回溯其对应的真实任务障碍，并交叉核对多位用户是否指向同一障碍",
+              "设计评估表：列出业务目标贡献、影响用户数、发生频率、实现成本、风险等维度，说明打分与加权方式，用业务指标（如任务完成率、耗时）支撑比较",
+              "明确决策边界：需求归类和评估表可由自己整理，优先级排序建议提交产品负责人确认，调研对象由业务负责人选择"
+            ]
+          },
+          "contentReview": "评价针对本次作答；建议不视为本人已做事实。"
+        },
+        "reference": {
+          "phase": "failed",
+          "error": "部分参考内容未通过来源校验。有效内容已保留，可查看具体原因后补充真实信息或重试。",
+          "safeText": "",
+          "rejectedClaims": [
+            "正文没有来源片段或允许的表达标记。 我的结论是：我会把“自动执行多步操作”先当作用户提出的方案，而不是直接当作需求；再回到访谈记录里找它对应的真实任务障碍，最后用业务目标和指标做候选需求比较，并明确哪些结论需要产品负责人确认。",
+            "正文没有来源片段或允许的表达标记。 具体做法上，<<<F:S1>>>，<<<F:S2>>>。我会按“用户原话—发生场景—卡在哪一步—造成的业务影响”逐条回看，把“希望自动执行多步操作”归为用户方案，把背后的障碍单独记录，比如步骤多导致完成率低、人工衔接耗时或出错。<<<G>>>如果多位用户都提到同一障碍，我会把它标为高置信度问题；如果只是重复同一个功能说法，我会继续追问场景，避免把方案热度当成需求强度。",
+            "正文没有来源片段或允许的表达标记。 评估表我会围绕业务目标设维度：目标用户覆盖、任务频次、对完成率或响应时长的预期影响、实现成本与风险、可验证性，每项给出权重和评分依据，再让该功能与其他候选需求同表比较。<<<F:S3>>>，<<<F:S4>>>；我能做的是整理证据、标注方案与障碍、给出评分建议和待确认项，最终优先级和涉及资源投入的结论必须提交产品负责人确认。这与智能体产品经理需要证据意识和边界意识直接相关。<<<SPARKCUE_NEEDS_INPUT_V1>>>需要补充：这批访谈中“自动执行多步操作”对应的"
+          ],
+          "needsInput": [
+            "本轮部分个人信息未能通过来源校验。请补充真实信息，或按当前资料重写。"
+          ]
+        }
+      },
+      {
+        "id": "followup-07",
+        "question": "假设你拿到一份由业务方提供的需求清单，其中一条写着“希望系统自动推荐补货量”。请说明你会如何围绕这条需求设计核对动作，去判断它背后可能对应的真实业务问题，并说明你会向谁求证、用什么记录方式留下核对痕迹。",
+        "answer": "我整理了15份访谈记录，并维护需求清单。调研对象由业务负责人选择，最终优先级由产品负责人决定。接下来我会先对齐业务目标，再根据记录核对需求。",
+        "elapsedMs": 7996,
+        "gradeModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "answerModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "grade": {
+          "phase": "complete",
+          "result": {
+            "score": 37,
+            "dimensions": [
+              {
+                "id": "relevance",
+                "score": 14,
+                "reason": "回应了核对需求的方向（对齐业务目标、根据记录核对），但未针对“自动推荐补货量”这条具体需求说明如何区分方案与真实问题，也未说明向谁求证、用什么记录方式，题目三问只覆盖了部分。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "id": "action",
+                "score": 8,
+                "reason": "只给出“先对齐业务目标、再根据记录核对”的笼统步骤，缺少针对补货量需求的具体核对动作（如追问补货决策场景、核对历史缺货/积压数据、确认决策人），也未说明求证对象和记录方式。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "id": "evidence",
+                "score": 6,
+                "reason": "提到整理15份访谈记录并维护需求清单，有一定依据意识，但未说明如何用这些记录去核对补货量需求背后的真实问题，也未给出核对痕迹的记录方式。",
+                "evidenceQuote": "我整理了15份访谈记录，并维护需求清单。"
+              },
+              {
+                "id": "expression",
+                "score": 9,
+                "reason": "表达简洁、分句清楚，但内容偏概括，缺少针对题目的结构化展开（如何核对、向谁求证、如何记录）。",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              }
+            ],
+            "strengths": [
+              {
+                "point": "能主动提出以业务目标为锚点核对需求，体现需求判断意识",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "point": "说明了自己有访谈记录和需求清单作为核对素材",
+                "evidenceQuote": "我整理了15份访谈记录，并维护需求清单。"
+              }
+            ],
+            "improvements": [
+              {
+                "point": "可以尝试针对“自动推荐补货量”追问真实场景：谁在什么时点做补货决策、现在依据什么、痛点是缺货还是积压，从而区分方案与问题",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "point": "可以尝试说明向谁求证，如业务负责人、一线补货执行人，并说明各自能提供什么信息",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              },
+              {
+                "point": "可以尝试说明记录方式，如核对纪要、需求清单备注、结论与待确认项分列，留下核对痕迹",
+                "evidenceQuote": "我整理了15份访谈记录，并维护需求清单。"
+              }
+            ],
+            "approach": [
+              "先复述该条需求为“方案层”表述，指出需还原其背后的补货决策场景与目标指标",
+              "列出待核对问题：补货由谁决策、频率与粒度、当前依据、缺货/积压等痛点表现",
+              "说明求证对象：业务负责人确认目标与范围，一线执行人确认实际操作与痛点，如属实可说明曾访谈相关角色",
+              "说明记录方式：在需求清单中标注原始表述、核对结论、待确认项与责任人，形成可追溯痕迹",
+              "说明协作边界：核对与建议由自己完成，优先级取舍交由产品负责人，如属实可引用资料中的分工"
+            ]
+          },
+          "contentReview": "评价针对本次作答；建议不视为本人已做事实。"
+        },
+        "reference": {
+          "phase": "failed",
+          "error": "部分参考内容未通过来源校验。有效内容已保留，可查看具体原因后补充真实信息或重试。",
+          "safeText": "",
+          "rejectedClaims": [
+            "正文没有来源片段或允许的表达标记。 我的结论是：这条需求不能直接当成“做一个推荐算法”来接，我会先把它还原成一个可核对的业务问题，再决定要不要做、做到什么程度。",
+            "正文没有来源片段或允许的表达标记。 围绕这条需求，我会先做三件事。第一，把“自动推荐补货量”拆成几个待验证的假设：是补货量算不准、还是补货决策太慢、还是不同门店/品类规则不一致，导致人不敢用。第二，回到已有访谈记录里找证据，看业务方原话里有没有提到具体的缺货、压货或人工调整场景，而不是只凭这一条清单下判断。第三，设计核对动作：向提出需求的业务方追问最近一次补货判断失误的具体例子，向一线执行人员确认他们现在实际怎么定补货量、哪些因素系统没考虑，再和产品负责人确认这条需求在整体优先级里的位置。求证对象上，调研对象由",
+            "正文没有来源片段或允许的表达标记。 记录方式上，我会维护一份需求核对记录：每条需求对应原始表述、待验证假设、求证对象、求证结论和是否调整需求描述，做到可追溯。我整理过15份访谈记录，也维护需求清单，这类核对痕迹可以延续同样的方式沉淀下来。",
+            "正文没有来源片段或允许的表达标记。 对应到供应链产品经理岗位，这个做法的价值在于：先用证据区分“用户提的方案”和“真实业务问题”，再用业务目标和指标说明优先级取舍，避免把资源投在一个看起来合理、但没解决真问题的功能上。"
+          ],
+          "needsInput": [
+            "本轮部分个人信息未能通过来源校验。请补充真实信息，或按当前资料重写。"
+          ]
+        }
+      },
+      {
+        "id": "followup-08",
+        "question": "请说明你应聘小米互联网产品经理的动机，并结合本场JD中的需求核对、指标取舍、验收复盘和核心素质，谈谈你目前能匹配的证据与仍需补强的方面。",
+        "answer": "我整理了16份访谈记录，并维护需求清单。调研对象由业务负责人选择，最终优先级由产品负责人决定。接下来我会先对齐业务目标，再根据记录核对需求。",
+        "elapsedMs": 7696,
+        "gradeModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "answerModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "grade": {
+          "phase": "complete",
+          "result": {
+            "score": 40,
+            "dimensions": [
+              {
+                "id": "relevance",
+                "score": 12,
+                "reason": "回应了需求核对与优先级边界，但未正面说明应聘小米的动机，也未覆盖指标取舍、验收复盘、核心素质及自身缺口，与题目多要素要求差距较大。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "id": "action",
+                "score": 10,
+                "reason": "给出了先对齐业务目标再核对需求的做法，并说明优先级由产品负责人决定，但方法较笼统，缺少指标取舍、验收标准对齐和复盘的具体行动。",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              },
+              {
+                "id": "evidence",
+                "score": 10,
+                "reason": "提到整理16份访谈记录并维护需求清单，属于与需求核对相关的证据；但未说明核对后如何判断真实需求，也未提供指标取舍、验收复盘方面的证据。",
+                "evidenceQuote": "我整理了16份访谈记录，并维护需求清单。"
+              },
+              {
+                "id": "expression",
+                "score": 8,
+                "reason": "表达基本通顺，但结构松散，未按动机、匹配证据、待补强方面分层展开，信息组织不够清晰。",
+                "evidenceQuote": "我整理了16份访谈记录，并维护需求清单。"
+              }
+            ],
+            "strengths": [
+              {
+                "point": "能说明需求清单维护和调研对象、优先级决策的边界，体现一定的边界意识。",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              },
+              {
+                "point": "提出了先对齐业务目标再核对需求的思路，方向与岗位要求相关。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              }
+            ],
+            "improvements": [
+              {
+                "point": "可以尝试先直接说明应聘小米的具体动机，再分点对应JD中的需求核对、指标取舍、验收复盘和核心素质。",
+                "evidenceQuote": ""
+              },
+              {
+                "point": "可以尝试补充一个需求核对的具体例子，说明如何从访谈记录中区分真实需求与用户提出的方案。",
+                "evidenceQuote": "我整理了16份访谈记录，并维护需求清单。"
+              },
+              {
+                "point": "如属实，可以说明在指标取舍或验收复盘中的具体参与方式，并诚实说明尚未覆盖的方面。",
+                "evidenceQuote": ""
+              }
+            ],
+            "approach": [
+              "开头用一两句话说明应聘小米互联网产品经理的具体动机，可结合对业务或产品的兴趣。",
+              "按JD四项要求逐条对应：需求核对可引用整理16份访谈记录和维护需求清单的经历，说明如何核对真实需求。",
+              "指标取舍可说明对齐业务目标、参考负责人决策的边界，如属实可补充参与取舍的具体方式。",
+              "验收复盘可说明对齐验收标准、异常核查的思路，如属实可引用记录指标波动但未确定根因的经历，诚实说明局限。",
+              "结尾简要说明仍需补强的方面，如独立主导优先级取舍或复盘根因分析，并表达学习意愿。"
+            ]
+          },
+          "contentReview": "最后建议把未确认的独立主导经历写成待补强方向。最新代码已拦截此类新评分；未重写历史。"
+        },
+        "reference": {
+          "phase": "failed",
+          "error": "部分参考内容未通过来源校验。有效内容已保留，可查看具体原因后补充真实信息或重试。",
+          "safeText": "",
+          "rejectedClaims": [
+            "正文没有来源片段或允许的表达标记。 我应聘小米互联网产品经理，动机来自对“把真实需求核对清楚、再把取舍讲明白”这类工作的兴趣，也和我已有的需求整理经历能接上。需求核对方面，<<<F:S10>>>；调研对象和最终优先级分别由业务负责人、产品负责人决定，我更多承担记录与清单维护，这一点我会如实说明。指标取舍和验收复盘方面，<<<F:S7>>>，<<<F:S8>>>，所以我不会把负值写成增长，也不会夸大独立贡献。仍需补强的是：我目前缺少独立主导优先级决策和完整验收复盘的记录，这部分需要补充真实案例。与岗位的关联是：小"
+          ],
+          "needsInput": [
+            "本轮部分个人信息未能通过来源校验。请补充真实信息，或按当前资料重写。"
+          ]
+        }
+      },
+      {
+        "id": "followup-09",
+        "question": "假设你入职后第一次参加需求评审会，会上运营同事拿出一份访谈记录，主张优先做一个用户主动提出的功能，而研发负责人认为另一个技术优化更能提升留存。你尚未接触过该业务，也没有完整数据。请说明你会如何在会上处理这次分歧：先确认什么、如何核对访谈记录与真实需求、如何用业务目标和指标表达取舍依据，以及哪些结论你会明确标注为待验证。",
+        "answer": "我整理了17份访谈记录，并维护需求清单。调研对象由业务负责人选择，最终优先级由产品负责人决定。接下来我会先对齐业务目标，再根据记录核对需求。",
+        "elapsedMs": 9945,
+        "gradeModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "answerModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "grade": {
+          "phase": "complete",
+          "result": {
+            "score": 45,
+            "dimensions": [
+              {
+                "id": "relevance",
+                "score": 18,
+                "reason": "回应了分歧处理的部分要素：提到先对齐业务目标、再核对需求，触及题目要求的业务目标与需求核对方向；但题目明确问的四步（会上先确认什么、如何核对访谈记录与真实需求、如何用指标表达取舍、哪些结论标注待验证）只覆盖了前两步的粗略方向，未说明会上如何面对运营与研发的具体分歧，也未涉及指标取舍和待验证标注。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "id": "action",
+                "score": 10,
+                "reason": "给出了两个方向性动作（对齐业务目标、按记录核对需求），但缺少可执行的方法：没有说明会上先确认哪些信息（如访谈样本代表性、留存指标口径、功能影响范围），没有说明如何区分用户提出的方案与背后真实需求，也没有说明如何用指标做取舍、如何标注待验证结论。方法停留在口号层面。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "id": "evidence",
+                "score": 8,
+                "reason": "提到了整理17份访谈记录、维护需求清单、调研对象由业务负责人选择、优先级由产品负责人决定，属于与需求核对相关的背景事实；但这些是既往工作描述，未转化为本次会上核对访谈记录的具体依据（如样本量、选择偏差、需求频次），也未给出任何支撑取舍的指标或数据。",
+                "evidenceQuote": "我整理了17份访谈记录，并维护需求清单。"
+              },
+              {
+                "id": "expression",
+                "score": 9,
+                "reason": "表达简洁、语句通顺，边界表述清楚（明确调研对象和优先级由他人决定，未夸大为本人决策）；但结构单薄，仅三句话，未按题目要求的四问组织层次，缺少会上发言的逻辑框架。",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              }
+            ],
+            "strengths": [
+              {
+                "point": "能主动说明自身角色边界，未把调研对象选择和优先级决策揽为本人决定，符合不虚构的表述要求",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              },
+              {
+                "point": "提出先对齐业务目标再核对需求，方向与题目考察的取舍逻辑一致",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              }
+            ],
+            "improvements": [
+              {
+                "point": "可以尝试按题目四问组织回答：会上先确认访谈样本如何选取、留存指标口径与现状、该功能影响哪类用户；再说明如何把用户提出的方案还原为背后需求（如追问使用场景、统计提及频次与样本偏差）；然后用业务目标和指标说明两类方案的取舍；最后明确哪些结论标注为待验证。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "point": "可以尝试把17份访谈记录转化为核对方法，如说明会检查样本是否由业务负责人单方选择而存在偏差、需求提及频次与场景分布，如属实可说明当时如何归类记录。",
+                "evidenceQuote": "我整理了17份访谈记录，并维护需求清单。"
+              },
+              {
+                "point": "可以尝试在会上明确表态：在数据不完整时先提出待验证假设（如该功能对留存的影响需小范围验证），而不是直接下优先级结论，体现判断边界。",
+                "evidenceQuote": ""
+              }
+            ],
+            "approach": [
+              "开场先确认事实基础：访谈样本如何产生、覆盖哪些用户、留存指标当前口径与基线，避免在信息不全时站队。",
+              "把运营提出的功能还原为背后需求：追问使用场景、频次与受影响用户群，核对访谈记录中该需求的提及分布与样本偏差。",
+              "用业务目标和指标表达取舍：分别说明该功能与技术优化各自影响哪个目标指标，指出证据强度差异，提出可先小范围验证再定优先级。",
+              "明确标注待验证结论：如样本代表性、留存归因、功能实际使用率等，说明需要补充哪些数据后再决策。",
+              "如属实可说明本人整理访谈记录和维护需求清单的经验如何用于会上快速归类需求，但不夸大为本人决策。"
+            ]
+          },
+          "contentReview": "评价针对本次作答；建议不视为本人已做事实。"
+        },
+        "reference": {
+          "phase": "failed",
+          "error": "部分参考内容未通过来源校验。有效内容已保留，可查看具体原因后补充真实信息或重试。",
+          "safeText": "",
+          "rejectedClaims": [
+            "正文没有来源片段或允许的表达标记。 我会先把分歧拉回到业务目标和可核对的事实上，不在会上直接判定谁对。先确认这次评审要服务的核心目标、留存指标口径和决策人，再确认访谈样本、用户原话与运营提出的功能方案之间的对应关系。<<<F:S1>>>，<<<F:S2>>>，<<<F:S3>>>，<<<F:S4>>>。所以会上我会明确：访谈记录能说明用户表达过什么，但不能直接等同于优先级结论。",
+            "正文没有来源片段或允许的表达标记。 核对真实需求时，我会把访谈记录按“用户原话—使用场景—遇到的问题—用户提出的方案”拆开，看主动提出的功能背后是哪类需求、出现频次和影响人群，并追问是否有行为数据或更多样本能交叉验证。<<<F:S5>>>。如果会上没有完整数据，我会把“需求真实存在”和“该功能应优先做”分开表述，前者看访谈证据，后者需要业务目标和指标支撑。",
+            "正文没有来源片段或允许的表达标记。 表达取舍时，我会把两个选项放到同一张表里比较：各自影响哪个业务目标、对应什么指标、预期影响范围和验证成本，并说明当前证据强度。涉及指标波动，我会特别谨慎，<<<F:S7>>>，<<<F:S8>>>，<<<F:S9>>>。因此哪些结论待验证我会当场标注，例如样本是否代表目标用户、功能方案是否真能解决该需求、技术优化对留存的影响幅度，以及上线后的验证指标和观察周期。这与产品经理岗位要求的访谈核对和用业务目标说明取舍直接相关。"
+          ],
+          "needsInput": [
+            "本轮部分个人信息未能通过来源校验。请补充真实信息，或按当前资料重写。"
+          ]
+        }
+      },
+      {
+        "id": "followup-10",
+        "question": "假设你入职后接手一个需求池，里面既有业务方直接提出的功能方案，也有访谈中记录的用户反馈。请说明你会如何安排第一周的工作，把访谈记录转化为可核对的需求判断，并用业务目标和指标向相关方解释你先做哪一项、后做哪一项。",
+        "answer": "我整理了18份访谈记录，并维护需求清单。调研对象由业务负责人选择，最终优先级由产品负责人决定。接下来我会先对齐业务目标，再根据记录核对需求。",
+        "elapsedMs": 9234,
+        "gradeModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "answerModel": {
+          "providerId": "deepseek",
+          "modelId": "deepseek-flash"
+        },
+        "grade": {
+          "phase": "complete",
+          "result": {
+            "score": 49,
+            "dimensions": [
+              {
+                "id": "relevance",
+                "score": 18,
+                "reason": "回应了需求池场景，提到对齐业务目标、核对需求、优先级由产品负责人决定，覆盖了题目核心要素；但对'第一周如何安排'和'先做哪项后做哪项'的具体顺序说明较笼统，未明确区分功能方案与用户反馈两类来源的处理差异。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "id": "action",
+                "score": 12,
+                "reason": "给出了'先对齐业务目标、再核对需求'的粗线条顺序，但缺少第一周的具体动作安排（如如何分类需求池、如何把访谈记录转成可核对判断、如何与业务方确认），也未说明用什么指标向相关方解释先后顺序。",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "id": "evidence",
+                "score": 10,
+                "reason": "提到整理18份访谈记录并维护需求清单，属于与需求分析相关的经历细节；但未说明如何从这些记录中提炼、核对需求，也未给出任何业务目标或指标的具体例子来支撑优先级判断。",
+                "evidenceQuote": "我整理了18份访谈记录，并维护需求清单。"
+              },
+              {
+                "id": "expression",
+                "score": 9,
+                "reason": "表达简洁、语句通顺，但结构较平，未按'第一周安排—需求转化—优先级解释'的层次展开，信息量偏少。",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              }
+            ],
+            "strengths": [
+              {
+                "point": "能主动说明需求判断要与业务目标对齐，体现目标导向意识",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "point": "有整理访谈记录和维护需求清单的实际经历，与岗位任务相关",
+                "evidenceQuote": "我整理了18份访谈记录，并维护需求清单。"
+              },
+              {
+                "point": "清楚调研对象选择和最终优先级决策的边界，角色定位清晰",
+                "evidenceQuote": "调研对象由业务负责人选择，最终优先级由产品负责人决定。"
+              }
+            ],
+            "improvements": [
+              {
+                "point": "可以尝试把第一周拆成具体动作，例如先对需求池按来源和问题类型分类，再逐条回到访谈记录核对用户真实诉求与业务方方案之间的差异",
+                "evidenceQuote": "接下来我会先对齐业务目标，再根据记录核对需求。"
+              },
+              {
+                "point": "可以尝试说明如何把访谈记录转成可核对的判断，例如为每条需求标注对应的访谈原话、涉及用户类型和待确认问题",
+                "evidenceQuote": "我整理了18份访谈记录，并维护需求清单。"
+              },
+              {
+                "point": "可以尝试用业务目标和具体指标（如转化率、响应时长、投诉量等）解释先做哪项、后做哪项，并说明与相关方确认的步骤",
+                "evidenceQuote": "最终优先级由产品负责人决定。"
+              },
+              {
+                "point": "可以尝试按'第一周安排—需求转化方法—优先级沟通'三段式组织回答，让结构更清晰",
+                "evidenceQuote": ""
+              }
+            ],
+            "approach": [
+              "先说明接手需求池后的第一步：按来源（业务方方案/访谈反馈）和问题类型对需求做初步分类，形成可核对的需求清单",
+              "说明如何把访谈记录转化为需求判断：逐条回溯访谈原话，区分用户真实问题与用户提出的方案，标注待与业务方确认的差异点",
+              "说明第一周的具体安排：与业务负责人对齐业务目标，与产品负责人确认优先级决策口径，安排与业务方的需求核对沟通",
+              "说明如何用业务目标和指标解释优先级：结合与目标相关的指标（如转化、效率、投诉等，如属实可引用过往数据）说明先做哪项、后做哪项",
+              "最后说明如何向相关方同步判断依据和待确认事项，形成可复用的需求核对记录"
+            ]
+          },
+          "contentReview": "评价针对本次作答；建议不视为本人已做事实。"
+        },
+        "reference": {
+          "phase": "failed",
+          "error": "部分参考内容未通过来源校验。有效内容已保留，可查看具体原因后补充真实信息或重试。",
+          "safeText": "我整理了18份访谈记录。\n并维护需求清单。\n调研对象由业务负责人选择。\n最终优先级由产品负责人决定。\n如果入职后接手这样的需求池，我会先做三件事：第一，把业务方提出的功能方案和访谈中的用户反馈分开标注，逐条回到原话核对“用户说的痛点”和“业务方给的方案”是不是同一件事；第二，把每条需求对应到业务目标和可衡量指标上，比如转化率、响应时长或使用频次，标出证据强弱；第三，带着这份对照表和相关方过一遍，先做目标贡献大、证据充分且依赖少的项，后做方案先行但需求未核实的项。这样既回应了JD里“根据访谈记录核对真实需求与用户提出的方案”的要求[资料1]，也让优先级取舍有业务目标和指标可解释[资料1]。\n",
+          "rejectedClaims": [
+            "正文没有来源片段或允许的表达标记。 我的结论是：第一周不急着排最终优先级，而是先把需求池整理成可核对的需求判断，再围绕业务目标和指标与相关方确认先后顺序。",
+            "正文没有来源片段或允许的表达标记。 这些经历让我理解，访谈记录和需求清单是判断的基础，但调研范围和最终优先级需要和业务负责人、产品负责人对齐，不能由我单方面拍板。"
+          ],
+          "needsInput": [
+            "本轮部分个人信息未能通过来源校验。请补充真实信息，或按当前资料重写。"
+          ]
+        }
+      }
+    ],
+    "replacements10s": 17,
+    "replacementCount": 20,
+    "referenceComplete": 0,
+    "gradeStructurallyComplete": 10,
+    "gradeContentReviewPassed": 9,
+    "totalPractices": 10,
+    "latencyMs": {
+      "allReplacementMedian": 3251,
+      "allReplacementP95": 6952,
+      "successfulReplacementMax": 5029
+    }
+  },
+  "postRevalidationFixes": [
+    "多备选题只采用第一道，原维度和来源保留",
+    "旧方案只兼容明确未来建议的格式，未确认过去事实仍拦截",
+    "新评分拦截未知短板推断",
+    "Windows Prompt配置写入使用有界原子替换重试"
+  ],
+  "postFixRealCalls": 0,
+  "latestCloudQualityValidated": false,
+  "recordedReplacementReplayPassed": "3/3，本地真实响应回放，不计真实速度通过",
+  "unresolved": [
+    "最终代码未完成新的20次真实换题速度复验",
+    "最终参考回答与评分规则未完成新的10组真实质量复验",
+    "原部分模型输出仍含未确认个人断言，程序会保留有效内容并提示失败，不冒充完整成功"
+  ]
+}

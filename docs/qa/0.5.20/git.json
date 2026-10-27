@@ -1,0 +1,9 @@
+{
+  "version": "0.5.20",
+  "sourceCommit": "604fb1b81774808b51792129033a95020c13838d",
+  "sourceBranch": "main",
+  "remote": "https://github.com/chenchangqiang481026/SparkCue",
+  "status": "candidate-business-gates-not-passed",
+  "runtimeAsarSha256": "6ff8175148123ee842f178a2be0763ba793d0203aa575467c4a0e88876be137b",
+  "note": "Source commit contains implementation and tests. Candidate evidence is committed separately."
+}
