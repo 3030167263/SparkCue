@@ -14,6 +14,7 @@ import { loadState, saveState } from './storage'
 import { containsCredentialText } from '../../shared/sourceQuality'
 import { upgradeIntentConfiguration } from '../../shared/intentConfigurationUpgrade'
 import { upgradePreparationBudget } from '../../shared/preparationBudgetUpgrade'
+import { atomicRenameWithRetry } from './atomicRename'
 
 const promptWorkspacePath = (): string => path.join(app.getPath('userData'), 'prompt-workspace.json')
 let promptWriteQueue: Promise<void> = Promise.resolve()
@@ -27,7 +28,8 @@ async function atomicWrite(filePath: string, content: string): Promise<void> {
   await ensureUserData()
   const temporaryPath = `${filePath}.${process.pid}.${randomUUID()}.tmp`
   await writeFile(temporaryPath, content, 'utf8')
-  await rename(temporaryPath, filePath)
+  try { await atomicRenameWithRetry(temporaryPath, filePath) }
+  catch (error) { await rm(temporaryPath, { force: true }).catch(() => undefined); throw error }
 }
 
 async function createMigratedWorkspace(): Promise<PromptWorkspace> {

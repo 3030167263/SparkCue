@@ -3,6 +3,7 @@ import type { PreparationAnchor } from './preparationSources'
 import { matchPreparationQuote } from './preparationSources'
 import type { PromptProviderRequestSnapshot, ProviderTokenUsage } from './types'
 import { findQuestionDuplicates } from './questionDiversity'
+import { parsePreparationPracticeEvaluation } from './preparationPractice'
 
 export const PREPARATION_MODULES = { company: '公司与岗位信息', capabilities: '能力与核心素质', questions: '预计问题', round: '本轮面试重点', gaps: '资料缺口', directions: '答题准备方向' } as const
 export type PreparationModuleId = keyof typeof PREPARATION_MODULES
@@ -33,6 +34,7 @@ export interface PreparationRun {
   errors: string[]; stale?: boolean; legacyPlanId?: string
   reading?: { completed: number; total: number }
   questionHistory?: PreparationQuestion[]
+  lastQuestionChange?: PreparationQuestionStatus
   analysisSearch?: PreparationSearch
   repairUsed?: boolean
   reusedModules?: PreparationModuleId[]
@@ -40,11 +42,16 @@ export interface PreparationRun {
   coverageReused?: boolean
   rejectedModules?: Array<{ id: PreparationModuleId; reason: string; modelOutput: unknown; at: number }>
 }
-export interface PreparationWorkspace { schemaVersion: 1; drafts: PreparationDraft[]; options: PreparationOptions; runs: PreparationRun[]; selectedId?: string }
+export interface PreparationWorkspace {
+  schemaVersion: 1; drafts: PreparationDraft[]; options: PreparationOptions; runs: PreparationRun[]; selectedId?: string
+  practiceDrafts?: import('./preparationPractice').PreparationPracticeDraft[]
+  practiceAttempts?: import('./preparationPractice').PreparationPracticeAttempt[]
+}
 export type PreparationInterviewStatus = Pick<PreparationRun, 'id' | 'draft' | 'model' | 'phase' | 'message' | 'updatedAt' | 'stale'> & { usingPrevious?: boolean }
 export interface PreparationInterviewInput { primaryResumeId: string; jobDescriptionId: string; materialIds: string[]; round?: string }
 export interface PreparationStart { draft: PreparationDraft; options: PreparationOptions; model?: ModelRef; force?: boolean; retrySearch?: boolean }
-export interface PreparationQuestionChange { runId: string; questionId: string }
+export interface PreparationQuestionChange { runId: string; questionId: string; requestId?: string }
+export interface PreparationQuestionStatus { requestId: string; questionId: string; startedAt: number; finishedAt?: number; phase: 'running' | 'complete' | 'failed' | 'cancelled'; model?: string; error?: string; rejectedOutput?: unknown }
 export function preparationModuleRecovery(error = ''): string[] {
   if (/直接引语|准确编号/u.test(error)) return ['在实际失败模块中核对引号内的原话和所引编号。要求模型引用包含这段原话的片段；没有原句就删去引语，不要改写来源。', '重试仍失败时，可补充包含该信息的可靠网页正文，再重新准备。已通过模块仍保留。']
   if (/未知事实|闭环不足/u.test(error)) return ['把“能力不足／流程缺失”改为“现有材料尚未展示，需要补充核实”。资料没写，不能说明本人没有做过。', '如果确有该经历，在补充材料中写清本人行动与结果，再重新准备。不要为了通过校验编造经历。']
@@ -57,6 +64,19 @@ export function preparationModuleRecovery(error = ''): string[] {
 }
 export function validatePreparationWorkspace(value: PreparationWorkspace): void {
   if (value?.schemaVersion !== 1 || !Array.isArray(value.drafts) || !Array.isArray(value.runs)) throw new Error('面试准备工作台数据格式无效。')
+  if (value.practiceDrafts !== undefined && (!Array.isArray(value.practiceDrafts) || value.practiceDrafts.some((row) => !row || typeof row.runId !== 'string' || typeof row.questionId !== 'string' || typeof row.questionText !== 'string' || typeof row.answer !== 'string' || row.answer.length > 16000))) throw new Error('逐题作答草稿格式无效。')
+  if (value.practiceAttempts !== undefined && (!Array.isArray(value.practiceAttempts) || value.practiceAttempts.some((row) => !row || typeof row.id !== 'string' || typeof row.runId !== 'string' || typeof row.answer !== 'string' || !row.question || typeof row.question.question !== 'string' || !row.grade || !row.reference || !['pending', 'complete', 'failed', 'cancelled'].includes(row.grade.phase) || !['pending', 'complete', 'failed', 'cancelled'].includes(row.reference.phase)))) throw new Error('逐题试答记录格式无效。')
+  if (value.practiceAttempts && new Set(value.practiceAttempts.map((row) => row.id)).size !== value.practiceAttempts.length) throw new Error('逐题试答记录编号重复。')
+  for (const attempt of value.practiceAttempts ?? []) {
+    if (typeof attempt.reference.text !== 'string' || !Number.isFinite(attempt.createdAt) || !Number.isFinite(attempt.updatedAt) || !attempt.gradeModel?.providerId || !attempt.gradeModel.modelId || !attempt.answerModel?.providerId || !attempt.answerModel.modelId) throw new Error('逐题试答记录内容无效。')
+    if (attempt.grade.phase === 'complete') {
+      if (!attempt.grade.result) throw new Error('逐题试答缺少评分结果。')
+      // Historical grades keep their original wording. New semantic rules apply
+      // to new calls, while backups still check score and quotation integrity.
+      const checked = parsePreparationPracticeEvaluation(JSON.stringify(attempt.grade.result), attempt.answer, attempt.question.question, false)
+      if (checked.score !== attempt.grade.result.score) throw new Error('逐题试答总分与评分维度不一致。')
+    }
+  }
   validatePreparationOptions(value.options)
   const ids = new Set<string>()
   for (const run of value.runs) {
@@ -82,6 +102,7 @@ export function validatePreparationOptions(input?: Partial<PreparationOptions>):
 /** Extract only complete JSON objects; buffers incomplete chunks and ignores code fences. */
 export class PreparationModuleDecoder {
   private buffer = ''; private depth = 0; private inString = false; private escape = false; private start = -1; private cursor = 0
+  constructor(private readonly allowSingleQuestion = false) {}
   feed(text: string): unknown[] {
     this.buffer += text
     if (this.buffer.length > 8_000_000) throw new Error('准备响应超过安全读取大小，已停止。')
@@ -97,6 +118,7 @@ export class PreparationModuleDecoder {
           const parsed = JSON.parse(this.buffer.slice(this.start, this.cursor + 1)) as Record<string, unknown>
           if (Array.isArray(parsed.modules)) result.push(...parsed.modules)
           else if (parsed.module) result.push(parsed)
+          else if (this.allowSingleQuestion && typeof parsed.question === 'string') result.push({ module: 'questions', questions: [parsed] })
           else for (const id of Object.keys(PREPARATION_MODULES)) if (parsed[id]) result.push({ module: id, ...(Array.isArray(parsed[id]) ? { items: parsed[id] } : parsed[id] as object) })
           this.start = -1
         }
@@ -202,6 +224,27 @@ export function preparationRunContext(run: PreparationRun): string {
     ...[...used].flatMap((id) => { const source = sources.get(id); return source ? [`[原文 ${source.documentName} ${source.id}] ${source.quote}`] : [] }),
     ...(run.analysisSearch ?? run.search).results.map((row) => `[公开来源·${row.nature === 'official' ? '用户指定官网的来源主张' : row.nature === 'employee' ? '员工或社区评价' : '第三方主张'}] ${row.title} ${row.url} 抓取时间${new Date(row.retrievedAt).toISOString()}`)
   ].join('\n\n')
+}
+/** A practice answer needs its own question and sources, not every predicted question. */
+export function preparationPracticeContext(run: PreparationRun, questionText: string): string {
+  const question = run.modules.questions?.questions?.find((row) => row.question === questionText)
+  if (!question) return `本场准备：${run.draft.company} / ${run.draft.role} / ${run.draft.round}。没有找到对应预测题，不发送其他题的分析。`
+  const lines = [
+    `本场准备：${run.draft.company} / ${run.draft.role} / ${run.draft.round}。预测仅供参考。`,
+    `本题：${question.question}\n考察意图：${question.intent}\n能力维度：${question.dimension}\n预测依据：${question.text}`,
+    '本次只选择当前题的准备分析和原文；其他预测与完整资料仍保存在本地，没有全部发送。'
+  ]
+  const anchors = run.anchors.filter((row) => question.sourceIds.includes(row.id)).sort((a, b) => Number(b.type === 'job-description') - Number(a.type === 'job-description'))
+  const encoder = new TextEncoder(), limit = 4500
+  let used = encoder.encode(lines.join('\n\n')).length, included = 0
+  for (const row of anchors) {
+    const line = `[本题原文 ${row.documentName} ${row.id}] ${row.quote}`
+    const size = encoder.encode(line).length
+    if (used + size > limit) continue
+    lines.push(line); used += size; included++
+  }
+  lines.push(`本题依据发送${included}/${question.sourceIds.length}条；未发送的原文仍可在准备页查看。`)
+  return lines.join('\n\n')
 }
 export function preparationResumeFacts(run: PreparationRun, question: string): string[] {
   const terms = [...new Set(question.toLowerCase().match(/[a-z0-9]{2,}|[\p{Script=Han}]{2}/gu) ?? [])]

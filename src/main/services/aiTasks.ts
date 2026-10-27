@@ -11,6 +11,7 @@ import { DurableJsonStore } from './durableJsonStore'
 import { getSecret, loadState } from './storage'
 import { evaluationLedgerForRequest, finishEvaluationCall, reserveEvaluationCall } from './evaluationBudget'
 import { reservePreparationEvaluationRequest } from './preparationEvaluation'
+import { reservePreparationPracticeQaCall } from './preparationPracticeBudget'
 
 const context = new AsyncLocalStorage<AiTaskRecord>()
 const transportObserver = new AsyncLocalStorage<(at: number) => void>()
@@ -25,7 +26,7 @@ let epoch = 0
 const taskEpochs = new WeakMap<AiTaskRecord, number>()
 const destinations: Record<ModelPurpose, string> = {
   'intent-review': '意图疑点候选，返回复盘后由本人确认保存',
-  answer: '本场回答；正式记录由面试页面保存', preparation: '后台准备，下一次回答采用', capabilities: '能力卡片候选，待确认',
+  answer: '本场回答；正式记录由面试页面保存', preparation: '后台准备，下一次回答采用', 'preparation-change': '面试准备中的替换题目', 'preparation-grade': '逐题试答评分', capabilities: '能力卡片候选，待确认',
   'job-analysis': '岗位分析候选，待审核采用', questions: '新题目计划，待使用', simulation: '模拟复盘', practice: '练习复盘',
   'speech-style': '表达学习候选', 'prompt-test': '仅测试结果，不写正式面试', materials: '材料准备摘要，下一次回答采用', 'prompt-design': 'AI 规则候选，预览后明确采用'
 }
@@ -69,6 +70,7 @@ export async function aiFetch(input: string, init: RequestInit): Promise<Respons
   const task = context.getStore()
   init.signal?.throwIfAborted()
   await reservePreparationEvaluationRequest(input)
+  await reservePreparationPracticeQaCall(input)
   const ledgerPath = evaluationLedgerForRequest(input)
   const receipt = ledgerPath ? await reserveEvaluationCall(ledgerPath, task?.purpose) : undefined
   const transmit = async (): Promise<Response> => {

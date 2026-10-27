@@ -32,6 +32,11 @@ import { cancelSpeechSupportRepair, cancelSpeechSupportRepairs, scheduleSpeechSu
 const activeRequests = new Map<string, AbortController>()
 const speechStreams = new Map<string, { decoder: SpeechStreamDecoder; onSentence: () => void }>()
 const responseTimings = new Map<string, RuntimeLatencyTrace>()
+const answerObservers = new Map<string, (chunk: StreamChunk) => void>()
+export function observeAnswerChunks(requestId: string, observer: (chunk: StreamChunk) => void): () => void {
+  answerObservers.set(requestId, observer)
+  return () => { if (answerObservers.get(requestId) === observer) answerObservers.delete(requestId) }
+}
 
 /** Main validates the sender window; acknowledge only renderer-observed text.
  * Keep bounded completed traces because very short responses can finish before paint. */
@@ -60,6 +65,7 @@ function emit(window: BrowserWindow, chunk: StreamChunk): void {
     recordBodyChunk(timing, chunk.text, Date.now())
     chunk = { ...chunk, runtimeLatency: { ...timing }, ...(chunk.promptTrace ? { promptTrace: { ...chunk.promptTrace, runtimeLatency: { ...timing } } } : {}) }
   }
+  try { answerObservers.get(chunk.requestId)?.(chunk) } catch { /* A practice observer must not affect answer streaming. */ }
   if (!window.isDestroyed()) window.webContents.send('llm:chunk', chunk)
 }
 
@@ -388,7 +394,7 @@ async function executeAnswer(
   request: GenerateAnswerRequest,
   source: 'published' | 'draft'
 ): Promise<void> {
-  if (request.stage === 'final' && request.latencyContext?.origin !== 'comparison') cancelSpeechSupportRepairs()
+  if (request.stage === 'final' && request.latencyContext?.origin !== 'comparison' && !request.requestId.startsWith('preparation-practice-')) cancelSpeechSupportRepairs()
   const controller = new AbortController()
   activeRequests.set(request.requestId, controller)
   let promptTrace: PromptExecutionTrace | undefined
@@ -416,9 +422,10 @@ async function executeAnswer(
     const onText = (): void => {
       if (runtimeLatency && !runtimeLatency.firstTokenAt) runtimeLatency.firstTokenAt = Date.now()
     }
-    if (prepared.trace.levelMeaning === 'specificity') {
+    if (prepared.trace.levelMeaning === 'specificity' || (request.practiceReference && prepared.trace.speechProtocol === 3)) {
       const sourceIds = prepared.trace.modules.find((item) => item.id === 'runtime-verified-source-units' && item.included)?.content.match(/^S\d+(?= )/gmu) ?? []
-      speechStreams.set(request.requestId, { decoder: new SpeechStreamDecoder(request, prepared.trace.supplementPolicy, prepared.trace.speechProtocol, sourceIds), onSentence: () => { if (runtimeLatency && !runtimeLatency.firstMeaningfulSentenceAt) runtimeLatency.firstMeaningfulSentenceAt = Date.now() } })
+      const practicePolicy = prepared.trace.modules.some((item) => item.id === 'runtime-practice-source-protocol' && item.included) ? { slots: [], allowGeneral: true, acceptPlainMethods: true } : undefined
+      speechStreams.set(request.requestId, { decoder: new SpeechStreamDecoder(request, prepared.trace.supplementPolicy, prepared.trace.speechProtocol, sourceIds, practicePolicy), onSentence: () => { if (runtimeLatency && !runtimeLatency.firstMeaningfulSentenceAt) runtimeLatency.firstMeaningfulSentenceAt = Date.now() } })
     }
     await observeAiTransport((at) => { if (runtimeLatency) runtimeLatency.llmRequestAt = at }, async () => {
     if (provider.kind === 'mock' && prepared.trace.levelMeaning === 'specificity') {
@@ -440,7 +447,7 @@ async function executeAnswer(
       promptTrace = { ...promptTrace, runtimeLatency: { ...runtimeLatency } }
       emit(window, { requestId: request.requestId, text: '', done: true, promptTrace })
       const speech = speechStreams.get(request.requestId)
-      if (speech && request.stage === 'final') {
+      if (speech && request.stage === 'final' && !request.requestId.startsWith('preparation-practice-')) {
         const completed = speech.decoder.finish()
         void scheduleSpeechSupportRepair(window, request, provider, promptTrace, completed.answer, completed.support).catch((error) => {
           if (!window.isDestroyed()) window.webContents.send('llm:chunk', { requestId: request.requestId, text: '', done: false,

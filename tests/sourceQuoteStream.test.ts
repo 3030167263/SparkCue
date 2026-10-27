@@ -1,8 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import { SourceQuoteStream } from '../src/shared/sourceQuoteStream'
 import { sourceQuoteUnits } from '../src/shared/sourceQuote'
+import { SpeechStreamDecoder } from '../src/shared/speechAnswer'
 const units = sourceQuoteUnits({ question: '你负责什么？', evidence: [], candidateContext: { name: '林舟', facts: ['林舟记录了评审意见；项目经理确定优先级。'], sourceDocumentIds: [] } }).units
 describe('streaming source verification before display', () => {
+  it('repairs plain future prose with inline F markers only for legacy practice', () => {
+    const raw = '我的结论是：我会先核对需求。<<<F:S1>>>，所以后续我会整理证据。\n<<<G>>>我会先核对。<<<F:S2>>>\n我主导了排序。\n调研由本人主导。\n'
+    const stream = new SourceQuoteStream(units, { slots: [], allowGeneral: true, acceptPlainMethods: true })
+    const result = stream.push(raw) + stream.finish()
+    expect(result).toContain('我的结论是：我会先核对需求')
+    expect(result).toContain('我记录了评审意见')
+    expect(result).toContain('所以后续我会整理证据')
+    expect(result).not.toContain('我主导'); expect(result).not.toContain('本人主导')
+    expect(stream.check().used).toHaveLength(2)
+    expect(stream.check().rejected).toHaveLength(2)
+    const formal = new SourceQuoteStream(units, { slots: [], allowGeneral: true })
+    expect(formal.push('我会先核对。\n') + formal.finish()).toBe('')
+    const disguised = new SourceQuoteStream(units, { slots: [], allowGeneral: true, acceptPlainMethods: true })
+    expect(disguised.push('我会先核对，去年完成了30次访谈。\n') + disguised.finish()).toBe('')
+  })
+  it('keeps legacy practice facts exact while allowing future suggestions without new-style slots', () => {
+    const stream = new SpeechStreamDecoder({ question: '你当时如何安排？', groundingLevel: 2, evidence: [], candidateContext: { name: '林舟', facts: ['林舟记录了评审意见。'], sourceDocumentIds: [] } }, undefined, 3, undefined, { slots: [], allowGeneral: true })
+    const emitted = stream.push('<<<F:S1>>>\n<<<G>>>我主导了优先级决策。\n<<<G>>>我会先核对需求，再向负责人确认。\n')
+    const result = stream.finish()
+    expect(emitted + result.text).toContain('我记录了评审意见。')
+    expect(result.answer).toContain('我会先核对需求')
+    expect(result.answer).not.toContain('我主导')
+    expect(result.support.sourceCheck?.missingSlots).toEqual([])
+    expect(result.support.sourceCheck?.rejected).toHaveLength(1)
+  })
   it('uses only local source text at every marker boundary and passes the auxiliary protocol through', () => {
     const raw = '<<<F:S1>>>\n<<<SPARKCUE_SUPPORT_V1>>>\n{"citations":[]}'
     for (let split = 1; split < raw.length; split++) {

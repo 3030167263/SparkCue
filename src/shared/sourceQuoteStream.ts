@@ -2,7 +2,7 @@ import { hasUnsourcedPersonalClaim, type SourceQuoteUnit } from './sourceQuote'
 
 const NEEDS = '<<<SPARKCUE_NEEDS_INPUT_V1>>>'
 const SUPPORT = '<<<SPARKCUE_SUPPORT_V1>>>'
-export interface SourceQuotePolicy { slots: string[]; allowGeneral: boolean; maxFacts?: number }
+export interface SourceQuotePolicy { slots: string[]; allowGeneral: boolean; maxFacts?: number; acceptPlainMethods?: boolean }
 export interface SourceQuoteCheck {
   used: SourceQuoteUnit[]
   rejected: Array<{ text: string; reason: string }>
@@ -32,6 +32,26 @@ export class SourceQuoteStream {
   private reject(text: string, reason: string): void {
     if (this.rejected.length < 12) this.rejected.push({ text: text.slice(0, 240), reason })
   }
+  private unsafeMethod(text: string): boolean {
+    const checked = this.policy.acceptPlainMethods ? text.replace(/我的(?:结论|理解|判断|建议|思路)(?:是|在于)?/gu, '结论') : text
+    return hasUnsourcedPersonalClaim(checked) || Boolean(this.policy.acceptPlainMethods && /去年|前年|此前|当时|过去|曾经|(?:做|负责|主导|带领|完成|实现|提升|增长|整理)(?:了|过)/u.test(checked))
+  }
+  /** Legacy practice may mix source markers into otherwise plain future prose.
+   * Only repair syntax. Facts still come from F IDs and past claims stay rejected. */
+  private normalizePracticeLine(raw: string): string {
+    const boundary = [raw.indexOf(NEEDS), raw.indexOf(SUPPORT)].filter((index) => index >= 0)
+    const end = boundary.length ? Math.min(...boundary) : raw.length
+    const body = raw.slice(0, end), pieces = body.split(/(<<<F:S\d+>>>|<<<G>>>)/u)
+    const future = /我会|如果|假设|假如|我的(?:结论|理解|判断|建议|思路)|可以|建议|应该|\bI (?:would|will|can|could)\b/iu.test(body)
+    const output = pieces.flatMap((piece) => {
+      const text = piece.trim().replace(/^[，,。；;：:]+|[，,；;]+$/gu, '').trim()
+      if (!text || text === '<<<G>>>' || /^[。\s]+$/u.test(text)) return []
+      if (/^<<<F:S\d+>>>$/u.test(text)) return [text]
+      if (!future || text.length > 600 || text.includes('<<<') || this.unsafeMethod(text)) { this.reject(text, '未标记段落不是明确的未来建议，或含未确认的个人断言。'); return [] }
+      return [`<<<G>>>${text}`]
+    }).join('\n')
+    return output + '\n' + raw.slice(end)
+  }
   private drain(final: boolean): string {
     let output = ''
     while (this.buffer) {
@@ -42,6 +62,13 @@ export class SourceQuoteStream {
         this.passthrough = true; continue
       }
       if (!final && [NEEDS, SUPPORT, '<<<F:', '<<<P:', '<<<G>>>', '<<<C>>>'].some((token) => token.startsWith(this.buffer))) break
+      if (this.policy.acceptPlainMethods && this.policy.allowGeneral && (!this.buffer.startsWith('<<<') || /^<<<G>>>[^\n]*<<<F:/u.test(this.buffer))) {
+        const lineEnd = this.buffer.indexOf('\n')
+        if (lineEnd < 0 && !final && this.buffer.length <= 2000) break
+        const end = lineEnd < 0 ? this.buffer.length : lineEnd + 1
+        this.buffer = this.normalizePracticeLine(this.buffer.slice(0, end)) + this.buffer.slice(end)
+        continue
+      }
       const fact = this.buffer.match(/^<<<F:(S\d+)>>>/u)
       if (fact) {
         this.buffer = this.buffer.slice(fact[0].length)
@@ -65,7 +92,7 @@ export class SourceQuoteStream {
         const end = boundaries.length ? Math.min(...boundaries) : this.buffer.length
         const text = this.buffer.slice(start, end).trim()
         this.buffer = this.buffer.slice(end)
-        if (!text || text.length > 600 || text.includes('<<<') || hasUnsourcedPersonalClaim(text)) { this.reject(text, '非事实通道含个人经历断言或格式无效。'); continue }
+        if (!text || text.length > 600 || text.includes('<<<') || this.unsafeMethod(text)) { this.reject(text, '非事实通道含个人经历断言或格式无效。'); continue }
         if (segment[1] === 'P' && !this.policy.slots.includes(segment[2] ?? '')) { this.reject(text, '本轮没有启用这个方案段落。'); continue }
         if (segment[1] === 'G' && !this.policy.allowGeneral) { this.reject(text, '本轮只允许已确认事实或具体缺口。'); continue }
         if (segment[1] === 'C' && (text.length > 80 || !/[？?]$/u.test(text))) { this.reject(text, '澄清应为一个简短问题。'); continue }

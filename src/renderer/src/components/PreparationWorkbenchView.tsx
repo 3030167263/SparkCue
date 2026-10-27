@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { LoaderCircle } from 'lucide-react'
 import { useAppStore } from '../store/appStore'
 import { PurposeModelPicker } from './ModelPicker'
 import { DEFAULT_PREPARATION_OPTIONS, PREPARATION_MODULES, preparationModuleRecovery } from '../../../shared/preparationWorkbench'
 import type { PreparationDraft, PreparationInsight, PreparationModuleId, PreparationOptions, PreparationQuestion, PreparationRun, PreparationWorkspace } from '../../../shared/preparationWorkbench'
-import type { GenerateAnswerRequest, PromptExecutionTrace } from '../../../shared/types'
+import type { GenerateAnswerRequest } from '../../../shared/types'
+import type { PreparationPracticeAttempt, PreparationPracticeDraft } from '../../../shared/preparationPractice'
 import { currentPromptConfiguration } from '../../../shared/promptConfiguration'
 import { createInterviewProject } from '../../../shared/interviewProjects'
 import { analyzeInterviewBinding } from '../../../shared/interviewBinding'
@@ -12,7 +14,7 @@ import { purposeModel } from '../../../shared/modelCatalog'
 import { rankEvidence } from '../services/knowledge'
 import { navigateRoute } from '../services/navigation'
 import { useDismissOnRouteLeave, useNavigationField } from '../services/navigationHistory'
-import { PromptTraceViewer } from './PromptTraceDialog'
+import { PreparationQuestionPractice } from './PreparationQuestionPractice'
 import { preparationFailureGuide, type PreparationFailureCode } from '../../../shared/preparationFailure'
 const SECTIONS = { materials: '本场资料', model: '模型与规则', company: '公司信息', questions: '能力与预测题', trial: '试答' } as const
 const inFlight = (run?: PreparationRun): boolean => Boolean(run && ['preparing', 'searching', 'generating', 'repairing'].includes(run.phase))
@@ -24,15 +26,16 @@ export function PreparationWorkbenchView({ onStartInterview, onOpenHistory }: { 
   const fresh = (): PreparationDraft => ({ id: crypto.randomUUID(), company: '', role: '', round: '业务面', primaryResumeId: documents.find((row) => row.type === 'resume')?.id ?? '', jobDescriptionId: documents.find((row) => row.type === 'job-description')?.id ?? '', materialIds: [] })
   const [workspace, setWorkspace] = useState<PreparationWorkspace>(), [draft, setDraft] = useState<PreparationDraft>(fresh), [options, setOptions] = useState<PreparationOptions>({ ...DEFAULT_PREPARATION_OPTIONS })
   const [section, setSection] = useNavigationField<string>('projects', 'section', 'materials')
-  const [run, setRun] = useState<PreparationRun>(), [feedback, setFeedback] = useState(''), [error, setError] = useState(''), [saving, setSaving] = useState(false), [starting, setStarting] = useState(false), [changing, setChanging] = useState('')
-  const [failureOpen, setFailureOpen] = useState(false), [trialAnswer, setTrialAnswer] = useState(''), [trialBusy, setTrialBusy] = useState(false), [trialTrace, setTrialTrace] = useState<PromptExecutionTrace>(), [trialQuestion, setTrialQuestion] = useState('')
-  const loaded = useRef(false), selected = useRef(draft.id), notified = useRef(new Set<string>()), trialId = useRef(''), trialBuffer = useRef(''), saveEpoch = useRef(0)
+  const [run, setRun] = useState<PreparationRun>(), [feedback, setFeedback] = useState(''), [error, setError] = useState(''), [saving, setSaving] = useState(false), [starting, setStarting] = useState(false)
+  const [changing, setChanging] = useState<{ questionId: string; requestId: string; startedAt: number }>(), [changeElapsed, setChangeElapsed] = useState(0), [changeError, setChangeError] = useState('')
+  const [failureOpen, setFailureOpen] = useState(false), [streams, setStreams] = useState<Record<string, string>>({})
+  const loaded = useRef(false), selected = useRef(draft.id), notified = useRef(new Set<string>()), saveEpoch = useRef(0)
   const contentRef = useRef<HTMLElement>(null)
   const visibleRunId = useRef(run?.id)
   visibleRunId.current = run?.id
   useLayoutEffect(() => { contentRef.current?.scrollTo({ top: 0, behavior: 'instant' }) }, [section, draft.id])
   selected.current = draft.id
-  const model = purposeModel(store, 'preparation'), answerModel = purposeModel(store, 'answer')
+  const model = purposeModel(store, 'preparation'), answerModel = purposeModel(store, 'answer'), changeModel = purposeModel(store, 'preparation-change'), gradeModel = purposeModel(store, 'preparation-grade')
   const effortSupported = model.providerId === 'deepseek' || /^deepseek[-/]/iu.test(model.modelId)
   const changedDocuments = useMemo(() => Boolean(run && (run.coverage.some((row) => { const document = documents.find((doc) => doc.id === row.documentId); return !row.documentId.startsWith('web-') && (!document || document.content.length !== row.totalCharacters) }) || run.anchors.some((anchor) => !anchor.documentId.startsWith('web-') && documents.find((doc) => doc.id === anchor.documentId)?.content.slice(anchor.start, anchor.end) !== anchor.quote))), [run?.id, run?.updatedAt, documents])
   const stale = Boolean(run && (run.stale || changedDocuments || JSON.stringify(run.draft) !== JSON.stringify(draft) || JSON.stringify(run.options) !== JSON.stringify(options) || run.model.providerId !== model.providerId || run.model.modelId !== model.modelId))
@@ -70,54 +73,93 @@ export function PreparationWorkbenchView({ onStartInterview, onOpenHistory }: { 
     window.addEventListener('keydown', close)
     return () => { window.removeEventListener('keydown', close); if (previous?.isConnected) previous.focus() }
   }, [failureOpen])
-  useEffect(() => window.interviewApi.llm.onChunk((chunk) => {
-    if (!trialId.current || chunk.requestId !== trialId.current) return
-    if (chunk.text) { trialBuffer.current += chunk.text; setTrialAnswer(trialBuffer.current) }
-    if (chunk.promptTrace) setTrialTrace(chunk.promptTrace)
-    if (chunk.done) { trialId.current = ''; setTrialBusy(false); setFeedback(chunk.error ? `试答失败：${chunk.error}` : '试答完成。没有写入正式面试记录。') }
-  }), [])
-  useEffect(() => () => { if (trialId.current) void window.interviewApi.llm.cancel(trialId.current) }, [])
+  const updateAttempt = (attempt: PreparationPracticeAttempt): void => setWorkspace((old) => {
+    if (!old) return old
+    const existing = old.practiceAttempts?.find((row) => row.id === attempt.id)
+    const chosen = existing && existing.updatedAt > attempt.updatedAt ? existing : attempt
+    return { ...old, practiceAttempts: [chosen, ...(old.practiceAttempts ?? []).filter((row) => row.id !== attempt.id)] }
+  })
+  const updateDraft = (value: PreparationPracticeDraft): void => setWorkspace((old) => old ? { ...old, practiceDrafts: [value, ...(old.practiceDrafts ?? []).filter((row) => !(row.runId === value.runId && row.questionId === value.questionId && row.questionText === value.questionText))] } : old)
+  useEffect(() => {
+    const offUpdate = window.interviewApi.preparation.onPracticeUpdate(updateAttempt)
+    const offText = window.interviewApi.preparation.onPracticeText((value) => setStreams((old) => ({ ...old, [value.attemptId]: value.text })))
+    return () => { offUpdate(); offText() }
+  }, [])
+  useEffect(() => {
+    setChanging(undefined); setChangeError(''); setChangeElapsed(0)
+    if (!run?.id) return
+    let mounted = true
+    void window.interviewApi.preparation.questionStatus(run.id).then((status) => {
+      if (mounted && status?.phase === 'running') setChanging({ questionId: status.questionId, requestId: status.requestId, startedAt: status.startedAt })
+    })
+    return () => { mounted = false }
+  }, [run?.id])
+  useEffect(() => {
+    if (!changing || !run?.id) return
+    let mounted = true
+    const timer = setInterval(() => {
+      setChangeElapsed((Date.now() - changing.startedAt) / 1000)
+      void window.interviewApi.preparation.questionStatus(run.id).then(async (status) => {
+        if (!mounted || !status || status.requestId !== changing.requestId || status.phase === 'running') return
+        const latest = await window.interviewApi.preparation.status(run.id)
+        if (!mounted || visibleRunId.current !== run.id) return
+        if (latest) setRun(latest)
+        setChanging(undefined)
+        if (status.phase === 'complete') setFeedback('题目已更换。原能力维度和出题依据保持一致。')
+        else { setChangeError(status.error || '换题未完成，原题保留。'); setFeedback('换题未完成，原题保留。') }
+      }).catch(() => undefined)
+    }, 400)
+    return () => { mounted = false; clearInterval(timer) }
+  }, [changing?.requestId, run?.id])
   const patch = (value: Partial<PreparationDraft>): void => { setDraft((old) => ({ ...old, ...value })); setFeedback('设置将在停止编辑后保存。') }
-  const stopTrial = (): void => { if (trialId.current) void window.interviewApi.llm.cancel(trialId.current); trialId.current = ''; setTrialBusy(false); setTrialAnswer(''); setTrialTrace(undefined); setTrialQuestion('') }
-  const newDraft = (): void => { stopTrial(); setRun(undefined); setDraft(fresh()); setError(''); setFeedback('请选择本场资料。'); setSection('materials') }
-  const selectDraft = (id: string): void => { const item = workspace?.drafts.find((row) => row.id === id); if (!item) return; stopTrial(); setDraft(item); setRun(workspace?.runs.find((row) => row.draft.id === id)); setError('') }
-  const selectResult = (id: string): void => { stopTrial(); visibleRunId.current = id; setRun(workspace?.runs.find((row) => row.id === id)); void window.interviewApi.preparation.status(id).then((value) => { if (value?.draft.id === selected.current && visibleRunId.current === id) setRun(value) }).catch((error) => setError(String(error))) }
+  const newDraft = (): void => { setRun(undefined); setDraft(fresh()); setError(''); setFeedback('请选择本场资料。'); setSection('materials') }
+  const selectDraft = (id: string): void => { const item = workspace?.drafts.find((row) => row.id === id); if (!item) return; setDraft(item); setRun(workspace?.runs.find((row) => row.draft.id === id)); setError('') }
+  const selectResult = (id: string): void => { visibleRunId.current = id; setRun(workspace?.runs.find((row) => row.id === id)); void window.interviewApi.preparation.status(id).then((value) => { if (value?.draft.id === selected.current && visibleRunId.current === id) setRun(value) }).catch((error) => setError(String(error))) }
   const start = async (): Promise<void> => {
     setStarting(true); setError(''); setFailureOpen(false); setFeedback('正在提交本场准备…')
     try { await store.persist(true); const value = await window.interviewApi.preparation.start({ draft, options, model, force: Boolean(run) }); if (value.draft.id !== selected.current) return; setRun(value); setWorkspace(await window.interviewApi.preparation.load()); setFeedback('任务已提交。切换页面后仍会继续。') }
     catch (e) { setError(String(e)) } finally { setStarting(false) }
   }
   const retrySearch = async (): Promise<void> => { if (!run) return; setFeedback('正在重新搜索，只更新搜索资料，不调用准备模型…'); try { const value = await window.interviewApi.preparation.retrySearch(run.id); if (value.draft.id === selected.current) { setRun(value); setFeedback(value.message) } } catch (e) { if (run.draft.id === selected.current) setError(String(e)) } }
-  const replace = async (question: PreparationQuestion): Promise<void> => { if (!run) return; setChanging(question.id); setFeedback('正在用原准备模型换题，保留原能力维度和依据…'); try { const value = await window.interviewApi.preparation.changeQuestion({ runId: run.id, questionId: question.id }); if (value.draft.id === selected.current) { setRun(value); setFeedback('题目已更换。原能力维度和出题依据保持一致。') } } catch (e) { if (run.draft.id === selected.current) setError(String(e)) } finally { setChanging('') } }
-  const trial = async (question: string): Promise<void> => {
-    if (trialBusy) return
-    const requestId = `preparation-trial-${crypto.randomUUID()}`
-    trialId.current = requestId
-    setSection('trial'); setTrialQuestion(question); setTrialAnswer(''); trialBuffer.current = ''; setError(''); setTrialTrace(undefined); setTrialBusy(true)
-    try {
-      await store.persist(true)
-      if (trialId.current !== requestId) return
-      const current = useAppStore.getState(), prompts = current.promptWorkspace
-      if (!prompts) throw new Error('回答设置尚未加载。')
-      const scheme = prompts.schemes.find((row) => row.id === prompts.currentSchemeId)!, version = prompts.versions.find((row) => row.id === scheme.activeVersionId)!
-      const bound = documents.filter((row) => [draft.primaryResumeId, draft.jobDescriptionId, ...draft.materialIds].includes(row.id))
-      const analysis = analyzeInterviewBinding(documents, { primaryResumeId: draft.primaryResumeId, jobDescriptionId: draft.jobDescriptionId, supplementaryResumeIds: [], status: 'not-started' }).binding.analysis
-      const request: GenerateAnswerRequest = { requestId, providerId: answerModel.providerId, modelSelection: answerModel, question, role: draft.role, groundingLevel: current.settings.groundingLevel, answerLength: current.settings.answerLength, stage: 'final', interactionMode: 'question', transcriptContext: '', customInstructions: current.settings.customInstructions, language: current.settings.asr.languageMode === 'en' ? 'en' : 'zh', framework: 'direct', evidence: rankEvidence(question, bound), candidateContext: analysis ? { name: analysis.candidateName, facts: analysis.candidateFacts, sourceDocumentIds: [draft.primaryResumeId] } : undefined, materialContext: { documentIds: draft.materialIds, jobDescriptionId: draft.jobDescriptionId }, preparationRef: run && !stale ? { id: run.id, documentIds: bound.map((row) => row.id) } : undefined, promptScheme: { schemeId: scheme.id, versionId: version.id, configurationRevision: currentPromptConfiguration(prompts)?.id } }
-      const trace = await window.interviewApi.llm.preview({ request, source: 'published' })
-      if (trialId.current !== requestId) return
-      setTrialTrace(trace); setFeedback('正在按当前回答设置流式试答…')
-      await window.interviewApi.llm.promptTest({ request, source: 'published' })
-    } catch (e) { if (trialId.current === requestId) { trialId.current = ''; setTrialBusy(false); setError(String(e)) } }
+  const replace = async (question: PreparationQuestion): Promise<void> => {
+    if (!run || changing) return
+    const requestId = `replace-${crypto.randomUUID()}`
+    setChanging({ questionId: question.id, requestId, startedAt: Date.now() }); setChangeError(''); setError(''); setFeedback(`正在使用 ${changeModel.modelId} 换题…`)
+    try { await store.persist(true); const value = await window.interviewApi.preparation.changeQuestion({ runId: run.id, questionId: question.id, requestId }); if (value.draft.id === selected.current && visibleRunId.current === value.id) { setRun(value); setFeedback('题目已更换。原能力维度和出题依据保持一致。') } }
+    catch (e) { if (run.draft.id === selected.current) { const message = String(e).replace(/^Error:\s*(?:Error invoking remote method '[^']+':\s*)?(?:Error:\s*)?/u, ''); setChangeError(message); setFeedback('换题未完成，原题保留。') } }
+    finally { setChanging((current) => current?.requestId === requestId ? undefined : current) }
+  }
+  const makeTrialRequest = async (question: string): Promise<GenerateAnswerRequest> => {
+    if (!run || stale) throw new Error('准备资料或规则已变化，请重新准备后试答。')
+    await store.persist(true)
+    const current = useAppStore.getState(), prompts = current.promptWorkspace, selectedAnswerModel = purposeModel(current, 'answer')
+    if (!prompts) throw new Error('回答设置尚未加载。')
+    const scheme = prompts.schemes.find((row) => row.id === prompts.currentSchemeId), version = prompts.versions.find((row) => row.id === scheme?.activeVersionId)
+    if (!scheme || !version) throw new Error('当前回答配置不存在。')
+    const bound = current.documents.filter((row) => [draft.primaryResumeId, draft.jobDescriptionId, ...draft.materialIds].includes(row.id))
+    const analysis = analyzeInterviewBinding(current.documents, { primaryResumeId: draft.primaryResumeId, jobDescriptionId: draft.jobDescriptionId, supplementaryResumeIds: [], status: 'not-started' }).binding.analysis
+    return { requestId: `preparation-practice-${crypto.randomUUID()}`, providerId: selectedAnswerModel.providerId, modelSelection: selectedAnswerModel, question, role: draft.role, groundingLevel: current.settings.groundingLevel, answerLength: current.settings.answerLength, stage: 'final', interactionMode: 'question', transcriptContext: '', customInstructions: current.settings.customInstructions, language: current.settings.asr.languageMode === 'en' ? 'en' : 'zh', framework: 'direct', evidence: rankEvidence(question, bound), candidateContext: analysis ? { name: analysis.candidateName, facts: analysis.candidateFacts, sourceDocumentIds: [draft.primaryResumeId] } : undefined, materialContext: { documentIds: draft.materialIds, jobDescriptionId: draft.jobDescriptionId }, preparationRef: { id: run.id, documentIds: bound.map((row) => row.id) }, promptScheme: { schemeId: scheme.id, versionId: version.id, configurationRevision: currentPromptConfiguration(prompts)?.id } }
   }
   const beginInterview = async (): Promise<void> => {
     try { const project = createInterviewProject(documents, { companyName: draft.company, targetRole: draft.role, round: draft.round, primaryResumeId: draft.primaryResumeId, jobDescriptionId: draft.jobDescriptionId, supplementaryResumeIds: [], workMaterialIds: draft.materialIds }); store.createProject(project); await store.persist(true); onStartInterview(project.id) } catch (e) { setError(String(e)) }
   }
   const sources = (item: PreparationInsight): JSX.Element => <details className="preparation-source-details"><summary>查看{item.sourceIds.length}条预测／分析依据</summary>{item.sourceIds.map((id) => { const anchor = run?.anchors.find((row) => row.id === id); if (!anchor) return null; const web = (run?.analysisSearch ?? run?.search)?.results.find((row) => row.id === anchor.documentId); return <blockquote key={id}><p>{anchor.quote}</p><small>{anchor.documentName} · {id} · 原文片段</small>{web ? <a href={web.url} target="_blank" rel="noreferrer">打开公开来源</a> : <button className="text-button" onClick={() => window.dispatchEvent(new CustomEvent('open-document-preview', { detail: { documentId: anchor.documentId, quote: anchor.quote } }))}>查看资料</button>}</blockquote> })}</details>
   const showModule = (id: PreparationModuleId): JSX.Element => { const module = run?.modules[id]; return <section className="preparation-result-section" key={id}><h2>{PREPARATION_MODULES[id]}</h2>{id === 'round' && <p>以下是AI按轮次推测的准备重点，不是公司确定的流程。任何轮次都可能深挖业务。</p>}{module?.phase === 'ready' ? module.items.length ? module.items.map((item, index) => <article key={index}><p>{item.text}</p><small>AI分析／建议，不是新增个人事实</small>{item.sourceIds.length > 0 && sources(item)}</article>) : <p>当前没有足够资料，不补写。请查看资料缺口。</p> : <p>{module?.error ?? (busy ? '等待本模块返回…' : '尚未完成，可以准备或重试。')}</p>}</section> }
+  const questionList = (): JSX.Element => <section className="preparation-result-section"><h2>预计问题与逐题试答</h2>
+    <p>输入你的回答，再提交评分。每题满分 100。预测题不是确定考题。</p>
+    <p>换题模型：{changeModel.modelId} · 评分模型：{gradeModel.modelId} · 参考回答：{answerModel.modelId} <button className="text-button" onClick={() => setSection('model')}>调整模型</button></p>
+    {changeError && <p role="alert" className="preparation-change-error">{changeError}</p>}
+    {changeError && run?.lastQuestionChange?.rejectedOutput ? <details><summary>查看本次未采用的换题结果</summary><pre>{JSON.stringify(run.lastQuestionChange.rejectedOutput, null, 2)}</pre></details> : null}
+    {run?.modules.questions?.questions?.length ? run.modules.questions.questions.map((question, index) => <article key={`${question.id}:${question.question}`}><h3>{index + 1}. {question.question}</h3>
+      <p><b>能力维度：</b>{question.dimension}</p><p><b>考察意图：</b>{question.intent}</p><p><b>预测依据：</b>{question.text}</p>{sources(question)}{question.followUps.length > 0 && <p><b>可能追问：</b>{question.followUps.join('；')}</p>}
+      <div className="button-row"><button className="secondary-button" disabled={busy || stale || Boolean(changing)} onClick={() => void replace(question)}>{changing?.questionId === question.id ? <><LoaderCircle size={16} className="spin" />正在换题 · {changeElapsed.toFixed(1)}秒</> : '换一道'}</button>{changing?.questionId === question.id && <button className="text-button" onClick={() => void window.interviewApi.preparation.cancelQuestion(changing.requestId)}>取消换题</button>}</div>
+      <PreparationQuestionPractice runId={run.id} question={question} initialDraft={workspace?.practiceDrafts?.find((row) => row.runId === run.id && row.questionId === question.id && row.questionText === question.question)} attempts={workspace?.practiceAttempts ?? []} streams={streams} disabled={stale || busy || changing?.questionId === question.id} makeRequest={makeTrialRequest} onAttempt={updateAttempt} onDraft={updateDraft} onError={setError} />
+    </article>) : <p>尚未生成预测题。请先选择资料并开始准备。</p>}
+  </section>
   return <div className="preparation-workbench" data-testid="preparation-workbench">
-    <header className="preparation-workbench-header"><div><h1>面试准备</h1><p>收集公司信息，预判本轮问题，再按你的回答设置试答。</p></div><div className="button-row"><button className="secondary-button" onClick={newDraft}>新建准备</button><button className="text-button" onClick={() => setSection('legacy')}>旧准备记录</button><button className="primary-button" onClick={() => void beginInterview()}>进入正式面试</button></div></header>
+    <header className="preparation-workbench-header"><div><h1>面试准备</h1><p>收集公司信息，预测本轮问题，再逐题作答和评分。</p></div><div className="button-row"><button className="secondary-button" onClick={newDraft}>新建准备</button><button className="text-button" onClick={() => setSection('legacy')}>旧准备记录</button><button className="primary-button" onClick={() => void beginInterview()}>进入正式面试</button></div></header>
     <div className="preparation-workbench-selection"><label className="field"><span>本场准备</span><select aria-label="选择本场准备" value={draft.id} onChange={(e) => selectDraft(e.target.value)}>{!workspace?.drafts.some((row) => row.id === draft.id) && <option value={draft.id}>新准备</option>}{workspace?.drafts.map((row) => <option value={row.id} key={row.id}>{row.company || '未命名公司'} · {row.role || '未命名岗位'} · {row.round}</option>)}</select></label>{workspace?.runs.some((row) => row.draft.id === draft.id) && <label className="field"><span>准备结果版本</span><select aria-label="准备结果版本" value={run?.id ?? ''} onChange={(e) => selectResult(e.target.value)}><option value="" disabled>选择结果</option>{workspace.runs.filter((row) => row.draft.id === draft.id).map((row) => <option key={row.id} value={row.id}>{new Date(row.createdAt).toLocaleString()} · {PHASE[row.id === run?.id ? run.phase : row.phase]}</option>)}</select></label>}<div role="status"><strong>{run ? PHASE[run.phase] : '尚未准备'}{stale ? ' · 配置或资料已改变，需重新准备' : ''}</strong><p>{run?.message ?? '选择本场资料和面试轮次，再点击开始准备。'}</p></div><div className="button-row">{busy ? <button className="secondary-button" onClick={() => void window.interviewApi.preparation.cancel(run!.id)}>取消准备</button> : <button className="primary-button" disabled={starting} onClick={() => void start()}>{starting ? '正在提交…' : run ? '重新准备' : '开始准备'}</button>}{run && ['partial', 'failed'].includes(run.phase) && <button className="text-button" onClick={() => setFailureOpen(true)}>查看本次问题</button>}</div></div>
-    <p className="preparation-workbench-feedback" role="status">{saving ? '正在保存…' : feedback}{run ? ` · ${run.model.modelId} · 准备／换题${run.calls}次请求 · ${Math.round((run.timing.completeMs ?? Date.now() - run.createdAt) / 1000)}秒` : ''}</p>
+    <p className="preparation-workbench-feedback" role="status">{saving ? '正在保存…' : feedback}{run ? ` · 准备模型 ${run.model.modelId} · 累计${run.calls}次请求 · 准备耗时${Math.round((run.timing.completeMs ?? Date.now() - run.createdAt) / 1000)}秒` : ''}</p>
     {run?.reusedModules?.length ? <p role="status">已复用{run.reusedModules.length}个来源未变且通过校验的模块，本次只更新其余模块。{run.coverageReused ? '资料覆盖记录沿用上次结果，本次未重新调用模型。' : ''}</p> : null}
     {busy && <div className="preparation-workbench-progress"><span>{run?.reading?.total && run.reading.completed < run.reading.total ? `分段阅读 ${run.reading.completed}/${run.reading.total}批` : `有效模块 ${Object.values(run?.modules ?? {}).filter((row) => row?.phase === 'ready').length}/6`}</span><progress aria-label="准备有效模块数量" max={6} value={Object.values(run?.modules ?? {}).filter((row) => row?.phase === 'ready').length} /><small>仅显示实际完成数量，包含已标明的复用模块，不估算模型思考百分比。</small></div>}
     {error && <div role="alert" className="error-banner">{error}<button className="text-button" onClick={() => setError('')}>关闭提示</button></div>}
@@ -134,7 +176,7 @@ export function PreparationWorkbenchView({ onStartInterview, onOpenHistory }: { 
         </div><h3>补充材料</h3><p>可添加公司介绍、可能追问方向、项目细节等。请选择资料库中非简历、非JD的材料。</p><div className="preparation-material-list">{documents.filter((row) => !['resume', 'job-description'].includes(row.type)).map((row) => <label key={row.id}><input type="checkbox" checked={draft.materialIds.includes(row.id)} onChange={(e) => patch({ materialIds: e.target.checked ? [...draft.materialIds, row.id] : draft.materialIds.filter((id) => id !== row.id) })} />{row.name}</label>)}</div><button className="text-button" onClick={() => navigateRoute({ destination: 'documents' })}>到资料库导入补充材料</button>
         {run && <details><summary>实际分析范围</summary>{run.coverage.map((row) => <p key={row.documentId}>{row.name}：{row.sentCharacters}/{row.totalCharacters}字符</p>)}</details>}
       </> : section === 'model' ? <>
-        <h2>准备模型与规则</h2><p>这里决定谁来整理资料和预判问题。面试回答模型独立设置；改变配置用于下一次准备。</p><PurposeModelPicker purpose="preparation" /><div className="preparation-fields">
+        <h2>准备模型与规则</h2><p>这里决定谁来整理资料、换题和评分。选择不会自动发起请求。</p><PurposeModelPicker purpose="preparation" /><PurposeModelPicker purpose="preparation-change" /><p>换题优先速度；支持时关闭思考。原题依据和能力维度由软件保留。</p><PurposeModelPicker purpose="preparation-grade" /><div className="preparation-fields">
           <label className="field"><span>思考强度</span><select aria-label="准备思考强度" disabled={!effortSupported} value={options.effort} onChange={(e) => setOptions({ ...options, effort: e.target.value as PreparationOptions['effort'] })}><option value="off">关闭思考</option><option value="low">低 · 默认，优先速度</option><option value="high">高 · 更深入，等待可能更长</option><option value="max">最大 · 等待可能明显增加</option></select><small>{effortSupported ? '当前DeepSeek模型支持这些选项；低强度为默认。' : '当前连接未声明可用的思考档位，按服务端默认生成，不发送猜测的思考参数。此处档位仅为保留设置，不代表已生效。'}原始请求可查看。</small></label>
           <label className="field"><span>输出额度</span><select aria-label="准备输出额度模式" value={options.outputMode} onChange={(e) => setOptions({ ...options, outputMode: e.target.value as PreparationOptions['outputMode'] })}><option value="provider-default">{providers.find((row) => row.id === model.providerId)?.kind === 'anthropic' ? '接口要求额度 · 优先模型目录上限' : '服务端默认 · 软件不附加上限'}</option><option value="custom">自定义额度</option></select><small>服务端仍有上下文及输出限制。Anthropic接口必须带额度时，优先使用已获取目录中的模型上限；目录没有额度时发送本页准备额度（默认65536），可改为自定义调整。不会继承实时回答额度。</small></label>
           {options.outputMode === 'custom' && <label className="field"><span>自定义输出Token</span><input aria-label="准备自定义输出额度" type="number" min="64" max="393216" value={options.maxOutputTokens} onChange={(e) => setOptions({ ...options, maxOutputTokens: Number(e.target.value) })} /></label>}
@@ -145,11 +187,7 @@ export function PreparationWorkbenchView({ onStartInterview, onOpenHistory }: { 
       </> : section === 'company' ? <>
         <h2>公司信息收集</h2><p>{run?.search.cacheHit ? '本次沿用已保存的真实搜索结果，未重新联网。' : ''}{run?.search.message ?? '开始准备后，会搜索一次公司与岗位信息。'}</p>{run?.analysisSearch && <p>下方已有分析仍引用准备时的原网页；最新搜索不会覆盖旧引用。重新准备后才采用新来源。</p>}<div className="button-row"><button className="secondary-button" disabled={!run || busy} onClick={() => void retrySearch()}>重试搜索</button><button className="text-button" onClick={() => { setSection('materials'); setFeedback('可先到资料库导入公司官网、招聘页或员工访谈文字，再勾选为补充材料。') }}>手动补充材料</button></div>
         {run?.search.results.map((row) => <article className="preparation-search-source" key={row.id}><h3><a href={row.url} target="_blank" rel="noreferrer">{row.title}</a></h3><p>{row.nature === 'official' ? '用户指定官网来源' : row.nature === 'employee' ? '员工／社区评价' : '第三方来源'} · {row.contentAvailable ? '有可读正文' : '正文不可读'} · 来源主张，未独立核实 · {new Date(row.retrievedAt).toLocaleString()}</p><details><summary>查看搜集原文</summary><pre>{row.content || '没有取得正文。可手动补充材料。'}</pre></details></article>)}{showModule('company')}{showModule('gaps')}
-      </> : section === 'questions' ? <>
-        {showModule('capabilities')}{showModule('round')}<section className="preparation-result-section"><h2>预计问题</h2><p>预测不是确定考题。每题可以换一道，或按当前回答设置试答。</p>{run?.modules.questions?.questions?.map((question, index) => <article key={question.id}><h3>{index + 1}. {question.question}</h3><p><b>能力维度：</b>{question.dimension}</p><p><b>考察意图：</b>{question.intent}</p><p><b>预测依据：</b>{question.text}</p>{sources(question)}{question.followUps.length > 0 && <p><b>可能追问：</b>{question.followUps.join('；')}</p>}<div className="button-row"><button className="secondary-button" disabled={busy || Boolean(changing)} onClick={() => void replace(question)}>{changing === question.id ? '正在换题…' : '换一道'}</button><button className="primary-button" disabled={trialBusy} onClick={() => void trial(question.question)}>按当前回答配置试答</button></div></article>) ?? <p>尚未生成预计问题。</p>}</section>{showModule('directions')}
-      </> : <>
-        <h2>按当前回答配置试答</h2><p>使用当前回答模型、十档规则、详尽度、事实与推演设置。试答不写入正式记录。</p><p>当前回答模型：{answerModel.modelId} · 档位{store.settings.groundingLevel}/10 · 回答种类{store.settings.answerLength}</p><label className="field"><span>试答问题</span><textarea aria-label="准备试答问题" rows={3} value={trialQuestion} onChange={(e) => setTrialQuestion(e.target.value)} /></label><div className="button-row"><button className="primary-button" disabled={!trialQuestion.trim() || trialBusy} onClick={() => void trial(trialQuestion)}>按当前配置重新试答</button>{trialBusy && <button className="secondary-button" onClick={() => { void window.interviewApi.llm.cancel(trialId.current); trialId.current = ''; setTrialBusy(false); setFeedback('试答已取消，已有内容保留。') }}>取消试答</button>}<button className="text-button" onClick={() => navigateRoute({ destination: 'settings', section: 'ai', fields: { promptSection: 'common' } })}>调整AI回答配置</button></div><div className="preparation-trial-answer" aria-live="polite">{trialAnswer || (trialBusy ? '等待模型返回…' : '选择预测题，或输入问题开始试答。')}</div>{trialTrace && <details><summary>查看本次AI实际收到的内容</summary><PromptTraceViewer trace={trialTrace} /></details>}
-      </>}
+      </> : section === 'questions' ? <>{showModule('capabilities')}{showModule('round')}{questionList()}{showModule('directions')}</> : <>{questionList()}<button className="text-button" onClick={() => navigateRoute({ destination: 'settings', section: 'ai', fields: { promptSection: 'common' } })}>调整 AI 回答配置</button></>}
     </main></div>
     {failureOpen && run && createPortal(<div className="document-preview-layer" onMouseDown={(e) => { if (e.currentTarget === e.target) setFailureOpen(false) }}><aside className="profile-revision-dialog preparation-issue-dialog" role="dialog" aria-modal="true" aria-label="本次面试准备问题"><header><h2>本次准备未完整通过</h2><button autoFocus className="text-button" onClick={() => setFailureOpen(false)}>关闭提示</button></header><div><p>{run.message}</p><PreparationProblem run={run} onSearch={() => { setFailureOpen(false); setSection('company') }} /><button className="primary-button" onClick={() => void start()}>重试准备</button><small>有效模块和原资料保留。每次操作最多使用原模型修复一次，调用次数可查看。</small></div></aside></div>, document.body)}
   </div>

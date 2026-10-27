@@ -42,20 +42,21 @@ export function parseMaterialAnalysis(raw: string, chunk: MaterialChunk): Materi
   return { documentId: chunk.documentId, start: chunk.start, end: chunk.end, summary: data.summary, quote: data.quote, kind: data.kind as MaterialKind, directions: list('directions'), uncertainties: list('uncertainties') }
 }
 /** Full analysis coverage and per-turn relevance are distinct, explicit claims. */
-export function materialAnswerContext(question: string, documents: KnowledgeDocument[], plan?: MaterialPreparationPlan): { content: string; evidence: EvidenceItem[] } {
+export function materialAnswerContext(question: string, documents: KnowledgeDocument[], plan?: MaterialPreparationPlan, selection = { maxChunks: 4, excerptCharacters: 700 }): { content: string; evidence: EvidenceItem[] } {
   const chunks = materialChunks(documents)
   const terms = [...new Set(question.toLowerCase().match(/[a-z]{2,}|[\u4e00-\u9fff]{2}/gu) ?? [])]
   const ranked = chunks.map((chunk) => ({ chunk, score: terms.reduce((total, term) => total + Number(chunk.text.toLowerCase().includes(term)), 0) })).sort((a, b) => b.score - a.score)
-  const selected = ranked.slice(0, 4)
+  const selected = ranked.slice(0, selection.maxChunks)
   const evidence = selected.map(({ chunk, score }) => {
     const matches = terms.map((term) => chunk.text.toLowerCase().indexOf(term)).filter((index) => index >= 0)
     const start = Math.max(0, (matches.length ? Math.min(...matches) : 0) - 80)
-    return { documentId: chunk.documentId, documentName: `${chunk.documentName}（补充参考，非已确认个人事实）`, documentType: documents.find((item) => item.id === chunk.documentId)!.type, quote: chunk.text.slice(start, start + 700), score: Math.min(1, .15 + score * .1) }
+    return { documentId: chunk.documentId, documentName: `${chunk.documentName}（补充参考，非已确认个人事实）`, documentType: documents.find((item) => item.id === chunk.documentId)!.type, quote: chunk.text.slice(start, start + selection.excerptCharacters), score: Math.min(1, .15 + score * .1) }
   })
   const analyses = selected.flatMap(({ chunk }) => plan?.analyses.filter((item) => item.documentId === chunk.documentId && item.start === chunk.start) ?? [])
   return { evidence, content: documents.length ? [
     '补充材料仅是参考，不能自动写成候选人真实经历；本人事实仍以已确认简历/能力卡为准。',
     plan ? `准备已覆盖 ${plan.completedChunks}/${plan.totalChunks} 块；本轮按相关性使用 ${selected.length}/${chunks.length} 块，未声称把所有原文都发送到本轮。` : `准备未完成、失败或已过期；本轮仅检索原文 ${selected.length}/${chunks.length} 块，不声称已完成 AI 分析。`,
+    `每块最多发送${selection.excerptCharacters}字符的相关原文节选；完整材料保留在本地。`,
     ...analyses.map((item) => `【${item.kind}，非已确认个人事实】${item.summary}\n可能方向：${item.directions.join('；')}\n需核实：${item.uncertainties.join('；')}`),
     ...evidence.map((item) => `【${item.documentName}】${item.quote}`)
   ].join('\n\n') : '' }

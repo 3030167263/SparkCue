@@ -87,7 +87,15 @@ const api: AppApi = {
     status: (id) => ipcRenderer.invoke('preparation:status', id),
     cancel: (id) => ipcRenderer.invoke('preparation:cancel', id),
     retrySearch: (id) => ipcRenderer.invoke('preparation:retry-search', id),
-    changeQuestion: (input) => ipcRenderer.invoke('preparation:change-question', input)
+    changeQuestion: (input) => ipcRenderer.invoke('preparation:change-question', input),
+    questionStatus: (id) => ipcRenderer.invoke('preparation:question-status', id),
+    cancelQuestion: (id) => ipcRenderer.invoke('preparation:cancel-question', id),
+    savePracticeDraft: (input) => ipcRenderer.invoke('preparation:practice-draft', input),
+    startPractice: (input) => ipcRenderer.invoke('preparation:practice-start', input),
+    retryPractice: (input) => ipcRenderer.invoke('preparation:practice-retry', input),
+    cancelPractice: (id) => ipcRenderer.invoke('preparation:practice-cancel', id),
+    onPracticeUpdate: (callback) => { const listener = (_event: Electron.IpcRendererEvent, value: Parameters<typeof callback>[0]): void => callback(value); ipcRenderer.on('preparation:practice-update', listener); return () => ipcRenderer.removeListener('preparation:practice-update', listener) },
+    onPracticeText: (callback) => { const listener = (_event: Electron.IpcRendererEvent, value: Parameters<typeof callback>[0]): void => callback(value); ipcRenderer.on('preparation:practice-text', listener); return () => ipcRenderer.removeListener('preparation:practice-text', listener) }
   },
   naturalPreparation: {
     start: (input) => ipcRenderer.invoke('natural-preparation:start', input),

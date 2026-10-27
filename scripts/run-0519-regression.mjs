@@ -22,7 +22,7 @@ for (const [id, name, ...flags] of checks) {
   const startedAt = new Date().toISOString(), start = Date.now()
   console.log(`START ${id}`)
   let stdout = '', stderr = '', timedOut = false
-  const child = spawn(process.execPath, [path.join(root, `scripts/${name}.mjs`), ...flags], { cwd: root, windowsHide: true, env: { ...process.env, E2E_EXECUTABLE: executable, SPARKCUE_E2E_ARTIFACT_DIR: artifacts, SPARKCUE_REAL_PROVIDER: '', SPARKCUE_0519_QA_LEDGER: '', SPARKCUE_EVALUATION_LEDGER: '' }, stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawn(process.execPath, [path.join(root, `scripts/${name}.mjs`), ...flags], { cwd: root, windowsHide: true, env: { ...process.env, E2E_EXECUTABLE: executable, SPARKCUE_E2E_ARTIFACT_DIR: artifacts, SPARKCUE_REAL_PROVIDER: '', SPARKCUE_0519_QA_LEDGER: '', SPARKCUE_0520_QA_LEDGER: '', SPARKCUE_EVALUATION_LEDGER: '' }, stdio: ['ignore', 'pipe', 'pipe'] })
   child.stdout.on('data', (part) => { stdout += part }); child.stderr.on('data', (part) => { stderr += part })
   const timer = setTimeout(() => { timedOut = true; void cleanupFailedWindowsE2e({ parentPid: child.pid, startedAt, projectDir: root, ownedProfiles: [] }) }, id === 'layout' ? 300000 : 180000)
   const exitCode = await new Promise((resolve, reject) => { child.on('error', reject); child.on('close', resolve) }); clearTimeout(timer)

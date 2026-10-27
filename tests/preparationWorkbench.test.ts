@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_PREPARATION_OPTIONS, PreparationModuleDecoder, preparationWorkbenchPrompt, preparationModuleRecovery, preparationResumeFacts, preparationRunContext, validatePreparationModule, validatePreparationOptions, validatePreparationWorkspace, type PreparationRun, type PreparationWorkspace } from '../src/shared/preparationWorkbench'
+import { DEFAULT_PREPARATION_OPTIONS, PreparationModuleDecoder, preparationWorkbenchPrompt, preparationModuleRecovery, preparationPracticeContext, preparationResumeFacts, preparationRunContext, validatePreparationModule, validatePreparationOptions, validatePreparationWorkspace, type PreparationRun, type PreparationWorkspace } from '../src/shared/preparationWorkbench'
 import { preparationAnchors } from '../src/shared/preparationSources'
 const docs = [{ id: 'cv', name: '简历', type: 'resume' as const, content: '负责用户访谈与方案验证。', createdAt: 1 }, { id: 'jd', name: 'JD', type: 'job-description' as const, content: '负责用户研究与需求判断。', createdAt: 1 }]
 const anchors = preparationAnchors(docs)
@@ -28,6 +28,19 @@ describe('preparation workbench contracts', () => {
     expect(rows).toHaveLength(2); expect(decoder.incomplete).toBe(false)
     expect(new PreparationModuleDecoder().feed('{"modules":[{"module":"company","items":[]}]}')).toHaveLength(1)
     const incomplete = new PreparationModuleDecoder(); expect(incomplete.feed('{"module":"company"')).toEqual([]); expect(incomplete.incomplete).toBe(true)
+  })
+  it('accepts the two common one-question JSON shapes without changing other module decoding', () => {
+    const row = { question: '如果需求和反馈不一致，你会怎样核验？', intent: '判断方法', followUps: [] }
+    expect(new PreparationModuleDecoder(true).feed(JSON.stringify(row))).toEqual([{ module: 'questions', questions: [row] }])
+    expect(new PreparationModuleDecoder(true).feed(JSON.stringify({ questions: [row] }))).toEqual([{ module: 'questions', items: [row] }])
+    expect(new PreparationModuleDecoder().feed(JSON.stringify(row))).toEqual([])
+  })
+  it('limits practice context to the chosen question and marks omitted sources', () => {
+    const q = { id: 'Q1', question: '如何整理访谈结果？', text: '岗位需要调研。', intent: '判断方法', dimension: '用户研究', sourceIds: ['D1S1', 'D2S1'], followUps: [] }
+    const run = { draft: { company: '公司', role: '产品', round: '业务面' }, anchors: [{ ...anchors[0], id: 'D1S1', quote: '内容'.repeat(3000) }, anchors[1]], modules: { questions: { questions: [q, { ...q, id: 'Q2', question: '另一道无关题目' }] } } } as unknown as PreparationRun
+    const context = preparationPracticeContext(run, q.question)
+    expect(context).toContain(q.question); expect(context).not.toContain('另一道无关题目')
+    expect(context).toContain('本题依据发送1/2条'); expect(context).toContain('其他预测与完整资料仍保存在本地')
   })
   it('validates sources and keeps company evidence separate from resume employers', () => {
     expect(() => validatePreparationModule({ module: 'company', items: [{ text: '目标公司的文化', sourceIds: ['D1S1'] }] }, anchors, 3)).toThrow('旧公司')

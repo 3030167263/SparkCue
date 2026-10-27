@@ -261,6 +261,15 @@ export function assemblePrompt(
   if (!preset) throw new Error(`当前方案没有定义 ${request.groundingLevel} 档资料约束 Prompt。`)
 
   const modules = resolvedStaticModules(workspace, resolved.snapshot, interactionMode, request)
+  if (request.practiceReference && request.requestId.startsWith('preparation-practice-')) {
+    modules.push({ ...runtimeModule('runtime-practice-reference', '本次试答参考回答任务', '在当前回答设置下，结合本题、简历和本人输入形成参考表达；过去事实与未来建议分开。',
+      '本次是在面试准备中生成参考回答。保留当前档位、详尽度和表达设置。个人过去事实只用已发送的简历原文或本人实际输入，不把题目假设或AI建议当经历。缺少记录只表示需要补充，不能说本人没有经验。\n事实使用来源片段协议，不自行改写或补入新步骤。补充方法另起一句，用“我会”说明未来建议。不要把未来建议接在“我当时”“实际做法是”后写成过去事实。', 127), category: 'output' })
+    if (!((resolved.snapshot.naturalAnswer?.intentPolicyVersion ?? 0) >= 5 && modules.some((item) => item.id === SOURCE_QUOTE_MODULE_ID && item.included))) {
+      modules.push(runtimeModule('runtime-verified-source-units', '本次试答可用原文片段', '个人事实由本地原文回填；编号不代表模型推断已被确认。', sourceQuoteRegistry(request), 124))
+      modules.push({ ...runtimeModule('runtime-practice-source-protocol', '本次试答事实与建议输出方式', '只改变本次参考回答的事实呈现方式；保留当前档位对通用知识和推演的边界。',
+        '本次参考回答使用片段标记，软件会去掉标记。个人事实只输出<<<F:S编号>>>，软件会回填对应原文，不要自行改写或添加过去行动。只选择与本题有关的片段，不为了凑长度复述简历。\n当前档位允许的观点、通用方法或未来建议写成<<<G>>>自然口述文字并换行。涉及新动作必须用“我会”“如果”等未来或条件语气，不能暗示本人已经做过。不允许用G补写个人经历。\n缺少真实个人信息时用<<<SPARKCUE_NEEDS_INPUT_V1>>>说明具体缺口，不能声称本人没有经历。最后输出<<<SPARKCUE_SUPPORT_V1>>>及JSON，intent包含act、focus、questionQuote，questionQuote必须摘自当前问题。不需要重复抄写引用。', 128), category: 'output' })
+    }
+  }
   if ((resolved.snapshot.naturalAnswer?.intentPolicyVersion ?? 0) >= 3 && modules.some((item) => item.id === 'interviewer-intent' && item.included)) {
     modules.push(runtimeModule('runtime-answer-contract', '本轮回答约束', '本轮任务提示、停止条件与个人事实来源索引；不把缺少记录推成否定事实。', answerContractText(request), 123))
   }

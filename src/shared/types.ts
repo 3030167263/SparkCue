@@ -1856,6 +1856,8 @@ export interface DataOperationResult {
 }
 
 export interface GenerateAnswerRequest {
+  /** Explicit practice task, shown as a runtime module in the actual request trace. */
+  practiceReference?: boolean
   /** Main-process resolved, company/JD-scoped user corrections; never trust renderer text. */
   resolvedIntentCorrections?: { content: string }
   /** Request-time snapshot of final transcript records; excludes assistant suggestions. */
@@ -1970,6 +1972,14 @@ export interface AppApi {
     cancel(id: string): Promise<void>
     retrySearch(id: string): Promise<import('./preparationWorkbench').PreparationRun>
     changeQuestion(input: import('./preparationWorkbench').PreparationQuestionChange): Promise<import('./preparationWorkbench').PreparationRun>
+    questionStatus(runId: string): Promise<import('./preparationWorkbench').PreparationQuestionStatus | undefined>
+    cancelQuestion(requestId: string): Promise<void>
+    savePracticeDraft(input: import('./preparationPractice').PreparationPracticeDraft): Promise<void>
+    startPractice(input: import('./preparationPractice').PreparationPracticeStart): Promise<import('./preparationPractice').PreparationPracticeAttempt>
+    retryPractice(input: import('./preparationPractice').PreparationPracticeRetry): Promise<import('./preparationPractice').PreparationPracticeAttempt>
+    cancelPractice(id: string): Promise<void>
+    onPracticeUpdate(callback: (attempt: import('./preparationPractice').PreparationPracticeAttempt) => void): () => void
+    onPracticeText(callback: (value: { attemptId: string; text: string }) => void): () => void
   }
   reading: {
     status(): Promise<import('./reading').ReadingStatus>

@@ -34,6 +34,16 @@ function fixture(): { workspace: ReturnType<typeof createPromptWorkspaceFromStat
 }
 
 describe('unified Prompt assembler', () => {
+  it('shows the practice reference task in the actual system messages without modifying scheme content', () => {
+    const { workspace, request } = fixture(), before = JSON.stringify(workspace)
+    const output = assemblePrompt(workspace, { ...request, requestId: 'preparation-practice-fixture', practiceReference: true })
+    expect(output.modules.find((row) => row.id === 'runtime-practice-reference')).toMatchObject({ included: true, editable: false, category: 'output' })
+    expect(output.modules.find((row) => row.id === 'runtime-practice-source-protocol')).toMatchObject({ included: true, category: 'output' })
+    expect(output.modules.find((row) => row.id === 'runtime-verified-source-units')?.content).toContain('负责智能体产品内测')
+    expect(output.messages.find((row) => row.role === 'system')?.content).toContain('补充方法另起一句')
+    expect(JSON.stringify(workspace)).toBe(before)
+    expect(assemblePrompt(workspace, request).modules.some((row) => row.id === 'runtime-practice-reference')).toBe(false)
+  })
   it('sends transparent group rules and attributed context, honors empty overrides, and does not change scheme versions', () => {
     const { workspace, request } = fixture()
     const before = JSON.stringify(workspace)

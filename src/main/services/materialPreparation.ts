@@ -100,6 +100,6 @@ export async function hydrateMaterialContext(request: GenerateAnswerRequest, sta
     const current = context(input, state)
     plan = (await repository().load())?.value.find((item) => (!request.materialContext!.preparationId || item.id === request.materialContext!.preparationId) && item.cacheKey === current.cacheKey)
   } catch { /* Raw retrieval remains available even if analysis/model is unavailable. */ }
-  const contextText = materialAnswerContext(request.question, documents, plan)
+  const contextText = materialAnswerContext(request.question, documents, plan, request.practiceReference ? { maxChunks: 2, excerptCharacters: 450 } : undefined)
   return { ...clean, resolvedMaterials: { content: contextText.content }, evidence: [...request.evidence.filter((item) => !documents.some((document) => document.id === item.documentId)), ...contextText.evidence] }
 }

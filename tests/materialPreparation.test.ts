@@ -71,6 +71,10 @@ describe('supplementary material coverage and factual separation', () => {
     const context = materialAnswerContext('留存分析', [document])
     expect(context.content).toContain('不声称已完成 AI 分析')
     expect(context.evidence.some((item) => item.quote.includes('留存分析'))).toBe(true)
+    const practice = materialAnswerContext('留存分析', [document], undefined, { maxChunks: 2, excerptCharacters: 450 })
+    expect(practice.evidence).toHaveLength(2)
+    expect(practice.evidence.every((item) => item.quote.length <= 450 && document.content.includes(item.quote))).toBe(true)
+    expect(practice.content).toContain('每块最多发送450字符')
   })
   it('uses the explicitly selected model for each real protocol invocation, with truthful task counts', async () => {
     runtime.state!.settings.modelBindings = { overrides: { materials: { providerId: 'deepseek', modelId: 'chosen-material-model' } } }

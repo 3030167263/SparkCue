@@ -10,6 +10,8 @@ vi.mock('../src/main/services/storage', () => ({ loadState: async () => structur
 vi.mock('../src/main/services/aiTasks', () => ({ aiFetch: (...args: Parameters<typeof fetch>) => fetch(...args), observeAiTransport: (sent: (at: number) => void, operation: () => Promise<unknown>) => { sent(Date.now()); return operation() }, runAiOperation: async (_: unknown, operation: () => Promise<unknown>) => operation(), setAiTaskModel: () => {} }))
 import { buildPreparationRequest, changePreparationQuestion, flushPreparationWorkbench, hydrateWorkbenchPreparation, loadPreparationWorkbench, preparationForInterview, preparationWorkbenchStatus, retryPreparationSearch, startPreparationWorkbench } from '../src/main/services/preparationWorkbench'
 import { preparationRunContext } from '../src/shared/preparationWorkbench'
+import { readFileSync } from 'node:fs'
+const extraQuestionResponses = JSON.parse(readFileSync(new URL('./fixtures/preparation-0520-extra-questions.json', import.meta.url), 'utf8')) as Array<{ id: string; response: unknown }>
 const draft: PreparationDraft = { id: 'test', company: '合成公司', role: '产品经理', round: '业务面', primaryResumeId: 'cv', jobDescriptionId: 'jd', materialIds: [] }
 function modules(invalid = false): unknown[] { return [
   { module: 'company', items: [{ text: '岗位要求用户研究。', sourceIds: ['D2S1'] }] },
@@ -28,6 +30,18 @@ beforeEach(async () => {
 })
 afterEach(async () => { await flushPreparationWorkbench(); vi.unstubAllGlobals(); await rm(runtime.root, { recursive: true, force: true }) })
 describe('independent preparation service', () => {
+  it.each(extraQuestionResponses)('replays actual extra-question response $id and adopts only one valid question', async ({ response }) => {
+    const initial = await finished((await startPreparationWorkbench({ draft, options: { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 } })).id)
+    const original = initial.modules.questions!.questions![0]
+    vi.mocked(fetch).mockResolvedValue(generated([response]))
+    const changed = await changePreparationQuestion({ runId: initial.id, questionId: 'Q1' })
+    expect(changed.lastQuestionChange?.phase).toBe('complete')
+    expect(changed.modules.questions?.questions).toHaveLength(3)
+    expect(changed.modules.questions!.questions![0].question).not.toBe(original.question)
+    expect(changed.modules.questions!.questions![0].sourceIds).toEqual(original.sourceIds)
+    expect(changed.modules.questions!.questions![0].dimension).toBe(original.dimension)
+    expect(changed.questionHistory).toContainEqual(original)
+  })
   it('shares one repair allowance between long reading and the final modules', async () => {
     runtime.state.providers.push({ ...runtime.state.providers[0], id: 'deepseek', endpoint: 'https://api.deepseek.com/chat/completions' })
     runtime.state.documents[0].content = '访谈记录与需求核对过程。'.repeat(10000)
@@ -144,10 +158,28 @@ describe('independent preparation service', () => {
     expect(result.calls).toBe(result.reading!.total + 1)
     expect(result.coverage.every((row) => row.sentCharacters === row.totalCharacters)).toBe(true)
   })
-  it('retains the original question if replacement changes its evidence or repeats it', async () => {
+  it('retains original evidence and dimension even if the model returns different metadata', async () => {
     const result = await finished((await startPreparationWorkbench({ draft, options: { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 } })).id)
     vi.mocked(fetch).mockResolvedValue(generated([{ module: 'questions', questions: [{ question: '换个角度谈谈访谈判断依据好吗？', text: '依据改变', intent: '判断', dimension: '错误维度', sourceIds: ['D2S1'], followUps: [] }] }]))
-    await expect(changePreparationQuestion({ runId: result.id, questionId: 'Q1' })).rejects.toThrow('原题保留')
-    expect((await preparationWorkbenchStatus(result.id))!.modules.questions!.questions![0].dimension).toBe('用户研究')
+    const changed = await changePreparationQuestion({ runId: result.id, questionId: 'Q1' })
+    expect(changed.modules.questions!.questions![0]).toMatchObject({ dimension: '用户研究', sourceIds: ['D2S1'], text: '岗位要求用户研究。' })
+    expect(changed.questionHistory?.[0].question).toBe(result.modules.questions!.questions![0].question)
+    const request = JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)![1]!.body))
+    expect(request.messages[0].content).not.toContain('只返回六个独立JSON对象')
+  })
+  it('accepts a top-level questions array and keeps the original source metadata', async () => {
+    const result = await finished((await startPreparationWorkbench({ draft, options: { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 } })).id)
+    vi.mocked(fetch).mockResolvedValue(generated([{ questions: [{ question: '如果调研对象意见矛盾，你会怎样设计后续核验？', intent: '判断核验方法', followUps: [] }] }]))
+    const changed = await changePreparationQuestion({ runId: result.id, questionId: 'Q1' })
+    expect(changed.modules.questions!.questions![0]).toMatchObject({ dimension: '用户研究', sourceIds: ['D2S1'] })
+  })
+  it('retains the original question when the model repeats it or invents a personal result', async () => {
+    const result = await finished((await startPreparationWorkbench({ draft, options: { ...DEFAULT_PREPARATION_OPTIONS, questionCount: 3 } })).id)
+    const original = result.modules.questions!.questions![0]
+    vi.mocked(fetch).mockResolvedValueOnce(generated([{ module: 'questions', questions: [{ question: original.question, intent: '判断', followUps: [] }] }]))
+    await expect(changePreparationQuestion({ runId: result.id, questionId: original.id })).rejects.toThrow('高度相似')
+    vi.mocked(fetch).mockResolvedValueOnce(generated([{ module: 'questions', questions: [{ question: '你当时主导了项目并提升了50%，能解释具体原因吗？', intent: '判断', followUps: [] }] }]))
+    await expect(changePreparationQuestion({ runId: result.id, questionId: original.id })).rejects.toThrow(/未确认/u)
+    expect((await preparationWorkbenchStatus(result.id))!.modules.questions!.questions![0].question).toBe(original.question)
   })
 })

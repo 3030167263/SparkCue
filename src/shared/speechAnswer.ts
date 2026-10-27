@@ -4,7 +4,7 @@ import { redactCredentialText } from './sourceQuality'
 import type { DialogueAct } from './types'
 import { sourceQuoteUnits } from './sourceQuote'
 import { sourceQuotePolicy } from './sourceQuoteProtocol'
-import { SourceQuoteStream } from './sourceQuoteStream'
+import { SourceQuoteStream, type SourceQuotePolicy } from './sourceQuoteStream'
 
 const TOKEN = SPEECH_SUPPORT_DELIMITER.trim()
 export const NEEDS_INPUT_TOKEN = '<<<SPARKCUE_NEEDS_INPUT_V1>>>'
@@ -124,11 +124,11 @@ export class SpeechStreamDecoder {
   private emitted = 0
   private prose = ''
   private sourceStream?: SourceQuoteStream
-  constructor(private context: SupportContext, private policy: NaturalAnswerConfiguration['supplementPolicy'] = 'anchored-actions-qualitative', private protocol: 1 | 2 | 3 = 1, sourceIds?: string[]) {
+  constructor(private context: SupportContext, private policy: NaturalAnswerConfiguration['supplementPolicy'] = 'anchored-actions-qualitative', private protocol: 1 | 2 | 3 = 1, sourceIds?: string[], sourcePolicy?: SourceQuotePolicy) {
     if (protocol === 3) {
       const request = { ...context, question: context.question ?? '', groundingLevel: context.groundingLevel ?? 5 }
       const units = sourceQuoteUnits(request).units.filter((unit) => sourceIds === undefined || sourceIds.includes(unit.id))
-      this.sourceStream = new SourceQuoteStream(units, sourceQuotePolicy(request, policy))
+      this.sourceStream = new SourceQuoteStream(units, sourcePolicy ?? sourceQuotePolicy(request, policy))
     }
   }
   currentAnswer(): string { return this.prose }

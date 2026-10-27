@@ -10,7 +10,7 @@ const artifacts = process.env.SPARKCUE_E2E_ARTIFACT_DIR || path.join(root, 'work
 await mkdir(artifacts, { recursive: true })
 const calls = [], report = { passed: false, paidCalls: 0, searches: 0, checks: [], geometry: [], errors: [] }
 async function until(predicate, timeout = 30000) { const deadline = Date.now() + timeout; while (Date.now() < deadline) { if (await predicate()) return; await new Promise((resolve) => setTimeout(resolve, 50)) } throw new Error('Awaited desktop condition timed out') }
-let failSearch = false
+let failSearch = false, slowReplacement = false, replacements = 0
 const question = (n) => ({ question: ['如何从访谈中识别值得解决的真实问题？', '你会如何制定小样本调研的招募方案？', '当业务需求与调研发现相互矛盾时，你如何取舍？', '上线后发现用户反馈与行为数据不一致，你会如何验证？', '资源不足时，你如何确定本轮需求优先级？', '请说明如何把一次调研结论传递给研发并验证理解一致？'][n - 1], text: '岗位要求用户研究与需求判断。', intent: '判断实际验证方法', dimension: '用户研究', sourceIds: ['D2S1'], followUps: ['如何排除样本偏差？'] })
 const rows = [
   { module: 'company', items: [{ text: '本场岗位强调用户研究。目标公司文化尚缺少可靠材料。', sourceIds: ['D2S1'] }] },
@@ -26,11 +26,21 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"data":[{"id":"deepseek-fixture"}]}'); return }
   const body = JSON.parse(text); calls.push(body)
   const prompt = body.messages.map((row) => row.content).join('\n')
+  if (prompt.includes('你是面试练习评分教练')) {
+    const quote = '我先整理访谈记录'
+    const result = { dimensions: [{ id: 'relevance', score: 24, reason: '回应了问题。', evidenceQuote: quote }, { id: 'action', score: 20, reason: '说明了行动。', evidenceQuote: quote }, { id: 'evidence', score: 15, reason: '提到了资料。', evidenceQuote: quote }, { id: 'expression', score: 12, reason: '顺序清楚。', evidenceQuote: quote }], strengths: [{ point: '说明了具体步骤。', evidenceQuote: quote }], improvements: [{ point: '可以补充核对方法。', evidenceQuote: '' }], approach: ['先说明做法，再补充依据。'] }
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(result) } }] })); return
+  }
   res.writeHead(200, { 'Content-Type': 'text/event-stream' })
   const send = (content) => res.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`)
-  if (prompt.includes('只返回questions模块且只生成1题')) send(JSON.stringify({ module: 'questions', questions: [{ ...question(1), question: '遇到用户给出相反意见时，你会设计怎样的对照实验核实判断？' }] }))
+  if (prompt.includes('你是面试出题助手')) {
+    replacements++
+    if (slowReplacement) await new Promise((resolve) => setTimeout(resolve, 1800))
+    send(JSON.stringify({ module: 'questions', questions: [{ ...question(1), question: replacements === 1 ? '遇到用户给出相反意见时，你会设计怎样的对照实验核实判断？' : '如果样本来源偏差较大，你会怎样补充调研并核对结论？' }] }))
+  }
   else if (prompt.includes('你是面试准备分析师')) { send(JSON.stringify(rows[0]) + '\n'); await new Promise((resolve) => setTimeout(resolve, 1000)); send(rows.slice(1).map((row) => JSON.stringify(row)).join('\n')) }
-  else send('我会先说明访谈对象和判断依据，再用已确认的需求验证经历回答。资料没有提供的结果数字，我会保留为待补充。')
+  else send('<<<G>>>我会先说明访谈对象和判断依据，再用已确认的需求验证经历回答。资料没有提供的结果数字，应保留为待补充。\n')
   res.end(`\n\ndata: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`)
 })
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -72,13 +82,43 @@ try {
   await workbench.getByRole('button', { name: '换一道', exact: true }).first().click()
   await workbench.getByRole('heading', { name: /遇到用户给出相反意见/ }).waitFor()
   assert.equal(calls.length, 2); report.checks.push('replace-question-keeps-original-dimension-and-source-ids')
-  await workbench.getByRole('button', { name: '按当前回答配置试答', exact: true }).first().click()
+  const input = workbench.locator('.preparation-practice textarea').first()
+  await input.fill('我先整理访谈记录，再和团队确认优先级。')
+  await workbench.getByRole('button', { name: '提交试答并评分', exact: true }).first().click()
+  await page.locator('.sidebar nav').getByRole('button', { name: '设置', exact: true }).click()
+  await page.locator('.sidebar nav').getByRole('button', { name: '面试准备', exact: true }).click()
+  await workbench.waitFor()
+  await nav.getByRole('button', { name: '试答', exact: true }).click()
+  await workbench.getByText('本次得分：71/100').first().waitFor()
   await workbench.locator('.preparation-trial-answer').getByText(/我会先说明访谈对象/).waitFor()
   await page.waitForFunction(() => document.querySelector('.preparation-trial-answer')?.textContent?.includes('待补充'))
+  await workbench.locator('.preparation-practice textarea').first().fill('我先整理访谈记录，再和团队确认优先级。随后核对反馈。')
+  await workbench.getByRole('button', { name: '提交试答并评分', exact: true }).first().click()
+  await until(() => page.evaluate(async () => (await window.interviewApi.preparation.load()).practiceAttempts?.filter((row) => row.grade.phase === 'complete' && row.reference.phase === 'complete').length === 2))
+  await workbench.getByText(/查看本题历史作答 · 1 次/).waitFor()
+  await workbench.getByText('本次得分：71/100', { exact: true }).first().scrollIntoViewIfNeeded()
+  await page.screenshot({ path: path.join(artifacts, '逐题评分-本机夹具.png') })
+  await workbench.getByRole('heading', { name: '满分参考回答', exact: true }).first().scrollIntoViewIfNeeded()
+  await page.screenshot({ path: path.join(artifacts, '参考回答-本机夹具.png') })
+  report.checks.push('route-change-recovers-independent-score-and-answer', 'repeated-attempts-have-distinct-scores-and-local-history')
+  slowReplacement = true
+  await workbench.getByRole('button', { name: '换一道', exact: true }).first().click()
+  await workbench.getByRole('button', { name: '取消换题', exact: true }).waitFor()
+  await page.screenshot({ path: path.join(artifacts, '换题加载-本机夹具.png') })
+  await workbench.getByRole('button', { name: '取消换题', exact: true }).click()
+  await workbench.getByText(/取消换题，原题保留/).waitFor()
+  assert.equal(await workbench.getByRole('heading', { name: /遇到用户给出相反意见/ }).count(), 1)
+  report.checks.push('cancel-replacement-preserves-question-and-shows-specific-result')
+  slowReplacement = false
+  await workbench.getByRole('button', { name: '换一道', exact: true }).first().click()
+  await workbench.getByRole('heading', { name: /如果样本来源偏差较大/ }).waitFor()
+  await workbench.getByText(/查看换题前的作答 · 2 次/).waitFor()
+  assert.equal(await workbench.locator('.preparation-practice textarea').first().inputValue(), '')
+  report.checks.push('replacement-keeps-old-question-and-attempts-in-history')
   const workspace = await page.evaluate(() => window.interviewApi.preparation.load())
   assert.equal((await page.evaluate(() => window.interviewApi.state.load())).sessions.length, 0)
   const run = workspace.runs[0]
-  const traceRequest = calls.at(-1)
+  const traceRequest = calls.findLast((item) => JSON.stringify(item).includes('本场准备'))
   assert.match(JSON.stringify(traceRequest), /本场准备|本场面试准备/)
   report.checks.push('trial-uses-real-answer-assembler-and-preparation-without-formal-session')
   for (const [width, height, zoom] of [[1366, 768, 1], [1920, 1080, 1], [1366, 768, 1.25]]) {
@@ -114,9 +154,10 @@ try {
   await page.locator('.sidebar nav').getByRole('button', { name: '面试准备', exact: true }).click()
   await nav.getByRole('button', { name: '公司信息', exact: true }).click()
   failSearch = true
+  const callsBeforeSearch = calls.length
   await workbench.getByRole('button', { name: '重试搜索', exact: true }).click()
   await until(() => page.evaluate(async () => (await window.interviewApi.preparation.status((await window.interviewApi.preparation.load()).runs[0].id)).search.phase === 'failed'))
-  assert.equal(calls.length, 3, 'Retrying search must not invoke the model')
+  assert.equal(calls.length, callsBeforeSearch, 'Retrying search must not invoke the model')
   assert.equal((await page.evaluate((id) => window.interviewApi.preparation.status(id), run.id)).phase, 'partial')
   report.checks.push('failed-search-is-not-empty-or-complete-and-keeps-model-results')
   await page.getByRole('dialog', { name: '本次面试准备问题', exact: true }).getByRole('button', { name: '关闭提示', exact: true }).click()
@@ -124,7 +165,7 @@ try {
   await workbench.getByRole('button', { name: '重新准备', exact: true }).click()
   await until(() => page.evaluate(async () => { const current = (await window.interviewApi.preparation.load()).runs[0]; return current.phase === 'complete' && current.reusedModules?.length === 6 }))
   const reused = (await page.evaluate(() => window.interviewApi.preparation.load())).runs[0]
-  assert.equal(reused.calls, 0); assert.equal(calls.length, 3)
+  assert.equal(reused.calls, 0); assert.equal(calls.length, callsBeforeSearch)
   await workbench.getByText(/已复用6个来源未变/).waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false)
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))

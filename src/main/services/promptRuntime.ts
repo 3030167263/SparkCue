@@ -161,6 +161,7 @@ export function preparePromptExecution(
     ...(request.resolvedSpeakingStyle?.available ? { styleVersionId: request.resolvedSpeakingStyle.versionId } : {}),
     ...(assembly.source.snapshot.naturalAnswer ? { levelMeaning: 'specificity' as const, supplementPolicy: assembly.source.snapshot.naturalAnswer.supplementPolicy,
       speechProtocol: (assembly.source.snapshot.naturalAnswer.intentPolicyVersion ?? 0) >= 5 && assembly.modules.some((item) => item.id === 'verified-personal-statements' && item.included) ? 3 as const : (assembly.source.snapshot.naturalAnswer.intentPolicyVersion ?? 0) >= 3 ? 2 as const : 1 as const } : {}),
+    ...(assembly.modules.some((item) => item.id === 'runtime-practice-source-protocol' && item.included) ? { speechProtocol: 3 as const } : {}),
     schemeId: assembly.source.scheme.id,
     schemeName: redactCredentialText(assembly.source.scheme.name),
     versionId: assembly.source.versionId,

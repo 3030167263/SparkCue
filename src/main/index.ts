@@ -14,7 +14,8 @@ import { LocalAsrManager } from './services/localAsrManager'
 import { OcrManager } from './services/ocrManager'
 import { acknowledgeAnswerPresentation, cancelAnswer, generateAnswer, generatePromptTest, previewPrompt, testProvider } from './services/llm'
 import { startNaturalPreparation, naturalPreparationStatus, cancelNaturalPreparation } from './services/naturalPreparation'
-import { loadPreparationWorkbench, savePreparationDraft, startPreparationWorkbench, preparationWorkbenchStatus, preparationForInterview, cancelPreparationWorkbench, changePreparationQuestion, retryPreparationSearch, flushPreparationWorkbench } from './services/preparationWorkbench'
+import { loadPreparationWorkbench, savePreparationDraft, startPreparationWorkbench, preparationWorkbenchStatus, preparationForInterview, cancelPreparationWorkbench, changePreparationQuestion, preparationQuestionStatus, cancelPreparationQuestion, savePreparationPracticeDraft, retryPreparationSearch, flushPreparationWorkbench } from './services/preparationWorkbench'
+import { startPreparationPractice, cancelPreparationPractice, retryPreparationPractice } from './services/preparationPractice'
 import { generateIntentReview, cancelIntentReview } from './services/intentReview'
 import { fetchPublicCompanySource } from './services/publicCompanySource'
 import { loadSpeechStyle, configureSpeechStyle, saveSpeechSample, includeSpeechSample, relearnSpeechStyle, useSpeechStyleVersion, clearSpeechStyle, learnSpeechFromState, onSpeechStyleSaved, previewHistorySpeech, importHistorySpeech, editSpeechAnalysis } from './services/speechStyle'
@@ -267,6 +268,12 @@ function registerIpc(): void {
   ipcMain.handle('preparation:cancel', (_event, id) => cancelPreparationWorkbench(id))
   ipcMain.handle('preparation:retry-search', (_event, id) => retryPreparationSearch(id))
   ipcMain.handle('preparation:change-question', (_event, input) => changePreparationQuestion(input))
+  ipcMain.handle('preparation:question-status', (_event, id) => preparationQuestionStatus(id))
+  ipcMain.handle('preparation:cancel-question', (_event, id) => cancelPreparationQuestion(id))
+  ipcMain.handle('preparation:practice-draft', (_event, input) => savePreparationPracticeDraft(input))
+  ipcMain.handle('preparation:practice-start', (event, input) => { const window = BrowserWindow.fromWebContents(event.sender); if (!window) throw new Error('应用窗口尚未准备好。'); return startPreparationPractice(window, input) })
+  ipcMain.handle('preparation:practice-retry', (event, input) => { const window = BrowserWindow.fromWebContents(event.sender); if (!window) throw new Error('应用窗口尚未准备好。'); return retryPreparationPractice(window, input) })
+  ipcMain.handle('preparation:practice-cancel', (_event, id) => cancelPreparationPractice(id))
   ipcMain.handle('materials:public-source', (_event, url: string) => fetchPublicCompanySource(url))
   ipcMain.handle('natural-preparation:status', (_event, id: string) => naturalPreparationStatus(id))
   ipcMain.handle('intent-review:generate', (_event, id: string) => generateIntentReview(id))
