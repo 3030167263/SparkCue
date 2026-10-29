@@ -70,6 +70,20 @@ describe('0.5.21 task, spoken sources and stream regressions', () => {
     expect(decoder.push('如果我来做，会先看工具适用条件。')).toContain('工具适用条件')
     expect(decoder.finish().support.sourceCheck?.rejected).toEqual([])
   })
+  it('preserves ordinary viewpoints and hypothetical handoffs without treating them as personal history', () => {
+    for (const text of ['我的看法是工具边界需要先说清楚。', '我对这个问题的理解是候选范围过大。', '我把这个问题理解为边界不清。', '我是这样理解的：关键是工具区分度。', '如果换成我来做，我会先核对工具说明。']) {
+      const decoder = new SpeechStreamDecoder(request, 'facts-first-inference', 4)
+      expect(decoder.push(text)).toBe(text + '\n')
+      expect(decoder.finish().support.sourceCheck?.rejected).toEqual([])
+    }
+  })
+  it('does not let viewpoint wording approve an embedded unknown personal action', () => {
+    for (const text of ['我的看法是我以前主导过预算谈判。', '我对自己主导预算谈判的理解是要先明确目标。', '我把自己负责整体交付看作核心经验。', '如果换成我来做，我会用以前主导的项目经验。']) {
+      const decoder = new SpeechStreamDecoder(request, 'facts-first-inference', 4)
+      expect(decoder.push(text)).toBe('')
+      expect(decoder.finish().support.sourceCheck?.rejected).toHaveLength(1)
+    }
+  })
   it('keeps every packet boundary equivalent and hides all control and auxiliary text', () => {
     const fact = spokenFactUnits(request).units.find(unit => unit.text === '我提供12条用例')!
     const raw = `<<<F:${fact.id}>>>\n<<<G>>>我会先缩小候选范围。再用误调用样本验证。${tail}`

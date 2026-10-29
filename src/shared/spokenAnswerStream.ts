@@ -52,11 +52,17 @@ export class SpokenAnswerStream {
     if (clauses.length > 1 && clauses.some(part => this.units.some(unit => matchesSpokenFact(part, unit)))) {
       return clauses.map(part => this.speech(part)).join('')
     }
-    const stance = text.replace(/我的(?:结论|观点|理解|判断|建议|思路|体会|感受)(?:是|在于)?/gu, '结论')
-      .replace(/(?:如果|假如|假设)(?:让)?我(?:来)?(?:处理|负责|设计|做|解决|推荐|选择|判断)/gu, '如果采用这种方案')
+    const stance = text.replace(/我(?:自己)?的(?:结论|观点|看法|理解|判断|建议|思路|体会|感受)(?:是|在于)?/gu, '结论')
+      // Remove only the viewpoint subject. Keep its object and the rest of
+      // the sentence so an embedded past action is still checked below.
+      .replace(/我(?=对[^，,。！？!?；;\n]{1,60}的(?:理解|看法|判断|认识|建议))/gu, '')
+      .replace(/我(?=把[^，,。！？!?；;\n]{1,60}(?:理解为|看作|视为))/gu, '')
+      .replace(/我(?=是(?:这样|这么)(?:理解|考虑|看待))/gu, '')
+      .replace(/(?:如果|假如|假设)(?:让|换(?:成)?|交给)?我(?:来)?(?:处理|负责|设计|做|解决|推荐|选择|判断)/gu, '如果采用这种方案')
       .replace(/我(?:更|比较)?(?:关注|关心|看重|在意|倾向于)/gu, '当前关注')
     const candidate = this.units.find(unit => unit.sourceId === 'candidate-name')?.quote
-    if (hasUnsourcedPersonalClaim(stance) || IMPLICIT_PERSONAL.test(text) || ABILITY_CLAIM.test(text) || Boolean(candidate && text.includes(candidate))) { this.reject(text, '个人断言无法对应本次口述事实；保留其他有效内容。'); return '' }
+    const embeddedPersonal = /我(?:对|把)(?:自己|本人).{0,50}(?:负责|参与|主导|带领|完成|做过|管理|提供)/u.test(text)
+    if (hasUnsourcedPersonalClaim(stance) || embeddedPersonal || IMPLICIT_PERSONAL.test(text) || ABILITY_CLAIM.test(text) || Boolean(candidate && text.includes(candidate))) { this.reject(text, '个人断言无法对应本次口述事实；保留其他有效内容。'); return '' }
     const clarification = this.mode === 'C'
     if (clarification && (text.length > 80 || !/[？?]$/u.test(text))) { this.reject(text, '澄清应为一个简短问题。'); return '' }
     const transition = /^(?:您好|你好|谢谢|具体来说|另外|接下来|这部分|再说|我的理解是)[。！!]?$/u.test(text)

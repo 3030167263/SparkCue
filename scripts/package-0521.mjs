@@ -8,13 +8,15 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import assert from 'node:assert/strict'
 import { _electron as electron } from 'playwright-core'
-const root=path.resolve(import.meta.dirname,'..'), source=path.join(root,'dist/win-unpacked'), destination=path.resolve(root,'../../outputs/0.5.21-口述与回答规则-候选版-20261029')
-const report=JSON.parse(await readFile(path.join(root,'docs/qa/0.5.21/acceptance.json'),'utf8'))
+const r2=process.argv.includes('--r2')
+const root=path.resolve(import.meta.dirname,'..'), source=path.join(root,'dist/win-unpacked'), destination=path.resolve(root, r2 ? '../../outputs/0.5.21-口述与回答规则-候选版-r2-20261029' : '../../outputs/0.5.21-口述与回答规则-候选版-20261029')
+const qaDirectory=path.join(root, r2 ? 'docs/qa/0.5.21/r2' : 'docs/qa/0.5.21')
+const report=JSON.parse(await readFile(path.join(qaDirectory,'acceptance.json'),'utf8'))
 assert.equal(report.desktop.passed,true);assert.equal(report.accepted,false)
 const hash=data=>createHash('sha256').update(data).digest('hex')
 assert.equal(hash(await readFile(path.join(source,'resources/app.asar'))),report.actualAsarSha256)
 await mkdir(destination,{recursive:true})
-const folderName='SparkCue-0.5.21-x64', zipFile=path.join(destination,'SparkCue-Windows-x64-0.5.21-候选版.zip'), archive=new JSZip(), manifest=[]
+const folderName=r2?'SparkCue-0.5.21-r2-x64':'SparkCue-0.5.21-x64', zipFile=path.join(destination,r2?'SparkCue-Windows-x64-0.5.21-r2-候选版.zip':'SparkCue-Windows-x64-0.5.21-候选版.zip'), archive=new JSZip(), manifest=[]
 async function add(directory, relative=''){
  for(const entry of await readdir(directory,{withFileTypes:true})){
   const name=path.posix.join(relative,entry.name), file=path.join(directory,entry.name)
@@ -27,7 +29,7 @@ async function add(directory, relative=''){
  }
 }
 await add(source)
-for(const [file,name]of [['docs/0.5.21-usage.md','使用说明.md'],['docs/0.5.21-acceptance.md','验收报告.md'],['docs/0.5.21-design.md','四项问题处理方案.md'],['docs/qa/0.5.21/acceptance.json','逐例验收记录.json']]){
+for(const [file,name]of [['docs/0.5.21-usage.md','使用说明.md'],['docs/0.5.21-acceptance.md','验收报告.md'],['docs/0.5.21-design.md','四项问题处理方案.md'],[r2?'docs/qa/0.5.21/r2/acceptance.json':'docs/qa/0.5.21/acceptance.json','逐例验收记录.json'], ...(r2?[['docs/0.5.21-r2-followup.md','R2补充验收说明.md']]:[])]){
  const bytes=await readFile(path.join(root,file));archive.file(`${folderName}/${name}`,bytes);await writeFile(path.join(destination,name),bytes)
 }
 await pipeline(archive.generateNodeStream({streamFiles:true,compression:'DEFLATE',compressionOptions:{level:6}}),createWriteStream(zipFile))
@@ -53,7 +55,7 @@ try{
  assert.equal(runtime.version,'0.5.21');assert.equal(runtime.arch,'x64');assert.equal(runtime.visible,true);assert.match(runtime.title,/SparkCue/u)
 }finally{await app.close()}
 const result={status:report.status,zip:zipFile,zipSha256:hash(await readFile(zipFile)),exeSha256:hash(bytes),asarSha256:report.actualAsarSha256,runtime,verifiedFiles:manifest.length,paidCalls:0,extracted,profile}
-await writeFile(path.join(root,'docs/qa/0.5.21/package.json'),JSON.stringify(result,null,2))
+await writeFile(path.join(qaDirectory,'package.json'),JSON.stringify(result,null,2))
 await writeFile(path.join(destination,'文件校验与启动记录.json'),JSON.stringify(result,null,2))
 await writeFile(path.join(destination,'SHA256.txt'),`${result.zipSha256}  ${path.basename(zipFile)}\n${result.exeSha256}  ${folderName}/windows.software.exe\n${result.asarSha256}  ${folderName}/resources/app.asar\n`)
 console.log(JSON.stringify(result))
