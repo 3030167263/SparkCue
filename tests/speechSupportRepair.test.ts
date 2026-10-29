@@ -46,6 +46,15 @@ describe('non-blocking auxiliary repair bound to an immutable answer', () => {
     for (const [req, tr, support] of [[request, trace, { ...incomplete, status: 'complete' }], [{ ...request, stage: 'outline' }, trace, incomplete], [request, { ...trace, modules: [] }, incomplete]] as Array<[GenerateAnswerRequest, PromptExecutionTrace, SpeechAnswerSupport]>) await scheduleSpeechSupportRepair(window, req, env.provider, tr, answer, support)
     expect(env.request).not.toHaveBeenCalled(); expect(await listSpeechSupportRepairs()).toEqual([])
   })
+  it('preserves permission guidance when repairing only the missing intent', async () => {
+    const question = '你如何理解工具选择？', needsInput = ['当前设置只使用已确认资料，可开启通用知识与方法。']
+    env.request.mockResolvedValue(JSON.stringify({ citations: [], supplements: [], needsInput, intent: { act: 'question', focus: '工具选择', questionQuote: '如何理解工具选择' } }))
+    const support: SpeechAnswerSupport = { ...incomplete, version: 3, gapType: 'permission', needsInput, citations: [], derivedFields: ['citations', 'supplements', 'needsInput'], sourceCheck: { used: [], rejected: [], missingSlots: [] } }
+    await scheduleSpeechSupportRepair(window, { ...request, question }, env.provider, { ...trace, speechProtocol: 4 }, '', support)
+    await complete()
+    expect(chunks.at(-1)?.speechSupport?.gapType).toBe('permission')
+    expect(chunks.at(-1)?.speechSupport?.needsInput).toEqual(needsInput)
+  })
   it('retains valid data on failure and supports explicit retry from persisted context', async () => {
     env.request.mockRejectedValueOnce(new Error('synthetic transport failure'))
     await scheduleSpeechSupportRepair(window, request, env.provider, trace, answer, incomplete)

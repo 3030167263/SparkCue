@@ -98,6 +98,7 @@ async function execute(window: BrowserWindow, entry: RepairEntry, controller: Ab
       const parts = Object.fromEntries(fields.map((field) => [field, entry.support.parts?.[field] === 'valid' ? 'valid' : parsed.parts?.[field] ?? 'missing'])) as NonNullable<SpeechAnswerSupport['parts']>
       if (Object.values(parts).some((part) => part !== 'valid') || (!entry.support.derivedFields?.includes('needsInput') && JSON.stringify(parsed.needsInput ?? []) !== JSON.stringify(originalNeeds))) throw new Error(parsed.warnings.join(' ') || '补齐结果改变了需要补充的信息，未采用。')
       entry.support = { ...parsed,
+        ...(entry.support.gapType ? { gapType: entry.support.gapType } : {}),
         version: entry.support.version, ...(entry.support.optionalPreparation ? { optionalPreparation: entry.support.optionalPreparation } : {}), ...(entry.support.effectiveAnswerPolicy ? { effectiveAnswerPolicy: entry.support.effectiveAnswerPolicy } : {}), status: 'complete', parts,
         ...(entry.support.derivedFields ? { derivedFields: entry.support.derivedFields } : {}),
         ...(entry.support.sourceCheck ? { sourceCheck: entry.support.sourceCheck,
