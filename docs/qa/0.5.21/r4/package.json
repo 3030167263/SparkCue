@@ -1,0 +1,56 @@
+{
+  "status": "candidate-task-scope-local-verified-real-quality-pending",
+  "zip": "C:\\Users\\ccq\\Documents\\Codex\\2026-08-29\\github\\outputs\\0.5.21-回答范围修复-候选版-r4-20261029\\SparkCue-Windows-x64-0.5.21-r4-候选版.zip",
+  "zipSha256": "6a4a0ae65ccd7abac7b0aa6852996adaa3ed2a7bfa9a99379152970711481fd7",
+  "exeSha256": "5a7ce6c1b9eaa990271b9869d8236ac903408ec301d29a75b9598e81ef7b0c17",
+  "asarSha256": "65097c56c71b7893348199e0f1639fc9a3f3f1844611734710c08322b15f8cd3",
+  "runtime": {
+    "version": "0.5.21",
+    "arch": "x64",
+    "name": "windows.software.exe",
+    "visible": true,
+    "title": "SparkCue · 为面试来点灵感"
+  },
+  "verifiedFiles": 142,
+  "verifiedDocuments": [
+    {
+      "name": "使用说明.md",
+      "sha256": "21c9ce037496c598318f2a4a5c51003583d513138cfaffc375ef49abfd9de2b9"
+    },
+    {
+      "name": "验收报告.md",
+      "sha256": "d401e84b9c87ced1152a60d5f9dfeb4f7023bbfb3812cd02087a3afc781d2a6d"
+    },
+    {
+      "name": "结构修复与剩余问题.md",
+      "sha256": "6600a28fd1dc2590d27c3cd817295699a67d5a6af2975b0767e804d061e03ee7"
+    },
+    {
+      "name": "本地验收记录.json",
+      "sha256": "b2e7593c164d67f620ea94be71e626bc9e820c2c6ed75b43ef91d222a62bc301"
+    },
+    {
+      "name": "R2历史验收报告.md",
+      "sha256": "b3d2f4b671d1af3b25ef4a583a6fed6ac672d974b2ea1061c4af8c000e1b7575"
+    },
+    {
+      "name": "R2固定40例记录.md",
+      "sha256": "191c98c965167d2b0f61a358edff5aad398ef96903ed09bcc73d9a7dedf64bdf"
+    },
+    {
+      "name": "R2根因分析.md",
+      "sha256": "4b4fc84a0e93ca9d6e4792107ab51c1380858f6dd05ebc78d2f62ea53d8b085e"
+    },
+    {
+      "name": "R2请求记录.json",
+      "sha256": "2ea5ad593aa2caf92e08105a41a82a36b3a7ae543ce9c2ade2f5f9481a899bfe"
+    },
+    {
+      "name": "R2调用账本.jsonl",
+      "sha256": "02ae5eabc8603b41441e981b5d31ea75a4ecef856125f6fd3637c5ce9e3cbee4"
+    }
+  ],
+  "paidCalls": 0,
+  "extracted": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-0521-zip-1QTQwN",
+  "profile": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-0521-zip-profile-O6rtk3"
+}

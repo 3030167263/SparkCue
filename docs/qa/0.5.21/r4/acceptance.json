@@ -1,0 +1,383 @@
+{
+  "version": "0.5.21",
+  "revision": "r4",
+  "status": "candidate-task-scope-local-verified-real-quality-pending",
+  "accepted": false,
+  "sourceCommit": "cd33100529112e245c56cec5ee7e913972d3372e",
+  "actualAsarSha256": "65097c56c71b7893348199e0f1639fc9a3f3f1844611734710c08322b15f8cd3",
+  "modelCalls": 0,
+  "searchCalls": 0,
+  "unitTests": {
+    "passed": 1148,
+    "skipped": 2,
+    "filesPassed": 145,
+    "filesSkipped": 1,
+    "command": "vitest run --reporter=dot --maxWorkers=1"
+  },
+  "desktop": {
+    "complete": true,
+    "passed": true,
+    "paidCalls": 0,
+    "packageSha256": "65097c56c71b7893348199e0f1639fc9a3f3f1844611734710c08322b15f8cd3",
+    "results": [
+      {
+        "id": "workbench",
+        "script": "e2e-0519-preparation",
+        "flags": [],
+        "scriptSha256": "1a726ae8ff9140130ab155d0cfac88d869049f866ac89cac384e71fe7a991e9d",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 12987
+      },
+      {
+        "id": "desktop-copy",
+        "script": "e2e-0519-desktop-identity",
+        "flags": [],
+        "scriptSha256": "b0ddd25e923ccabf1430555e9ddc8b6bbf1d5b8a6f769fe9ba7c1f16519c4f94",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 25769
+      },
+      {
+        "id": "first-character",
+        "script": "e2e-first-character",
+        "flags": [],
+        "scriptSha256": "214ed0e5e39bedf14589fc48d58b053c8be93e02f91351941bf12c40f8a994f1",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 2666
+      },
+      {
+        "id": "conversation-memory",
+        "script": "e2e-conversation-memory",
+        "flags": [],
+        "scriptSha256": "e779a89ae61c85e4cd6c66540c4aa3a61371a3bbe44309dbff534156d65418e3",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 9935
+      },
+      {
+        "id": "intent-strategy",
+        "script": "e2e-intent-strategy",
+        "flags": [
+          "--support-repair"
+        ],
+        "scriptSha256": "827a750d2aefedce8e282c754ff99d37b2b9576ef31627ac0ab2dec332602be3",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 41765
+      },
+      {
+        "id": "intent-review",
+        "script": "e2e-intent-review",
+        "flags": [],
+        "scriptSha256": "b61d04e36bfa984cf30002ad8074fa7475206dddadfb01404a26b9f8daa358c7",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 3847
+      },
+      {
+        "id": "settings",
+        "script": "e2e-0510-settings",
+        "flags": [],
+        "scriptSha256": "0305dd5b05aa0e31d0b5cacc9859fd05f6bfa1f35c74666f8b6e849b53593902",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 10758
+      },
+      {
+        "id": "history-learning",
+        "script": "e2e-history-learning",
+        "flags": [],
+        "scriptSha256": "ddf14d154da44bf6106f0d935119917d2ce74ab62f0c1f635593ef59edf42353",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 3501
+      },
+      {
+        "id": "speech-style",
+        "script": "e2e-speech-style",
+        "flags": [],
+        "scriptSha256": "d74aa56fe1c3e56c0ab688f547d000b3bb1a5bb8c2cbd4511c0484544e1f0738",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 11133
+      },
+      {
+        "id": "group",
+        "script": "e2e-group-foundation",
+        "flags": [],
+        "scriptSha256": "466dbf0a5943e9bfbc138583f121c720c1295b6247a02638af7acc17070aa6d3",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 14888
+      },
+      {
+        "id": "documents",
+        "script": "e2e-documents-preview",
+        "flags": [],
+        "scriptSha256": "b305a17ec1922c6901cbdf7ec2d9759e8e68f09b4501d4a56ffba046058b916a",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 9542
+      },
+      {
+        "id": "compact",
+        "script": "e2e-native-compact",
+        "flags": [],
+        "scriptSha256": "7a0fdd2081057c988b02f4e405746d4b7830e41534e55f9748af2d06271d1f10",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 2693
+      },
+      {
+        "id": "backup-upgrade",
+        "script": "e2e-upgrade-0.5.5",
+        "flags": [],
+        "scriptSha256": "db9f586765ff3db08400c6059020967312ec96721592bb74c259fee89520a2d9",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 1645
+      },
+      {
+        "id": "data",
+        "script": "e2e-data-reliability",
+        "flags": [],
+        "scriptSha256": "ead01d8835a294d4b4009e5aeeafb0b168b803bf4f432b42247dba5c78f20e7c",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 4520
+      },
+      {
+        "id": "hot-controls",
+        "script": "e2e-p0-generation-interruption",
+        "flags": [
+          "--hot-controls"
+        ],
+        "scriptSha256": "10130a77ed4d328ce62e68522d7414adf1faaec003648dd6eceb86e009a6cdd5",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 12636
+      },
+      {
+        "id": "brand",
+        "script": "e2e-0517-brand",
+        "flags": [],
+        "scriptSha256": "cc0b56eb97e25390855a2f872556400b1b5f26aa2857fcae55483bde652a2968",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 3735
+      },
+      {
+        "id": "dialog",
+        "script": "e2e-0517-dialog",
+        "flags": [],
+        "scriptSha256": "6e99385c4b170be871ef2c65af6045e00910a13623a2ccdae24cdb88c0b83450",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 5024
+      },
+      {
+        "id": "layout",
+        "script": "e2e-0517-layout",
+        "flags": [],
+        "scriptSha256": "bda2f79a4d084284deabbd582f92e33eaaf50a437fe04213eedefe5669df0482",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 89897
+      },
+      {
+        "id": "document-heading",
+        "script": "e2e-0517-document-heading",
+        "flags": [],
+        "scriptSha256": "9a661ec11c4c4d1e6e8de6c52a3bdde96132525c13428d015131be03e23f3f82",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 7748
+      }
+    ],
+    "nativeTaskCheck": {
+      "passed": true,
+      "paidCalls": 0,
+      "realModelQualityValidated": false,
+      "checks": [
+        "startup-upgrades-current-rules-but-preserves-original-versions",
+        "policy-hot-switch-does-not-cancel-or-rewrite-current-stream",
+        "saved-intent-and-actual-request-trace-match-frozen-policy",
+        "next-request-uses-new-policy-and-historical-trace-unchanged",
+        "transparent-panel-policy-hot-switch-preserves-three-column-reader-and-answer",
+        "missing-support-fails-once-retries-with-frozen-context-and-recovers-after-navigation-without-rewriting-prose",
+        "unknown-personal-information-is-separate-in-main-panel-history-and-three-column-reader",
+        "manual-answer-fallback-in-both-panels-does-not-send-an-empty-or-stale-question",
+        "typed-confirmed-detail-is-used-on-explicit-rewrite-without-changing-transcript-or-original-answer",
+        "concept-with-you-keeps-knowledge-and-methods-in-main-and-panel-with-frozen-policy",
+        "knowledge-permission-has-its-own-guidance-without-claiming-personal-experience-or-showing-a-fact-editor",
+        "task-contract-is-visible-in-trace-and-used-in-main-and-transparent-reader",
+        "first-step-scope-survives-desktop-persistence-without-false-source-warning",
+        "compound-task-coverage-and-missing-part-guidance-are-preserved",
+        "intent-visible-in-history-and-editable-in-existing-workbench"
+      ],
+      "errors": [],
+      "geometry": [
+        {
+          "width": 1366,
+          "height": 768,
+          "zoom": 1,
+          "overflow": false,
+          "fieldRight": 466,
+          "toolbarHeight": 159.3541717529297
+        },
+        {
+          "width": 1920,
+          "height": 1080,
+          "zoom": 1,
+          "overflow": false,
+          "fieldRight": 1796.666748046875,
+          "toolbarHeight": 107.26042175292969
+        },
+        {
+          "width": 1093,
+          "height": 768,
+          "zoom": 1.25,
+          "overflow": false,
+          "fieldRight": 753.9583435058594,
+          "toolbarHeight": 157.23333740234375
+        },
+        {
+          "scope": "spoken-task",
+          "requested": {
+            "width": 1366,
+            "height": 768,
+            "zoom": 1
+          },
+          "native": {
+            "id": 1,
+            "contentSize": [
+              1366,
+              768
+            ],
+            "url": "file:///C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/dist/win-unpacked/resources/app.asar/out/renderer/index.html"
+          },
+          "viewport": {
+            "width": 1366,
+            "height": 768,
+            "devicePixelRatio": 1.5
+          }
+        },
+        {
+          "scope": "spoken-task",
+          "requested": {
+            "width": 1920,
+            "height": 1080,
+            "zoom": 1
+          },
+          "native": {
+            "id": 1,
+            "contentSize": [
+              1920,
+              1080
+            ],
+            "url": "file:///C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/dist/win-unpacked/resources/app.asar/out/renderer/index.html"
+          },
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "devicePixelRatio": 1.5
+          }
+        },
+        {
+          "scope": "spoken-task",
+          "requested": {
+            "width": 1366,
+            "height": 768,
+            "zoom": 1.25
+          },
+          "native": {
+            "id": 1,
+            "contentSize": [
+              1366,
+              768
+            ],
+            "url": "file:///C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/dist/win-unpacked/resources/app.asar/out/renderer/index.html"
+          },
+          "viewport": {
+            "width": 1093,
+            "height": 614,
+            "devicePixelRatio": 1.875
+          }
+        }
+      ]
+    },
+    "nativeTaskScriptSha256": "4a21fcea842fe136c956fd92c10ca29b3a3ff8d73690bf0b658590b3f78ad2f3",
+    "note": "19组回归通过；固定主窗口编号后，以同一二进制再做专项并补拍。旧截图未覆盖。"
+  },
+  "cpu": {
+    "passed": true,
+    "paidCalls": 0,
+    "searchCalls": 0,
+    "mode": "offline-task-contract-cpu",
+    "sourceSha256": {
+      "src/shared/answerPolicy.ts": "1f036eb793febce1548982cbd026f81a5f74e407b810ff24fd5495deb3cde1e2",
+      "src/shared/spokenTask.ts": "af0a8fff1c688b9624c80b50d2df3f14b1dcf7187621942b8ebfa0a82f55ccef",
+      "src/shared/spokenFactScope.ts": "3d79a95e6d7c7e172992259d406c3a9f838e7b2a4acd0af9540c3b9212307afa",
+      "src/shared/spokenFacts.ts": "08f5970e39e675fe4d2357f0a03ff635ed4fa02ce256ca5d1d79a5be42ffbd59",
+      "src/shared/spokenAnswerStream.ts": "2e4b8792cfe9193ca4d1d4448eebd579b5cad85b1233a201fbdf16e43cdec8c3",
+      "src/shared/speechAnswer.ts": "46084e9aaf379f614096220108312631a794c41cf684874b371138059180d9c1"
+    },
+    "registryAndContract": {
+      "count": 100,
+      "p50Ms": 0.516600000000011,
+      "p95Ms": 0.8343000000000131,
+      "maxMs": 1.1670000000000016
+    },
+    "registryContractAndDecoder": {
+      "count": 100,
+      "p50Ms": 1.215599999999995,
+      "p95Ms": 1.573299999999989,
+      "maxMs": 1.8851999999999975
+    },
+    "limits": "10次预热，100次合成双问题与16段事实测量。只测CPU，不包含完整Prompt、网络、模型生成、绘制或ASR。不是95%真实业务验收。"
+  },
+  "realQuality": {
+    "status": "not-tested-on-real-model",
+    "requiredPasses": 38,
+    "requiredCases": 40,
+    "requiredRate": 0.95,
+    "priorR2": {
+      "sourceCommit": "7ddc637f9146e3905dfc37ba240870efd3c2b07b",
+      "asarSha256": "d22e791ac812633e070f79ca190826e78628c354867efa4bec044201a513b456",
+      "passed": 20,
+      "cases": 40,
+      "accepted": false
+    },
+    "ledgerSha256": "02ae5eabc8603b41441e981b5d31ea75a4ecef856125f6fd3637c5ce9e3cbee4",
+    "note": "R2固定40例已结束。原判定保持不变，不用于计算R4通过率。没有剩余授权调用。"
+  },
+  "review": {
+    "done": true,
+    "scope": [
+      "预览、请求与解码共用任务定义",
+      "多部分问题各自权限与原编号",
+      "过去事实与未来方法隔离",
+      "单步段落、重复和错误标记",
+      "模糊对象澄清",
+      "分包边界",
+      "漏答和辅助补齐状态",
+      "历史与主窗口显示",
+      "主窗口编号与真实内容尺寸"
+    ],
+    "remaining": [
+      "复杂事件和指代",
+      "隐含子问题及语义覆盖",
+      "十档实际回答效果和聊天",
+      "独立真实95%验收",
+      "新版真实首字与ASR端到端测量"
+    ]
+  },
+  "dataProtection": {
+    "userProfileChanged": false,
+    "asrChanged": false,
+    "previousCallsUnchanged": true,
+    "previousCandidateOverwritten": false
+  }
+}
