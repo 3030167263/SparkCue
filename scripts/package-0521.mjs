@@ -29,8 +29,15 @@ async function add(directory, relative=''){
  }
 }
 await add(source)
-for(const [file,name]of [['docs/0.5.21-usage.md','使用说明.md'],['docs/0.5.21-acceptance.md','验收报告.md'],['docs/0.5.21-design.md','四项问题处理方案.md'],[r2?'docs/qa/0.5.21/r2/acceptance.json':'docs/qa/0.5.21/acceptance.json','逐例验收记录.json'], ...(r2?[['docs/0.5.21-r2-followup.md','R2补充验收说明.md']]:[])]){
- const bytes=await readFile(path.join(root,file));archive.file(`${folderName}/${name}`,bytes);await writeFile(path.join(destination,name),bytes)
+const delivery=[[r2?'docs/0.5.21-r2-usage.md':'docs/0.5.21-usage.md','使用说明.md'],[r2?'docs/0.5.21-final40-acceptance.md':'docs/0.5.21-acceptance.md','验收报告.md'],['docs/0.5.21-design.md','四项问题处理方案.md'],[r2?'docs/qa/0.5.21/r2/acceptance.json':'docs/qa/0.5.21/acceptance.json','逐例验收记录.json'], ...(r2?[['docs/0.5.21-r2-followup.md','R2补充验收说明.md'],['docs/0.5.21-final40-cases.md','固定40例逐例记录.md'],['docs/0.5.21-final40-root-causes.md','代码Review与根治方案.md'],['docs/qa/0.5.21/r2/calls.jsonl','调用账本.jsonl']]:[])]
+const deliveredNames=new Map(delivery.map(([file,name])=>[path.resolve(root,file),name])), deliveredManifest=[]
+for(const [file,name]of delivery){
+ let bytes=await readFile(path.join(root,file))
+ if(r2&&file.endsWith('.md')) bytes=Buffer.from(bytes.toString('utf8').replace(/\]\(([^)]+)\)/gu,(match,target)=>{
+  const delivered=deliveredNames.get(path.resolve(root,path.dirname(file),target));return delivered?`](${delivered})`:match
+ }))
+ deliveredManifest.push({name,sha256:hash(bytes)})
+ archive.file(`${folderName}/${name}`,bytes);await writeFile(path.join(destination,name),bytes)
 }
 await pipeline(archive.generateNodeStream({streamFiles:true,compression:'DEFLATE',compressionOptions:{level:6}}),createWriteStream(zipFile))
 const extracted=await mkdtemp(path.join(tmpdir(),'sparkcue-0521-zip-')), zip=await unzipper.Open.file(zipFile)
@@ -38,6 +45,7 @@ assert.ok(zip.files.every(entry=>!entry.path.includes('..')&&!path.isAbsolute(en
 await zip.extract({path:extracted})
 const application=path.join(extracted,folderName)
 for(const item of manifest) assert.equal(hash(await readFile(path.join(application,item.path))),item.sha256)
+for(const item of deliveredManifest) assert.equal(hash(await readFile(path.join(application,item.name))),item.sha256)
 const executable=path.join(application,'windows.software.exe'), bytes=await readFile(executable)
 assert.equal(bytes.readUInt16LE(bytes.readUInt32LE(0x3c)+4),0x8664)
 const profile=await mkdtemp(path.join(tmpdir(),'sparkcue-0521-zip-profile-'))
@@ -54,7 +62,7 @@ try{
  }while(!runtime.visible&&Date.now()<deadline)
  assert.equal(runtime.version,'0.5.21');assert.equal(runtime.arch,'x64');assert.equal(runtime.visible,true);assert.match(runtime.title,/SparkCue/u)
 }finally{await app.close()}
-const result={status:report.status,zip:zipFile,zipSha256:hash(await readFile(zipFile)),exeSha256:hash(bytes),asarSha256:report.actualAsarSha256,runtime,verifiedFiles:manifest.length,paidCalls:0,extracted,profile}
+const result={status:report.status,zip:zipFile,zipSha256:hash(await readFile(zipFile)),exeSha256:hash(bytes),asarSha256:report.actualAsarSha256,runtime,verifiedFiles:manifest.length,verifiedDocuments:deliveredManifest,paidCalls:0,extracted,profile}
 await writeFile(path.join(qaDirectory,'package.json'),JSON.stringify(result,null,2))
 await writeFile(path.join(destination,'文件校验与启动记录.json'),JSON.stringify(result,null,2))
 await writeFile(path.join(destination,'SHA256.txt'),`${result.zipSha256}  ${path.basename(zipFile)}\n${result.exeSha256}  ${folderName}/windows.software.exe\n${result.asarSha256}  ${folderName}/resources/app.asar\n`)

@@ -1,0 +1,52 @@
+{
+  "status": "candidate-failed-fixed40-business-acceptance",
+  "zip": "C:\\Users\\ccq\\Documents\\Codex\\2026-08-29\\github\\outputs\\0.5.21-口述与回答规则-候选版-r2-20261029\\SparkCue-Windows-x64-0.5.21-r2-候选版.zip",
+  "zipSha256": "67a4056877f8104234a9344139ee42ed893daf5a1daef02e54586997c880f607",
+  "exeSha256": "8c3a9f53d182a801cffb12beaf063c78e07e145a7b807fac6905ef1de9f54b2c",
+  "asarSha256": "d22e791ac812633e070f79ca190826e78628c354867efa4bec044201a513b456",
+  "runtime": {
+    "version": "0.5.21",
+    "arch": "x64",
+    "name": "windows.software.exe",
+    "visible": true,
+    "title": "SparkCue · 为面试来点灵感"
+  },
+  "verifiedFiles": 142,
+  "verifiedDocuments": [
+    {
+      "name": "使用说明.md",
+      "sha256": "aa5a34b3134d82a6940a2acad5a925bce94f2e4deb6dde84455e960c5e7c2c1e"
+    },
+    {
+      "name": "验收报告.md",
+      "sha256": "44ca14fbae4d2668ae4a51d576117c94bd42306ad648d3263dcb25a66cf6c103"
+    },
+    {
+      "name": "四项问题处理方案.md",
+      "sha256": "8dc7950316c239f7e2ffda6983ed7bc84026261edf9e457c358f4e21eb11f915"
+    },
+    {
+      "name": "逐例验收记录.json",
+      "sha256": "2ea5ad593aa2caf92e08105a41a82a36b3a7ae543ce9c2ade2f5f9481a899bfe"
+    },
+    {
+      "name": "R2补充验收说明.md",
+      "sha256": "e2182027308b7ccef93b8f8d1cde41892d4f2e4856e759da4d13f702fc08d261"
+    },
+    {
+      "name": "固定40例逐例记录.md",
+      "sha256": "191c98c965167d2b0f61a358edff5aad398ef96903ed09bcc73d9a7dedf64bdf"
+    },
+    {
+      "name": "代码Review与根治方案.md",
+      "sha256": "4b4fc84a0e93ca9d6e4792107ab51c1380858f6dd05ebc78d2f62ea53d8b085e"
+    },
+    {
+      "name": "调用账本.jsonl",
+      "sha256": "02ae5eabc8603b41441e981b5d31ea75a4ecef856125f6fd3637c5ce9e3cbee4"
+    }
+  ],
+  "paidCalls": 0,
+  "extracted": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-0521-zip-Famhp7",
+  "profile": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-0521-zip-profile-qG2YTT"
+}
