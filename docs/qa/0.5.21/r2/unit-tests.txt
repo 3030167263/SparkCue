@@ -1,3 +1,6 @@
+日志展示副本：只清理行尾空白。原始日志保留在本机。
+原始SHA-256：2b4fbb4ce07783981b47d20405b4a3e314f3c0af4ac3c8a4f0374cdbc6e83d55
+
 
  RUN  v4.1.11 C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp
 
@@ -7,4 +10,3 @@
       Tests  1084 passed | 2 skipped (1086)
    Start at  12:09:05
    Duration  96.54s (transform 3.85s, setup 0ms, import 17.18s, tests 49.27s, environment 14ms)
-

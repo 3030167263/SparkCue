@@ -90,8 +90,11 @@ assert.doesNotMatch(JSON.stringify(report), /sk-[a-z\d]{24,}/iu)
 await mkdir(output, { recursive: true })
 await writeFile(path.join(output, 'acceptance.json'), JSON.stringify(report, null, 2))
 await writeFile(path.join(output, 'calls.jsonl'), ledger)
-await copyFile(path.join(root, 'work/0.5.21/unit-tests-r2.log'), path.join(output, 'unit-tests.txt'))
-await copyFile(path.join(root, 'work/0.5.21/build-r2.log'), path.join(output, 'build.txt'))
+for (const [file, name] of [['unit-tests-r2.log', 'unit-tests.txt'], ['build-r2.log', 'build.txt']]) {
+  const bytes = await readFile(path.join(root, 'work/0.5.21', file))
+  const display = bytes.toString('utf8').replace(/[ \t]+(?=\r?$)/gmu, '').trimEnd()
+  await writeFile(path.join(output, name), `日志展示副本：只清理行尾空白。原始日志保留在本机。\n原始SHA-256：${sha(bytes)}\n\n${display}\n`)
+}
 for (const name of ['intro-5-real.png', 'concept-1-real.png', 'concept-7-real.png', 'chat-5-real.png', 'fact-3-real.png']) await copyFile(path.join(source, name), path.join(output, name))
 const table = rows.map(row => `| ${row.id} | ${row.level} | ${row.passed ? '通过' : '失败'} | ${row.timing.visibleBodyMs ?? '无正文'} | ${row.review.note} |`).join('\n')
 const transcript = rows.map(row => `### ${row.id}：${row.passed ? '通过' : '失败'}\n\n问题：${row.question}\n\n正文：\n\n${row.answer ? row.answer.split('\n').map(line => `> ${line}`).join('\n>\n') : '> 无正文。'}\n\n必要缺口：${row.support.needsInput?.join('；') || '无'}\n\n可选准备：${row.support.optionalPreparation?.join('；') || '无'}\n\n判定：${row.review.note}\n`).join('\n')
