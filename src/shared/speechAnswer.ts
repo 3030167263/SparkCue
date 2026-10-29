@@ -8,6 +8,7 @@ import { effectiveAnswerPolicy } from './answerPolicy'
 import { sourceQuoteUnits } from './sourceQuote'
 import { sourceQuotePolicy } from './sourceQuoteProtocol'
 import { SourceQuoteStream, type SourceQuotePolicy } from './sourceQuoteStream'
+import { speechGaps } from './speechGaps'
 
 const TOKEN = SPEECH_SUPPORT_DELIMITER.trim()
 export const NEEDS_INPUT_TOKEN = '<<<SPARKCUE_NEEDS_INPUT_V1>>>'
@@ -142,9 +143,12 @@ export class SpeechStreamDecoder {
   currentNeedsInput(): string {
     if (this.protocol === 1) return ''
     const index = this.raw.indexOf(NEEDS_INPUT_TOKEN)
-    if (index < 0) return this.protocol !== 4 && this.sourceStream?.check().rejected.length ? '本轮部分个人信息未能通过来源校验。请补充真实信息，或按当前资料重写。' : ''
+    if (index < 0) return this.protocol === 4
+      ? speechGaps('', effectiveAnswerPolicy({ ...this.context, question: this.context.question ?? '' }, this.policy), this.sourceStream?.check().used.length ?? 0).needsInput.join('\n')
+      : this.sourceStream?.check().rejected.length ? '本轮部分个人信息未能通过来源校验。请补充真实信息，或按当前资料重写。' : ''
     const end = this.raw.indexOf(TOKEN, index + NEEDS_INPUT_TOKEN.length)
-    return this.raw.slice(index + NEEDS_INPUT_TOKEN.length, end < 0 ? undefined : end).trim()
+    const prompt = this.raw.slice(index + NEEDS_INPUT_TOKEN.length, end < 0 ? undefined : end).trim()
+    return this.protocol === 4 ? speechGaps(prompt, effectiveAnswerPolicy({ ...this.context, question: this.context.question ?? '' }, this.policy), this.sourceStream?.check().used.length ?? 0).needsInput.join('\n') : prompt
   }
   push(text: string): string {
     return this.consume(this.sourceStream ? this.sourceStream.push(text) : text)
@@ -173,7 +177,8 @@ export class SpeechStreamDecoder {
     const support: SpeechAnswerSupport = index >= 0
       ? parseSpeechSupport(this.raw.slice(index + TOKEN.length), { ...this.context, answer: this.prose.trim() }, this.policy, this.protocol === 1 ? 1 : 2)
       : { ...pendingSpeechSupport(), ...(this.protocol !== 1 ? { version: 2 as const } : {}), status: 'invalid', warnings: ['本次未返回辅助信息。'] }
-    const prompt = this.raw.includes(NEEDS_INPUT_TOKEN) ? this.currentNeedsInput() : ''
+    const needsIndex = this.raw.indexOf(NEEDS_INPUT_TOKEN), needsEnd = needsIndex < 0 ? -1 : this.raw.indexOf(TOKEN, needsIndex + NEEDS_INPUT_TOKEN.length)
+    const prompt = needsIndex < 0 ? '' : this.raw.slice(needsIndex + NEEDS_INPUT_TOKEN.length, needsEnd < 0 ? undefined : needsEnd).trim()
     if (prompt && !this.sourceStream) {
       const lines = (text: string) => normalized(text.replace(/(?:^|\n)\s*(?:[-*•]|\d+[.、])\s*/gu, ''))
       const matches = lines((support.needsInput ?? []).join('\n')) === lines(prompt)
@@ -192,10 +197,7 @@ export class SpeechStreamDecoder {
       support.citations = [...new Set(support.sourceCheck.used.flatMap((unit) => unit.sourceId.startsWith('evidence:') ? [Number(unit.sourceId.slice(9))] : this.context.evidence.flatMap((evidence, index) => evidence.documentType === 'resume' && this.context.candidateContext?.sourceDocumentIds.includes(evidence.documentId) && evidence.quote.includes(unit.quote) ? [index + 1] : [])))]
       support.supplements = (support.sourceCheck.methods ?? []).map((item) => ({ text: item.text, kind: 'method' as const, basis: 'general' as const, anchor: '', reason: this.protocol === 4 ? '正文中的通用知识、观点或未来方法；不代表本人已经实施。' : '从已显示的未来方案段落整理，不代表本人已实施。', status: 'pending-confirmation' as const }))
       support.needsInput = prompt ? [prompt] : []
-      if (this.protocol === 4 && prompt && /^(?:如|如果)|如需|面试官追问|对方想听/u.test(prompt)) {
-        support.optionalPreparation = [prompt]
-        support.needsInput = []
-      }
+      if (this.protocol === 4) Object.assign(support, speechGaps(prompt, support.effectiveAnswerPolicy!, support.sourceCheck.used.length))
       support.warnings = support.warnings.filter((warning) => !/^(?:资料引用|方法建议|需要补充)(?:未返回|校验未通过)/u.test(warning))
       support.status = support.parts.intent === 'valid' ? 'complete' : 'partial'
       if (support.sourceCheck.rejected.length || support.sourceCheck.missingSlots.length) {

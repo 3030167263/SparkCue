@@ -1,0 +1,68 @@
+import { classifyAnswerTask } from './answerPolicy'
+import type { GenerateAnswerRequest } from './types'
+import type { SourceQuoteUnit } from './sourceQuote'
+
+type Context = Pick<GenerateAnswerRequest, 'question' | 'candidateContext' | 'evidence' | 'actualDialogue'>
+const words = new Intl.Segmenter('zh', { granularity: 'word' })
+const taskWords = new Set('当时 以前 过去 后来 之前 最近 目前 现在 本人 个人 部分 那部分 团队 整个 你们 负责 承担 参与 主导 支持 工作 经历 具体 主要 说明 介绍 讲清楚 清楚 重点 数量 时间 原因 做法 方法 如何 怎样 怎么 什么 哪些 多少 为什么 分别 只有 只说 只要 说说 相关 实际 一共 最终 结果 以及 还有 其他 什么样'.split(' '))
+const functionWords = new Set('我你他她它的在做说讲来去是有了过吗呢啊那这和与再把从对因其哪谁怎何若为被将让给')
+function terms(text: string): string[] {
+  const result: string[] = []
+  let single = ''
+  const flush = () => { if (single.length >= 2 && !taskWords.has(single)) result.push(single); single = '' }
+  for (const word of words.segment(text)) {
+    if (word.isWordLike && /^\p{Script=Han}$/u.test(word.segment) && !functionWords.has(word.segment)) { single += word.segment; continue }
+    flush()
+    if (word.isWordLike && word.segment.length >= 2 && !taskWords.has(word.segment) && !functionWords.has(word.segment.replace(/[了过的]$/u, ''))) result.push(word.segment)
+  }
+  flush()
+  return [...new Set(result)]
+}
+function sourceText(context: Context, id: string): string {
+  if (id.startsWith('fact:')) return context.candidateContext?.facts[Number(id.slice(5)) - 1] ?? ''
+  if (id.startsWith('evidence:')) return context.evidence[Number(id.slice(9)) - 1]?.quote ?? ''
+  if (id.startsWith('turn:')) return context.actualDialogue?.turns.find(turn => turn.id === id.slice(5))?.text ?? ''
+  if (id === 'current-explicit-correction') return context.question.split(/(?:请|再)(?:确认|回答)|[？?]/u)[0]
+  return ''
+}
+
+/** Do not infer a project relationship. Only retain the source sentence/block
+ * which actually names the requested event. Semicolon clauses stay together.
+ * A multi-part question selects the union of its explicitly requested topics. */
+export function selectSpokenFactScope(context: Context, units: SourceQuoteUnit[]): { units: SourceQuoteUnit[]; reason?: string; excluded: number } {
+  const task = classifyAnswerTask(context)
+  const personalFollowup = /你(?:个人|本人).{0,4}(?:那部分|部分)/u.test(context.question)
+  // Scalar personal fields already use sourceQuoteUnits' facet filtering.
+  // Event selection must not reinterpret a salary synonym or remove a name.
+  if (task.kind !== 'experience' && !personalFollowup) return { units, excluded: 0 }
+  const previous = personalFollowup ? [...(context.actualDialogue?.turns ?? [])].reverse().find(turn => turn.speaker === 'interviewer' && turn.text !== context.question)?.text : undefined
+  // No preceding explicit event means there is no new scope to establish.
+  // Do not infer a project from a conversational phrase such as “that part”.
+  if (personalFollowup && !previous) return { units, excluded: 0 }
+  let question = personalFollowup ? previous! : task.question
+  if (task.mixed) question = question.split(/再说说|再说|你如何理解|如何理解|怎么理解|谈谈.*理解/u)[0]
+  const groups = new Map<string, { text: string; units: SourceQuoteUnit[] }>()
+  for (const unit of units) {
+    if (unit.sourceId === 'candidate-name') continue
+    const source = sourceText(context, unit.sourceId)
+    // Keep an explicit experience title on the same non-blank block. A full
+    // stop ends an event assertion; a semicolon may bind its team/person roles.
+    const before = source.slice(0, unit.start), after = source.slice(unit.end)
+    const preceding = [...before.matchAll(/[。！？!?]|\n\s*\n/gu)].at(-1)
+    const start = preceding ? preceding.index! + preceding[0].length : 0
+    const next = after.search(/[。！？!?]|\n\s*\n/u), end = next < 0 ? source.length : unit.end + next
+    const key = `${unit.sourceId}:${start}:${end}`
+    const entry = groups.get(key) ?? { text: source.slice(start, end), units: [] }
+    entry.units.push(unit); groups.set(key, entry)
+  }
+  const queries = question.split(/和|与|以及|分别|再说说/u).map(terms).filter(query => query.length)
+  if (!queries.length) return { units, excluded: 0 }
+  const selected = new Set<SourceQuoteUnit>()
+  for (const query of queries) {
+    const scored = [...groups.values()].map(group => ({ group, score: query.reduce((sum, term) => sum + (group.text.includes(term) ? 1 : 0), 0) }))
+    const best = Math.max(0, ...scored.map(row => row.score))
+    if (best) for (const { group, score } of scored) if (score === best) for (const unit of group.units) selected.add(unit)
+  }
+  return { units: units.filter(unit => selected.has(unit)), excluded: units.length - selected.size,
+    reason: selected.size ? '已按当前问题的明确事件保留原文片段。岗位层面的其他职责不自动归入该事件。' : '本次资料未明确关联所问事件。没有用无关简历片段填充个人回答。' }
+}

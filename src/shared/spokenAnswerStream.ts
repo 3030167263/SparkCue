@@ -2,6 +2,7 @@ import { hasUnsourcedPersonalClaim, type SourceQuoteUnit } from './sourceQuote'
 import { matchesSpokenFact } from './spokenFacts'
 import type { EffectiveAnswerPolicy } from './answerPolicy'
 import type { SourceQuoteCheck, SourceQuotePolicy } from './sourceQuoteStream'
+import { implicitPersonalContinuation, incompleteSpokenClause } from './spokenGrammar'
 
 const NEEDS = '<<<SPARKCUE_NEEDS_INPUT_V1>>>'
 const SUPPORT = '<<<SPARKCUE_SUPPORT_V1>>>'
@@ -21,6 +22,7 @@ export class SpokenAnswerStream {
   private methods: NonNullable<SourceQuoteCheck['methods']> = []
   private suppressed: SourceQuoteUnit[] = []
   private transition = ''
+  private afterFact = false
   constructor(private units: SourceQuoteUnit[], private policy: SourceQuotePolicy, private effective: EffectiveAnswerPolicy) {}
   push(text: string): string { this.buffer += text; return this.drain(false) }
   finish(): string { return this.drain(true) }
@@ -30,6 +32,7 @@ export class SpokenAnswerStream {
     if (this.used.has(unit.id)) return ''
     if (this.used.size >= (this.policy.maxFacts ?? 64)) { this.suppressed.push(unit); return '' }
     this.used.set(unit.id, unit)
+    this.afterFact = true
     return this.deliver(unit.text)
   }
   private deliver(text: string): string {
@@ -41,10 +44,11 @@ export class SpokenAnswerStream {
       .replace(/\*\*([^*\n]+)\*\*/gu, '$1')
       .replace(/^(?:#{1,6}\s+|[-*•]\s+|\d+[.)]\s+)/u, '')
       .replace(/^(?:核心判断|观点|结论|参考回答|回答|正文)[：:]\s*/u, '')
-    if (!text) return ''
+    if (!text || /^[。！？!?，,；;：:\s]+$/u.test(text)) return ''
     if (META.test(text) || STRUCTURE.test(text)) { this.reject(text, '这是资料说明或操作提示，已移到辅助区，不作为口述正文。'); return '' }
     const exact = this.units.find(unit => matchesSpokenFact(text, unit))
     if (exact) return this.fact(exact)
+    if (incompleteSpokenClause(text, this.effective.question)) { this.reject(text, '这段文字没有完整主句，未把残片补成口述句。'); return '' }
     // A natural sentence may combine several independently sourced clauses.
     // Verify each clause using bounded grammar equivalences. Never approve a
     // whole sentence by overlap, similarity or a shared number.
@@ -62,13 +66,14 @@ export class SpokenAnswerStream {
       .replace(/我(?:更|比较)?(?:关注|关心|看重|在意|倾向于)/gu, '当前关注')
     const candidate = this.units.find(unit => unit.sourceId === 'candidate-name')?.quote
     const embeddedPersonal = /我(?:对|把)(?:自己|本人).{0,50}(?:负责|参与|主导|带领|完成|做过|管理|提供)/u.test(text)
-    if (hasUnsourcedPersonalClaim(stance) || embeddedPersonal || IMPLICIT_PERSONAL.test(text) || ABILITY_CLAIM.test(text) || Boolean(candidate && text.includes(candidate))) { this.reject(text, '个人断言无法对应本次口述事实；保留其他有效内容。'); return '' }
+    if (hasUnsourcedPersonalClaim(stance) || embeddedPersonal || IMPLICIT_PERSONAL.test(text) || implicitPersonalContinuation(text, this.afterFact) || ABILITY_CLAIM.test(text) || Boolean(candidate && text.includes(candidate))) { this.reject(text, '个人断言无法对应本次口述事实；保留其他有效内容。'); return '' }
     const clarification = this.mode === 'C'
     if (clarification && (text.length > 80 || !/[？?]$/u.test(text))) { this.reject(text, '澄清应为一个简短问题。'); return '' }
-    const transition = /^(?:您好|你好|谢谢|具体来说|另外|接下来|这部分|再说|我的理解是)[。！!]?$/u.test(text)
+    const transition = /^(?:您好|你好|谢谢|具体来说|另外|同时|接下来|这部分|再说|我的理解是)[。！!]?$/u.test(text)
     if (transition) { this.transition = text; return '' }
     if (!clarification && !transition && !this.effective.allowKnowledge && !this.effective.allowMethods) { this.reject(text, '本轮未开启通用知识或方法推演。'); return '' }
     if (!transition && !clarification) this.methods.push({ slot: 'general', text })
+    this.afterFact = false
     return this.deliver(text)
   }
   private drain(final: boolean): string {

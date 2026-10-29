@@ -264,6 +264,7 @@ export interface SpeechSupplement {
 }
 
 export interface SpeechAnswerSupport {
+  gapType?: 'personal-fact' | 'permission'
   effectiveAnswerPolicy?: import('./answerPolicy').EffectiveAnswerPolicy
   optionalPreparation?: string[]
   sourceCheck?: import('./sourceQuoteStream').SourceQuoteCheck
