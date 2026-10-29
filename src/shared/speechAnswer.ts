@@ -9,6 +9,7 @@ import { sourceQuoteUnits } from './sourceQuote'
 import { sourceQuotePolicy } from './sourceQuoteProtocol'
 import { SourceQuoteStream, type SourceQuotePolicy } from './sourceQuoteStream'
 import { speechGaps } from './speechGaps'
+import { buildSpokenTaskContract, incompleteSpokenTask } from './spokenTask'
 
 const TOKEN = SPEECH_SUPPORT_DELIMITER.trim()
 export const NEEDS_INPUT_TOKEN = '<<<SPARKCUE_NEEDS_INPUT_V1>>>'
@@ -132,7 +133,7 @@ export class SpeechStreamDecoder {
     if (protocol === 3 || protocol === 4) {
       const request = { ...context, question: context.question ?? '', groundingLevel: context.groundingLevel ?? 5 }
       const units = (protocol === 4 ? spokenFactUnits(request) : sourceQuoteUnits(request)).units.filter((unit) => sourceIds === undefined || sourceIds.includes(unit.id))
-      this.sourceStream = protocol === 4 ? new SpokenAnswerStream(units, sourcePolicy ?? sourceQuotePolicy(request, policy), effectiveAnswerPolicy(request, policy)) : new SourceQuoteStream(units, sourcePolicy ?? sourceQuotePolicy(request, policy))
+      this.sourceStream = protocol === 4 ? new SpokenAnswerStream(units, sourcePolicy ?? sourceQuotePolicy(request, policy), effectiveAnswerPolicy(request, policy), buildSpokenTaskContract(request, policy, units)) : new SourceQuoteStream(units, sourcePolicy ?? sourceQuotePolicy(request, policy))
     }
   }
   currentAnswer(): string { return this.prose }
@@ -200,10 +201,14 @@ export class SpeechStreamDecoder {
       if (this.protocol === 4) Object.assign(support, speechGaps(prompt, support.effectiveAnswerPolicy!, support.sourceCheck.used.length))
       support.warnings = support.warnings.filter((warning) => !/^(?:资料引用|方法建议|需要补充)(?:未返回|校验未通过)/u.test(warning))
       support.status = support.parts.intent === 'valid' ? 'complete' : 'partial'
+      if (incompleteSpokenTask(support.sourceCheck.taskCoverage)) {
+        support.status = 'partial'
+        support.warnings.push('本轮问题尚未逐项关联到回答，请核对是否漏答；可按当前设置重写。')
+      }
       if (support.sourceCheck.rejected.length || support.sourceCheck.missingSlots.length) {
         support.status = 'partial'
         if (this.protocol !== 4 && support.sourceCheck.rejected.length && !support.needsInput?.length) support.needsInput = ['本轮部分个人信息未能通过来源校验。请补充真实信息，或按当前资料重写。']
-        support.warnings.push(...(support.sourceCheck.rejected.length ? ['部分内容未通过本地来源核验，未进入口述正文。'] : []), ...(support.sourceCheck.missingSlots.length ? ['本轮方案段落未完整生成，可按当前设置重写。'] : []))
+        support.warnings.push(...(support.sourceCheck.rejected.some(item => item.category !== 'scope') ? ['部分内容未通过本地来源核验，未进入口述正文。'] : []), ...(support.sourceCheck.rejected.some(item => item.category === 'scope') ? ['部分候选内容超出本轮回答范围，未进入正文。'] : []), ...(support.sourceCheck.missingSlots.length ? ['本轮方案段落未完整生成，可按当前设置重写。'] : []))
       }
     }
     return { text: verifiedTail + suffix, answer: this.prose.trim(), support }

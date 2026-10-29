@@ -16,6 +16,8 @@ const compiled = await build({ stdin: { contents: "export {createDefaultState} f
 const api = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`)
 const requests = []
 let conceptFixture = false
+let taskFixture = ''
+let taskMissingPart = false
 let needsInputFixture = false
 let missingSupportFixture = false
 let repairCalls = 0
@@ -42,7 +44,8 @@ const server = http.createServer(async (req, res) => {
   if (!unit && !needsInputFixture) await writeFile(path.join(artifacts, 'fixture-source-diagnostic.json'), JSON.stringify({ units, messages: body.messages }, null, 2))
   const salaryUnits = units.filter((item) => item.text.includes('8000元') || item.text.includes('10000到12000元'))
   const selectedBody = typedFact ? salaryUnits.map((item) => `<<<F:${item.id}>>>\n`).join('') : unit ? `<<<F:${unit.id}>>>\n` : ''
-  const response = conceptFixture ? '我的看法是可选范围变大后，工具边界就更容易混淆。\n我会先按任务分组，再用误调用样本检查。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '工具选择边界与验证', questionQuote: '如何理解' } }) : typedFact ? selectedBody + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'question', focus: '薪资信息', questionQuote: '目前薪资是多少' } }) : needsInputFixture
+  const taskBody = taskFixture === 'first-step' ? '<<<P:action>>>我会先收集这一轮返工的记录，按原因分类。\n<<<P:completion>>>之后再执行改进方案。\n' : `<<<T:q1>>>${selectedBody}${taskMissingPart ? '' : '<<<T:q2>>><<<G>>>验收帮助核对交付是否符合预期。\n'}`
+  const response = taskFixture ? taskBody + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '本轮回答范围', questionQuote: taskFixture === 'first-step' ? '只给第一步' : '你个人负责了什么' } }) : conceptFixture ? '我的看法是可选范围变大后，工具边界就更容易混淆。\n我会先按任务分组，再用误调用样本检查。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '工具选择边界与验证', questionQuote: '如何理解' } }) : typedFact ? selectedBody + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'question', focus: '薪资信息', questionQuote: '目前薪资是多少' } }) : needsInputFixture
     ? '<<<SPARKCUE_NEEDS_INPUT_V1>>>\n请补充当前薪资与预期范围。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: ['请补充当前薪资与预期范围。'], intent: { act: 'question', focus: '薪资信息', questionQuote: '目前薪资是多少' } })
     : missingSupportFixture ? selectedBody : selectedBody + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'challenge', focus: '个人贡献与团队结果的边界', questionQuote: body.messages.at(-1)?.content.includes('具体怎么验证') ? '具体怎么验证' : '你个人那部分' } })
   for (let i = 0; i < response.length && !res.destroyed; i += 8) {
@@ -70,11 +73,28 @@ await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify(state
 await writeFile(path.join(profile, 'prompt-workspace.json'), JSON.stringify(old))
 await writeFile(path.join(profile, 'window-privacy.json'), JSON.stringify({ shortcut: 'Control+Alt+Shift+F12' }))
 const report = { passed: false, paidCalls: 0, realModelQualityValidated: false, checks: [], errors: [], geometry: [] }
-let app, page
+let app, page, mainWindowId
+async function resizeMain(width, height, zoom) {
+  const native = await app.evaluate(({ BrowserWindow }, value) => {
+    const win = BrowserWindow.fromId(value.id)
+    win.setContentSize(value.width, value.height); win.webContents.setZoomFactor(value.zoom)
+    return { id: win.id, contentSize: win.getContentSize(), url: win.webContents.getURL() }
+  }, { id: mainWindowId, width, height, zoom })
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  return native
+}
+async function captureMain(name) {
+  const image = await app.evaluate(async ({ BrowserWindow }, id) => {
+    const win = BrowserWindow.fromId(id); win.show(); win.focus(); win.webContents.invalidate()
+    return (await win.webContents.capturePage(undefined, { stayAwake: true })).toDataURL()
+  }, mainWindowId)
+  await writeFile(path.join(artifacts, name), Buffer.from(image.split(',')[1], 'base64'))
+}
 try {
   app = await electron.launch({ executablePath: process.env.E2E_EXECUTABLE || createRequire(import.meta.url)('electron'), args: process.env.E2E_EXECUTABLE ? [] : [root], cwd: root,
     env: { ...process.env, INTERVIEW_COPILOT_USER_DATA: profile, APPDATA: profile, LOCALAPPDATA: profile }, timeout: 45000 })
   page = await app.firstWindow(); page.setDefaultTimeout(15000); page.on('pageerror', (error) => report.errors.push(error.message))
+  mainWindowId = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(win => !win.webContents.getURL().includes('surface=overlay')).id)
   await page.getByTestId('window-chrome').waitFor()
   await page.evaluate(() => window.interviewApi.secrets.set('local-intent', 'local-protocol-fixture-not-a-cloud-key'))
   const upgraded = await page.evaluate(() => window.interviewApi.prompts.load())
@@ -104,7 +124,7 @@ try {
   report.checks.push('policy-hot-switch-does-not-cancel-or-rewrite-current-stream', 'saved-intent-and-actual-request-trace-match-frozen-policy')
   await page.getByText('本轮意图理解（可纠正的模型判断）', { exact: true }).click()
   for (const [width, height, zoom] of [[1366, 768, 1], [1920, 1080, 1], [1366, 768, 1.25]]) {
-    await app.evaluate(({ BrowserWindow }, size) => { const win = BrowserWindow.getAllWindows()[0]; win.setContentSize(size[0], size[1]); win.webContents.setZoomFactor(size[2]) }, [width, height, zoom])
+    await resizeMain(width, height, zoom)
     await page.waitForTimeout(200)
     const geometry = await page.evaluate(() => { const toolbar = document.querySelector('.live-toolbar'), field = document.querySelector('.inference-control'); return { overflow: document.documentElement.scrollWidth > innerWidth + 1, fieldRight: field.getBoundingClientRect().right, width: innerWidth, toolbarHeight: toolbar.getBoundingClientRect().height } })
     assert.equal(geometry.overflow, false); assert.ok(geometry.fieldRight <= geometry.width + 1)
@@ -115,10 +135,9 @@ try {
     })
     assert.equal(prepVisible, true, 'workbench entry must not be clipped by toolbar growth')
     report.geometry.push({ width, height, zoom, ...geometry })
-    const image = await app.evaluate(async ({ BrowserWindow }) => (await (()=>{const w=BrowserWindow.getAllWindows()[0];w.show();w.focus();w.webContents.invalidate();return w.webContents.capturePage(undefined,{stayAwake:true})})()).toDataURL())
-    await writeFile(path.join(artifacts, `intent-${width}-${zoom}.png`), Buffer.from(image.split(',')[1], 'base64'))
+    await captureMain(`intent-${width}-${zoom}.png`)
   }
-  await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.webContents.setZoomFactor(1); win.setContentSize(1366, 768) })
+  await resizeMain(1366, 768, 1)
   await page.getByPlaceholder('输入测试问题…').fill('请继续说明你个人那部分，具体怎么验证？')
   await page.getByTitle('提交测试问题', { exact: true }).click()
   await waitForCondition(() => page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0]?.answers.some((item) => item.promptTrace?.supplementPolicy === 'facts-only')), { timeoutMs: 20000 })
@@ -225,10 +244,61 @@ try {
   await page.getByTestId('speech-needs-input').scrollIntoViewIfNeeded()
   await page.screenshot({ path: path.join(artifacts, '0521-permission-main.png') })
   report.checks.push('knowledge-permission-has-its-own-guidance-without-claiming-personal-experience-or-showing-a-fact-editor')
+  conceptFixture = false
+  await page.getByLabel('本轮方法推演', { exact: true }).selectOption('facts-first-inference')
+  await page.getByText('已保存，下一次回答使用；当前答案不变', { exact: true }).waitFor()
+  taskFixture = 'first-step'
+  const firstStepQuestion = '如果交付频繁返工，你会怎么处理？只给第一步。'
+  await page.getByPlaceholder('输入测试问题…').fill(firstStepQuestion)
+  await page.getByTitle('提交测试问题', { exact: true }).click()
+  await waitForCondition(() => page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0]?.answers.some(item => item.question === '如果交付频繁返工，你会怎么处理？只给第一步。' && item.speechSupport?.sourceCheck?.taskCoverage)))
+  assert.equal((await page.locator('.final-answer .answer-text').innerText()).trim(), '我会先收集这一轮返工的记录，按原因分类。')
+  const taskCard = page.getByTestId('spoken-task-coverage')
+  if (!(await taskCard.evaluate(element => element.open))) await taskCard.locator('summary').click()
+  await taskCard.getByText('已收到关联段落。', { exact: true }).waitFor()
+  assert.ok(!(await page.getByTestId('speech-support-card').innerText()).includes('未通过来源核验'))
+  for (const [width, height, zoom] of [[1366, 768, 1], [1920, 1080, 1], [1366, 768, 1.25]]) {
+    const native = await resizeMain(width, height, zoom)
+    await taskCard.scrollIntoViewIfNeeded()
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false)
+    assert.ok(!native.url.includes('surface=overlay'))
+    const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight, devicePixelRatio }))
+    report.geometry.push({ scope: 'spoken-task', requested: { width, height, zoom }, native, viewport })
+    await captureMain(`0521-task-${width}-${zoom}.png`)
+  }
+  await resizeMain(1366, 768, 1)
+  const taskState = await page.evaluate(() => window.interviewApi.state.load())
+  const firstStepAnswer = taskState.sessions[0].answers.find(item => item.question === firstStepQuestion)
+  assert.equal(firstStepAnswer.promptTrace.spokenTaskContract.firstStepOnly, true)
+  assert.deepEqual(firstStepAnswer.promptTrace.spokenTaskContract, firstStepAnswer.speechSupport.sourceCheck.taskCoverage.contract)
+  assert.ok(firstStepAnswer.promptTrace.modules.some(item => item.id === 'runtime-spoken-task-contract' && item.included))
+  await page.getByRole('button', { name: /极简面板/ }).first().click()
+  await waitForCondition(async () => (await panel.evaluate(() => window.interviewApi.transparent.current())).answer.includes('这一轮返工'))
+  assert.ok(!(await panel.evaluate(() => window.interviewApi.transparent.current())).answer.includes('执行改进'))
+  await panel.screenshot({ path: path.join(artifacts, '0521-task-panel.png') })
+  await panel.getByRole('button', { name: '完整面板', exact: true }).click()
+  taskFixture = 'compound'
+  const compoundQuestion = '你个人负责了什么？你如何理解验收？'
+  await page.getByPlaceholder('输入测试问题…').fill(compoundQuestion)
+  await page.getByTitle('提交测试问题', { exact: true }).click()
+  await waitForCondition(() => page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0]?.answers.some(item => item.question === '你个人负责了什么？你如何理解验收？' && item.speechSupport?.sourceCheck?.taskCoverage?.parts.every(part => part.status === 'received'))))
+  if (!(await taskCard.evaluate(element => element.open))) await taskCard.locator('summary').click()
+  assert.equal(await taskCard.getByText('已收到关联段落。', { exact: true }).count(), 2)
+  await taskCard.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: path.join(artifacts, '0521-task-compound.png') })
+  taskMissingPart = true
+  await page.getByPlaceholder('输入测试问题…').fill(compoundQuestion + '请分开回应。')
+  await page.getByTitle('提交测试问题', { exact: true }).click()
+  await page.getByText('本轮问题尚未逐项关联到回答。请展开回应情况，核对是否漏答；可按当前设置重写。', { exact: true }).waitFor()
+  const missingState = await page.evaluate(() => window.interviewApi.state.load())
+  assert.equal(missingState.sessions[0].answers.find(item => item.question.endsWith('请分开回应。')).speechSupport.status, 'partial')
+  taskFixture = ''
+  report.checks.push('task-contract-is-visible-in-trace-and-used-in-main-and-transparent-reader', 'first-step-scope-survives-desktop-persistence-without-false-source-warning', 'compound-task-coverage-and-missing-part-guidance-are-preserved')
   await page.getByRole('button', { name: /结束面试/ }).click()
   await page.getByText('历史面试', { exact: true }).waitFor()
   await page.getByRole('tab', { name: /问答回合/ }).click()
   assert.ok(await page.getByText('本轮意图理解（可纠正的模型判断）', { exact: true }).count() > 0)
+  assert.ok(await page.getByTestId('spoken-task-coverage').count() > 0)
   await page.locator('.sidebar nav button').filter({ hasText: '设置' }).click()
   await page.getByRole('tab', { name: 'AI 回答', exact: true }).click()
   await page.getByRole('button', { name: '上下文与输出', exact: true }).click()

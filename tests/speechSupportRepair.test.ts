@@ -5,6 +5,7 @@ import path from 'node:path'
 import type { AnswerRecord, GenerateAnswerRequest, PromptExecutionTrace, ProviderProfile, SpeechAnswerSupport, StreamChunk } from '../src/shared/types'
 import { fingerprintContent } from '../src/shared/documentIdentity'
 import { applySpeechSupportUpdate } from '../src/shared/speechSupportUpdate'
+import { buildSpokenTaskContract } from '../src/shared/spokenTask'
 
 const env = vi.hoisted(() => ({ root: '', request: vi.fn(), provider: {} as ProviderProfile }))
 vi.mock('electron', () => ({ app: { getPath: () => env.root } }))
@@ -62,6 +63,17 @@ describe('non-blocking auxiliary repair bound to an immutable answer', () => {
     expect(chunks.at(-1)?.speechSupport?.citations).toEqual([1])
     await retrySpeechSupportRepair(window, request.requestId); await complete()
     expect(env.request).toHaveBeenCalledTimes(2)
+  })
+  it('does not turn a missing answer part into complete coverage after auxiliary repair', async () => {
+    const coverage = { contract: buildSpokenTaskContract({ ...request, question: '你个人提供了什么？你如何理解验收？' }, 'facts-first-inference'),
+      parts: [{ id: 'q1', status: 'received' as const, facts: 1, statements: 0 }, { id: 'q2', status: 'unassigned' as const, facts: 0, statements: 0 }], unassignedStatements: 0 }
+    const warning = '本轮问题尚未逐项关联到回答，请核对是否漏答；可按当前设置重写。'
+    const support = { ...incomplete, sourceCheck: { used: [], rejected: [], missingSlots: [], taskCoverage: coverage }, warnings: [warning] }
+    await scheduleSpeechSupportRepair(window, request, env.provider, trace, answer, support)
+    await complete()
+    expect(chunks.at(-1)?.speechSupport?.status).toBe('partial')
+    expect(chunks.at(-1)?.speechSupport?.sourceCheck?.taskCoverage).toEqual(coverage)
+    expect(chunks.at(-1)?.speechSupport?.warnings).toContain(warning)
   })
   it('cancels a repair when another question starts without adopting a late response', async () => {
     env.request.mockImplementation((_p, _key, _prompt, _purpose, _tokens, options) => new Promise((resolve) => setTimeout(() => resolve(valid), 60)))

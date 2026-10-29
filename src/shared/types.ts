@@ -429,6 +429,7 @@ export interface ProviderTokenUsage {
 }
 
 export interface PromptExecutionTrace {
+  spokenTaskContract?: import('./spokenTask').SpokenTaskContract
   conversationMemory?: import('./conversationMemory').ConversationMemory
   contextBudget?: import('./conversationMemory').ContextBudgetReport
   /** Provider-reported values only; absent means not reported, never an estimate. */

@@ -1,6 +1,6 @@
 import type { GenerateAnswerRequest, GroundingLevel, NaturalAnswerConfiguration } from './types'
 import { buildAnswerContract } from './answerContract'
-import { effectiveAnswerPolicy, answerPolicyText } from './answerPolicy'
+import { effectiveAnswerPolicy, answerPolicyText, explicitAnswerParts, requestsOnlyFirstStep } from './answerPolicy'
 import type { SourceQuotePolicy } from './sourceQuoteStream'
 
 export const SOURCE_QUOTE_MODULE_ID = 'verified-personal-statements'
@@ -33,11 +33,11 @@ export function sourceQuotePolicy(request: Pick<GenerateAnswerRequest, 'question
   const question = effective.question
   const future = effective.allowMethods && effective.kind === 'scenario'
   const general = effective.allowKnowledge
-  const firstOnly = /(?:只|仅).{0,8}(?:第一步|第一个动作)/u.test(question)
+  const firstOnly = explicitAnswerParts(question).length === 1 && requestsOnlyFirstStep(question)
   const causeOnly = /为什么.{0,8}(?:停|暂缓|终止|取消|推迟|延后)|什么原因|原因是什么|(?:就|只)说.{0,8}原因|直接原因/u.test(question) && !/后续|然后|如何处理|怎么处理/u.test(question)
   const singleFact = task === 'fact-check' && !/期望|预期|涨幅|分别|以及|还有|和|与/u.test(question)
   return { slots: future ? firstOnly ? ['action'] : SOURCE_PLAN_SLOTS[request.groundingLevel].map(([name]) => name) : [], allowGeneral: general,
-    ...(causeOnly || singleFact ? { maxFacts: 1 } : {}) }
+    ...((causeOnly || singleFact) && explicitAnswerParts(question).length === 1 ? { maxFacts: 1 } : {}) }
 }
 
 export function sourceQuotePlanText(request: Pick<GenerateAnswerRequest, 'question' | 'groundingLevel' | 'interactionMode'> & Partial<Pick<GenerateAnswerRequest, 'actualDialogue'>>, policy: NaturalAnswerConfiguration['supplementPolicy']): string {

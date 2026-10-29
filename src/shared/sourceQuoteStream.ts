@@ -5,10 +5,11 @@ const SUPPORT = '<<<SPARKCUE_SUPPORT_V1>>>'
 export interface SourceQuotePolicy { slots: string[]; allowGeneral: boolean; maxFacts?: number; acceptPlainMethods?: boolean }
 export interface SourceQuoteCheck {
   used: SourceQuoteUnit[]
-  rejected: Array<{ text: string; reason: string }>
+  rejected: Array<{ text: string; reason: string; category?: 'scope' }>
   missingSlots: string[]
   suppressed?: SourceQuoteUnit[]
   methods?: Array<{ slot: string; text: string }>
+  taskCoverage?: import('./spokenTask').SpokenTaskCoverage
 }
 
 /** Converts model-selected source IDs into exact local text. Untagged personal prose is never emitted. */

@@ -10,6 +10,23 @@ export type AnswerPolicyInput = Pick<GenerateAnswerRequest, 'question'> & Partia
 const REPEAT = /^(?:请|麻烦)?(?:重新(?:回答|说)(?:一下|一遍)?|再(?:回答|说)(?:一下|一遍|一次)?|继续(?:说|讲)?|展开(?:一点|讲讲)?|具体(?:些|一点))(?:吧|呢|啊|嗯|。|！|!|\s)*$/u
 const SHORT_FOLLOWUP = /^(?:那|那么)?(?:怎么处理|怎么解决|如何处理|如何解决|然后呢|后来呢|还有呢)[？?。\s]*$/u
 
+/** Split only explicit questions/joiners. Keep narrative context with its
+ * question; this is not a claim to identify every implicit sub-question. */
+export function explicitAnswerParts(question: string): string[] {
+  const fragments = question.split(/(?<=[？?])\s*(?=.)|(?:[，,；;\n]\s*)?(?:再说说|再谈谈|再说|也说说)/u).map(part => part.trim()).filter(Boolean)
+  const parts: string[] = []
+  for (const fragment of fragments) {
+    const sameEventDetail = /^(?:请)?(?:讲讲|说说|说明|具体说说|展开(?:一下)?)(?:具体的?|当时的?)?(?:经过|过程|细节|做法|结果)[。！!？?\s]*$/u.test(fragment)
+    if (parts.length && (sameEventDetail || !/你|怎么|如何|什么|为什么|多少|哪些|能否|是否|请|介绍|说说|说明|解释|谈谈|讲讲|原因|结果/u.test(fragment))) parts[parts.length - 1] += fragment
+    else parts.push(fragment)
+  }
+  return parts.length ? parts : [question]
+}
+
+export function requestsOnlyFirstStep(question: string): boolean {
+  return /(?:只|仅).{0,8}(?:第一步|第一个动作)/u.test(question) && !/(?:不只|不仅|不要只|不能只|别只|不必只).{0,8}(?:第一步|第一个动作)/u.test(question)
+}
+
 /** Resolve only dialogue-backed continuations. Never use an AI draft or pick a resume project. */
 export function resolveAnswerQuestion(input: AnswerPolicyInput): { question: string; current: string; inherited: boolean } {
   const current = input.question.trim()
@@ -53,10 +70,14 @@ export interface EffectiveAnswerPolicy {
 export function effectiveAnswerPolicy(input: AnswerPolicyInput, factMode: NaturalAnswerConfiguration['supplementPolicy'] = 'facts-first-inference'): EffectiveAnswerPolicy {
   const task = classifyAnswerTask(input)
   const canExtend = factMode !== 'facts-only'
+  const subTasks = explicitAnswerParts(task.question).map(question => classifyAnswerTask({ question, interactionMode: input.interactionMode }))
+  const isGeneral = (kind: AnswerTaskKind) => ['introduction', 'concept', 'opinion', 'scenario', 'chat', 'open'].includes(kind)
+  const mixed = task.mixed || (subTasks.some(part => ['experience', 'personal-fact'].includes(part.kind)) && subTasks.some(part => isGeneral(part.kind)))
+  const general = isGeneral(task.kind) || mixed
   return { revision: 1, kind: task.kind, label: ANSWER_TASK_LABELS[task.kind],
-    inheritedQuestion: task.inherited, mixed: task.mixed, level: input.groundingLevel ?? 5, factMode,
-    allowKnowledge: canExtend && (['introduction', 'concept', 'opinion', 'scenario', 'chat', 'open'].includes(task.kind) || task.mixed),
-    allowMethods: canExtend && (['introduction', 'concept', 'opinion', 'scenario', 'chat', 'open'].includes(task.kind) || task.mixed),
+    inheritedQuestion: task.inherited, mixed, level: input.groundingLevel ?? 5, factMode,
+    allowKnowledge: canExtend && general,
+    allowMethods: canExtend && general,
     personalFacts: 'source-backed', bodyAudience: 'candidate-speaking-to-interviewer', question: redactCredentialText(task.question), currentQuestion: redactCredentialText(task.current) }
 }
 
@@ -97,6 +118,7 @@ const CHAT_DELIVERY: Record<GroundingLevel, string> = {
   10: '可温和提出另一个视角或检视默认前提，随后收束到双方正在讨论的事。'
 }
 export function answerDeliveryRule(policy: EffectiveAnswerPolicy): string {
+  if (policy.mixed) return `逐部分回应。过去经历只用已确认来源；专业理解与明确的未来方案不要求本人已经做过。按各部分的任务分别运用本档位：${OPEN_DELIVERY[policy.level]}`
   if (policy.kind === 'personal-fact') return '只回答所问的已知事实。固定数字不因档位变化；缺少的个人事实放入独立补充区。'
   if (policy.kind === 'introduction') return INTRO_DELIVERY[policy.level] + ' 全部使用自然第一人称；不补造动机、职责、经历、数据或成果。'
   if (policy.kind === 'experience') return `围绕本人真实经历回答。${OPEN_DELIVERY[policy.level]} 这里的方法、理由和结果只用来源支持的内容；知识补充与过去经过分开，不改写成新经历。`

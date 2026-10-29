@@ -1,4 +1,4 @@
-import { classifyAnswerTask } from './answerPolicy'
+import { classifyAnswerTask, explicitAnswerParts } from './answerPolicy'
 import type { GenerateAnswerRequest } from './types'
 import type { SourceQuoteUnit } from './sourceQuote'
 
@@ -31,6 +31,9 @@ function sourceText(context: Context, id: string): string {
  * A multi-part question selects the union of its explicitly requested topics. */
 export function selectSpokenFactScope(context: Context, units: SourceQuoteUnit[]): { units: SourceQuoteUnit[]; reason?: string; excluded: number } {
   const task = classifyAnswerTask(context)
+  // Keep the shared registry complete. Each explicit part gets its own scoped
+  // allow-list in the task contract, using stable original source positions.
+  if (explicitAnswerParts(task.question).length > 1) return { units, excluded: 0 }
   const personalFollowup = /你(?:个人|本人).{0,4}(?:那部分|部分)/u.test(context.question)
   // Scalar personal fields already use sourceQuoteUnits' facet filtering.
   // Event selection must not reinterpret a salary synonym or remove a name.

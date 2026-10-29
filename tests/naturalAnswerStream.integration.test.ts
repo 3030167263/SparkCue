@@ -70,6 +70,39 @@ function windowFor(chunks: StreamChunk[], tap?: (chunk: StreamChunk) => void): B
   return { isDestroyed: () => false, webContents: { send: (_channel: string, chunk: StreamChunk) => { chunks.push(chunk); tap?.(chunk) } } } as unknown as BrowserWindow
 }
 describe('natural prose over real local HTTP/SSE transport', () => {
+  it('uses one visible first-step contract for preview, transport and received speech', async () => {
+    runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
+    responseOverride = '<<<P:action>>>我会先按同一口径整理返工记录。\n<<<P:completion>>>之后再执行改进方案。\n' + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ intent: { act: 'question', focus: '返工的第一步', questionQuote: '第一步' } })
+    for (let level = 1; level <= 10; level++) {
+      const input = { ...request(`first-step-${level}`), question: '如果验收返工，你会怎样处理？只给第一步。', groundingLevel: level as GenerateAnswerRequest['groundingLevel'] }
+      const preview = await previewPrompt({ source: 'published', request: input }), chunks: StreamChunk[] = []
+      expect(preview.spokenTaskContract?.firstStepOnly).toBe(true)
+      expect(preview.modules.find(item => item.id === 'runtime-spoken-task-contract')).toMatchObject({ included: true, category: 'context' })
+      await generateAnswer(windowFor(chunks), input)
+      const done = chunks.find(chunk => chunk.done)!
+      expect(done.error).toBeUndefined()
+      expect(chunks.map(chunk => chunk.text).join('')).toBe('我会先按同一口径整理返工记录。\n')
+      expect(captured).toEqual(preview.providerRequest.body)
+      expect(done.promptTrace?.spokenTaskContract).toEqual(preview.spokenTaskContract)
+      expect(done.speechSupport?.sourceCheck?.taskCoverage?.contract).toEqual(preview.spokenTaskContract)
+      expect(done.speechSupport?.warnings.join('')).toContain('回答范围')
+      expect(done.speechSupport?.warnings.join('')).not.toContain('来源核验')
+    }
+  })
+  it('keeps mixed personal and future parts scoped to their own source and permissions', async () => {
+    runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
+    const input = { ...request('mixed-scope-http'), question: '当时报表上线，你做了什么？如果再次验收返工，你会怎样处理，只给第一步。', candidateContext: { sourceDocumentIds: ['cv'], facts: ['团队完成报表上线；我维护8条用例。', '另一个推荐项目中，我核对6份反馈。'] }, evidence: [] }
+    const preview = await previewPrompt({ source: 'published', request: input }), first = preview.spokenTaskContract!.parts[0].factIds.at(-1)!
+    responseOverride = `<<<T:q1>>><<<F:${first}>>>\n<<<T:q2>>><<<P:action>>>我会先核对这轮返工记录。\n` + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ intent: { act: 'question', focus: '个人工作和未来方法', questionQuote: '你做了什么' } })
+    const chunks: StreamChunk[] = []
+    await generateAnswer(windowFor(chunks), input)
+    const done = chunks.find(chunk => chunk.done)!
+    expect(done.error).toBeUndefined()
+    expect(chunks.map(chunk => chunk.text).join('')).toBe('我维护8条用例。\n我会先核对这轮返工记录。\n')
+    expect(captured).toEqual(preview.providerRequest.body)
+    expect(done.promptTrace?.spokenTaskContract).toEqual(preview.spokenTaskContract)
+    expect(done.speechSupport?.sourceCheck?.taskCoverage?.parts.map(part => part.status)).toEqual(['received', 'received'])
+  })
   it('keeps oral knowledge, frozen policy and provider messages identical at all ten levels', async () => {
     const snapshot = runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot
     snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true

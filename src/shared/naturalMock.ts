@@ -3,11 +3,26 @@ import { createSpecificityPrompts, SPEECH_SUPPORT_DELIMITER } from './prompts/na
 import { spokenFactUnits } from './spokenFacts'
 import { sourceQuoteUnits } from './sourceQuote'
 import { sourceQuotePolicy } from './sourceQuoteProtocol'
+import { buildSpokenTaskContract } from './spokenTask'
 
 /** Deterministic demo of the transport, not proof of real-model semantics/quality. */
 export function mockNaturalAnswer(request: GenerateAnswerRequest, policy?: NaturalAnswerConfiguration['supplementPolicy'], protocol?: 1 | 2 | 3 | 4): string {
   if (protocol === 3 || protocol === 4) {
-    const unit = (protocol === 4 ? spokenFactUnits(request) : sourceQuoteUnits(request)).units[0], selected = sourceQuotePolicy(request, policy ?? 'facts-only')
+    const units = (protocol === 4 ? spokenFactUnits(request) : sourceQuoteUnits(request)).units, unit = units[0], selected = sourceQuotePolicy(request, policy ?? 'facts-only')
+    if (protocol === 4) {
+      const contract = buildSpokenTaskContract(request, policy ?? 'facts-only', units)
+      if (contract.firstStepOnly || contract.parts.length > 1) {
+        const gaps: string[] = []
+        const body = contract.firstStepOnly ? '<<<P:action>>>我会先收集最近一轮的返工记录，按同一口径核对。\n' : contract.parts.map(part => {
+          const fact = units.find(item => part.factIds.includes(item.id))
+          if (part.firstStepOnly) return `<<<T:${part.id}>>><<<P:action>>>我会先核对现有记录，按同一口径分类。\n`
+          if (part.allowGeneral) return `<<<T:${part.id}>>><<<G>>>我的理解是先明确判断依据，才能讨论当前问题。\n`
+          if (fact) return `<<<T:${part.id}>>><<<F:${fact.id}>>>\n`
+          gaps.push(`第${part.id.slice(1)}部分缺少所问的真实资料。`); return ''
+        }).join('')
+        return body + (gaps.length ? `<<<SPARKCUE_NEEDS_INPUT_V1>>>${gaps.join('；')}\n` : '') + (request.stage === 'outline' ? '' : SPEECH_SUPPORT_DELIMITER + JSON.stringify({ intent: { act: 'question', focus: '演示逐部分输出与来源关联', questionQuote: request.question.slice(0, 100) } }))
+      }
+    }
     const method = request.language === 'en' ? 'I would validate one small step and adjust the next action using the result.' : '我会先用一个小步骤验证，再根据结果调整下一步。'
     const body = `${unit ? `<<<F:${unit.id}>>>\n` : ''}${selected.slots.map((slot) => `<<<P:${slot}>>>${method}\n`).join('')}`
     const needsInput = body ? [] : ['请补充与本轮问题相关的真实信息。']

@@ -6,6 +6,7 @@ import type { GenerateAnswerRequest, PromptExecutionTrace, ProviderProfile, Spee
 import { fingerprintContent } from '../../shared/documentIdentity'
 import { providerErrorMessage } from '../../shared/providerPrivacy'
 import { parseSpeechSupport, personalSupportSources, type SupportContext } from '../../shared/speechAnswer'
+import { incompleteSpokenTask } from '../../shared/spokenTask'
 import { DurableJsonStore } from './durableJsonStore'
 import { getSecret, loadState } from './storage'
 import { requestStructuredModel } from './structuredModel'
@@ -102,7 +103,7 @@ async function execute(window: BrowserWindow, entry: RepairEntry, controller: Ab
         version: entry.support.version, ...(entry.support.optionalPreparation ? { optionalPreparation: entry.support.optionalPreparation } : {}), ...(entry.support.effectiveAnswerPolicy ? { effectiveAnswerPolicy: entry.support.effectiveAnswerPolicy } : {}), status: 'complete', parts,
         ...(entry.support.derivedFields ? { derivedFields: entry.support.derivedFields } : {}),
         ...(entry.support.sourceCheck ? { sourceCheck: entry.support.sourceCheck,
-          ...(entry.support.sourceCheck.rejected.length || entry.support.sourceCheck.missingSlots.length ? { status: 'partial' as const, warnings: [...parsed.warnings, ...entry.support.warnings.filter((item) => /来源核验|方案段落/u.test(item))] } : {}) } : {}),
+          ...(entry.support.sourceCheck.rejected.length || entry.support.sourceCheck.missingSlots.length || incompleteSpokenTask(entry.support.sourceCheck.taskCoverage) ? { status: 'partial' as const, warnings: [...parsed.warnings, ...entry.support.warnings.filter((item) => /来源核验|方案段落|回答范围|逐项关联/u.test(item))] } : {}) } : {}),
         ...(entry.support.parts?.citations === 'valid' ? { citations: entry.support.citations } : {}),
         ...(entry.support.parts?.supplements === 'valid' ? { supplements: entry.support.supplements } : {}),
         ...(entry.support.parts?.intent === 'valid' ? { intent: entry.support.intent } : {}),

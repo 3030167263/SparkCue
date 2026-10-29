@@ -157,6 +157,7 @@ export function preparePromptExecution(
   }
   const trace: PromptExecutionTrace = {
     contextBudget: assembly.contextBudget,
+    ...(assembly.spokenTaskContract ? { spokenTaskContract: assembly.spokenTaskContract } : {}),
     ...(assembly.conversationMemory ? { conversationMemory: sanitizeRequestBody(assembly.conversationMemory) as PromptExecutionTrace['conversationMemory'] } : {}),
     ...(request.resolvedPreparation ? { preparationVersionId: request.resolvedPreparation.id } : {}),
     ...(request.resolvedSpeakingStyle?.available ? { styleVersionId: request.resolvedSpeakingStyle.versionId } : {}),

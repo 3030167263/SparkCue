@@ -3,6 +3,7 @@ import { matchesSpokenFact } from './spokenFacts'
 import type { EffectiveAnswerPolicy } from './answerPolicy'
 import type { SourceQuoteCheck, SourceQuotePolicy } from './sourceQuoteStream'
 import { implicitPersonalContinuation, incompleteSpokenClause } from './spokenGrammar'
+import { explicitLaterStep, type SpokenTaskContract, type SpokenTaskPart } from './spokenTask'
 
 const NEEDS = '<<<SPARKCUE_NEEDS_INPUT_V1>>>'
 const SUPPORT = '<<<SPARKCUE_SUPPORT_V1>>>'
@@ -23,16 +24,48 @@ export class SpokenAnswerStream {
   private suppressed: SourceQuoteUnit[] = []
   private transition = ''
   private afterFact = false
-  constructor(private units: SourceQuoteUnit[], private policy: SourceQuotePolicy, private effective: EffectiveAnswerPolicy) {}
+  private partId?: string
+  private invalidPart = false
+  private selectedParts = new Set<string>()
+  private receipts = new Map<string, { facts: number; statements: number }>()
+  private unassigned = 0
+  private factOccurrences = new Set<string>()
+  private slot?: string
+  private closedFirstParts = new Set<string>()
+  private clarifiedParts = new Set<string>()
+  constructor(private units: SourceQuoteUnit[], private policy: SourceQuotePolicy, private effective: EffectiveAnswerPolicy, private contract: SpokenTaskContract) {}
   push(text: string): string { this.buffer += text; return this.drain(false) }
   finish(): string { return this.drain(true) }
-  check(): SourceQuoteCheck { return { used: [...this.used.values()], rejected: this.rejected, methods: this.methods, suppressed: this.suppressed, missingSlots: [] } }
-  private reject(text: string, reason: string): void { if (this.rejected.length < 12) this.rejected.push({ text: text.slice(0, 240), reason }) }
+  check(): SourceQuoteCheck {
+    const parts = this.contract.parts.map(part => {
+      const receipt = this.receipts.get(part.id) ?? { facts: 0, statements: 0 }
+      const expectsExplanation = ['concept', 'opinion', 'scenario', 'chat'].includes(part.kind)
+      const received = expectsExplanation ? receipt.statements > 0 : receipt.facts + receipt.statements > 0
+      return { id: part.id, status: this.clarifiedParts.has(part.id) ? 'clarification' as const : received ? 'received' as const : this.selectedParts.has(part.id) ? 'empty' as const : 'unassigned' as const, ...receipt }
+    })
+    return { used: [...this.used.values()], rejected: this.rejected, methods: this.methods, suppressed: this.suppressed,
+      missingSlots: this.contract.parts.filter(part => part.firstStepOnly && !this.receipts.get(part.id)?.statements && !this.clarifiedParts.has(part.id) && (this.contract.firstStepOnly || this.selectedParts.has(part.id))).map(part => this.contract.parts.length === 1 ? 'action' : `${part.id}:action`),
+      ...(this.contract.firstStepOnly || this.contract.parts.length > 1 ? { taskCoverage: { contract: this.contract, parts, unassignedStatements: this.unassigned } } : {}) }
+  }
+  private reject(text: string, reason: string, category?: 'scope'): void { if (this.rejected.length < 12) this.rejected.push({ text: text.slice(0, 240), reason, ...(category ? { category } : {}) }) }
+  private currentPart(): SpokenTaskPart | undefined { return this.contract.parts.find(part => part.id === (this.partId ?? (this.contract.parts.length === 1 ? this.contract.parts[0].id : undefined))) }
+  private record(kind: 'facts' | 'statements'): void {
+    const part = this.currentPart()
+    if (!part) { this.unassigned++; return }
+    const receipt = this.receipts.get(part.id) ?? { facts: 0, statements: 0 }
+    receipt[kind]++; this.receipts.set(part.id, receipt)
+  }
+  private closeFirstBlock(): void { const part = this.currentPart(); if (part?.firstStepOnly && this.receipts.get(part.id)?.statements) this.closedFirstParts.add(part.id) }
   private fact(unit: SourceQuoteUnit): string {
-    if (this.used.has(unit.id)) return ''
-    if (this.used.size >= (this.policy.maxFacts ?? 64)) { this.suppressed.push(unit); return '' }
+    const part = this.currentPart()
+    if (this.invalidPart || part?.firstStepOnly || (part && (this.clarifiedParts.has(part.id) || !part.factIds.includes(unit.id)))) { this.reject(unit.text, '这条事实不属于本轮指定的回答范围，未移入当前部分。', 'scope'); return '' }
+    const occurrence = `${part?.id ?? 'unassigned'}:${unit.id}`
+    if (this.factOccurrences.has(occurrence)) return ''
+    if (!this.used.has(unit.id) && this.used.size >= (this.policy.maxFacts ?? 64)) { this.suppressed.push(unit); return '' }
+    this.factOccurrences.add(occurrence)
     this.used.set(unit.id, unit)
     this.afterFact = true
+    this.record('facts')
     return this.deliver(unit.text)
   }
   private deliver(text: string): string {
@@ -46,6 +79,10 @@ export class SpokenAnswerStream {
       .replace(/^(?:核心判断|观点|结论|参考回答|回答|正文)[：:]\s*/u, '')
     if (!text || /^[。！？!?，,；;：:\s]+$/u.test(text)) return ''
     if (META.test(text) || STRUCTURE.test(text)) { this.reject(text, '这是资料说明或操作提示，已移到辅助区，不作为口述正文。'); return '' }
+    if (this.invalidPart || this.mode === 'blocked') { this.reject(text, '段落标记不属于本轮指定范围，已保留其他有效部分。', 'scope'); return '' }
+    const part = this.currentPart()
+    if (part && this.clarifiedParts.has(part.id) && this.mode !== 'C') { this.reject(text, '当前部分已请求澄清，未继续猜测对象或经过。', 'scope'); return '' }
+    if (part?.firstStepOnly && this.mode !== 'C' && (this.mode !== 'P' || this.slot !== 'action' || this.closedFirstParts.has(part.id) || explicitLaterStep(text, Boolean(this.receipts.get(part.id)?.statements)))) { this.reject(text, '当前部分只要求第一步；这段超出指定范围或未关联第一步，未进入正文。', 'scope'); return '' }
     const exact = this.units.find(unit => matchesSpokenFact(text, unit))
     if (exact) return this.fact(exact)
     if (incompleteSpokenClause(text, this.effective.question)) { this.reject(text, '这段文字没有完整主句，未把残片补成口述句。'); return '' }
@@ -69,10 +106,12 @@ export class SpokenAnswerStream {
     if (hasUnsourcedPersonalClaim(stance) || embeddedPersonal || IMPLICIT_PERSONAL.test(text) || implicitPersonalContinuation(text, this.afterFact) || ABILITY_CLAIM.test(text) || Boolean(candidate && text.includes(candidate))) { this.reject(text, '个人断言无法对应本次口述事实；保留其他有效内容。'); return '' }
     const clarification = this.mode === 'C'
     if (clarification && (text.length > 80 || !/[？?]$/u.test(text))) { this.reject(text, '澄清应为一个简短问题。'); return '' }
+    if (clarification && part) this.clarifiedParts.add(part.id)
     const transition = /^(?:您好|你好|谢谢|具体来说|另外|同时|接下来|这部分|再说|我的理解是)[。！!]?$/u.test(text)
     if (transition) { this.transition = text; return '' }
     if (!clarification && !transition && !this.effective.allowKnowledge && !this.effective.allowMethods) { this.reject(text, '本轮未开启通用知识或方法推演。'); return '' }
-    if (!transition && !clarification) this.methods.push({ slot: 'general', text })
+    if (!clarification && this.currentPart() && !this.currentPart()!.allowGeneral) { this.reject(text, '当前部分问的是本人过去事实，不能用未来方法或通用解释代替。', 'scope'); return '' }
+    if (!transition && !clarification) { this.methods.push({ slot: this.slot ?? 'general', text }); this.record('statements') }
     this.afterFact = false
     return this.deliver(text)
   }
@@ -80,7 +119,9 @@ export class SpokenAnswerStream {
     let output = ''
     while (this.buffer) {
       if (this.passthrough) { output += this.buffer; this.buffer = ''; break }
-      this.buffer = this.buffer.replace(/^\s+/u, '')
+      const whitespace = this.buffer.match(/^\s+/u)?.[0] ?? ''
+      if (whitespace.includes('\n')) this.closeFirstBlock()
+      this.buffer = this.buffer.slice(whitespace.length)
       if (!this.buffer) break
       if (this.buffer.startsWith(NEEDS) || this.buffer.startsWith(SUPPORT)) { this.passthrough = true; continue }
       if (this.buffer.startsWith('<<<')) {
@@ -88,15 +129,28 @@ export class SpokenAnswerStream {
         if (end < 0 && !final && this.buffer.length < 100) break
         const token = end < 0 ? this.buffer : this.buffer.slice(0, end + 3)
         this.buffer = this.buffer.slice(token.length)
+        this.closeFirstBlock()
+        const task = token.match(/^<<<T:(q\d+)>>>$/u)
+        if (task) {
+          this.invalidPart = !this.contract.parts.some(part => part.id === task[1])
+          if (this.invalidPart) this.reject(token, '这个问题编号不在本轮要求中。', 'scope')
+          else { this.partId = task[1]; this.selectedParts.add(task[1]) }
+          this.mode = 'plain'; this.slot = undefined; this.transition = ''; this.afterFact = false; continue
+        }
         const fact = token.match(/^<<<F:(S\d+)>>>$/u)
         if (fact) {
           const unit = this.units.find(item => item.id === fact[1])
           if (unit) output += this.fact(unit)
           else this.reject(token, '片段编号不在本次发送的资料中。')
-          this.mode = 'plain'; continue
+          this.mode = 'plain'; this.slot = undefined; continue
         }
-        const mode = token.match(/^<<<([GPC])(?::[a-z-]+)?>>>$/u)
-        if (mode) this.mode = mode[1]
+        const mode = token.match(/^<<<([GPC])(?::([a-z-]+))?>>>$/u)
+        if (mode) {
+          this.mode = mode[1]; this.slot = mode[1] === 'P' ? mode[2] : undefined
+          const slots = this.currentPart()?.planSlots ?? this.policy.slots
+          if (mode[1] === 'P' && slots.length && !slots.includes(mode[2] ?? '')) this.mode = 'blocked'
+          if (this.currentPart()?.firstStepOnly && this.mode === 'P' && this.slot === 'action') this.selectedParts.add(this.currentPart()!.id)
+        }
         else this.reject(token, '未识别的格式标记；没有把标记显示成答案。')
         continue
       }
@@ -113,7 +167,9 @@ export class SpokenAnswerStream {
       if (!boundaries.length && !final && this.buffer.length < 1200) break
       const end = boundaries.length ? Math.min(...boundaries) : this.buffer.length
       if (!end) break
-      output += this.speech(this.buffer.slice(0, end))
+      const piece = this.buffer.slice(0, end)
+      output += this.speech(piece)
+      if (piece.includes('\n')) this.closeFirstBlock()
       this.buffer = this.buffer.slice(end)
     }
     return output

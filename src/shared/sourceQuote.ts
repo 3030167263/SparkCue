@@ -1,5 +1,6 @@
 import type { GenerateAnswerRequest } from './types'
 import { redactCredentialText } from './sourceQuality'
+import { explicitAnswerParts } from './answerPolicy'
 
 export interface SourceQuoteUnit {
   id: string
@@ -61,7 +62,7 @@ export function sourceQuoteUnits(context: Context): { units: SourceQuoteUnit[]; 
     [/(?:为什么|原因).{0,4}(?:离职|离开)|离职原因/u, /离职|离开|不续约|合同到期|终止劳动|转岗原因/u]
   ]
   const facet = facets.find(([question]) => question.test(context.question))
-  return { units: facet ? units.filter((unit) => facet[1].test(unit.text)) : units, omitted }
+  return { units: facet && explicitAnswerParts(context.question).length === 1 ? units.filter((unit) => facet[1].test(unit.text)) : units, omitted }
 }
 
 export function sourceQuoteRegistry(context: Context): string {

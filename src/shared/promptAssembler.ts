@@ -2,6 +2,7 @@ import { redactCredentialText } from './sourceQuality'
 import { answerDetailRule } from './answerDetail'
 import { answerContractText } from './answerContract'
 import { spokenFactRegistry } from './spokenFacts'
+import { buildSpokenTaskContract, spokenTaskText, type SpokenTaskContract } from './spokenTask'
 import { sourceQuoteRegistry } from './sourceQuote'
 import { SOURCE_QUOTE_MODULE_ID, sourceQuotePlanText } from './sourceQuoteProtocol'
 import type {
@@ -29,6 +30,7 @@ export interface ResolvedPromptSource {
 }
 
 export interface PromptAssembly {
+  spokenTaskContract?: SpokenTaskContract
   source: ResolvedPromptSource
   modules: PromptResolvedModule[]
   messages: PromptMessage[]
@@ -262,6 +264,7 @@ export function assemblePrompt(
   if (!preset) throw new Error(`当前方案没有定义 ${request.groundingLevel} 档资料约束 Prompt。`)
 
   const modules = resolvedStaticModules(workspace, resolved.snapshot, interactionMode, request)
+  let spokenTaskContract: SpokenTaskContract | undefined
   if (request.practiceReference && request.requestId.startsWith('preparation-practice-')) {
     modules.push({ ...runtimeModule('runtime-practice-reference', '本次试答参考回答任务', '在当前回答设置下，结合本题、简历和本人输入形成参考表达；过去事实与未来建议分开。',
       '本次是在面试准备中生成参考回答。保留当前档位、详尽度和表达设置。个人过去事实只用已发送的简历原文或本人实际输入，不把题目假设或AI建议当经历。缺少记录只表示需要补充，不能说本人没有经验。\n事实使用来源片段协议，不自行改写或补入新步骤。补充方法另起一句，用“我会”说明未来建议。不要把未来建议接在“我当时”“实际做法是”后写成过去事实。', 127), category: 'output' })
@@ -304,6 +307,11 @@ export function assemblePrompt(
   ))
   if ((resolved.snapshot.naturalAnswer?.intentPolicyVersion ?? 0) >= 6 && modules.some(item => item.id === SOURCE_QUOTE_MODULE_ID && item.included)) {
     modules.find(item => item.id === 'runtime-output')!.content += '\n本次软件显示协议：个人事实必须输出<<<F:S编号>>>，不能重写成无编号的个人经历句。软件会把编号转换成已核验的自然口述句，用户不会看到标记。通用解释、观点和未来方案直接写自然短句。自我介绍也遵守此协议：先选姓名，再选相关角色与本人行动；不是要求用户朗读编号。专业理解、观点和方案题的第一句用15～25字先给核心判断，不复述题干，不用空泛寒暄填首句，之后再展开。'
+    const task = buildSpokenTaskContract(request, resolved.snapshot.naturalAnswer!.supplementPolicy)
+    if (task.firstStepOnly || task.parts.length > 1) {
+      spokenTaskContract = task
+      modules.push(runtimeModule('runtime-spoken-task-contract', '本轮需要回应的部分', '说明本题的范围、各部分可用事实和输出关联方式。软件与模型使用同一份要求，控制标记不显示在正文。问题原文作为本轮数据发送。', spokenTaskText(task), 129))
+    }
   }
   modules.push(runtimeModule('runtime-role', '目标岗位', '帮助模型理解本场岗位方向。', request.role.trim() || '未填写', 100))
   modules.push(runtimeModule('runtime-intent-corrections', '本人确认的同岗位意图纠正', '仅使用相同 JD 原文范围内、本人明确确认的复盘记录；不迁移到其他公司，不代替本轮语义判断。可在历史复盘撤回。', request.resolvedIntentCorrections?.content ?? '', 122, Boolean(request.resolvedIntentCorrections?.content)))
@@ -371,7 +379,7 @@ export function assemblePrompt(
   }
   const estimatedInput = size()
   if (estimatedInput > CONTEXT_INPUT_SOFT_LIMIT) throw new Error('回答规则、当前问题或资料超过本地上下文软预算；已尝试整理旧对话，但不会静默截断问题和事实。请缩短自定义规则或减少本次参考资料后重试，原始记录不变。')
-  return { source: resolved, modules, messages: render(), conversationMemory,
+  return { source: resolved, modules, messages: render(), conversationMemory, ...(spokenTaskContract ? { spokenTaskContract } : {}),
     contextBudget: { estimator: 'utf8-byte-upper-estimate-v1', inputSoftLimit: CONTEXT_INPUT_SOFT_LIMIT, estimatedInput, beforeCompaction,
       automaticallyCompacted: Boolean(conversationMemory && (conversationMemory.omittedTurns || conversationMemory.truncatedTurns || estimatedInput < beforeCompaction)), providerWindowKnown: false,
       note: '按 UTF-8 字节作保守估计，不是供应商实际 Token 数或模型最大窗口。自动整理只影响本次发送，完整转写保存在本地；输出额度另行保留，模型实际限制仍以供应商为准。' } }
