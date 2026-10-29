@@ -1,0 +1,52 @@
+日志展示副本，仅清理行尾空白。原始SHA-256：eb555a3d1f914ef8b4fde4193310a5a12f369a0b2dda4dd6737adda343dcb294
+
+
+> interview-copilot-mvp@0.5.21 dist:win
+> node scripts/windows-identity.cjs && npm run build && electron-builder --config electron-builder.config.cjs --win dir --x64
+
+Windows identity ready: windows.software.exe / windows.software.exe
+
+> interview-copilot-mvp@0.5.21 build
+> npm run typecheck && electron-vite build
+
+
+> interview-copilot-mvp@0.5.21 typecheck
+> tsc --noEmit -p tsconfig.json
+
+vite v6.4.3 building SSR bundle for production...
+transforming...
+✓ 140 modules transformed.
+[plugin vite:reporter]
+(!) C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/storage.ts is dynamically imported by C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/realtimeAsr.ts but also statically imported by C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/index.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/aiTasks.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/asr.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/capabilityExtraction.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/dataManagement.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/intentReview.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/jobAnalysis.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/llm.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/materialPreparation.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/modelCatalog.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/naturalPreparation.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/practiceCoach.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/preparationPractice.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/preparationWorkbench.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/promptDesign.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/promptStorage.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/questionBankIpc.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/questionGenerationStorage.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/simulationEvaluation.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/speechAnalysis.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/speechStyle.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/speechSupportRepair.ts, dynamic import will not move module into another chunk.
+
+rendering chunks...
+out/main/index.js  951.44 kB
+✓ built in 1.21s
+vite v6.4.3 building SSR bundle for production...
+transforming...
+✓ 8 modules transformed.
+rendering chunks...
+out/preload/index.cjs  16.68 kB
+✓ built in 45ms
+vite v6.4.3 building for production...
+transforming...
+✓ 1714 modules transformed.
+rendering chunks...
+../../out/renderer/index.html                                   0.64 kB
+../../out/renderer/assets/theme-dark-preview-CxvWtlq_.png     149.20 kB
+../../out/renderer/assets/theme-clear-preview-CDyBh0X6.png    155.16 kB
+../../out/renderer/assets/index-Cl3pBXa5.css                  495.55 kB
+../../out/renderer/assets/index-DFa2NLEj.js                 1,355.19 kB
+✓ built in 3.34s
+  • electron-builder  version=26.15.3 os=10.0.26200
+  • loaded configuration  file=C:\Users\ccq\Documents\Codex\2026-08-29\github\work\interview-copilot-mvp\electron-builder.config.cjs
+  • executing @electron/rebuild  electronVersion=44.0.0 arch=x64 buildFromSource=false workspaceRoot=C:\Users\ccq\Documents\Codex\2026-08-29\github\work\interview-copilot-mvp projectDir=./ appDir=./
+  • installing native dependencies  arch=x64
+  • completed installing native dependencies
+  • packaging       platform=win32 arch=x64 electron=44.0.0 appOutDir=dist\win-unpacked
+  • using custom unpacked Electron distribution  electronDist=node_modules\electron\dist
+  • copying unpacked Electron  source=C:\Users\ccq\Documents\Codex\2026-08-29\github\work\interview-copilot-mvp\node_modules\electron\dist destination=C:\Users\ccq\Documents\Codex\2026-08-29\github\work\interview-copilot-mvp\dist\win-unpacked
+  • searching for node modules  pm=npm searchDir=C:\Users\ccq\Documents\Codex\2026-08-29\github\work\interview-copilot-mvp
+  • duplicate dependency references  dependencies=["react@18.3.1","react@18.3.1","loose-envify@1.4.0","loose-envify@1.4.0","react@18.3.1"]
+  • updating asar integrity executable resource  executablePath=dist\win-unpacked\windows.software.exe
+  • executable resource editing and code signing skipped — signAndEditExecutable is false. To skip only code signing while keeping icon and metadata applied, use signExecutable: false instead.  exe=dist\win-unpacked\windows.software.exe

@@ -28,7 +28,13 @@ try {
     await page.locator('.sidebar nav').getByRole('button',{name:'实时面试',exact:true}).click()
     for(const maximized of [false,true]) {
       await app.evaluate(({BrowserWindow},max)=>{const w=BrowserWindow.getAllWindows()[0];max?w.maximize():w.unmaximize();w.setTitle('SparkCue · 0517 原生关闭验收')},maximized)
-      await page.waitForFunction(max=>document.querySelector('.app-shell').classList.contains('window-maximized')===max&&innerWidth>=1278&&innerHeight>=797,maximized)
+      try {
+        await page.waitForFunction(max=>document.querySelector('.app-shell').classList.contains('window-maximized')===max&&innerWidth>=1278&&innerHeight>=797,maximized)
+      } catch(error) {
+        report.windowFailure={expectedMaximized:maximized,renderer:await page.evaluate(()=>({width:innerWidth,height:innerHeight,classes:document.querySelector('.app-shell')?.className})),native:await app.evaluate(({BrowserWindow,screen})=>{const w=BrowserWindow.getAllWindows()[0];return {maximized:w.isMaximized(),bounds:w.getBounds(),content:w.getContentSize(),zoom:w.webContents.getZoomFactor(),displays:screen.getAllDisplays().map(d=>({bounds:d.bounds,workArea:d.workArea,scaleFactor:d.scaleFactor}))}})}
+        await page.screenshot({path:path.join(artifacts,'window-wait-failure.png')})
+        throw error
+      }
       await page.waitForTimeout(250)
       const trigger=page.getByRole('button',{name:/查看 10 档/})
       await trigger.click()

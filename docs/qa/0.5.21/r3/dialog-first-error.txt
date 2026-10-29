@@ -1,0 +1,13 @@
+原始SHA-256：bb5a07fa0dda25ed0f675833a79462bbcb7b030ab27eacb15627cd00dc25a29f
+
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+page.waitForFunction: Timeout 30000ms exceeded.
+    at C:\Users\ccq\Documents\Codex\2026-08-29\github\work\interview-copilot-mvp\scripts\e2e-0517-dialog.mjs:31:18 {
+  log: [],
+  name: 'TimeoutError'
+}
+
+Node.js v24.15.0

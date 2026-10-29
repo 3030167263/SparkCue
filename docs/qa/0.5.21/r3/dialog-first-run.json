@@ -1,0 +1,23 @@
+{
+  "passed": false,
+  "native": false,
+  "checks": [
+    {
+      "theme": "clear",
+      "maximized": false,
+      "style": {
+        "chrome": "no-drag",
+        "toolbar": "no-drag",
+        "modal": "no-drag",
+        "navShadow": "none"
+      },
+      "windowUnchanged": true,
+      "focusReturned": true,
+      "escape": true,
+      "native": false
+    }
+  ],
+  "errors": [
+    "page.waitForFunction: Timeout 30000ms exceeded."
+  ]
+}

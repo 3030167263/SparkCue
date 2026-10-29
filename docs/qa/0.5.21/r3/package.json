@@ -1,0 +1,56 @@
+{
+  "status": "candidate-local-structural-fixes-pending-task-coverage",
+  "zip": "C:\\Users\\ccq\\Documents\\Codex\\2026-08-29\\github\\outputs\\0.5.21-口述结构修复-候选版-r3-20261029\\SparkCue-Windows-x64-0.5.21-r3-候选版.zip",
+  "zipSha256": "2c4095454f3383f2d8198a2071ce7f9e744f57b9b458e5109a6f88b7398bf258",
+  "exeSha256": "e1d55299a8aa2df310b87b243aa9c3dffeafc42620dac625cb5e33b2d1503860",
+  "asarSha256": "4805046cd2288d36d862c863dee817a4b14ac888c0ef2fc43bd8b6e778a7968f",
+  "runtime": {
+    "version": "0.5.21",
+    "arch": "x64",
+    "name": "windows.software.exe",
+    "visible": true,
+    "title": "SparkCue · 为面试来点灵感"
+  },
+  "verifiedFiles": 142,
+  "verifiedDocuments": [
+    {
+      "name": "使用说明.md",
+      "sha256": "bcf4edfbcb09bc99199dfa11dc8811f476e323454851d07e8e88d01e112e9762"
+    },
+    {
+      "name": "验收报告.md",
+      "sha256": "d9208b6d3d9f8790c702ed2f275596382d9e478200e16949b4c6d7f644385181"
+    },
+    {
+      "name": "结构修复与剩余问题.md",
+      "sha256": "888e7da2b21963c2c128b4ad621f985a9bc364e805c9970be9fc768f450b9dbc"
+    },
+    {
+      "name": "本地验收记录.json",
+      "sha256": "3be1234b9425e3d9aa85175321e7d39b4e1d80d8066a14b23d6c5cfad26656b0"
+    },
+    {
+      "name": "R2历史验收报告.md",
+      "sha256": "b3d2f4b671d1af3b25ef4a583a6fed6ac672d974b2ea1061c4af8c000e1b7575"
+    },
+    {
+      "name": "R2固定40例记录.md",
+      "sha256": "191c98c965167d2b0f61a358edff5aad398ef96903ed09bcc73d9a7dedf64bdf"
+    },
+    {
+      "name": "R2根因分析.md",
+      "sha256": "4b4fc84a0e93ca9d6e4792107ab51c1380858f6dd05ebc78d2f62ea53d8b085e"
+    },
+    {
+      "name": "R2请求记录.json",
+      "sha256": "2ea5ad593aa2caf92e08105a41a82a36b3a7ae543ce9c2ade2f5f9481a899bfe"
+    },
+    {
+      "name": "R2调用账本.jsonl",
+      "sha256": "02ae5eabc8603b41441e981b5d31ea75a4ecef856125f6fd3637c5ce9e3cbee4"
+    }
+  ],
+  "paidCalls": 0,
+  "extracted": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-0521-zip-NFFqrE",
+  "profile": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-0521-zip-profile-zh1pkc"
+}

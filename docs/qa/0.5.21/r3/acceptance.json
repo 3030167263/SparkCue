@@ -1,0 +1,521 @@
+{
+  "version": "0.5.21",
+  "revision": "r3",
+  "status": "candidate-local-structural-fixes-pending-task-coverage",
+  "accepted": false,
+  "actualAsarSha256": "4805046cd2288d36d862c863dee817a4b14ac888c0ef2fc43bd8b6e778a7968f",
+  "sourceCommit": "e7802f36f2c1b3dfceae7639f4a86ae4058c41bf",
+  "modelCalls": 0,
+  "searchCalls": 0,
+  "unitTests": {
+    "passed": 1128,
+    "skipped": 2,
+    "filesPassed": 144,
+    "filesSkipped": 1,
+    "command": "vitest run --reporter=dot --maxWorkers=1"
+  },
+  "desktop": {
+    "complete": true,
+    "passed": true,
+    "paidCalls": 0,
+    "packageSha256": "4805046cd2288d36d862c863dee817a4b14ac888c0ef2fc43bd8b6e778a7968f",
+    "results": [
+      {
+        "id": "workbench",
+        "script": "e2e-0519-preparation",
+        "flags": [],
+        "scriptSha256": "1a726ae8ff9140130ab155d0cfac88d869049f866ac89cac384e71fe7a991e9d",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 14120
+      },
+      {
+        "id": "desktop-copy",
+        "script": "e2e-0519-desktop-identity",
+        "flags": [],
+        "scriptSha256": "b0ddd25e923ccabf1430555e9ddc8b6bbf1d5b8a6f769fe9ba7c1f16519c4f94",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 26445
+      },
+      {
+        "id": "first-character",
+        "script": "e2e-first-character",
+        "flags": [],
+        "scriptSha256": "214ed0e5e39bedf14589fc48d58b053c8be93e02f91351941bf12c40f8a994f1",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 2568
+      },
+      {
+        "id": "conversation-memory",
+        "script": "e2e-conversation-memory",
+        "flags": [],
+        "scriptSha256": "e779a89ae61c85e4cd6c66540c4aa3a61371a3bbe44309dbff534156d65418e3",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 8421
+      },
+      {
+        "id": "intent-strategy",
+        "script": "e2e-intent-strategy",
+        "flags": [
+          "--support-repair"
+        ],
+        "scriptSha256": "b536d6aa6580daa88013316a631025b1b6330734fd89dc72bd6ea39b34230885",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 30232
+      },
+      {
+        "id": "intent-review",
+        "script": "e2e-intent-review",
+        "flags": [],
+        "scriptSha256": "b61d04e36bfa984cf30002ad8074fa7475206dddadfb01404a26b9f8daa358c7",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 3801
+      },
+      {
+        "id": "settings",
+        "script": "e2e-0510-settings",
+        "flags": [],
+        "scriptSha256": "0305dd5b05aa0e31d0b5cacc9859fd05f6bfa1f35c74666f8b6e849b53593902",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 10742
+      },
+      {
+        "id": "history-learning",
+        "script": "e2e-history-learning",
+        "flags": [],
+        "scriptSha256": "ddf14d154da44bf6106f0d935119917d2ce74ab62f0c1f635593ef59edf42353",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 3727
+      },
+      {
+        "id": "speech-style",
+        "script": "e2e-speech-style",
+        "flags": [],
+        "scriptSha256": "d74aa56fe1c3e56c0ab688f547d000b3bb1a5bb8c2cbd4511c0484544e1f0738",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 12176
+      },
+      {
+        "id": "group",
+        "script": "e2e-group-foundation",
+        "flags": [],
+        "scriptSha256": "466dbf0a5943e9bfbc138583f121c720c1295b6247a02638af7acc17070aa6d3",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 16240
+      },
+      {
+        "id": "documents",
+        "script": "e2e-documents-preview",
+        "flags": [],
+        "scriptSha256": "b305a17ec1922c6901cbdf7ec2d9759e8e68f09b4501d4a56ffba046058b916a",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 10038
+      },
+      {
+        "id": "compact",
+        "script": "e2e-native-compact",
+        "flags": [],
+        "scriptSha256": "7a0fdd2081057c988b02f4e405746d4b7830e41534e55f9748af2d06271d1f10",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 2972
+      },
+      {
+        "id": "backup-upgrade",
+        "script": "e2e-upgrade-0.5.5",
+        "flags": [],
+        "scriptSha256": "db9f586765ff3db08400c6059020967312ec96721592bb74c259fee89520a2d9",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 1442
+      },
+      {
+        "id": "data",
+        "script": "e2e-data-reliability",
+        "flags": [],
+        "scriptSha256": "ead01d8835a294d4b4009e5aeeafb0b168b803bf4f432b42247dba5c78f20e7c",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 4726
+      },
+      {
+        "id": "hot-controls",
+        "script": "e2e-p0-generation-interruption",
+        "flags": [
+          "--hot-controls"
+        ],
+        "scriptSha256": "10130a77ed4d328ce62e68522d7414adf1faaec003648dd6eceb86e009a6cdd5",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 13140
+      },
+      {
+        "id": "brand",
+        "script": "e2e-0517-brand",
+        "flags": [],
+        "scriptSha256": "cc0b56eb97e25390855a2f872556400b1b5f26aa2857fcae55483bde652a2968",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 3744
+      },
+      {
+        "id": "dialog",
+        "script": "e2e-0517-dialog",
+        "flags": [],
+        "scriptSha256": "5f20800c15fbb823e017133308bd2df2f8d46168f996b5ebf13b9ced9146dd05",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 34110,
+        "originalExitCode": 1,
+        "verification": "same-binary-targeted-recheck",
+        "recheckReport": "dialog-diagnosis/result-dom.json"
+      },
+      {
+        "id": "layout",
+        "script": "e2e-0517-layout",
+        "flags": [],
+        "scriptSha256": "bda2f79a4d084284deabbd582f92e33eaaf50a437fe04213eedefe5669df0482",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 85718
+      },
+      {
+        "id": "document-heading",
+        "script": "e2e-0517-document-heading",
+        "flags": [],
+        "scriptSha256": "9a661ec11c4c4d1e6e8de6c52a3bdde96132525c13428d015131be03e23f3f82",
+        "exitCode": 0,
+        "timedOut": false,
+        "durationMs": 7159
+      }
+    ],
+    "firstRunPassed": false,
+    "verificationMethod": "18组首轮通过；dialog同一二进制单项复测通过。原始失败未覆盖。",
+    "initialRun": {
+      "complete": true,
+      "passed": false,
+      "paidCalls": 0,
+      "packageSha256": "4805046cd2288d36d862c863dee817a4b14ac888c0ef2fc43bd8b6e778a7968f",
+      "results": [
+        {
+          "id": "workbench",
+          "script": "e2e-0519-preparation",
+          "flags": [],
+          "scriptSha256": "1a726ae8ff9140130ab155d0cfac88d869049f866ac89cac384e71fe7a991e9d",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 14120
+        },
+        {
+          "id": "desktop-copy",
+          "script": "e2e-0519-desktop-identity",
+          "flags": [],
+          "scriptSha256": "b0ddd25e923ccabf1430555e9ddc8b6bbf1d5b8a6f769fe9ba7c1f16519c4f94",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 26445
+        },
+        {
+          "id": "first-character",
+          "script": "e2e-first-character",
+          "flags": [],
+          "scriptSha256": "214ed0e5e39bedf14589fc48d58b053c8be93e02f91351941bf12c40f8a994f1",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 2568
+        },
+        {
+          "id": "conversation-memory",
+          "script": "e2e-conversation-memory",
+          "flags": [],
+          "scriptSha256": "e779a89ae61c85e4cd6c66540c4aa3a61371a3bbe44309dbff534156d65418e3",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 8421
+        },
+        {
+          "id": "intent-strategy",
+          "script": "e2e-intent-strategy",
+          "flags": [
+            "--support-repair"
+          ],
+          "scriptSha256": "b536d6aa6580daa88013316a631025b1b6330734fd89dc72bd6ea39b34230885",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 30232
+        },
+        {
+          "id": "intent-review",
+          "script": "e2e-intent-review",
+          "flags": [],
+          "scriptSha256": "b61d04e36bfa984cf30002ad8074fa7475206dddadfb01404a26b9f8daa358c7",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 3801
+        },
+        {
+          "id": "settings",
+          "script": "e2e-0510-settings",
+          "flags": [],
+          "scriptSha256": "0305dd5b05aa0e31d0b5cacc9859fd05f6bfa1f35c74666f8b6e849b53593902",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 10742
+        },
+        {
+          "id": "history-learning",
+          "script": "e2e-history-learning",
+          "flags": [],
+          "scriptSha256": "ddf14d154da44bf6106f0d935119917d2ce74ab62f0c1f635593ef59edf42353",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 3727
+        },
+        {
+          "id": "speech-style",
+          "script": "e2e-speech-style",
+          "flags": [],
+          "scriptSha256": "d74aa56fe1c3e56c0ab688f547d000b3bb1a5bb8c2cbd4511c0484544e1f0738",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 12176
+        },
+        {
+          "id": "group",
+          "script": "e2e-group-foundation",
+          "flags": [],
+          "scriptSha256": "466dbf0a5943e9bfbc138583f121c720c1295b6247a02638af7acc17070aa6d3",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 16240
+        },
+        {
+          "id": "documents",
+          "script": "e2e-documents-preview",
+          "flags": [],
+          "scriptSha256": "b305a17ec1922c6901cbdf7ec2d9759e8e68f09b4501d4a56ffba046058b916a",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 10038
+        },
+        {
+          "id": "compact",
+          "script": "e2e-native-compact",
+          "flags": [],
+          "scriptSha256": "7a0fdd2081057c988b02f4e405746d4b7830e41534e55f9748af2d06271d1f10",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 2972
+        },
+        {
+          "id": "backup-upgrade",
+          "script": "e2e-upgrade-0.5.5",
+          "flags": [],
+          "scriptSha256": "db9f586765ff3db08400c6059020967312ec96721592bb74c259fee89520a2d9",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1442
+        },
+        {
+          "id": "data",
+          "script": "e2e-data-reliability",
+          "flags": [],
+          "scriptSha256": "ead01d8835a294d4b4009e5aeeafb0b168b803bf4f432b42247dba5c78f20e7c",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 4726
+        },
+        {
+          "id": "hot-controls",
+          "script": "e2e-p0-generation-interruption",
+          "flags": [
+            "--hot-controls"
+          ],
+          "scriptSha256": "10130a77ed4d328ce62e68522d7414adf1faaec003648dd6eceb86e009a6cdd5",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 13140
+        },
+        {
+          "id": "brand",
+          "script": "e2e-0517-brand",
+          "flags": [],
+          "scriptSha256": "cc0b56eb97e25390855a2f872556400b1b5f26aa2857fcae55483bde652a2968",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 3744
+        },
+        {
+          "id": "dialog",
+          "script": "e2e-0517-dialog",
+          "flags": [],
+          "scriptSha256": "5f20800c15fbb823e017133308bd2df2f8d46168f996b5ebf13b9ced9146dd05",
+          "exitCode": 1,
+          "timedOut": false,
+          "durationMs": 34110
+        },
+        {
+          "id": "layout",
+          "script": "e2e-0517-layout",
+          "flags": [],
+          "scriptSha256": "bda2f79a4d084284deabbd582f92e33eaaf50a437fe04213eedefe5669df0482",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 85718
+        },
+        {
+          "id": "document-heading",
+          "script": "e2e-0517-document-heading",
+          "flags": [],
+          "scriptSha256": "9a661ec11c4c4d1e6e8de6c52a3bdde96132525c13428d015131be03e23f3f82",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 7159
+        }
+      ]
+    },
+    "dialogRecheck": {
+      "passed": true,
+      "native": false,
+      "checks": [
+        {
+          "theme": "clear",
+          "maximized": false,
+          "style": {
+            "chrome": "no-drag",
+            "toolbar": "no-drag",
+            "modal": "no-drag",
+            "navShadow": "none"
+          },
+          "windowUnchanged": true,
+          "focusReturned": true,
+          "escape": true,
+          "native": false
+        },
+        {
+          "theme": "clear",
+          "maximized": true,
+          "style": {
+            "chrome": "no-drag",
+            "toolbar": "no-drag",
+            "modal": "no-drag",
+            "navShadow": "none"
+          },
+          "windowUnchanged": true,
+          "focusReturned": true,
+          "escape": true,
+          "native": false
+        },
+        {
+          "theme": "dark",
+          "maximized": false,
+          "style": {
+            "chrome": "no-drag",
+            "toolbar": "no-drag",
+            "modal": "no-drag",
+            "navShadow": "none"
+          },
+          "windowUnchanged": true,
+          "focusReturned": true,
+          "escape": true,
+          "native": false
+        },
+        {
+          "theme": "dark",
+          "maximized": true,
+          "style": {
+            "chrome": "no-drag",
+            "toolbar": "no-drag",
+            "modal": "no-drag",
+            "navShadow": "none"
+          },
+          "windowUnchanged": true,
+          "focusReturned": true,
+          "escape": true,
+          "native": false
+        }
+      ],
+      "errors": [],
+      "note": "首次窗口最大化等待超时未复现。仅增加失败时的状态采集，没有改变断言或等待上限。不能宣称超时根因已查明或产品已修复该项。"
+    }
+  },
+  "cpu": {
+    "paidCalls": 0,
+    "searchCalls": 0,
+    "mode": "offline-structural-check",
+    "sourceSha256": {
+      "src/shared/spokenGrammar.ts": "0ee2b7ac1b69d40cbf76b0466c74d17f868943a43dd1d6cde583a82a89f0025c",
+      "src/shared/spokenFactScope.ts": "67f9640604dd5987719aebe347caa0d3c74c1e911a49f6ea288d91f33326e6e4",
+      "src/shared/spokenFacts.ts": "08f5970e39e675fe4d2357f0a03ff635ed4fa02ce256ca5d1d79a5be42ffbd59",
+      "src/shared/spokenAnswerStream.ts": "30c4e05ed4f7ef8de31f887dfb74573473519c07353c8a5f036945da2a78e59a",
+      "src/shared/speechGaps.ts": "07e615aa71a82852c4b7144bfd4e9a873d3add9d4440a6a2dbef11475f5a8518",
+      "src/shared/speechAnswer.ts": "0570a60a2e289095078b982698b7ff0a64cb663b2b3b9dce51da3c6d39099898"
+    },
+    "passed": true,
+    "registry": {
+      "count": 100,
+      "p50Ms": 0.18429999999997904,
+      "p95Ms": 0.3982000000000028,
+      "maxMs": 0.5260000000000105
+    },
+    "registryAndDecoder": {
+      "count": 100,
+      "p50Ms": 0.4662999999999897,
+      "p95Ms": 0.7960999999999956,
+      "maxMs": 1.0795999999999992
+    },
+    "limits": "10次预热后测100次。仅测16段合成事实的范围选择、注册和正文解码CPU耗时。不是模型首字、完整Prompt组装、绘制或ASR测量，也不是95%真实业务验收。"
+  },
+  "realQuality": {
+    "status": "not-tested-on-real-model",
+    "requiredPasses": 38,
+    "requiredCases": 40,
+    "requiredRate": 0.95,
+    "priorR2": {
+      "sourceCommit": "7ddc637f9146e3905dfc37ba240870efd3c2b07b",
+      "asarSha256": "d22e791ac812633e070f79ca190826e78628c354867efa4bec044201a513b456",
+      "passed": 20,
+      "cases": 40,
+      "accepted": false
+    },
+    "note": "原40例保持冻结。没有改判或重跑。旧版50%不能充当新版评分，也不能由本地测试推算新版通过率。"
+  },
+  "review": {
+    "done": true,
+    "scope": [
+      "数字、单位、主语和否定",
+      "助词与词内字区别",
+      "分包、残句及标点",
+      "实际对话与AI稿隔离",
+      "标量字段和事件范围隔离",
+      "多部分题的事实保留",
+      "必补、可选及权限提示",
+      "辅助补齐保留gapType",
+      "原用户数据和旧协议保持"
+    ],
+    "remaining": [
+      "复杂文档中的多事件分组与指代",
+      "自然正文的子任务覆盖检查",
+      "十档最终回答效果与聊天承接",
+      "新的独立真实验收",
+      "R3真实可见首字和ASR端到端测量",
+      "一次窗口最大化等待超时未复现，原失败和单项复测分别保留"
+    ]
+  },
+  "dataProtection": {
+    "userProfileChanged": false,
+    "asrChanged": false,
+    "previousCallsUnchanged": true,
+    "previousCandidateOverwritten": false
+  }
+}
