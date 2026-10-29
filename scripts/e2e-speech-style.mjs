@@ -34,7 +34,7 @@ const server = createServer((request, response) => {
     const prose = outline ? '先明确关键问题，再给处理步骤。' : number === 1
       ? '我会先明确当前分歧在哪里，再把双方关心的限制条件说明白。\n如果还没有共识，我会先用一个小范围验证来帮助判断。'
       : '我会先把目标和判断依据说清楚，再比较可行的处理路径。\n不同方向各有适用条件，我会选择更符合当前限制的一步先验证。'
-    const verified = tail.includes('本轮可核验的原文片段')
+    const verified = /本轮可核验的原文片段|本轮已核验的口述事实/u.test(tail)
     // Use both true CV clauses so this fixture also reaches the existing
     // 20-character AI-draft exclusion threshold (short drafts are not samples).
     const sources = [...tail.matchAll(/^(S\d+) \[[^\]]+\] (.+)$/gmu)].filter((item) => /负责产品需求拆解与验证|整理用户反馈/u.test(item[2])).slice(0, 2).map((item) => item[1])

@@ -88,7 +88,7 @@ async function reference(window: BrowserWindow, attempt: PreparationPracticeAtte
       latencyContext: { origin: 'prompt-test' as const }, question: attempt.question.question,
       transcriptContext: '', actualDialogue: attempt.answer ? { sessionId: `practice:${attempt.runId}`, capturedAt: now, turns: [{ id: attempt.id, speaker: 'candidate' as const, label: '本次试答·本人输入', text: attempt.answer, timestamp: now }] } : undefined }
     const preview = await previewPrompt({ request, source: 'published' })
-    safeToStream = preview.speechProtocol === 3
+    safeToStream = preview.speechProtocol === 3 || preview.speechProtocol === 4
     controller.signal.throwIfAborted()
     let unverified: string[] = []
     await runAiOperation('prompt-test', async () => {

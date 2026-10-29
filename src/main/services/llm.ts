@@ -422,9 +422,9 @@ async function executeAnswer(
     const onText = (): void => {
       if (runtimeLatency && !runtimeLatency.firstTokenAt) runtimeLatency.firstTokenAt = Date.now()
     }
-    if (prepared.trace.levelMeaning === 'specificity' || (request.practiceReference && prepared.trace.speechProtocol === 3)) {
+    if (prepared.trace.levelMeaning === 'specificity' || (request.practiceReference && [3, 4].includes(prepared.trace.speechProtocol ?? 0))) {
       const sourceIds = prepared.trace.modules.find((item) => item.id === 'runtime-verified-source-units' && item.included)?.content.match(/^S\d+(?= )/gmu) ?? []
-      const practicePolicy = prepared.trace.modules.some((item) => item.id === 'runtime-practice-source-protocol' && item.included) ? { slots: [], allowGeneral: true, acceptPlainMethods: true } : undefined
+      const practicePolicy = prepared.trace.modules.some((item) => item.id === 'runtime-practice-source-protocol' && item.included) ? { slots: [], allowGeneral: prepared.trace.effectiveAnswerPolicy?.allowKnowledge ?? prepared.trace.supplementPolicy !== 'facts-only', acceptPlainMethods: true } : undefined
       speechStreams.set(request.requestId, { decoder: new SpeechStreamDecoder(request, prepared.trace.supplementPolicy, prepared.trace.speechProtocol, sourceIds, practicePolicy), onSentence: () => { if (runtimeLatency && !runtimeLatency.firstMeaningfulSentenceAt) runtimeLatency.firstMeaningfulSentenceAt = Date.now() } })
     }
     await observeAiTransport((at) => { if (runtimeLatency) runtimeLatency.llmRequestAt = at }, async () => {
@@ -441,7 +441,7 @@ async function executeAnswer(
     else await streamOpenAi(window, provider, apiKey, request, prepared, controller.signal, onText)
     })
     if (!controller.signal.aborted) {
-      if (!runtimeLatency.firstTokenAt || (speechStreams.has(request.requestId) && !speechStreams.get(request.requestId)!.decoder.currentAnswer().trim() && !speechStreams.get(request.requestId)!.decoder.currentNeedsInput())) throw new Error('模型未返回回答或需要补充的信息，请检查模型配置或重试。')
+      if (!runtimeLatency.firstTokenAt || (speechStreams.has(request.requestId) && !speechStreams.get(request.requestId)!.decoder.currentAnswer().trim() && !speechStreams.get(request.requestId)!.decoder.currentNeedsInput())) throw new Error(speechStreams.get(request.requestId)?.decoder.failureReason() ?? '模型未返回回答或需要补充的信息，请检查模型配置或重试。')
       runtimeLatency.status = 'completed'
       runtimeLatency.fullResponseAt = Date.now()
       promptTrace = { ...promptTrace, runtimeLatency: { ...runtimeLatency } }

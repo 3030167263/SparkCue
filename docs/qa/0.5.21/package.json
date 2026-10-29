@@ -1,0 +1,18 @@
+{
+  "status": "candidate-pending-real-quality-acceptance",
+  "zip": "C:\\Users\\ccq\\Documents\\Codex\\2026-08-29\\github\\outputs\\0.5.21-口述与回答规则-候选版-20261029\\SparkCue-Windows-x64-0.5.21-候选版.zip",
+  "zipSha256": "98f6cf5203ab445b6c17f9523c5a3e6e44b1a750d7994f645eca08bf217c6a73",
+  "exeSha256": "af067e6701706ff4c48019c611748c50ee2f4f38110cf20a9b15556018df761d",
+  "asarSha256": "079ab7c01389e753eab7bfb72813fb2cb028543ef48ca0eb2ddc9cb2f20119f9",
+  "runtime": {
+    "version": "0.5.21",
+    "arch": "x64",
+    "name": "windows.software.exe",
+    "visible": true,
+    "title": "SparkCue · 为面试来点灵感"
+  },
+  "verifiedFiles": 142,
+  "paidCalls": 0,
+  "extracted": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-0521-zip-KOSj1p",
+  "profile": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-0521-zip-profile-Utmzl3"
+}

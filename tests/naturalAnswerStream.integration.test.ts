@@ -70,12 +70,31 @@ function windowFor(chunks: StreamChunk[], tap?: (chunk: StreamChunk) => void): B
   return { isDestroyed: () => false, webContents: { send: (_channel: string, chunk: StreamChunk) => { chunks.push(chunk); tap?.(chunk) } } } as unknown as BrowserWindow
 }
 describe('natural prose over real local HTTP/SSE transport', () => {
+  it('keeps oral knowledge, frozen policy and provider messages identical at all ten levels', async () => {
+    const snapshot = runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot
+    snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
+    const question = '你如何理解skill过多且难以保持准确调用的情况？'
+    responseOverride = '我的理解是选择范围越大，边界就越容易模糊。\n我会先缩小候选范围，再用误调用样本验证。\n' + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ intent: { act: 'question', focus: '专业理解', questionQuote: '如何理解' } })
+    for (let level = 1; level <= 10; level++) {
+      const input = { ...request(`knowledge-${level}`), question, groundingLevel: level as GenerateAnswerRequest['groundingLevel'] }
+      const preview = await previewPrompt({ source: 'published', request: input }), chunks: StreamChunk[] = []
+      await generateAnswer(windowFor(chunks), input)
+      const done = chunks.find(chunk => chunk.done)!
+      expect(done.error).toBeUndefined()
+      expect(chunks.map(chunk => chunk.text).join('')).toContain('我会先缩小候选范围')
+      expect(done.speechSupport?.sourceCheck?.rejected).toEqual([])
+      expect(done.promptTrace?.effectiveAnswerPolicy).toEqual(preview.effectiveAnswerPolicy)
+      expect(done.speechSupport?.effectiveAnswerPolicy).toEqual(preview.effectiveAnswerPolicy)
+      expect(preview.effectiveAnswerPolicy).toMatchObject({ kind: 'concept', allowKnowledge: true, level })
+      expect(captured!.messages).toEqual(preview.providerRequest.body.messages)
+    }
+  })
   it('verifies source fragments before display and keeps the actual registry in preview and trace', async () => {
     runtime.workspace!.versions.find((item) => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find((item) => item.id === 'verified-personal-statements')!.enabled = true
     responseOverride = '我没参与排序。\n<<<F:S999>>>\n<<<F:S1>>>\n' + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ citations: [1], supplements: [], needsInput: [], intent: { act: 'question', focus: '本人实际工作', questionQuote: '具体做了什么' } })
     const chunks: StreamChunk[] = [], input = request('source-verified')
     const preview = await previewPrompt({ source: 'published', request: input })
-    expect(preview.speechProtocol).toBe(3)
+    expect(preview.speechProtocol).toBe(4)
     expect(preview.modules.find((item) => item.id === 'runtime-verified-source-units')?.content).toContain('S1 [fact:1]')
     await generateAnswer(windowFor(chunks), input)
     expect(captured).toEqual(preview.providerRequest.body)

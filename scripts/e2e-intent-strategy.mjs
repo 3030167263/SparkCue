@@ -15,11 +15,12 @@ await mkdir(artifacts, { recursive: true })
 const compiled = await build({ stdin: { contents: "export {createDefaultState} from './src/shared/defaults'; export {createPromptWorkspaceFromState} from './src/shared/promptWorkspace'; export {installNaturalAnswerScheme,legacyNaturalDefaultSnapshot,NATURAL_SCHEME_ID} from './src/shared/prompts/naturalAnswerPrompts'; export {migratePromptConfiguration} from './src/shared/promptConfiguration';", resolveDir: root, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' })
 const api = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`)
 const requests = []
+let conceptFixture = false
 let needsInputFixture = false
 let missingSupportFixture = false
 let repairCalls = 0
 const question = '我听下来这更像团队的结果，你个人那部分。'
-const prose = '负责产品需求拆解与验证。'
+const prose = '我负责产品需求拆解与验证。'
 const method = { text: '如果继续处理类似问题，我会先明确验证标准，再逐项核对反馈。', kind: 'method', basis: 'general', anchor: '', reason: '明确采用未来语气的通用方法' }
 const server = http.createServer(async (req, res) => {
   let raw = ''; for await (const data of req) raw += data
@@ -37,11 +38,11 @@ const server = http.createServer(async (req, res) => {
   const factsOnly = body.messages.some((message) => message.content.includes('本轮独立补充权限：仅已确认事实'))
   const typedFact = needsInputFixture && body.messages.some((message) => message.content.includes('书面确认') && message.content.includes('8000'))
   const units = body.messages.flatMap((message) => [...message.content.matchAll(/^(S\d+) \[[^\]]+\] (.+)$/gmu)].map((match) => ({ id: match[1], text: match[2] })))
-  const unit = units.find((item) => item.text === '负责产品需求拆解与验证')
+  const unit = units.find((item) => item.text === '我负责产品需求拆解与验证')
   if (!unit && !needsInputFixture) await writeFile(path.join(artifacts, 'fixture-source-diagnostic.json'), JSON.stringify({ units, messages: body.messages }, null, 2))
   const salaryUnits = units.filter((item) => item.text.includes('8000元') || item.text.includes('10000到12000元'))
   const selectedBody = typedFact ? salaryUnits.map((item) => `<<<F:${item.id}>>>\n`).join('') : unit ? `<<<F:${unit.id}>>>\n` : ''
-  const response = typedFact ? selectedBody + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'question', focus: '薪资信息', questionQuote: '目前薪资是多少' } }) : needsInputFixture
+  const response = conceptFixture ? '我的理解是可选范围变大后，工具边界就更容易混淆。\n我会先按任务分组，再用误调用样本检查。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '工具选择边界与验证', questionQuote: '如何理解' } }) : typedFact ? selectedBody + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'question', focus: '薪资信息', questionQuote: '目前薪资是多少' } }) : needsInputFixture
     ? '<<<SPARKCUE_NEEDS_INPUT_V1>>>\n请补充当前薪资与预期范围。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: ['请补充当前薪资与预期范围。'], intent: { act: 'question', focus: '薪资信息', questionQuote: '目前薪资是多少' } })
     : missingSupportFixture ? selectedBody : selectedBody + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'challenge', focus: '个人贡献与团队结果的边界', questionQuote: body.messages.at(-1)?.content.includes('具体怎么验证') ? '具体怎么验证' : '你个人那部分' } })
   for (let i = 0; i < response.length && !res.destroyed; i += 8) {
@@ -78,7 +79,7 @@ try {
   await page.evaluate(() => window.interviewApi.secrets.set('local-intent', 'local-protocol-fixture-not-a-cloud-key'))
   const upgraded = await page.evaluate(() => window.interviewApi.prompts.load())
   assert.deepEqual(upgraded.versions, old.versions)
-  assert.equal(upgraded.intentUpgradeVersion, 5)
+  assert.equal(upgraded.intentUpgradeVersion, 6)
   assert.equal(await page.getByLabel('本轮方法推演', { exact: true }).inputValue(), 'facts-first-inference')
   report.checks.push('startup-upgrades-current-rules-but-preserves-original-versions')
   await page.getByLabel('主简历编号', { exact: true }).fill('CV-INTENT')
@@ -197,6 +198,20 @@ try {
   assert.ok(!confirmedState.sessions[0].transcripts.some((item) => item.text.includes('8000')))
   assert.ok(confirmedState.sessions[0].answers.some((item) => item.question.startsWith('目前薪资') && !item.answer && item.speechSupport?.needsInput?.length))
   report.checks.push('typed-confirmed-detail-is-used-on-explicit-rewrite-without-changing-transcript-or-original-answer')
+  // New policy regression: a concept question containing 你 must not fall back to a resume fact.
+  needsInputFixture = false; conceptFixture = true
+  await page.getByPlaceholder('输入测试问题…').fill('你如何理解skill过多且难以保持准确调用的情况？')
+  await page.getByTitle('提交测试问题', { exact: true }).click()
+  await page.getByTestId('effective-answer-policy').filter({ hasText: '专业理解' }).waitFor()
+  assert.ok((await page.locator('.final-answer .answer-text').innerText()).includes('工具边界'))
+  assert.ok(!(await page.locator('.final-answer .answer-text').innerText()).includes('简历'))
+  await page.locator('.final-answer .answer-text').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: path.join(artifacts, '0521-concept-main.png') })
+  await page.getByRole('button', { name: /极简面板/ }).first().click()
+  await waitForCondition(async () => (await panel.evaluate(() => window.interviewApi.transparent.current())).answer.includes('工具边界'))
+  await panel.screenshot({ path: path.join(artifacts, '0521-concept-panel.png') })
+  await panel.getByRole('button', { name: '完整面板', exact: true }).click()
+  report.checks.push('concept-with-you-keeps-knowledge-and-methods-in-main-and-panel-with-frozen-policy')
   await page.getByRole('button', { name: /结束面试/ }).click()
   await page.getByText('历史面试', { exact: true }).waitFor()
   await page.getByRole('tab', { name: /问答回合/ }).click()

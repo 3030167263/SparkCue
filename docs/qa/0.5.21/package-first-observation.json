@@ -1,0 +1,5 @@
+{
+  "passed": false,
+  "stage": "immediate-visibility-observation",
+  "reason": "The first packaging test checked isVisible immediately after DOM creation, before the native ready-to-show event. No forced window.show was used. The corrected harness waits up to10s for natural visibility and preserves this initial failure."
+}

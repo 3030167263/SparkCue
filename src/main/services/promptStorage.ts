@@ -1,3 +1,4 @@
+import type { NaturalAnswerConfiguration } from '../../shared/types'
 import { app } from 'electron'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
@@ -93,12 +94,20 @@ export async function loadPromptWorkspace(): Promise<PromptWorkspace> {
 }
 
 let configurationWrites: Promise<unknown> = Promise.resolve()
-export function configurePromptSnapshot(input: { schemeId: string; baseRevision?: string; snapshot: PromptSchemeSnapshot; notes?: string }): Promise<{ workspace: PromptWorkspace; settings: AppSettings }> {
+export function configurePromptSnapshot(input: { schemeId: string; baseRevision?: string; snapshot?: PromptSchemeSnapshot; inferencePolicy?: NaturalAnswerConfiguration['supplementPolicy']; notes?: string }): Promise<{ workspace: PromptWorkspace; settings: AppSettings }> {
   const task = configurationWrites.then(async () => {
-    if (containsCredentialText(JSON.stringify(input.snapshot))) throw new Error('设置中包含疑似密钥，请移除凭据后保存；密钥只应保存在模型连接。')
+    if (input.snapshot && containsCredentialText(JSON.stringify(input.snapshot))) throw new Error('设置中包含疑似密钥，请移除凭据后保存；密钥只应保存在模型连接。')
     const previous = await loadPromptWorkspace()
-    const next = revisePromptConfiguration(previous, input)
+    if (input.inferencePolicy && previous.currentSchemeId !== input.schemeId) throw new Error('回答方案已切换。请在当前方案重新选择推演权限，原设置保留。')
     const state = await loadState()
+    const snapshotInput = input.inferencePolicy ? effectivePromptSnapshot(previous, input.schemeId) : input.snapshot
+    if (!snapshotInput) throw new Error('缺少回答设置。')
+    if (input.inferencePolicy) {
+      if (!snapshotInput.naturalAnswer) throw new Error('当前方案不支持推演权限。')
+      snapshotInput.naturalAnswer.supplementPolicy = input.inferencePolicy
+    }
+    const next = revisePromptConfiguration(previous, { ...input, snapshot: snapshotInput, ...(input.inferencePolicy ? { baseRevision: undefined } : {}) })
+    if (input.inferencePolicy) { await savePromptWorkspace(next); return { workspace: next, settings: state.settings } }
     const snapshot = effectivePromptSnapshot(next)
     if (!state.providers.some((item) => item.id === snapshot.model.providerId)) throw new Error('厂商已不存在；请重新选择模型。')
     const settings: AppSettings = { ...state.settings, activeProviderId: snapshot.model.providerId, answerLength: snapshot.answerLength, groundingLevel: snapshot.groundingLevel,

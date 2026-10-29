@@ -246,7 +246,7 @@ export interface NaturalAnswerConfiguration {
   version: 1
   levelMeaning: 'specificity'
   supplementPolicy: 'anchored-actions-qualitative' | 'facts-only' | 'facts-first-inference'
-  intentPolicyVersion?: 1 | 2 | 3 | 4 | 5
+  intentPolicyVersion?: 1 | 2 | 3 | 4 | 5 | 6
   styleMode: 'natural' | 'personal'
   preparationModel: PromptModelConfig
 }
@@ -264,6 +264,8 @@ export interface SpeechSupplement {
 }
 
 export interface SpeechAnswerSupport {
+  effectiveAnswerPolicy?: import('./answerPolicy').EffectiveAnswerPolicy
+  optionalPreparation?: string[]
   sourceCheck?: import('./sourceQuoteStream').SourceQuoteCheck
   derivedFields?: Array<'citations' | 'supplements' | 'needsInput'>
   version: 1 | 2 | 3
@@ -315,7 +317,7 @@ export interface PromptTemplateUpdate {
 
 export interface PromptWorkspace {
   preparationBudgetUpgradeVersion?: 1
-  intentUpgradeVersion?: 1 | 2 | 3 | 4 | 5
+  intentUpgradeVersion?: 1 | 2 | 3 | 4 | 5 | 6
   configuration?: {
     schemaVersion: 1
     current: Record<string, string>
@@ -434,7 +436,8 @@ export interface PromptExecutionTrace {
   finishReason?: string
   levelMeaning?: 'specificity'
   supplementPolicy?: NaturalAnswerConfiguration['supplementPolicy']
-  speechProtocol?: 1 | 2 | 3
+  speechProtocol?: 1 | 2 | 3 | 4
+  effectiveAnswerPolicy?: import('./answerPolicy').EffectiveAnswerPolicy
   styleVersionId?: string
   preparationVersionId?: string
   schemeId: string
@@ -2028,7 +2031,7 @@ export interface AppApi {
     designStatus(requestId: string): Promise<import('./promptDesign').PromptDesignStatus>
     cancelDesign(requestId: string): Promise<void>
     applyDesign(input: import('./promptDesign').PromptDesignInput): Promise<{ workspace: PromptWorkspace; settings: AppSettings }>
-    configure(input: { schemeId: string; baseRevision?: string; snapshot: PromptSchemeSnapshot; notes?: string }): Promise<{ workspace: PromptWorkspace; settings: AppSettings }>
+    configure(input: { schemeId: string; baseRevision?: string; snapshot?: PromptSchemeSnapshot; inferencePolicy?: NaturalAnswerConfiguration['supplementPolicy']; notes?: string }): Promise<{ workspace: PromptWorkspace; settings: AppSettings }>
     load(): Promise<PromptWorkspace>
     save(workspace: PromptWorkspace): Promise<void>
   }

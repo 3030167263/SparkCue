@@ -2,6 +2,9 @@ import type { EvidenceItem, GenerateAnswerRequest, NaturalAnswerConfiguration, S
 import { SPEECH_SUPPORT_DELIMITER } from './prompts/naturalAnswerPrompts'
 import { redactCredentialText } from './sourceQuality'
 import type { DialogueAct } from './types'
+import { spokenFactUnits } from './spokenFacts'
+import { SpokenAnswerStream } from './spokenAnswerStream'
+import { effectiveAnswerPolicy } from './answerPolicy'
 import { sourceQuoteUnits } from './sourceQuote'
 import { sourceQuotePolicy } from './sourceQuoteProtocol'
 import { SourceQuoteStream, type SourceQuotePolicy } from './sourceQuoteStream'
@@ -123,19 +126,23 @@ export class SpeechStreamDecoder {
   private raw = ''
   private emitted = 0
   private prose = ''
-  private sourceStream?: SourceQuoteStream
-  constructor(private context: SupportContext, private policy: NaturalAnswerConfiguration['supplementPolicy'] = 'anchored-actions-qualitative', private protocol: 1 | 2 | 3 = 1, sourceIds?: string[], sourcePolicy?: SourceQuotePolicy) {
-    if (protocol === 3) {
+  private sourceStream?: SourceQuoteStream | SpokenAnswerStream
+  constructor(private context: SupportContext, private policy: NaturalAnswerConfiguration['supplementPolicy'] = 'anchored-actions-qualitative', private protocol: 1 | 2 | 3 | 4 = 1, sourceIds?: string[], sourcePolicy?: SourceQuotePolicy) {
+    if (protocol === 3 || protocol === 4) {
       const request = { ...context, question: context.question ?? '', groundingLevel: context.groundingLevel ?? 5 }
-      const units = sourceQuoteUnits(request).units.filter((unit) => sourceIds === undefined || sourceIds.includes(unit.id))
-      this.sourceStream = new SourceQuoteStream(units, sourcePolicy ?? sourceQuotePolicy(request, policy))
+      const units = (protocol === 4 ? spokenFactUnits(request) : sourceQuoteUnits(request)).units.filter((unit) => sourceIds === undefined || sourceIds.includes(unit.id))
+      this.sourceStream = protocol === 4 ? new SpokenAnswerStream(units, sourcePolicy ?? sourceQuotePolicy(request, policy), effectiveAnswerPolicy(request, policy)) : new SourceQuoteStream(units, sourcePolicy ?? sourceQuotePolicy(request, policy))
     }
   }
   currentAnswer(): string { return this.prose }
+  failureReason(): string | undefined {
+    if (!this.prose.trim() && this.sourceStream?.check().rejected.length) return '模型返回了内容，但没有通过本轮口述校验。请按当前设置重写；若仍失败，可在辅助区查看被拦截的句子和原因。原资料保留。'
+    return undefined
+  }
   currentNeedsInput(): string {
     if (this.protocol === 1) return ''
     const index = this.raw.indexOf(NEEDS_INPUT_TOKEN)
-    if (index < 0) return this.sourceStream?.check().rejected.length ? '本轮部分个人信息未能通过来源校验。请补充真实信息，或按当前资料重写。' : ''
+    if (index < 0) return this.protocol !== 4 && this.sourceStream?.check().rejected.length ? '本轮部分个人信息未能通过来源校验。请补充真实信息，或按当前资料重写。' : ''
     const end = this.raw.indexOf(TOKEN, index + NEEDS_INPUT_TOKEN.length)
     return this.raw.slice(index + NEEDS_INPUT_TOKEN.length, end < 0 ? undefined : end).trim()
   }
@@ -177,18 +184,23 @@ export class SpeechStreamDecoder {
     }
     if (this.sourceStream) {
       support.version = 3
+      if (this.protocol === 4) support.effectiveAnswerPolicy = effectiveAnswerPolicy({ ...this.context, question: this.context.question ?? '', groundingLevel: this.context.groundingLevel ?? 5 }, this.policy)
       support.sourceCheck = this.sourceStream.check()
       support.derivedFields = ['citations', 'supplements', 'needsInput']
       support.parts ??= { citations: 'missing', supplements: 'missing', intent: support.intent ? 'valid' : 'missing', needsInput: 'missing' }
       support.parts.citations = 'valid'; support.parts.supplements = 'valid'; support.parts.needsInput = 'valid'
       support.citations = [...new Set(support.sourceCheck.used.flatMap((unit) => unit.sourceId.startsWith('evidence:') ? [Number(unit.sourceId.slice(9))] : this.context.evidence.flatMap((evidence, index) => evidence.documentType === 'resume' && this.context.candidateContext?.sourceDocumentIds.includes(evidence.documentId) && evidence.quote.includes(unit.quote) ? [index + 1] : [])))]
-      support.supplements = (support.sourceCheck.methods ?? []).map((item) => ({ text: item.text, kind: 'method' as const, basis: 'general' as const, anchor: '', reason: '从已显示的未来方案段落整理，不代表本人已实施。', status: 'pending-confirmation' as const }))
+      support.supplements = (support.sourceCheck.methods ?? []).map((item) => ({ text: item.text, kind: 'method' as const, basis: 'general' as const, anchor: '', reason: this.protocol === 4 ? '正文中的通用知识、观点或未来方法；不代表本人已经实施。' : '从已显示的未来方案段落整理，不代表本人已实施。', status: 'pending-confirmation' as const }))
       support.needsInput = prompt ? [prompt] : []
+      if (this.protocol === 4 && prompt && /^(?:如|如果)|如需|面试官追问|对方想听/u.test(prompt)) {
+        support.optionalPreparation = [prompt]
+        support.needsInput = []
+      }
       support.warnings = support.warnings.filter((warning) => !/^(?:资料引用|方法建议|需要补充)(?:未返回|校验未通过)/u.test(warning))
       support.status = support.parts.intent === 'valid' ? 'complete' : 'partial'
       if (support.sourceCheck.rejected.length || support.sourceCheck.missingSlots.length) {
         support.status = 'partial'
-        if (support.sourceCheck.rejected.length && !support.needsInput?.length) support.needsInput = ['本轮部分个人信息未能通过来源校验。请补充真实信息，或按当前资料重写。']
+        if (this.protocol !== 4 && support.sourceCheck.rejected.length && !support.needsInput?.length) support.needsInput = ['本轮部分个人信息未能通过来源校验。请补充真实信息，或按当前资料重写。']
         support.warnings.push(...(support.sourceCheck.rejected.length ? ['部分内容未通过本地来源核验，未进入口述正文。'] : []), ...(support.sourceCheck.missingSlots.length ? ['本轮方案段落未完整生成，可按当前设置重写。'] : []))
       }
     }

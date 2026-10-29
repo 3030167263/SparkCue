@@ -1,12 +1,13 @@
 import type { GenerateAnswerRequest, NaturalAnswerConfiguration } from './types'
 import { createSpecificityPrompts, SPEECH_SUPPORT_DELIMITER } from './prompts/naturalAnswerPrompts'
+import { spokenFactUnits } from './spokenFacts'
 import { sourceQuoteUnits } from './sourceQuote'
 import { sourceQuotePolicy } from './sourceQuoteProtocol'
 
 /** Deterministic demo of the transport, not proof of real-model semantics/quality. */
-export function mockNaturalAnswer(request: GenerateAnswerRequest, policy?: NaturalAnswerConfiguration['supplementPolicy'], protocol?: 1 | 2 | 3): string {
-  if (protocol === 3) {
-    const unit = sourceQuoteUnits(request).units[0], selected = sourceQuotePolicy(request, policy ?? 'facts-only')
+export function mockNaturalAnswer(request: GenerateAnswerRequest, policy?: NaturalAnswerConfiguration['supplementPolicy'], protocol?: 1 | 2 | 3 | 4): string {
+  if (protocol === 3 || protocol === 4) {
+    const unit = (protocol === 4 ? spokenFactUnits(request) : sourceQuoteUnits(request)).units[0], selected = sourceQuotePolicy(request, policy ?? 'facts-only')
     const method = request.language === 'en' ? 'I would validate one small step and adjust the next action using the result.' : '我会先用一个小步骤验证，再根据结果调整下一步。'
     const body = `${unit ? `<<<F:${unit.id}>>>\n` : ''}${selected.slots.map((slot) => `<<<P:${slot}>>>${method}\n`).join('')}`
     const needsInput = body ? [] : ['请补充与本轮问题相关的真实信息。']

@@ -1,0 +1,111 @@
+import type { GenerateAnswerRequest, GroundingLevel, NaturalAnswerConfiguration } from './types'
+import { redactCredentialText } from './sourceQuality'
+
+export type AnswerTaskKind = 'introduction' | 'personal-fact' | 'experience' | 'concept' | 'opinion' | 'scenario' | 'chat' | 'open'
+export const ANSWER_TASK_LABELS: Record<AnswerTaskKind, string> = {
+  introduction: '自我介绍', 'personal-fact': '个人事实核对', experience: '经历深挖', concept: '专业理解',
+  opinion: '观点与判断', scenario: '假设与处理方案', chat: '聊天承接', open: '开放提问'
+}
+export type AnswerPolicyInput = Pick<GenerateAnswerRequest, 'question'> & Partial<Pick<GenerateAnswerRequest, 'actualDialogue' | 'interactionMode' | 'groundingLevel'>>
+const REPEAT = /^(?:请|麻烦)?(?:重新(?:回答|说)(?:一下|一遍)?|再(?:回答|说)(?:一下|一遍|一次)?|继续(?:说|讲)?|展开(?:一点|讲讲)?|具体(?:些|一点))(?:吧|呢|啊|嗯|。|！|!|\s)*$/u
+const SHORT_FOLLOWUP = /^(?:那|那么)?(?:怎么处理|怎么解决|如何处理|如何解决|然后呢|后来呢|还有呢)[？?。\s]*$/u
+
+/** Resolve only dialogue-backed continuations. Never use an AI draft or pick a resume project. */
+export function resolveAnswerQuestion(input: AnswerPolicyInput): { question: string; current: string; inherited: boolean } {
+  const current = input.question.trim()
+  if (!REPEAT.test(current) && !SHORT_FOLLOWUP.test(current)) return { question: current, current, inherited: false }
+  const previous = [...(input.actualDialogue?.turns ?? [])].reverse().find((turn) => turn.speaker === 'interviewer' && turn.text.trim() !== current && !REPEAT.test(turn.text.trim()) && !SHORT_FOLLOWUP.test(turn.text.trim()))?.text.trim()
+  if (!previous) return { question: current, current, inherited: false }
+  return { question: REPEAT.test(current) ? previous : `${previous}\n本轮追问：${current}`, current, inherited: true }
+}
+
+export function classifyAnswerTask(input: AnswerPolicyInput): { kind: AnswerTaskKind; question: string; current: string; inherited: boolean; mixed: boolean } {
+  const resolved = resolveAnswerQuestion(input), question = resolved.question
+  const introduction = /自我介绍|介绍(?:一下|下)?(?:你)?自己|介绍一下你的基本情况/u.test(question)
+  const past = /当时|以前|过去|做过|负责过|参与过|怎么做的|如何推动|怎么定的|为什么停|(?:最近|之前|那段).{0,10}(?:实习|经历|项目)|(?:你|本人).{0,8}(?:做了什么|做了哪些|负责什么|负责哪些|承担什么)|具体.{0,6}经历/u.test(question)
+  const concept = /如何理解|怎么理解|怎样理解|什么是|是什么意思|解释(?:一下|下)?|(?:原理|机制|概念|区别|为什么会)|谈谈.{0,10}(?:认识|理解)/u.test(question)
+  const opinion = /怎么看|怎么看待|你觉得|你认为|你的看法|你认同|你赞同|如何看待/u.test(question)
+  const scenario = !past && /如果|假设|假如|你会|会怎样|你打算|如何设计|怎么设计|你建议|应当如何|(?:怎么|如何|怎样)(?:处理|解决|验证|优化|治理|判断|安排)/u.test(question)
+  const personalFact = /薪资|月薪|工资|收入|家庭住址|住在哪|住哪里|家住|居住地|绩效|离职原因|为什么离职|(?:你|本人).{0,6}(?:爱好|业余|休闲|平时怎么放松|叫什么|毕业于|学历|年龄)|(?:只|就).{0,8}(?:数量|时间|结果|原因)|多少|多久|几(?:个|条|份|天|周)/u.test(question)
+  const mixed = (past || personalFact) && (concept || opinion || scenario)
+  const kind: AnswerTaskKind = introduction ? 'introduction' : past ? 'experience' : scenario ? 'scenario' : concept ? 'concept' : opinion ? 'opinion' : personalFact ? 'personal-fact' : input.interactionMode === 'chat' ? 'chat' : 'open'
+  return { ...resolved, kind, mixed }
+}
+
+export interface EffectiveAnswerPolicy {
+  revision: 1
+  kind: AnswerTaskKind
+  label: string
+  question: string
+  currentQuestion: string
+  inheritedQuestion: boolean
+  mixed: boolean
+  level: GroundingLevel
+  factMode: NaturalAnswerConfiguration['supplementPolicy']
+  allowKnowledge: boolean
+  allowMethods: boolean
+  personalFacts: 'source-backed'
+  bodyAudience: 'candidate-speaking-to-interviewer'
+}
+
+/** One decision is shared by Prompt generation, stream validation, preview and Trace. */
+export function effectiveAnswerPolicy(input: AnswerPolicyInput, factMode: NaturalAnswerConfiguration['supplementPolicy'] = 'facts-first-inference'): EffectiveAnswerPolicy {
+  const task = classifyAnswerTask(input)
+  const canExtend = factMode !== 'facts-only'
+  return { revision: 1, kind: task.kind, label: ANSWER_TASK_LABELS[task.kind],
+    inheritedQuestion: task.inherited, mixed: task.mixed, level: input.groundingLevel ?? 5, factMode,
+    allowKnowledge: canExtend && (['introduction', 'concept', 'opinion', 'scenario', 'chat', 'open'].includes(task.kind) || task.mixed),
+    allowMethods: canExtend && (['introduction', 'concept', 'opinion', 'scenario', 'chat', 'open'].includes(task.kind) || task.mixed),
+    personalFacts: 'source-backed', bodyAudience: 'candidate-speaking-to-interviewer', question: redactCredentialText(task.question), currentQuestion: redactCredentialText(task.current) }
+}
+
+const OPEN_DELIVERY: Record<GroundingLevel, string> = {
+  1: '选一个具体对象，给核心判断、一个优先动作和完成标准；解释题用一个具体例子讲清核心机制。',
+  2: '围绕同一对象说明两个有先后关系的动作或因果环节，讲清触发下一步的条件。',
+  3: '从一个相关事实或具体例子出发，归纳一条可迁移的方法；没有亲历时使用明确的假设例子。',
+  4: '讲清一种可复用的方法或原理，再说明它在当前问题中的具体应用。',
+  5: '沿一条主线连接成因、影响、处理与验证，再说根据什么继续或调整。',
+  6: '给主要判断或处理路径，指出一个会令它失效的前提，并说明前提不成立时怎样调整。',
+  7: '比较两个实质不同的解释或路径，分别说明适用条件，再推荐一个。',
+  8: '解释跨环节的因果联系，指出主要瓶颈和代价，并给验证这些联系的方法。',
+  9: '比较用户价值、业务成本和实施可行性，说明优先目标变化时如何改变判断或策略。',
+  10: '检验题目隐含的前提，比较常规思路和改变前提后的备选思路，收束到一个可验证的判断或动作。'
+}
+const INTRO_DELIVERY: Record<GroundingLevel, string> = {
+  1: '围绕最相关的一段经历，直接说身份、本人具体行动和一项已确认结果。',
+  2: '围绕一段经历，按两项真实工作组织介绍，说明已确认的职责边界。',
+  3: '以一段真实经历为主线，提炼其中可由事实支持的方法，不堆技能名词。',
+  4: '先概括一个有依据的能力方向，再用具体经历说明，最后连接岗位任务。',
+  5: '按背景、两项相关经历和岗位关联组织，保留一条贯穿的能力主线。',
+  6: '围绕岗位最需要的能力介绍，用少量真实经历支撑，并说明未来想怎样应用。',
+  7: '从两个有事实支撑的能力方向介绍，说明各自能用于什么岗位任务，再突出一个重点。',
+  8: '用跨经历的方法主线组织介绍，体现不同经历的联系，避免逐条复读简历。',
+  9: '从岗位业务价值组织自我定位，用真实行动和成果支撑适配点，再说未来贡献方向。',
+  10: '从更广的能力组合和岗位挑战组织介绍，用已确认经历落地，最后收束到未来合作方向。'
+}
+const CHAT_DELIVERY: Record<GroundingLevel, string> = {
+  1: '直接承接对方的一个具体点，用一句有内容的回应。',
+  2: '承接一个具体点，补一个紧贴它的理由。',
+  3: '从一个具体交流点提炼一条看法，不转成个人故事。',
+  4: '回应对方的看法，再解释它在当前工作中的含义。',
+  5: '连接对方的顾虑与自己的判断，保持一条交流主线。',
+  6: '表达判断，并说清它在什么情况下需要调整。',
+  7: '自然比较两种可能的看法，说明自己更认同哪一种及原因。',
+  8: '把交流点与一个相关环节联系起来，说清它们怎样相互影响。',
+  9: '从不同立场看当前交流点，说明取舍，再回到对方的关切。',
+  10: '可温和提出另一个视角或检视默认前提，随后收束到双方正在讨论的事。'
+}
+export function answerDeliveryRule(policy: EffectiveAnswerPolicy): string {
+  if (policy.kind === 'personal-fact') return '只回答所问的已知事实。固定数字不因档位变化；缺少的个人事实放入独立补充区。'
+  if (policy.kind === 'introduction') return INTRO_DELIVERY[policy.level] + ' 全部使用自然第一人称；不补造动机、职责、经历、数据或成果。'
+  if (policy.kind === 'experience') return `围绕本人真实经历回答。${OPEN_DELIVERY[policy.level]} 这里的方法、理由和结果只用来源支持的内容；知识补充与过去经过分开，不改写成新经历。`
+  if (policy.kind === 'chat') return `自然承接对方的话，不机械套项目。${CHAT_DELIVERY[policy.level]} 不编个人习惯或生活事实；一句能说清就停止，不为档位凑篇幅。`
+  return OPEN_DELIVERY[policy.level]
+}
+export function answerPolicyText(policy: EffectiveAnswerPolicy): string {
+  return [`本轮回答任务：${policy.label}。${policy.inheritedQuestion ? `本次“${policy.currentQuestion}”承接原问题：${policy.question}` : ''}`,
+    `知识与方法：${policy.allowKnowledge ? '允许使用与本题相关的通用知识。' : '不使用通用知识代替所问个人事实。'}${policy.allowMethods ? '允许提出明确的未来或假设方法，不要求简历里已经做过。' : ''}`,
+    `个人事实：只用已确认来源。资料未写不等于本人没有经历。表达档位${policy.level}/10：${answerDeliveryRule(policy)}`,
+    '正文只写候选人能向面试官直接说出口的话。不要写“根据你的简历”“建议你这样回答”、页码、联系字段或资料核验说明。缺口、来源与错误说明放在独立辅助区。'
+  ].join('\n')
+}

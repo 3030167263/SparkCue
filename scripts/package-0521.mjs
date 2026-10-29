@@ -1,0 +1,59 @@
+import JSZip from 'jszip'
+import unzipper from 'unzipper'
+import { createReadStream, createWriteStream } from 'node:fs'
+import { readFile, writeFile, mkdir, readdir, mkdtemp } from 'node:fs/promises'
+import { pipeline } from 'node:stream/promises'
+import { createHash } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import assert from 'node:assert/strict'
+import { _electron as electron } from 'playwright-core'
+const root=path.resolve(import.meta.dirname,'..'), source=path.join(root,'dist/win-unpacked'), destination=path.resolve(root,'../../outputs/0.5.21-口述与回答规则-候选版-20261029')
+const report=JSON.parse(await readFile(path.join(root,'docs/qa/0.5.21/acceptance.json'),'utf8'))
+assert.equal(report.desktop.passed,true);assert.equal(report.accepted,false)
+const hash=data=>createHash('sha256').update(data).digest('hex')
+assert.equal(hash(await readFile(path.join(source,'resources/app.asar'))),report.actualAsarSha256)
+await mkdir(destination,{recursive:true})
+const folderName='SparkCue-0.5.21-x64', zipFile=path.join(destination,'SparkCue-Windows-x64-0.5.21-候选版.zip'), archive=new JSZip(), manifest=[]
+async function add(directory, relative=''){
+ for(const entry of await readdir(directory,{withFileTypes:true})){
+  const name=path.posix.join(relative,entry.name), file=path.join(directory,entry.name)
+  if(entry.isDirectory()) await add(file,name)
+  else if(entry.isFile()){
+   assert.ok(!/provider-secrets|interview-state|Local State|\.env$/iu.test(name))
+   const bytes=await readFile(file);manifest.push({path:name,bytes:bytes.length,sha256:hash(bytes)})
+   archive.file(`${folderName}/${name}`,createReadStream(file))
+  }
+ }
+}
+await add(source)
+for(const [file,name]of [['docs/0.5.21-usage.md','使用说明.md'],['docs/0.5.21-acceptance.md','验收报告.md'],['docs/0.5.21-design.md','四项问题处理方案.md'],['docs/qa/0.5.21/acceptance.json','逐例验收记录.json']]){
+ const bytes=await readFile(path.join(root,file));archive.file(`${folderName}/${name}`,bytes);await writeFile(path.join(destination,name),bytes)
+}
+await pipeline(archive.generateNodeStream({streamFiles:true,compression:'DEFLATE',compressionOptions:{level:6}}),createWriteStream(zipFile))
+const extracted=await mkdtemp(path.join(tmpdir(),'sparkcue-0521-zip-')), zip=await unzipper.Open.file(zipFile)
+assert.ok(zip.files.every(entry=>!entry.path.includes('..')&&!path.isAbsolute(entry.path)))
+await zip.extract({path:extracted})
+const application=path.join(extracted,folderName)
+for(const item of manifest) assert.equal(hash(await readFile(path.join(application,item.path))),item.sha256)
+const executable=path.join(application,'windows.software.exe'), bytes=await readFile(executable)
+assert.equal(bytes.readUInt16LE(bytes.readUInt32LE(0x3c)+4),0x8664)
+const profile=await mkdtemp(path.join(tmpdir(),'sparkcue-0521-zip-profile-'))
+await writeFile(path.join(profile,'window-privacy.json'),JSON.stringify({shortcut:'Control+Alt+Shift+F24'}))
+await writeFile(path.join(profile,'interview-state.json'),JSON.stringify({settings:{captureProtection:false,asr:{mode:'demo',localAutoStart:false}},sessions:[],documents:[]}))
+const app=await electron.launch({executablePath:executable,args:[],cwd:root,env:{...process.env,INTERVIEW_COPILOT_USER_DATA:profile,APPDATA:profile,LOCALAPPDATA:profile,SPARKCUE_0520_QA_LEDGER:'',SPARKCUE_0519_QA_LEDGER:'',SPARKCUE_EVALUATION_LEDGER:''},timeout:60000})
+let runtime
+try{
+ const page=await app.firstWindow();await page.getByTestId('window-chrome').waitFor()
+ const deadline=Date.now()+10000
+ do {
+  runtime=await app.evaluate(({app,BrowserWindow})=>({version:app.getVersion(),arch:process.arch,name:app.getName(),visible:BrowserWindow.getAllWindows()[0].isVisible(),title:BrowserWindow.getAllWindows()[0].getTitle()}))
+  if(!runtime.visible) await new Promise(resolve=>setTimeout(resolve,100))
+ }while(!runtime.visible&&Date.now()<deadline)
+ assert.equal(runtime.version,'0.5.21');assert.equal(runtime.arch,'x64');assert.equal(runtime.visible,true);assert.match(runtime.title,/SparkCue/u)
+}finally{await app.close()}
+const result={status:report.status,zip:zipFile,zipSha256:hash(await readFile(zipFile)),exeSha256:hash(bytes),asarSha256:report.actualAsarSha256,runtime,verifiedFiles:manifest.length,paidCalls:0,extracted,profile}
+await writeFile(path.join(root,'docs/qa/0.5.21/package.json'),JSON.stringify(result,null,2))
+await writeFile(path.join(destination,'文件校验与启动记录.json'),JSON.stringify(result,null,2))
+await writeFile(path.join(destination,'SHA256.txt'),`${result.zipSha256}  ${path.basename(zipFile)}\n${result.exeSha256}  ${folderName}/windows.software.exe\n${result.asarSha256}  ${folderName}/resources/app.asar\n`)
+console.log(JSON.stringify(result))

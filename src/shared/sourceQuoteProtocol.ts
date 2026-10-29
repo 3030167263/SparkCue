@@ -1,9 +1,10 @@
 import type { GenerateAnswerRequest, GroundingLevel, NaturalAnswerConfiguration } from './types'
 import { buildAnswerContract } from './answerContract'
+import { effectiveAnswerPolicy, answerPolicyText } from './answerPolicy'
 import type { SourceQuotePolicy } from './sourceQuoteStream'
 
 export const SOURCE_QUOTE_MODULE_ID = 'verified-personal-statements'
-export const SOURCE_QUOTE_RULES = `个人经历采用本地来源片段，不自行编写或否定事实。口述正文使用以下片段协议；软件会去掉标记并显示自然文字。
+export const SOURCE_QUOTE_RULES_V3 = `个人经历采用本地来源片段，不自行编写或否定事实。口述正文使用以下片段协议；软件会去掉标记并显示自然文字。
 已确认事实：直接输出<<<F:S编号>>>，不要在标记后改写、加字或自行拼结论。S编号由本轮可核验原文提供，只选与当前问题有关的片段；不为了填正文选无关片段。问题同时问项目、个人行动和结果时，分别选择能回答各部分的F，不能只报身份就结束；最小事实不等于漏答其他明确要求。没有可用事实就输出需要补充标记。
 未来方案：仅在本轮允许的P段落中写，每段格式为<<<P:段落名>>>自然口述短句，然后换行。段落名和所需内容见本轮规则。每行尽量40～80字，使首段尽快可读。用未来/假设语气，不能夹带“我以前做过”等经历断言。相关已确认经历先用F片段。
 通用解释与聊天：仅当本轮允许时，用<<<G>>>自然表达，然后换行。G只写观点或未来配合方式，个人事实即使已知也必须用F，不能改写到G。G不是绕过个人事实核验的入口。
@@ -26,21 +27,29 @@ export const SOURCE_PLAN_SLOTS: Record<GroundingLevel, Array<[string, string]>> 
   10: [['premise', '检验题目的一个隐含前提'], ['conventional', '常规策略'], ['alternative', '改变前提后的另一策略，不能仅修同一环节'], ['next-test', '可验证的下一步']]
 }
 
-export function sourceQuotePolicy(request: Pick<GenerateAnswerRequest, 'question' | 'groundingLevel' | 'interactionMode'>, policy: NaturalAnswerConfiguration['supplementPolicy']): SourceQuotePolicy {
+export function sourceQuotePolicy(request: Pick<GenerateAnswerRequest, 'question' | 'groundingLevel' | 'interactionMode'> & Partial<Pick<GenerateAnswerRequest, 'actualDialogue'>>, policy: NaturalAnswerConfiguration['supplementPolicy']): SourceQuotePolicy {
   const task = buildAnswerContract(request).task
-  const future = task === 'future-plan' && policy !== 'facts-only'
-  const personal = /自我介绍|介绍自己|本人|你(?:个人|自己|们)?|薪资|月薪|收入|家庭|住址|离职|绩效/u.test(request.question)
-  const opinion = request.interactionMode === 'chat' && /你(?:怎么看|怎么理解|觉得|认为)/u.test(request.question) && task === 'contextual'
-  const general = policy !== 'facts-only' && ((task === 'contextual' && !personal) || opinion)
-  const firstOnly = /(?:只|仅).{0,8}(?:第一步|第一个动作)/u.test(request.question)
-  const causeOnly = /为什么.{0,8}(?:停|暂缓|终止|取消|推迟|延后)|什么原因|原因是什么|(?:就|只)说.{0,8}原因|直接原因/u.test(request.question) && !/后续|然后|如何处理|怎么处理/u.test(request.question)
-  const singleFact = task === 'fact-check' && !/期望|预期|涨幅|分别|以及|还有|和|与/u.test(request.question)
+  const effective = effectiveAnswerPolicy(request, policy)
+  const question = effective.question
+  const future = effective.allowMethods && effective.kind === 'scenario'
+  const general = effective.allowKnowledge
+  const firstOnly = /(?:只|仅).{0,8}(?:第一步|第一个动作)/u.test(question)
+  const causeOnly = /为什么.{0,8}(?:停|暂缓|终止|取消|推迟|延后)|什么原因|原因是什么|(?:就|只)说.{0,8}原因|直接原因/u.test(question) && !/后续|然后|如何处理|怎么处理/u.test(question)
+  const singleFact = task === 'fact-check' && !/期望|预期|涨幅|分别|以及|还有|和|与/u.test(question)
   return { slots: future ? firstOnly ? ['action'] : SOURCE_PLAN_SLOTS[request.groundingLevel].map(([name]) => name) : [], allowGeneral: general,
-    ...(future || causeOnly || singleFact ? { maxFacts: 1 } : {}) }
+    ...(causeOnly || singleFact ? { maxFacts: 1 } : {}) }
 }
 
-export function sourceQuotePlanText(request: Pick<GenerateAnswerRequest, 'question' | 'groundingLevel' | 'interactionMode'>, policy: NaturalAnswerConfiguration['supplementPolicy']): string {
+export function sourceQuotePlanText(request: Pick<GenerateAnswerRequest, 'question' | 'groundingLevel' | 'interactionMode'> & Partial<Pick<GenerateAnswerRequest, 'actualDialogue'>>, policy: NaturalAnswerConfiguration['supplementPolicy']): string {
   const selected = sourceQuotePolicy(request, policy)
   const slots = selected.slots.map((name) => SOURCE_PLAN_SLOTS[request.groundingLevel].find(([key]) => key === name) ?? [name, '只给本轮要求的一个优先动作'])
-  return `本轮允许：F已确认片段、C必要澄清、需要补充；${selected.allowGeneral ? '允许G通用解释。' : '不允许G通用内容替代事实。'}${selected.maxFacts ? slots.length ? '本轮是未来方案，先回应当前处理方法；如需引用经历，最多一句相关F，不复述他人工作。P不要重复原文。' : `本轮是窄事实追问，最多选择${selected.maxFacts}条最相关F；已有片段足够回答时needsInput必须为空，不索取时间、后续、其他职责等未问内容。` : ''}\n${slots.length ? `未来方案P段落按顺序各写一行：\n${slots.map(([name, description]) => `${name}：${description}`).join('\n')}` : '本轮不使用P未来方案；不要将过去经历题改答成通用方法。'}`
+  return `${answerPolicyText(effectiveAnswerPolicy(request, policy))}\n本轮允许：F已确认片段、C必要澄清、需要补充；${selected.allowGeneral ? '允许G通用解释。' : '不允许G通用内容替代事实。'}${selected.maxFacts ? slots.length ? '先回应本轮理解或处理方法；如需引用经历，最多一句相关F，不复述他人工作。' : `本轮是窄事实追问，最多选择${selected.maxFacts}条最相关F；已有片段足够回答时needsInput必须为空。` : ''}\n${slots.length ? `解释或方案可使用以下P段落，也可用允许的G自然回答：\n${slots.map(([name, description]) => `${name}：${description}`).join('\n')}` : '不套用方案框架；按本轮任务组织回答。'}`
 }
+
+export const SOURCE_QUOTE_RULES = `正文只写候选人能直接对面试官说的话；资料说明、来源、缺口和校验结果只放辅助区。
+个人事实必须用<<<F:S编号>>>选择本轮已核验的口述句，不能输出无编号的个人事实改写。软件会把编号转换成可直接照读的第一人称句子，不会显示标记。口述句已去除页码、联系方式和文档标签，原文另行留存。可按岗位相关性重新排序，并用简短衔接连接；不要照抄简历版面或把资料全部列出。不新增职责、动机、个人习惯、数字、否定或成果。
+专业解释、观点、假设与未来方法：按本轮权限直接自然回答，也可使用<<<G>>>或<<<P:段落名>>>。不因为简历没写该知识就拒答。不要求先证明本人做过这种方案。个人经历仍用来源，不混入通用内容。每个短句尽快结束，以便边生成边阅读。
+自我介绍：选择身份和一两项与岗位相关的经历，组织成自然口述，不能复读文档标题、日期清单、电话或链接。用已有行动与结果支撑，少报技能词。
+衔接用自然短句，不写“根据你的简历”“建议你这样回答”或分析标签。对象确实不明确时，可用<<<C>>>问一个必要的澄清问题；不能从简历任选对象。
+未知个人事实：另起一行输出<<<SPARKCUE_NEEDS_INPUT_V1>>>及本题具体缺口。资料未写不等于本人没有做过。不要在正文提示用户补材料，不编一个貌似能照读的答案。
+最后输出<<<SPARKCUE_SUPPORT_V1>>>及intent对象，含act、focus、questionQuote；quote来自当前问题。来源和通用补充由已显示正文整理。辅助区格式不影响已核验正文展示。`

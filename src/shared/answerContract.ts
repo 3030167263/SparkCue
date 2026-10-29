@@ -1,4 +1,5 @@
-import type { GenerateAnswerRequest, GroundingLevel } from './types'
+import type { GenerateAnswerRequest, GroundingLevel, NaturalAnswerConfiguration } from './types'
+import { classifyAnswerTask, effectiveAnswerPolicy, answerPolicyText } from './answerPolicy'
 
 export const ANSWER_CONTRACT_RULES = `先确定本轮要补什么，再回答。当前明确要求优先于档位和详尽度。
 指代先从实际对话消解。对象不唯一时，口述正文只问一个必要的澄清问题。不要从简历任选项目。
@@ -58,10 +59,10 @@ export interface AnswerContract {
 
 /** Only explicit task cues are classified locally. No personal fact is inferred. */
 export function buildAnswerContract(request: Pick<GenerateAnswerRequest, 'question'> & Partial<Pick<GenerateAnswerRequest, 'candidateContext' | 'evidence' | 'actualDialogue'>>): AnswerContract {
-  const question = request.question.trim()
-  const narrow = /(?:只|就).{0,8}(?:数量|时间|结果|原因|一个|你自己|你个人)|多少|多久|几(?:个|条|份|天|周)|你个人.{0,5}部分/u.test(question)
-  const future = /如果|假设|你会|会怎样|你打算|如何设计|怎么设计|你建议|应当如何/u.test(question)
-  const past = !future && /当时|做过|怎么做的|如何推动|怎么定的|负责的|后来|为什么停/u.test(question)
+  const classified = classifyAnswerTask(request), question = classified.question
+  const narrow = classified.kind === 'personal-fact'
+  const future = classified.kind === 'scenario'
+  const past = classified.kind === 'experience'
   const sources = [
     ...(request.candidateContext?.facts ?? []).slice(0, 16).map((_, index) => ({ id: `fact:${index + 1}`, location: `候选人简历事实第${index + 1}条` })),
     ...(request.evidence ?? []).flatMap((item, index) => item.documentType && ['resume', 'project', 'portfolio'].includes(item.documentType) ? [{ id: `evidence:${index + 1}`, location: `[资料${index + 1}]原文` }] : []),
@@ -71,7 +72,7 @@ export function buildAnswerContract(request: Pick<GenerateAnswerRequest, 'questi
     focus: question, stop: future ? '只覆盖本轮明确要求的方案范围；限定一个对象或方向时不扩展其他路线。' : narrow ? '只答所问事实或具体缺口，答完即停止正文；不附方案或背景。' : past ? '只陈述有依据的经过；未知部分进入需要补充，不自动补未来方法。' : '只覆盖本轮任务；追问只补新增信息，详尽度是上限。', sources }
 }
 
-export function answerContractText(request: GenerateAnswerRequest): string {
+export function answerContractText(request: GenerateAnswerRequest, policy: NaturalAnswerConfiguration['supplementPolicy'] = 'facts-first-inference'): string {
   const contract = buildAnswerContract(request)
-  return `本轮任务提示：${contract.task}（仅由明确字词匹配；最终结合实际对话判断）\n当前内容：${contract.focus}\n收尾：${contract.stop}\n来源索引：\n${contract.sources.map((item) => `${item.id} = ${item.location}`).join('\n') || '暂无个人事实来源'}\n来源主语、动作、对象、时间和否定范围保持不变。未明确给出的事实仍是未知。只陈述能直接对应来源的最小事实，不替本人否认未知职责。问题已由已知事实答清时，needsInput为空；只缺个人事实时，缺口单列，不写自我否认或元说明。`
+  return `本轮任务提示：${contract.task}\n${answerPolicyText(effectiveAnswerPolicy(request, policy))}\n当前内容：${contract.focus}\n收尾：${contract.stop}\n来源索引：\n${contract.sources.map((item) => `${item.id} = ${item.location}`).join('\n') || '暂无个人事实来源'}\n来源主语、动作、对象、时间和否定范围保持不变。未明确给出的事实仍是未知。只陈述能直接对应来源的最小事实，不替本人否认未知职责。问题已由已知事实答清时，needsInput为空；只缺个人事实时，缺口单列，不写自我否认或元说明。`
 }

@@ -1250,13 +1250,15 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
     const prepared = prepare(currentQuestion, activeInteractionMode, activeDialogue ?? undefined)
     const capabilityContext = capabilityContextFor(currentQuestion)
     const requestCandidateContext = candidateContextFor(capabilityContext.length > 0)
+    const frozenComparisonDialogue = actualDialogue()
     const sourceProvider = providers.find((provider) => provider.id === currentAnswerProviderId)
     const rows: ComparisonView[] = selectedComparisonProviderIds.flatMap((key) => {
       const [providerId, model] = JSON.parse(key) as [string, string]
       const connection = providers.find((item) => item.id === providerId)
       const provider = connection ? { ...connection, model } : undefined
       if (!provider) return []
-      const sourceAnswer = providerId === currentAnswerProviderId && model === (activePromptTrace?.model.model ?? activeProvider.model)
+      // All rows use this comparison's frozen question, settings and actual dialogue.
+      const sourceAnswer = false
       return [{
         requestId: sourceAnswer ? 'current-answer' : makeId(`compare-${providerId}`),
         providerId,
@@ -1307,7 +1309,7 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
         answerLength: settings.answerLength,
         groundingLevel: settings.groundingLevel,
         transcriptContext: '',
-        actualDialogue: actualDialogue(),
+        actualDialogue: frozenComparisonDialogue,
         evidence: prepared.ranked,
         candidateContext: requestCandidateContext,
         capabilityContext,

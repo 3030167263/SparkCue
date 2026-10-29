@@ -1,6 +1,7 @@
 import { redactCredentialText } from './sourceQuality'
 import { answerDetailRule } from './answerDetail'
 import { answerContractText } from './answerContract'
+import { spokenFactRegistry } from './spokenFacts'
 import { sourceQuoteRegistry } from './sourceQuote'
 import { SOURCE_QUOTE_MODULE_ID, sourceQuotePlanText } from './sourceQuoteProtocol'
 import type {
@@ -265,16 +266,16 @@ export function assemblePrompt(
     modules.push({ ...runtimeModule('runtime-practice-reference', '本次试答参考回答任务', '在当前回答设置下，结合本题、简历和本人输入形成参考表达；过去事实与未来建议分开。',
       '本次是在面试准备中生成参考回答。保留当前档位、详尽度和表达设置。个人过去事实只用已发送的简历原文或本人实际输入，不把题目假设或AI建议当经历。缺少记录只表示需要补充，不能说本人没有经验。\n事实使用来源片段协议，不自行改写或补入新步骤。补充方法另起一句，用“我会”说明未来建议。不要把未来建议接在“我当时”“实际做法是”后写成过去事实。', 127), category: 'output' })
     if (!((resolved.snapshot.naturalAnswer?.intentPolicyVersion ?? 0) >= 5 && modules.some((item) => item.id === SOURCE_QUOTE_MODULE_ID && item.included))) {
-      modules.push(runtimeModule('runtime-verified-source-units', '本次试答可用原文片段', '个人事实由本地原文回填；编号不代表模型推断已被确认。', sourceQuoteRegistry(request), 124))
+      modules.push(runtimeModule('runtime-verified-source-units', '本次试答可用原文片段', '个人事实由本地原文回填；编号不代表模型推断已被确认。', ((resolved.snapshot.naturalAnswer?.intentPolicyVersion ?? 0) >= 6 ? spokenFactRegistry(request) : sourceQuoteRegistry(request)), 124))
       modules.push({ ...runtimeModule('runtime-practice-source-protocol', '本次试答事实与建议输出方式', '只改变本次参考回答的事实呈现方式；保留当前档位对通用知识和推演的边界。',
         '本次参考回答使用片段标记，软件会去掉标记。个人事实只输出<<<F:S编号>>>，软件会回填对应原文，不要自行改写或添加过去行动。只选择与本题有关的片段，不为了凑长度复述简历。\n当前档位允许的观点、通用方法或未来建议写成<<<G>>>自然口述文字并换行。涉及新动作必须用“我会”“如果”等未来或条件语气，不能暗示本人已经做过。不允许用G补写个人经历。\n缺少真实个人信息时用<<<SPARKCUE_NEEDS_INPUT_V1>>>说明具体缺口，不能声称本人没有经历。最后输出<<<SPARKCUE_SUPPORT_V1>>>及JSON，intent包含act、focus、questionQuote，questionQuote必须摘自当前问题。不需要重复抄写引用。', 128), category: 'output' })
     }
   }
   if ((resolved.snapshot.naturalAnswer?.intentPolicyVersion ?? 0) >= 3 && modules.some((item) => item.id === 'interviewer-intent' && item.included)) {
-    modules.push(runtimeModule('runtime-answer-contract', '本轮回答约束', '本轮任务提示、停止条件与个人事实来源索引；不把缺少记录推成否定事实。', answerContractText(request), 123))
+    modules.push(runtimeModule('runtime-answer-contract', '本轮回答约束', '本轮任务提示、停止条件与个人事实来源索引；不把缺少记录推成否定事实。', answerContractText(request, resolved.snapshot.naturalAnswer!.supplementPolicy), 123))
   }
   if ((resolved.snapshot.naturalAnswer?.intentPolicyVersion ?? 0) >= 5 && modules.some((item) => item.id === SOURCE_QUOTE_MODULE_ID && item.included)) {
-    modules.push(runtimeModule('runtime-verified-source-units', '本轮可核验事实片段', '仅显示本次已发送的来源编号与原文；个人事实只允许选择这些片段。', sourceQuoteRegistry(request), 124))
+    modules.push(runtimeModule('runtime-verified-source-units', '本轮可核验事实片段', '仅显示本次已发送的来源编号与原文；个人事实只允许选择这些片段。', ((resolved.snapshot.naturalAnswer?.intentPolicyVersion ?? 0) >= 6 ? spokenFactRegistry(request) : sourceQuoteRegistry(request)), 124))
     modules.push({ ...runtimeModule('runtime-verified-response-frame', '本轮段落与校验规则', '按当前任务与档位选择输出段落；窄事实追问不会被扩展成方案。', sourceQuotePlanText(request, resolved.snapshot.naturalAnswer!.supplementPolicy), 126), category: 'output' })
   }
   if (request.groupContext) {
@@ -301,6 +302,9 @@ export function assemblePrompt(
     languageAndStructureRule({ ...request, interactionMode }, resolved.snapshot),
     70
   ))
+  if ((resolved.snapshot.naturalAnswer?.intentPolicyVersion ?? 0) >= 6 && modules.some(item => item.id === SOURCE_QUOTE_MODULE_ID && item.included)) {
+    modules.find(item => item.id === 'runtime-output')!.content += '\n本次软件显示协议：个人事实必须输出<<<F:S编号>>>，不能重写成无编号的个人经历句。软件会把编号转换成已核验的自然口述句，用户不会看到标记。通用解释、观点和未来方案直接写自然短句。自我介绍也遵守此协议：先选姓名，再选相关角色与本人行动；不是要求用户朗读编号。专业理解、观点和方案题的第一句用15～25字先给核心判断，不复述题干，不用空泛寒暄填首句，之后再展开。'
+  }
   modules.push(runtimeModule('runtime-role', '目标岗位', '帮助模型理解本场岗位方向。', request.role.trim() || '未填写', 100))
   modules.push(runtimeModule('runtime-intent-corrections', '本人确认的同岗位意图纠正', '仅使用相同 JD 原文范围内、本人明确确认的复盘记录；不迁移到其他公司，不代替本轮语义判断。可在历史复盘撤回。', request.resolvedIntentCorrections?.content ?? '', 122, Boolean(request.resolvedIntentCorrections?.content)))
   modules.push(runtimeModule(

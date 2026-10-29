@@ -29,4 +29,19 @@ describe('atomic immediate configuration transaction', () => {
     const retried = await configurePromptSnapshot({ schemeId: previous.currentSchemeId, snapshot })
     expect(effectivePromptSnapshot(retried.workspace).answerLength).toBe('brief')
   })
+  it('changes inference alone without overwriting live level, length or newer model settings', async () => {
+    const workspace = await loadPromptWorkspace(), state = createDefaultState()
+    state.settings.groundingLevel = 9; state.settings.answerLength = 'detailed'
+    vi.mocked(loadState).mockResolvedValue(state)
+    // The initial default scheme may not contain natural settings. Install a
+    // natural configuration through the same public save transaction first.
+    const { naturalDefaultSnapshot } = await import('../src/shared/prompts/naturalAnswerPrompts')
+    const installed = await configurePromptSnapshot({ schemeId: workspace.currentSchemeId, snapshot: naturalDefaultSnapshot({ providerId: 'mock', model: 'demo-interview-model', temperature: .25, maxOutputTokens: 900 }) })
+    vi.mocked(saveState).mockClear()
+    const result = await configurePromptSnapshot({ schemeId: installed.workspace.currentSchemeId, baseRevision: 'stale-renderer', inferencePolicy: 'facts-only' })
+    expect(result.settings.groundingLevel).toBe(9)
+    expect(result.settings.answerLength).toBe('detailed')
+    expect(effectivePromptSnapshot(result.workspace).naturalAnswer?.supplementPolicy).toBe('facts-only')
+    expect(saveState).not.toHaveBeenCalled()
+  })
 })

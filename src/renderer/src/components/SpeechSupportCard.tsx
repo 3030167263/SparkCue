@@ -21,6 +21,8 @@ export function SpeechSupportCard({ support, onConfirmFact }: { support?: Speech
   }
   return <aside className="speech-support-card" data-testid="speech-support-card" aria-label="口述候选稿核实说明">
     <strong>本轮依据与补充</strong>
+    {support?.effectiveAnswerPolicy && <p data-testid="effective-answer-policy">这条回答使用：{support.effectiveAnswerPolicy.label} · 表达档位{support.effectiveAnswerPolicy.level}/10 · {support.effectiveAnswerPolicy.allowKnowledge ? '允许通用知识与方法' : '仅使用已确认事实'}。个人经历须有来源。{support.effectiveAnswerPolicy.inheritedQuestion ? `承接的问题：${support.effectiveAnswerPolicy.question}` : ''}</p>}
+    {support?.optionalPreparation?.length ? <details><summary>后续可能需要的资料，不影响本题</summary>{support.optionalPreparation.map((item, index) => <p key={index}>{item}</p>)}</details> : null}
     {support?.derivedFields?.length ? <small>来源引用、方法清单与缺口由本机根据实际显示片段整理；意图说明由模型返回。</small> : null}
     {support?.sourceCheck && <details><summary>本地来源核验：采用{support.sourceCheck.used.length}条原文{support.sourceCheck.rejected.length ? `，拦截${support.sourceCheck.rejected.length}段` : ''}{support.sourceCheck.missingSlots.length ? '，方案段落未完整' : ''}</summary>
       {support.sourceCheck.used.map((item) => <article key={item.id}><strong>{item.id} · {item.sourceId}</strong><blockquote>{item.quote}</blockquote><small>显示文字：{item.text}</small></article>)}

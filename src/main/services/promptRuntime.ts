@@ -1,3 +1,4 @@
+import { effectiveAnswerPolicy } from '../../shared/answerPolicy'
 import { assemblePrompt } from '../../shared/promptAssembler'
 import { ANSWER_DETAIL } from '../../shared/answerDetail'
 import { normalizeOutputTokens } from '../../shared/outputTokens'
@@ -160,7 +161,8 @@ export function preparePromptExecution(
     ...(request.resolvedPreparation ? { preparationVersionId: request.resolvedPreparation.id } : {}),
     ...(request.resolvedSpeakingStyle?.available ? { styleVersionId: request.resolvedSpeakingStyle.versionId } : {}),
     ...(assembly.source.snapshot.naturalAnswer ? { levelMeaning: 'specificity' as const, supplementPolicy: assembly.source.snapshot.naturalAnswer.supplementPolicy,
-      speechProtocol: (assembly.source.snapshot.naturalAnswer.intentPolicyVersion ?? 0) >= 5 && assembly.modules.some((item) => item.id === 'verified-personal-statements' && item.included) ? 3 as const : (assembly.source.snapshot.naturalAnswer.intentPolicyVersion ?? 0) >= 3 ? 2 as const : 1 as const } : {}),
+      effectiveAnswerPolicy: effectiveAnswerPolicy(request, assembly.source.snapshot.naturalAnswer.supplementPolicy),
+      speechProtocol: (assembly.source.snapshot.naturalAnswer.intentPolicyVersion ?? 0) >= 5 && assembly.modules.some((item) => item.id === 'verified-personal-statements' && item.included) ? ((assembly.source.snapshot.naturalAnswer.intentPolicyVersion ?? 0) >= 6 ? 4 as const : 3 as const) : (assembly.source.snapshot.naturalAnswer.intentPolicyVersion ?? 0) >= 3 ? 2 as const : 1 as const } : {}),
     ...(assembly.modules.some((item) => item.id === 'runtime-practice-source-protocol' && item.included) ? { speechProtocol: 3 as const } : {}),
     schemeId: assembly.source.scheme.id,
     schemeName: redactCredentialText(assembly.source.scheme.name),
