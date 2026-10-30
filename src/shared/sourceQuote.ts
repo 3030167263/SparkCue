@@ -1,6 +1,6 @@
 import type { GenerateAnswerRequest } from './types'
 import { redactCredentialText } from './sourceQuality'
-import { explicitAnswerParts } from './answerPolicy'
+import { explicitAnswerParts, requestsPersonalPreference } from './answerPolicy'
 import type { SpokenEventScope } from './spokenEvents'
 
 export interface SourceQuoteUnit {
@@ -67,7 +67,9 @@ export function sourceQuoteUnits(context: Context, options?: { preserveOccurrenc
     [/(?:为什么|原因).{0,4}(?:离职|离开)|离职原因/u, /离职|离开|不续约|合同到期|终止劳动|转岗原因/u]
   ]
   const facet = facets.find(([question]) => question.test(context.question))
-  return { units: facet && explicitAnswerParts(context.question).length === 1 ? units.filter((unit) => facet[1].test(unit.text)) : units, omitted }
+  const single = explicitAnswerParts(context.question).length === 1
+  const selected = single && requestsPersonalPreference(context.question) ? units.filter(unit => /^(?:我(?:的)?(?:兴趣|爱好)|我(?:(?:最|平时)?喜欢)|(?:个人)?(?:兴趣|爱好)[：:])/u.test(unit.text)) : units
+  return { units: facet && single ? selected.filter((unit) => facet[1].test(unit.text)) : selected, omitted }
 }
 
 export function sourceQuoteRegistry(context: Context): string {

@@ -14,6 +14,9 @@ export function requestsPersonalContribution(question: string): boolean {
   return /你(?:个人|本人)(?:做的|负责的|承担的)?(?:那部分|这部分|部分)|你(?:个人|本人)(?:的)?(?:贡献|动作)/u.test(question)
     && !/如果|假设|假如|你会|如何理解|怎么理解/u.test(question)
 }
+export function requestsPersonalPreference(question: string): boolean {
+  return /(?:你|本人).{0,8}(?:爱好|业余|休闲|平时怎么放松|最喜欢.{0,5}(?:运动|电影|书|音乐|休闲活动))/u.test(question)
+}
 
 /** Split only explicit questions/joiners. Keep narrative context with its
  * question; this is not a claim to identify every implicit sub-question. */
@@ -49,7 +52,7 @@ export function classifyAnswerTask(input: AnswerPolicyInput): { kind: AnswerTask
   const concept = /如何理解|怎么理解|怎样理解|什么是|是什么意思|解释(?:一下|下)?|(?:原理|机制|概念|区别|为什么会)|谈谈.{0,10}(?:认识|理解)/u.test(question)
   const opinion = /怎么看|怎么看待|你觉得|你认为|你的看法|你认同|你赞同|如何看待/u.test(question)
   const scenario = !past && /如果|假设|假如|你会|会怎样|你打算|如何设计|怎么设计|你建议|应当如何|(?:怎么|如何|怎样)(?:处理|解决|验证|优化|治理|判断|安排)/u.test(question)
-  const personalFact = /薪资|月薪|工资|收入|家庭住址|住在哪|住哪里|家住|居住地|绩效|离职原因|为什么离职|(?:你|本人).{0,6}(?:爱好|业余|休闲|平时怎么放松|叫什么|毕业于|学历|年龄)|(?:只|就).{0,8}(?:数量|时间|结果|原因)|多少|多久|几(?:个|条|份|天|周)/u.test(question)
+  const personalFact = requestsPersonalPreference(question) || /薪资|月薪|工资|收入|家庭住址|住在哪|住哪里|家住|居住地|绩效|离职原因|为什么离职|(?:你|本人).{0,6}(?:爱好|业余|休闲|平时怎么放松|叫什么|毕业于|学历|年龄)|(?:只|就).{0,8}(?:数量|时间|结果|原因)|多少|多久|几(?:个|条|份|天|周)/u.test(question)
   const mixed = (past || personalFact) && (concept || opinion || scenario)
   const kind: AnswerTaskKind = introduction ? 'introduction' : past ? 'experience' : scenario ? 'scenario' : concept ? 'concept' : opinion ? 'opinion' : personalFact ? 'personal-fact' : input.interactionMode === 'chat' ? 'chat' : 'open'
   return { ...resolved, kind, mixed }

@@ -4,7 +4,7 @@ import { redactCredentialText } from './sourceQuality'
 import type { DialogueAct } from './types'
 import { spokenFactUnits } from './spokenFacts'
 import { SpokenAnswerStream } from './spokenAnswerStream'
-import { effectiveAnswerPolicy } from './answerPolicy'
+import { effectiveAnswerPolicy, requestsPersonalPreference } from './answerPolicy'
 import { sourceQuoteUnits } from './sourceQuote'
 import { sourceQuotePolicy } from './sourceQuoteProtocol'
 import { SourceQuoteStream, type SourceQuotePolicy } from './sourceQuoteStream'
@@ -140,10 +140,13 @@ export class SpeechStreamDecoder {
   private prose = ''
   private sourceStream?: SourceQuoteStream | SpokenAnswerStream
   private verifiedBody?: SpeechAnswerSupport['verifiedBody']
+  private missingPreference = false
   constructor(private context: SupportContext, private policy: NaturalAnswerConfiguration['supplementPolicy'] = 'anchored-actions-qualitative', private protocol: 1 | 2 | 3 | 4 = 1, sourceIds?: string[], sourcePolicy?: SourceQuotePolicy) {
     if (protocol === 3 || protocol === 4) {
       const request = { ...context, question: context.question ?? '', groundingLevel: context.groundingLevel ?? 5 }
       const units = (protocol === 4 ? spokenFactUnits(request) : sourceQuoteUnits(request)).units.filter((unit) => sourceIds === undefined || sourceIds.includes(unit.id))
+      const task = effectiveAnswerPolicy(request, policy)
+      this.missingPreference = protocol === 4 && task.kind === 'personal-fact' && !task.mixed && requestsPersonalPreference(request.question) && !units.length
       this.sourceStream = protocol === 4 ? new SpokenAnswerStream(units, sourcePolicy ?? sourceQuotePolicy(request, policy), effectiveAnswerPolicy(request, policy), buildSpokenTaskContract(request, policy, units)) : new SourceQuoteStream(units, sourcePolicy ?? sourceQuotePolicy(request, policy))
     }
   }
@@ -167,6 +170,7 @@ export class SpeechStreamDecoder {
   }
   currentNeedsInput(): string {
     if (this.verifiedBody) return ''
+    if (this.missingPreference && !this.prose.trim()) return '本题所问的个人偏好尚无明确来源。请补充真实信息，或跳过这一题。'
     if (this.protocol === 1) return ''
     const index = this.raw.indexOf(NEEDS_INPUT_TOKEN)
     if (index < 0) return this.protocol === 4
@@ -240,6 +244,10 @@ export class SpeechStreamDecoder {
       support.status = 'partial'
       if (support.parts) support.parts.needsInput = 'invalid'
       support.warnings.push('辅助信息后出现了不属于该区域的内容，已保留明确缺口，未采用后续段落。')
+    }
+    if (this.missingPreference && !this.prose.trim()) {
+      support.needsInput = [this.currentNeedsInput()]
+      support.gapType = 'personal-fact'
     }
     if (this.verifiedBody) {
       support.verifiedBody = this.verifiedBody

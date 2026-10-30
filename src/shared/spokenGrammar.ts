@@ -40,5 +40,6 @@ export function incompleteSpokenClause(text: string, question: string): boolean 
  * general knowledge. Explicit future conditions remain available. */
 export function implicitPersonalContinuation(text: string, afterFact: boolean): boolean {
   if (!afterFact || /^(?:如果|假设|假如|我会|我可以|我打算|我的(?:理解|看法|判断)|一般而言|通常来说)/u.test(text)) return false
+  if (/^(?:做的|负责的)(?:也)?(?:就)?是(?:先|把|将|按|用|负责|参与|协助)/u.test(text)) return true
   return /^(?:也是|还是|也|还|当时|那时|随后|后来|目前|现在|以前|过去|曾经|一直|平时|一向|经常)(?:主要|也|还|都|是)?(?:先|把|将|按|用|会|习惯|负责|参与|协助|主导|推动|维护|整理)/u.test(text)
 }
