@@ -71,6 +71,34 @@ function windowFor(chunks: StreamChunk[], tap?: (chunk: StreamChunk) => void): B
   return { isDestroyed: () => false, webContents: { send: (_channel: string, chunk: StreamChunk) => { chunks.push(chunk); tap?.(chunk) } } } as unknown as BrowserWindow
 }
 describe('natural prose over real local HTTP/SSE transport', () => {
+  it('keeps current perspective through the production assembler, transport and decoder', async () => {
+    runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
+    const input: GenerateAnswerRequest = { ...request('current-perspective'), question: '我们很看重把边界讲清楚，你怎么看？', interactionMode: 'chat' }
+    const text = '我同意这个说法。\n我首先会怀疑交接信息没有对齐。'
+    responseOverride = text + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ intent: { act: 'chat', focus: '当前观点', questionQuote: '边界讲清楚' } })
+    const preview = await previewPrompt({ source: 'published', request: input }), chunks: StreamChunk[] = []
+    await generateAnswer(windowFor(chunks), input)
+    const done = chunks.find(chunk => chunk.done)!
+    expect(done.error).toBeUndefined()
+    expect(chunks.map(chunk => chunk.text).join('')).toBe(text + '\n')
+    expect(done.speechSupport?.sourceCheck?.rejected).toEqual([])
+    expect(captured).toEqual(preview.providerRequest.body)
+  })
+  it('scopes a neutral own-action followup using actual dialogue rather than another resume project', async () => {
+    runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
+    const input: GenerateAnswerRequest = { ...request('neutral-own-action'), question: '我想再听清楚你个人干的那部分。', candidateContext: { sourceDocumentIds: ['cv'], facts: ['项目：北辰\n我核对14份记录。\n团队完成试点。\n项目：南桥\n我维护9条用例。'] }, actualDialogue: { sessionId: 's', capturedAt: 2, turns: [{ id: 'q', speaker: 'interviewer', label: '面试官', text: '北辰项目你和团队分别做了什么？', timestamp: 1 }] } }
+    const units = spokenFactUnits(input).units
+    expect(units.map(unit => unit.baseText)).toEqual(['我核对14份记录'])
+    responseOverride = `<<<F:${units[0].id}>>>` + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ intent: { act: 'follow-up', focus: '本人行动', questionQuote: '你个人干的那部分' } })
+    const preview = await previewPrompt({ source: 'published', request: input }), chunks: StreamChunk[] = []
+    await generateAnswer(windowFor(chunks), input)
+    const done = chunks.find(chunk => chunk.done)!
+    expect(done.error).toBeUndefined()
+    expect(captured).toEqual(preview.providerRequest.body)
+    expect(done.promptTrace?.effectiveAnswerPolicy?.kind).toBe('experience')
+    expect(done.promptTrace?.effectiveAnswerPolicy?.actionRequests?.[0].requiresAntecedent).toBe(true)
+    expect(chunks.map(chunk => chunk.text).join('')).toBe('在北辰项目中，我核对14份记录。\n')
+  })
   it('recovers a known quantity after model refusal while preserving provider errors', async () => {
     runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
     const input: GenerateAnswerRequest = { ...request('quantity-http'), question: '只说数量，星岚项目维护了几条用例？', evidence: [], candidateContext: { sourceDocumentIds: ['cv'], facts: ['项目：星岚\n我维护11条检索用例。'] } }

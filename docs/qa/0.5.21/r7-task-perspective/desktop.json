@@ -1,0 +1,118 @@
+{
+  "passed": true,
+  "paidCalls": 0,
+  "realModelQualityValidated": false,
+  "checks": [
+    "startup-upgrades-current-rules-but-preserves-original-versions",
+    "policy-hot-switch-does-not-cancel-or-rewrite-current-stream",
+    "saved-intent-and-actual-request-trace-match-frozen-policy",
+    "next-request-uses-new-policy-and-historical-trace-unchanged",
+    "transparent-panel-policy-hot-switch-preserves-three-column-reader-and-answer",
+    "missing-support-fails-once-retries-with-frozen-context-and-recovers-after-navigation-without-rewriting-prose",
+    "unknown-personal-information-is-separate-in-main-panel-history-and-three-column-reader",
+    "manual-answer-fallback-in-both-panels-does-not-send-an-empty-or-stale-question",
+    "typed-confirmed-detail-is-used-on-explicit-rewrite-without-changing-transcript-or-original-answer",
+    "concept-with-you-keeps-knowledge-and-methods-in-main-and-panel-with-frozen-policy",
+    "knowledge-permission-has-its-own-guidance-without-claiming-personal-experience-or-showing-a-fact-editor",
+    "task-contract-is-visible-in-trace-and-used-in-main-and-transparent-reader",
+    "first-step-scope-survives-desktop-persistence-without-false-source-warning",
+    "compound-task-coverage-and-missing-part-guidance-are-preserved",
+    "source-project-headings-survive-the-real-pre-interview-scan",
+    "declared-alias-selects-complete-own-actions-with-original-source-anchors",
+    "contextual-speech-is-readable-in-main-and-the-selected-transparent-reading-version",
+    "neutral-personal-action-followup-keeps-actual-event-and-action-request-in-history",
+    "current-opinion-and-forward-looking-hypothesis-are-not-rejected-as-unknown-experience",
+    "verified-quantity-is-visible-with-provenance-notice-and-retained-in-history",
+    "intent-visible-in-history-and-editable-in-existing-workbench"
+  ],
+  "errors": [],
+  "geometry": [
+    {
+      "width": 1366,
+      "height": 768,
+      "zoom": 1,
+      "overflow": false,
+      "fieldRight": 466,
+      "toolbarHeight": 159.3541717529297
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "zoom": 1,
+      "overflow": false,
+      "fieldRight": 1796.666748046875,
+      "toolbarHeight": 107.26042175292969
+    },
+    {
+      "width": 1093,
+      "height": 768,
+      "zoom": 1.25,
+      "overflow": false,
+      "fieldRight": 753.9583435058594,
+      "toolbarHeight": 157.23333740234375
+    },
+    {
+      "scope": "spoken-task",
+      "requested": {
+        "width": 1366,
+        "height": 768,
+        "zoom": 1
+      },
+      "native": {
+        "id": 1,
+        "contentSize": [
+          1366,
+          768
+        ],
+        "url": "file:///C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/out/renderer/index.html"
+      },
+      "viewport": {
+        "width": 1366,
+        "height": 768,
+        "devicePixelRatio": 1.5
+      }
+    },
+    {
+      "scope": "spoken-task",
+      "requested": {
+        "width": 1920,
+        "height": 1080,
+        "zoom": 1
+      },
+      "native": {
+        "id": 1,
+        "contentSize": [
+          1920,
+          1080
+        ],
+        "url": "file:///C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/out/renderer/index.html"
+      },
+      "viewport": {
+        "width": 1920,
+        "height": 1080,
+        "devicePixelRatio": 1.5
+      }
+    },
+    {
+      "scope": "spoken-task",
+      "requested": {
+        "width": 1366,
+        "height": 768,
+        "zoom": 1.25
+      },
+      "native": {
+        "id": 1,
+        "contentSize": [
+          1366,
+          768
+        ],
+        "url": "file:///C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/out/renderer/index.html"
+      },
+      "viewport": {
+        "width": 1093,
+        "height": 614,
+        "devicePixelRatio": 1.875
+      }
+    }
+  ]
+}

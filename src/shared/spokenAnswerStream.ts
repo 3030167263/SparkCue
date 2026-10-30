@@ -7,6 +7,7 @@ import { explicitLaterStep, type SpokenTaskContract, type SpokenTaskPart } from 
 import { namesSpokenEvent } from './spokenEvents'
 import { knownQuantityFact } from './knownQuantity'
 import { SpokenFactComposer, spokenPresentationLead, type SpokenPresentationLead } from './spokenFactComposition'
+import { inspectSpokenPerspective } from './spokenPerspective'
 
 const NEEDS = '<<<SPARKCUE_NEEDS_INPUT_V1>>>'
 const SUPPORT = '<<<SPARKCUE_SUPPORT_V1>>>'
@@ -151,17 +152,10 @@ export class SpokenAnswerStream {
       flush(); return output
     }
     if (/^(?:当时|那时|以前|过去|曾经|平时|一直|每次|经常)[，,\s]*(?:的)?我(?:更|比较)?(?:关注|关心|看重|在意|倾向)/u.test(text)) { this.reject(text, '过去的偏好或习惯没有对应本人来源，未当作当前观点放行。'); return '' }
-    const stance = text.replace(/我(?:自己)?的(?:结论|观点|看法|理解|判断|建议|思路|体会|感受)(?:是|在于)?/gu, '结论')
-      // Remove only the viewpoint subject. Keep its object and the rest of
-      // the sentence so an embedded past action is still checked below.
-      .replace(/我(?=对[^，,。！？!?；;\n]{1,60}的(?:理解|看法|判断|认识|建议))/gu, '')
-      .replace(/我(?=把[^，,。！？!?；;\n]{1,60}(?:理解为|看作|视为))/gu, '')
-      .replace(/我(?=是(?:这样|这么)(?:理解|考虑|看待))/gu, '')
-      .replace(/(?:如果|假如|假设)(?:由|让|换(?:成)?|交给)?我(?:来)?(?:处理|负责|设计|做|解决|推荐|选择|判断)/gu, '如果采用这种方案')
-      .replace(/我(?:更|比较)?(?:关注|关心|看重|在意|倾向(?:于)?)/gu, '当前关注')
+    const perspective = inspectSpokenPerspective(text)
     const candidate = this.units.find(unit => unit.sourceId === 'candidate-name')?.quote
     const embeddedPersonal = /我(?:对|把)(?:自己|本人).{0,50}(?:负责|参与|主导|带领|完成|做过|管理|提供)/u.test(text)
-    if (hasUnsourcedPersonalClaim(stance) || embeddedPersonal || IMPLICIT_PERSONAL.test(text) || implicitPersonalContinuation(text, this.afterFact) || ABILITY_CLAIM.test(text) || Boolean(candidate && text.includes(candidate))) { this.reject(text, '个人断言无法对应本次口述事实；保留其他有效内容。'); return '' }
+    if (perspective.requiresPersonalSource || embeddedPersonal || IMPLICIT_PERSONAL.test(text) || implicitPersonalContinuation(text, this.afterFact) || ABILITY_CLAIM.test(text) || Boolean(candidate && text.includes(candidate))) { this.reject(text, '个人断言无法对应本次口述事实；保留其他有效内容。'); return '' }
     const clarification = this.mode === 'C'
     if (clarification && (text.length > 80 || !/[？?]$/u.test(text))) { this.reject(text, '澄清应为一个简短问题。'); return '' }
     if (clarification && part) this.clarifiedParts.add(part.id)

@@ -1,5 +1,6 @@
 import type { GenerateAnswerRequest, GroundingLevel, NaturalAnswerConfiguration } from './types'
 import { redactCredentialText } from './sourceQuality'
+import { analyzeActionRequest, type ActionRequest } from './actionRequest'
 
 export type AnswerTaskKind = 'introduction' | 'personal-fact' | 'experience' | 'concept' | 'opinion' | 'scenario' | 'chat' | 'open'
 export const ANSWER_TASK_LABELS: Record<AnswerTaskKind, string> = {
@@ -9,10 +10,11 @@ export const ANSWER_TASK_LABELS: Record<AnswerTaskKind, string> = {
 export type AnswerPolicyInput = Pick<GenerateAnswerRequest, 'question'> & Partial<Pick<GenerateAnswerRequest, 'actualDialogue' | 'interactionMode' | 'groundingLevel'>>
 const REPEAT = /^(?:请|麻烦)?(?:重新(?:回答|说)(?:一下|一遍)?|再(?:回答|说)(?:一下|一遍|一次)?|继续(?:说|讲)?|展开(?:一点|讲讲)?|具体(?:些|一点))(?:吧|呢|啊|嗯|。|！|!|\s)*$/u
 const SHORT_FOLLOWUP = /^(?:那|那么)?(?:怎么处理|怎么解决|如何处理|如何解决|然后呢|后来呢|还有呢)[？?。\s]*$/u
+const INTRODUCTION = /自我介绍|介绍(?:一下|下)?(?:你)?自己|介绍一下你的基本情况/u
 /** Narrow a past event to the candidate's own contribution. */
 export function requestsPersonalContribution(question: string): boolean {
-  return /你(?:个人|本人)(?:做的|负责的|承担的)?(?:那部分|这部分|部分)|你(?:个人|本人)(?:的)?(?:贡献|动作)/u.test(question)
-    && !/如果|假设|假如|你会|如何理解|怎么理解/u.test(question)
+  if (INTRODUCTION.test(question)) return false
+  return explicitAnswerParts(question).some(part => analyzeActionRequest(part).personalOnly)
 }
 export function requestsPersonalPreference(question: string): boolean {
   return /(?:你|本人).{0,8}(?:爱好|业余|休闲|平时怎么放松|最喜欢.{0,5}(?:运动|电影|书|音乐|休闲活动))/u.test(question)
@@ -21,7 +23,15 @@ export function requestsPersonalPreference(question: string): boolean {
 /** Split only explicit questions/joiners. Keep narrative context with its
  * question; this is not a claim to identify every implicit sub-question. */
 export function explicitAnswerParts(question: string): string[] {
-  const fragments = question.split(/(?<=[？?])\s*(?=.)|(?:[，,；;\n]\s*)?(?:再说说|再谈谈|再说|也说说)/u).map(part => part.trim()).filter(Boolean)
+  const fragments = question.split(/(?<=[？?])\s*(?=.)|(?:[，,；;\n]\s*)?(?:再说说|再谈谈|再说|也说说)/u).flatMap(fragment => {
+    const boundary = /[，,；;\n](?=\s*(?:以后|将来|未来|如果|假设|假如).{0,30}(?:怎么|如何|怎样|你会))/u.exec(fragment)
+    if (!boundary) return [fragment]
+    const before = fragment.slice(0, boundary.index)
+    // Only split when the first clause is itself an explicit request. A
+    // background such as “你以前做过的项目，如果扩大…” is not another task.
+    if (!/(?:做了|干了|负责过|参与过|承担了).{0,10}(?:哪些|什么)|当时.{0,24}(?:做了什么|做了哪些|负责什么|负责哪些|承担什么)/u.test(before)) return [fragment]
+    return [before, fragment.slice(boundary.index + 1)]
+  }).map(part => part.trim()).filter(Boolean)
   const parts: string[] = []
   for (const fragment of fragments) {
     const sameEventDetail = /^(?:请)?(?:讲讲|说说|说明|具体说说|展开(?:一下)?)(?:具体的?|当时的?)?(?:经过|过程|细节|做法|结果)[。！!？?\s]*$/u.test(fragment)
@@ -46,12 +56,13 @@ export function resolveAnswerQuestion(input: AnswerPolicyInput): { question: str
 
 export function classifyAnswerTask(input: AnswerPolicyInput): { kind: AnswerTaskKind; question: string; current: string; inherited: boolean; mixed: boolean } {
   const resolved = resolveAnswerQuestion(input), question = resolved.question
-  const introduction = /自我介绍|介绍(?:一下|下)?(?:你)?自己|介绍一下你的基本情况/u.test(question)
+  const introduction = INTRODUCTION.test(question)
   const hypothetical = /^(?:那|你)?(?:如果|假设|假如)/u.test(question)
-  const past = requestsPersonalContribution(question) || !hypothetical && /当时|以前|过去|做过|负责过|参与过|后来.{0,16}(?:怎么|怎样|如何|重新安排|处理)|怎么做的|如何推动|怎么定的|为什么停|(?:最近|之前|那段).{0,10}(?:实习|经历|项目)|(?:你|本人).{0,8}(?:做了什么|做了哪些|负责什么|负责哪些|承担什么)|具体.{0,6}经历/u.test(question)
+  const actions = explicitAnswerParts(question).map(analyzeActionRequest)
+  const past = actions.some(action => action.time === 'past') || !hypothetical && !actions.every(action => action.time === 'future') && /当时|以前|过去|做过|负责过|参与过|后来.{0,16}(?:怎么|怎样|如何|重新安排|处理)|怎么做的|如何推动|怎么定的|为什么停|(?:最近|之前|那段).{0,10}(?:实习|经历|项目)|(?:你|本人).{0,8}(?:做了什么|做了哪些|负责什么|负责哪些|承担什么)|具体.{0,6}经历/u.test(question)
   const concept = /如何理解|怎么理解|怎样理解|什么是|是什么意思|解释(?:一下|下)?|(?:原理|机制|概念|区别|为什么会)|谈谈.{0,10}(?:认识|理解)/u.test(question)
   const opinion = /怎么看|怎么看待|你觉得|你认为|你的看法|你认同|你赞同|如何看待/u.test(question)
-  const scenario = !past && /如果|假设|假如|你会|会怎样|你打算|如何设计|怎么设计|你建议|应当如何|(?:怎么|如何|怎样)(?:处理|解决|验证|优化|治理|判断|安排)/u.test(question)
+  const scenario = !past && (actions.some(action => action.time === 'future') || /如果|假设|假如|你会|会怎样|你打算|如何设计|怎么设计|你建议|应当如何|(?:怎么|如何|怎样)(?:处理|解决|验证|优化|治理|判断|安排)/u.test(question))
   const personalFact = requestsPersonalPreference(question) || /薪资|月薪|工资|收入|家庭住址|住在哪|住哪里|家住|居住地|绩效|离职原因|为什么离职|(?:你|本人).{0,6}(?:爱好|业余|休闲|平时怎么放松|叫什么|毕业于|学历|年龄)|(?:只|就).{0,8}(?:数量|时间|结果|原因)|多少|多久|几(?:个|条|份|天|周)/u.test(question)
   const mixed = (past || personalFact) && (concept || opinion || scenario)
   const kind: AnswerTaskKind = introduction ? 'introduction' : past ? 'experience' : scenario ? 'scenario' : concept ? 'concept' : opinion ? 'opinion' : personalFact ? 'personal-fact' : input.interactionMode === 'chat' ? 'chat' : 'open'
@@ -72,6 +83,7 @@ export interface EffectiveAnswerPolicy {
   allowMethods: boolean
   personalFacts: 'source-backed'
   bodyAudience: 'candidate-speaking-to-interviewer'
+  actionRequests?: ActionRequest[]
 }
 
 /** One decision is shared by Prompt generation, stream validation, preview and Trace. */
@@ -86,7 +98,7 @@ export function effectiveAnswerPolicy(input: AnswerPolicyInput, factMode: Natura
     inheritedQuestion: task.inherited, mixed, level: input.groundingLevel ?? 5, factMode,
     allowKnowledge: canExtend && general,
     allowMethods: canExtend && general,
-    personalFacts: 'source-backed', bodyAudience: 'candidate-speaking-to-interviewer', question: redactCredentialText(task.question), currentQuestion: redactCredentialText(task.current) }
+    personalFacts: 'source-backed', bodyAudience: 'candidate-speaking-to-interviewer', question: redactCredentialText(task.question), currentQuestion: redactCredentialText(task.current), actionRequests: explicitAnswerParts(task.question).map(analyzeActionRequest) }
 }
 
 const OPEN_DELIVERY: Record<GroundingLevel, string> = {

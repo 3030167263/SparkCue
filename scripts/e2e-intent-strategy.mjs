@@ -23,6 +23,7 @@ let eventFixture = false
 let needsInputFixture = false
 let missingSupportFixture = false
 let quantityFixture = false
+let perspectiveFixture = false
 let repairCalls = 0
 const question = '我听下来这更像团队的结果，你个人那部分。'
 const priorQuestion = '请说明你在需求拆解与验证中负责的工作。'
@@ -52,8 +53,9 @@ const server = http.createServer(async (req, res) => {
   let response = taskFixture ? taskBody + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '本轮回答范围', questionQuote: taskFixture === 'first-step' ? '只给第一步' : '你个人负责了什么' } }) : conceptFixture ? '我的看法是可选范围变大后，工具边界就更容易混淆。\n我会先按任务分组，再用误调用样本检查。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '工具选择边界与验证', questionQuote: '如何理解' } }) : typedFact ? selectedBody + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'question', focus: '薪资信息', questionQuote: '目前薪资是多少' } }) : needsInputFixture
     ? '<<<SPARKCUE_NEEDS_INPUT_V1>>>\n请补充当前薪资与预期范围。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: ['请补充当前薪资与预期范围。'], intent: { act: 'question', focus: '薪资信息', questionQuote: '目前薪资是多少' } })
     : missingSupportFixture ? selectedBody : selectedBody + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'challenge', focus: '个人贡献与团队结果的边界', questionQuote: currentInput(body) === priorQuestion ? '需求拆解' : body.messages.at(-1)?.content.includes('具体怎么验证') ? '具体怎么验证' : '你个人那部分' } })
-  if (eventFixture) response = units.filter(item => item.text.startsWith('在星舟项目中，')).map(item => `<<<F:${item.id}>>>\n`).join('') + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '原文项目中的本人行动', questionQuote: 'SC项目' } })
+  if (eventFixture) response = units.filter(item => item.text.startsWith('在星舟项目中，')).map(item => `<<<F:${item.id}>>>\n`).join('') + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '原文项目中的本人行动', questionQuote: currentInput(body).includes('SC项目') ? 'SC项目' : '你个人干的那部分' } })
   if (quantityFixture) response = '<<<SPARKCUE_NEEDS_INPUT_V1>>>请再确认维护数量。'
+  if (perspectiveFixture) response = '我同意这个说法。\n我首先会怀疑交接信息没有对齐。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'chat', focus: '当前观点', questionQuote: '边界讲清楚' } })
   for (let i = 0; i < response.length && !res.destroyed; i += 8) {
     res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: response.slice(i, i + 8) } }] })}\n\n`)
     await new Promise((resolve) => setTimeout(resolve, 90))
@@ -343,6 +345,31 @@ try {
   await captureMain('0521-event-composition-source.png')
   eventFixture = false
   report.checks.push('source-project-headings-survive-the-real-pre-interview-scan', 'declared-alias-selects-complete-own-actions-with-original-source-anchors', 'contextual-speech-is-readable-in-main-and-the-selected-transparent-reading-version')
+  if (process.argv.includes('--task-perspective')) {
+    eventFixture = true
+    const ownQuestion = '我想再听清楚你个人干的那部分。'
+    await page.getByPlaceholder('输入测试问题…').fill(ownQuestion)
+    await page.getByTitle('提交测试问题', { exact: true }).click()
+    await waitForCondition(() => page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0]?.answers.some(item => item.question === '我想再听清楚你个人干的那部分。' && item.speechSupport?.sourceCheck?.used.length === 2)))
+    const ownAnswer = await page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0].answers.find(item => item.question === '我想再听清楚你个人干的那部分。'))
+    assert.equal(ownAnswer.promptTrace.effectiveAnswerPolicy.kind, 'experience')
+    assert.equal(ownAnswer.promptTrace.effectiveAnswerPolicy.actionRequests[0].requiresAntecedent, true)
+    assert.ok(ownAnswer.speechSupport.sourceCheck.used.every(unit => unit.eventScope.title === '星舟'))
+    assert.equal(ownAnswer.answer.trim(), '在星舟项目中，我维护8条用例，核对6份反馈。')
+    eventFixture = false
+    perspectiveFixture = true
+    await page.getByPlaceholder('输入测试问题…').fill('我们很看重把边界讲清楚，你怎么看？')
+    await page.getByTitle('提交测试问题', { exact: true }).click()
+    await waitForCondition(() => page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0]?.answers.some(item => item.question === '我们很看重把边界讲清楚，你怎么看？' && item.speechSupport?.intent)))
+    const viewAnswer = await page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0].answers.find(item => item.question === '我们很看重把边界讲清楚，你怎么看？'))
+    assert.equal(viewAnswer.answer.trim(), '我同意这个说法。\n我首先会怀疑交接信息没有对齐。')
+    assert.deepEqual(viewAnswer.speechSupport.sourceCheck.rejected, [])
+    assert.equal(viewAnswer.promptTrace.effectiveAnswerPolicy.kind, 'opinion')
+    await page.locator('.final-answer .answer-text').scrollIntoViewIfNeeded()
+    await captureMain('0521-current-perspective.png')
+    perspectiveFixture = false
+    report.checks.push('neutral-personal-action-followup-keeps-actual-event-and-action-request-in-history', 'current-opinion-and-forward-looking-hypothesis-are-not-rejected-as-unknown-experience')
+  }
   if (process.argv.includes('--verified-quantity')) {
     quantityFixture = true
     const quantityQuestion = '只说数量，SC项目维护了几条用例？'

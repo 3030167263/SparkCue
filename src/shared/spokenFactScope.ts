@@ -2,19 +2,22 @@ import { classifyAnswerTask, explicitAnswerParts, requestsPersonalContribution }
 import type { GenerateAnswerRequest } from './types'
 import type { SourceQuoteUnit } from './sourceQuote'
 import { spokenSourceText, namesSpokenEvent, type SpokenEventScope } from './spokenEvents'
+import { analyzeActionRequest } from './actionRequest'
 
 type Context = Pick<GenerateAnswerRequest, 'question' | 'candidateContext' | 'evidence' | 'actualDialogue'>
+const isOwnAction = (unit: SourceQuoteUnit): boolean => /^我(?!们)/u.test(unit.baseText ?? unit.text) && !/^我(?:在.+(?:担任|学习)|叫)/u.test(unit.baseText ?? unit.text)
 const words = new Intl.Segmenter('zh', { granularity: 'word' })
-const taskWords = new Set('当时 以前 过去 后来 之前 最近 目前 现在 本人 个人 部分 那部分 团队 整个 你们 负责 承担 参与 主导 支持 工作 经历 具体 主要 说明 介绍 讲清楚 清楚 重点 数量 时间 原因 做法 方法 如何 怎样 怎么 什么 哪些 多少 为什么 分别 只有 只说 只要 说说 相关 实际 一共 最终 结果 以及 还有 其他 什么样'.split(' '))
+const taskWords = new Set('当时 以前 过去 后来 之前 最近 目前 现在 本人 个人 亲手 亲自 部分 那部分 贡献 动作 团队 整个 你们 负责 承担 参与 主导 支持 工作 经历 具体 主要 说明 介绍 讲清楚 清楚 重点 数量 时间 原因 做法 方法 如何 怎样 怎么 什么 哪些 多少 为什么 分别 只有 只说 只要 说说 相关 实际 一共 最终 结果 以及 还有 其他 什么样'.split(' '))
+const taskOnly = (text: string) => taskWords.has(text) || text === '自己' || /^(?:(?:亲手|亲自|个人|本人|具体|主要)?(?:做|干|负责|承担)(?:了|过)?(?:的|部分)?)$/u.test(text)
 const functionWords = new Set('我你他她它的在做说讲来去是有了过吗呢啊那这和与再把从对因其哪谁怎何若为被将让给')
 function terms(text: string): string[] {
   const result: string[] = []
   let single = ''
-  const flush = () => { if (single.length >= 2 && !taskWords.has(single)) result.push(single); single = '' }
+  const flush = () => { if (single.length >= 2 && !taskOnly(single)) result.push(single); single = '' }
   for (const word of words.segment(text)) {
     if (word.isWordLike && /^\p{Script=Han}$/u.test(word.segment) && !functionWords.has(word.segment)) { single += word.segment; continue }
     flush()
-    if (word.isWordLike && word.segment.length >= 2 && !taskWords.has(word.segment) && !functionWords.has(word.segment.replace(/[了过的]$/u, ''))) result.push(word.segment)
+    if (word.isWordLike && word.segment.length >= 2 && !taskOnly(word.segment) && !functionWords.has(word.segment.replace(/[了过的]$/u, ''))) result.push(word.segment)
   }
   flush()
   return [...new Set(result)]
@@ -32,12 +35,15 @@ export function selectSpokenFactScope(context: Context, units: SourceQuoteUnit[]
   // Event selection must not reinterpret a salary synonym or remove a name.
   const namedEvent = ['open', 'personal-fact'].includes(task.kind) && units.some(unit => unit.eventScope && namesSpokenEvent(task.question, unit.eventScope))
   if (task.kind !== 'experience' && !personalFollowup && !namedEvent) return { units, excluded: 0 }
-  const explicitCurrent = personalFollowup && /项目|经历/u.test(context.question)
-  const previous = personalFollowup ? [...(context.actualDialogue?.turns ?? [])].reverse().find(turn => turn.speaker === 'interviewer' && turn.text !== context.question && (!requestsPersonalContribution(turn.text) || /项目|经历/u.test(turn.text)))?.text : undefined
+  const explicitCurrent = personalFollowup && (/项目|经历/u.test(context.question) || units.some(unit => unit.eventScope && namesSpokenEvent(context.question, unit.eventScope)))
+  const action = analyzeActionRequest(context.question)
+  const requiresAntecedent = personalFollowup && action.requiresAntecedent
+  const preceding = personalFollowup && (requiresAntecedent || action.contextualContribution) ? [...(context.actualDialogue?.turns ?? [])].reverse().find(turn => turn.speaker === 'interviewer' && turn.text !== context.question && (!requestsPersonalContribution(turn.text) || /项目|经历/u.test(turn.text)))?.text : undefined
+  const previous = preceding && classifyAnswerTask({ question: preceding }).kind !== 'scenario' ? preceding : undefined
   // No preceding explicit event means there is no new scope to establish.
   // Do not infer a project from a conversational phrase such as “that part”.
-  if (personalFollowup && !explicitCurrent && !previous) return { units: [], excluded: units.length, reason: '当前实际对话没有明确所问事件，未从简历或AI建议猜测项目。请先确认是哪段经历。' }
-  let question = personalFollowup && !explicitCurrent ? previous! : task.question
+  const missingReference = requiresAntecedent && !explicitCurrent && !previous
+  let question = personalFollowup && !explicitCurrent && previous ? previous : task.question
   if (task.mixed) question = question.split(/再说说|再说|你如何理解|如何理解|怎么理解|谈谈.*理解/u)[0]
   const groups = new Map<string, { text: string; units: SourceQuoteUnit[]; event?: SpokenEventScope }>()
   for (const unit of units) {
@@ -59,17 +65,36 @@ export function selectSpokenFactScope(context: Context, units: SourceQuoteUnit[]
     entry.units.push(unit); groups.set(key, entry)
   }
   const queries = question.split(/和|与|以及|分别|再说说/u).map(text => ({ text, terms: terms(text) })).filter(query => query.terms.length)
-  if (!queries.length) return { units, excluded: 0 }
+  if (!queries.length) {
+    if (missingReference) return { units: [], excluded: units.length, reason: '当前实际对话没有明确所问事件，未从简历或AI建议猜测项目。请先确认是哪段经历。' }
+    const direct = personalFollowup ? units.filter(isOwnAction) : units
+    return { units: direct, excluded: units.length - direct.length }
+  }
+  let legacyGroup: { text: string; units: SourceQuoteUnit[]; event?: SpokenEventScope } | undefined
+  if (missingReference) {
+    // Legacy material may state “团队完成报表上线；我维护用例” without a
+    // heading. Require the question to name that literal event description,
+    // not merely share a generic action/object with one resume sentence.
+    const linked = [...groups.values()].filter(group => {
+      const label = group.text.trim().match(/^(?:团队|公司|部门|我们)(?:完成|发布|上线)([^；;。\n]{2,60})[；;]/u)?.[1]?.trim()
+      if (!label) return false
+      const escaped = label.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+      return new RegExp(`(?:^|[^\\p{L}\\p{N}]|当时|那次|关于|在)${escaped}`, 'u').test(question)
+    })
+    if (linked.length !== 1) return { units: [], excluded: units.length, reason: '当前问题和实际对话没有唯一对应的原文事件，未猜测本人经历。请先确认是哪段经历。' }
+    legacyGroup = linked[0]
+  }
   const selected = new Set<SourceQuoteUnit>()
   for (const query of queries) {
-    const named = [...groups.values()].filter(group => group.event && namesSpokenEvent(query.text, group.event))
+    const candidates = [...groups.values()].filter(group => !legacyGroup || group === legacyGroup)
+    const named = candidates.filter(group => group.event && namesSpokenEvent(query.text, group.event))
     if (named.length) { for (const group of named) for (const unit of group.units) selected.add(unit); continue }
     if ([...groups.values()].some(group => group.event) && /项目/u.test(query.text)) continue
-    const scored = [...groups.values()].map(group => ({ group, score: query.terms.reduce((sum, term) => sum + (group.text.includes(term) ? 1 : 0), 0) }))
+    const scored = candidates.map(group => ({ group, score: query.terms.reduce((sum, term) => sum + (group.text.includes(term) ? 1 : 0), 0) }))
     const best = Math.max(0, ...scored.map(row => row.score))
     if (best) for (const { group, score } of scored) if (score === best) for (const unit of group.units) selected.add(unit)
   }
-  const scoped = units.filter(unit => selected.has(unit) && (!personalFollowup || /^我(?!们)/u.test(unit.baseText ?? unit.text) && !/^我(?:在.+(?:担任|学习)|叫)/u.test(unit.baseText ?? unit.text)))
+  const scoped = units.filter(unit => selected.has(unit) && (!personalFollowup || isOwnAction(unit)))
   return { units: scoped, excluded: units.length - scoped.length,
     reason: scoped.length ? '已按当前问题的明确事件保留原文片段。岗位层面的其他职责不自动归入该事件。' : '本次资料未明确关联所问事件或本人行动。没有用无关简历片段填充个人回答。' }
 }
