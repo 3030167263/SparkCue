@@ -10,6 +10,8 @@ export const ANSWER_TASK_LABELS: Record<AnswerTaskKind, string> = {
 export type AnswerPolicyInput = Pick<GenerateAnswerRequest, 'question'> & Partial<Pick<GenerateAnswerRequest, 'actualDialogue' | 'interactionMode' | 'groundingLevel'>>
 const REPEAT = /^(?:请|麻烦)?(?:重新(?:回答|说)(?:一下|一遍)?|再(?:回答|说)(?:一下|一遍|一次)?|继续(?:说|讲)?|展开(?:一点|讲讲)?|具体(?:些|一点))(?:吧|呢|啊|嗯|。|！|!|\s)*$/u
 const SHORT_FOLLOWUP = /^(?:那|那么)?(?:怎么处理|怎么解决|如何处理|如何解决|然后呢|后来呢|还有呢)[？?。\s]*$/u
+const REPHRASE = /^(?:请|麻烦)?(?:说|讲|解释)得(?:再|更|再更)?(?:直白|通俗|具体|简单|清楚|简短)(?:一?点)?(?:吧|些|。|！|!|？|\?|\s)*$/u
+const repeatsQuestion = (text: string) => REPEAT.test(text) || REPHRASE.test(text)
 const INTRODUCTION = /自我介绍|介绍(?:一下|下)?(?:你)?自己|介绍一下你的基本情况/u
 /** Narrow a past event to the candidate's own contribution. */
 export function requestsPersonalContribution(question: string): boolean {
@@ -48,10 +50,10 @@ export function requestsOnlyFirstStep(question: string): boolean {
 /** Resolve only dialogue-backed continuations. Never use an AI draft or pick a resume project. */
 export function resolveAnswerQuestion(input: AnswerPolicyInput): { question: string; current: string; inherited: boolean } {
   const current = input.question.trim()
-  if (!REPEAT.test(current) && !SHORT_FOLLOWUP.test(current)) return { question: current, current, inherited: false }
-  const previous = [...(input.actualDialogue?.turns ?? [])].reverse().find((turn) => turn.speaker === 'interviewer' && turn.text.trim() !== current && !REPEAT.test(turn.text.trim()) && !SHORT_FOLLOWUP.test(turn.text.trim()))?.text.trim()
+  if (!repeatsQuestion(current) && !SHORT_FOLLOWUP.test(current)) return { question: current, current, inherited: false }
+  const previous = [...(input.actualDialogue?.turns ?? [])].reverse().find((turn) => turn.speaker === 'interviewer' && turn.text.trim() !== current && !repeatsQuestion(turn.text.trim()) && !SHORT_FOLLOWUP.test(turn.text.trim()))?.text.trim()
   if (!previous) return { question: current, current, inherited: false }
-  return { question: REPEAT.test(current) ? previous : `${previous}\n本轮追问：${current}`, current, inherited: true }
+  return { question: repeatsQuestion(current) ? previous : `${previous}\n本轮追问：${current}`, current, inherited: true }
 }
 
 export function classifyAnswerTask(input: AnswerPolicyInput): { kind: AnswerTaskKind; question: string; current: string; inherited: boolean; mixed: boolean } {
@@ -114,15 +116,15 @@ const OPEN_DELIVERY: Record<GroundingLevel, string> = {
   10: '检验题目隐含的前提，比较常规思路和改变前提后的备选思路，收束到一个可验证的判断或动作。'
 }
 const INTRO_DELIVERY: Record<GroundingLevel, string> = {
-  1: '围绕最相关的一段经历，直接说身份、本人具体行动和一项已确认结果。',
+  1: '围绕最相关的一段经历，直接说身份和本人具体行动；确有已确认结果才说明，不强补结果。',
   2: '围绕一段经历，按两项真实工作组织介绍，说明已确认的职责边界。',
   3: '以一段真实经历为主线，提炼其中可由事实支持的方法，不堆技能名词。',
-  4: '先概括一个有依据的能力方向，再用具体经历说明，最后连接岗位任务。',
+  4: '先说明本次介绍的工作方向，再用具体行动说明，以当前理解连接岗位任务，不补造长期能力结论。',
   5: '按背景、两项相关经历和岗位关联组织，保留一条贯穿的能力主线。',
   6: '围绕岗位最需要的能力介绍，用少量真实经历支撑，并说明未来想怎样应用。',
-  7: '从两个有事实支撑的能力方向介绍，说明各自能用于什么岗位任务，再突出一个重点。',
+  7: '从两类有事实支撑的工作方向介绍，说明各自可用于什么岗位任务，再突出一个重点。',
   8: '用跨经历的方法主线组织介绍，体现不同经历的联系，避免逐条复读简历。',
-  9: '从岗位业务价值组织自我定位，用真实行动和成果支撑适配点，再说未来贡献方向。',
+  9: '从岗位业务价值说明本次介绍的重点，用真实行动及确有的成果支撑，再说未来贡献方向。',
   10: '从更广的能力组合和岗位挑战组织介绍，用已确认经历落地，最后收束到未来合作方向。'
 }
 const CHAT_DELIVERY: Record<GroundingLevel, string> = {

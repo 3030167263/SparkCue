@@ -81,6 +81,16 @@ describe('non-blocking auxiliary repair bound to an immutable answer', () => {
     expect(chunks.at(-1)?.speechSupport?.sourceCheck?.taskCoverage).toEqual(coverage)
     expect(chunks.at(-1)?.speechSupport?.warnings).toContain(warning)
   })
+  it('does not turn an introduction fact list into complete speech after metadata repair', async () => {
+    const warning = '自我介绍的段落组成尚未完整，请核对是否缺少本人行动或岗位关联表达；有效正文已保留。'
+    const introduction = { kind: 'structure-only' as const, sourceFacts: { available: 2, used: 2 }, connectingStatements: 0, missing: ['connection' as const] }
+    const support = { ...incomplete, sourceCheck: { used: [], rejected: [], missingSlots: [], introduction }, warnings: [warning] }
+    await scheduleSpeechSupportRepair(window, request, env.provider, trace, answer, support)
+    await complete()
+    expect(chunks.at(-1)?.speechSupport?.status).toBe('partial')
+    expect(chunks.at(-1)?.speechSupport?.sourceCheck?.introduction).toEqual(introduction)
+    expect(chunks.at(-1)?.speechSupport?.warnings).toContain(warning)
+  })
   it('cancels a repair when another question starts without adopting a late response', async () => {
     env.request.mockImplementation((_p, _key, _prompt, _purpose, _tokens, options) => new Promise((resolve) => setTimeout(() => resolve(valid), 60)))
     await scheduleSpeechSupportRepair(window, request, env.provider, trace, answer, incomplete)

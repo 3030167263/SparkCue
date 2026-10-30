@@ -7,8 +7,9 @@ import { explicitLaterStep, type SpokenTaskContract, type SpokenTaskPart } from 
 import { namesSpokenEvent } from './spokenEvents'
 import { knownQuantityFact, requestsQuantityOnly } from './knownQuantity'
 import { SpokenFactComposer, spokenPresentationLead, type SpokenPresentationLead } from './spokenFactComposition'
-import { inspectSpokenPerspective } from './spokenPerspective'
+import { inspectSpokenPerspective, requiresEventOutcomeSource } from './spokenPerspective'
 import { spokenFactSyntax } from './spokenFactSyntax'
+import { spokenIntroductionCoverage } from './spokenIntroduction'
 
 const NEEDS = '<<<SPARKCUE_NEEDS_INPUT_V1>>>'
 const SUPPORT = '<<<SPARKCUE_SUPPORT_V1>>>'
@@ -70,6 +71,7 @@ export class SpokenAnswerStream {
     return { used: [...this.used.values()], rejected: this.rejected, methods: this.methods, suppressed: this.suppressed,
       ...(factCompositions.length ? { factCompositions } : {}),
       ...(this.projections.length ? { factProjections: this.projections } : {}),
+      ...(this.contract.introduction ? { introduction: spokenIntroductionCoverage(this.contract.introduction, [...this.used.values()], this.methods.length) } : {}),
       missingSlots: this.contract.parts.filter(part => part.firstStepOnly && !this.receipts.get(part.id)?.statements && !this.clarifiedParts.has(part.id) && (this.contract.firstStepOnly || this.selectedParts.has(part.id))).map(part => this.contract.parts.length === 1 ? 'action' : `${part.id}:action`),
       ...(this.contract.firstStepOnly || this.contract.parts.length > 1 ? { taskCoverage: { contract: this.contract, parts, unassignedStatements: this.unassigned } } : {}) }
   }
@@ -189,6 +191,7 @@ export class SpokenAnswerStream {
     }
     if (/^(?:当时|那时|以前|过去|曾经|平时|一直|每次|经常)[，,\s]*(?:的)?我(?:更|比较)?(?:关注|关心|看重|在意|倾向)/u.test(text)) { this.reject(text, '过去的偏好或习惯没有对应本人来源，未当作当前观点放行。'); return '' }
     const perspective = inspectSpokenPerspective(text)
+    if (requiresEventOutcomeSource(text, this.units.flatMap(unit => unit.eventScope ? [unit.eventScope] : []), Boolean(this.contract.introduction || part?.kind === 'experience'))) { this.reject(text, '这段项目或人物结果没有对应原文；省略本人主语也不能补写经历或成果。'); return '' }
     const candidate = this.units.find(unit => unit.sourceId === 'candidate-name')?.quote
     const embeddedPersonal = /我(?:对|把)(?:自己|本人).{0,50}(?:负责|参与|主导|带领|完成|做过|管理|提供)/u.test(text)
     if (perspective.requiresPersonalSource || embeddedPersonal || IMPLICIT_PERSONAL.test(text) || implicitPersonalContinuation(text, this.afterFact) || ABILITY_CLAIM.test(text) || Boolean(candidate && text.includes(candidate))) { this.reject(text, '个人断言无法对应本次口述事实；保留其他有效内容。'); return '' }

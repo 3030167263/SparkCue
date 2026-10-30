@@ -25,6 +25,7 @@ let missingSupportFixture = false
 let quantityFixture = false
 let perspectiveFixture = false
 let syntaxFixture = ''
+let introductionFixture = ''
 let repairCalls = 0
 const question = '我听下来这更像团队的结果，你个人那部分。'
 const priorQuestion = '请说明你在需求拆解与验证中负责的工作。'
@@ -58,6 +59,11 @@ const server = http.createServer(async (req, res) => {
   if (quantityFixture) response = '<<<SPARKCUE_NEEDS_INPUT_V1>>>请再确认维护数量。'
   if (perspectiveFixture) response = '我同意这个说法。\n我首先会怀疑交接信息没有对齐。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'chat', focus: '当前观点', questionQuote: '边界讲清楚' } })
   if (syntaxFixture) response = (syntaxFixture === 'role' ? '我在槐溪项目是测试成员，核对16个阈值。' : '在槐溪项目中，我核对16个阈值。') + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '原文角色与行动', questionQuote: '槐溪项目' } })
+  if (taskFixture === 'first-step' && currentInput(body) === '说得更直白一点。') response = taskBody + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'follow-up', focus: '第一步的直白表达', questionQuote: '说得更直白一点' } })
+  if (introductionFixture) {
+    const selection = [units.find(item => item.text.startsWith('我叫')), ...units.filter(item => item.text.startsWith('在星舟项目中，')).slice(0, 2)].filter(Boolean)
+    response = selection.map(item => `<<<F:${item.id}>>>`).join('') + (introductionFixture === 'complete' ? '<<<G>>>我理解这个岗位需要先核对业务口径，再讨论流程改进。\n' : '') + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '经历与岗位的联系', questionQuote: '自我介绍' } })
+  }
   for (let i = 0; i < response.length && !res.destroyed; i += 8) {
     res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: response.slice(i, i + 8) } }] })}\n\n`)
     await new Promise((resolve) => setTimeout(resolve, 90))
@@ -306,6 +312,19 @@ try {
   await panel.screenshot({ path: path.join(artifacts, '0521-task-panel.png') })
   await panel.keyboard.press('Control+Shift+M')
   taskFixture = 'compound'
+  if (process.argv.includes('--introduction')) {
+    taskFixture = 'first-step'
+    await page.getByPlaceholder('输入测试问题…').fill('说得更直白一点。')
+    await page.getByTitle('提交测试问题', { exact: true }).click()
+    await waitForCondition(() => page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0]?.answers.some(item => item.question === '说得更直白一点。' && item.speechSupport?.intent)))
+    const followup = await page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0].answers.find(item => item.question === '说得更直白一点。' && item.speechSupport?.intent))
+    assert.equal(followup.promptTrace.effectiveAnswerPolicy.inheritedQuestion, true)
+    assert.equal(followup.promptTrace.effectiveAnswerPolicy.question, firstStepQuestion)
+    assert.equal(followup.promptTrace.spokenTaskContract.firstStepOnly, true)
+    assert.equal(followup.answer.trim(), '我会先收集这一轮返工的记录，按原因分类。')
+    report.checks.push('plain-rephrase-followup-retains-actual-first-step-question-and-frozen-task')
+    taskFixture = 'compound'
+  }
   const compoundQuestion = '你个人负责了什么？你如何理解验收？'
   await page.getByPlaceholder('输入测试问题…').fill(compoundQuestion)
   await page.getByTitle('提交测试问题', { exact: true }).click()
@@ -416,6 +435,40 @@ try {
     await page.getByText('按本题要求只显示数量：16个', { exact: true }).locator('..').screenshot({ path: path.join(artifacts, '0521-quantity-projection-detail.png') })
     syntaxFixture = ''
     report.checks.push('role-and-own-action-are-composed-with-both-source-spans-retained', 'quantity-only-normal-stream-keeps-source-and-projection-without-false-recovery-notice')
+  }
+  if (process.argv.includes('--introduction')) {
+    introductionFixture = 'complete'
+    const introQuestion = '请做个自我介绍，让我知道你为什么适合这个岗位。'
+    await page.getByPlaceholder('输入测试问题…').fill(introQuestion)
+    await page.getByTitle('提交测试问题', { exact: true }).click()
+    await waitForCondition(() => page.evaluate(async question => (await window.interviewApi.state.load()).sessions[0]?.answers.some(item => item.question === question && item.speechSupport?.intent), introQuestion))
+    const introduction = await page.evaluate(async question => (await window.interviewApi.state.load()).sessions[0].answers.find(item => item.question === question && item.speechSupport?.intent), introQuestion)
+    assert.equal(introduction.speechSupport.sourceCheck.introduction.kind, 'structure-only')
+    assert.deepEqual(introduction.speechSupport.sourceCheck.introduction.missing, [])
+    assert.ok(introduction.answer.includes('核对业务口径'))
+    assert.ok(introduction.promptTrace.spokenTaskContract.introduction.wantsConnection)
+    await page.locator('.final-answer .answer-text').scrollIntoViewIfNeeded()
+    await captureMain('0521-introduction-main.png')
+    await page.getByRole('button', { name: /极简面板/ }).first().click()
+    await selectPanelVersion(panel, introQuestion)
+    await waitForCondition(() => panel.locator('[data-reading-version]').innerText().then(text => text.includes('核对业务口径')))
+    await panel.keyboard.press('Control+Shift+M')
+    introductionFixture = 'missing'
+    const missingQuestion = '请再做个自我介绍。'
+    await page.getByPlaceholder('输入测试问题…').fill(missingQuestion)
+    await page.getByTitle('提交测试问题', { exact: true }).click()
+    await waitForCondition(() => page.evaluate(async question => (await window.interviewApi.state.load()).sessions[0]?.answers.some(item => item.question === question && item.speechSupport?.intent), missingQuestion))
+    const missing = await page.evaluate(async question => (await window.interviewApi.state.load()).sessions[0].answers.find(item => item.question === question && item.speechSupport?.intent), missingQuestion)
+    assert.equal(missing.speechSupport.status, 'partial')
+    assert.deepEqual(missing.speechSupport.sourceCheck.introduction.missing, ['connection'])
+    assert.ok(missing.answer.includes('维护8条用例'))
+    const composition = page.getByTestId('introduction-composition')
+    await composition.locator('summary').click()
+    await composition.scrollIntoViewIfNeeded()
+    assert.ok((await composition.innerText()).includes('尚未收到连接经历与岗位的表达'))
+    await captureMain('0521-introduction-missing.png')
+    introductionFixture = ''
+    report.checks.push('introduction-uses-same-visible-source-plan-in-main-panel-and-saved-trace', 'introduction-fact-list-retains-body-and-missing-connection-guidance')
   }
   await page.getByRole('button', { name: /结束面试/ }).click()
   await page.getByText('历史面试', { exact: true }).waitFor()

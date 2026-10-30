@@ -2,6 +2,10 @@ import type { SourceQuoteUnit } from './sourceQuote'
 import { contextualSpokenFact } from './spokenEvents'
 
 const OWN_ACTION = /^我(?:(?:没有|从未|未|不曾|曾经|主要|实际|独立|亲自))*(?:协助|参与|负责|整理|校验|核对|记录|维护|复核|提交|访谈|完成|调研|统计|处理|累计|设计|开发|测试|汇总|梳理|收集|跟进|对接|编写|推动)(?![了过]?的)/u
+export function hasSimpleOwnAction(unit: SourceQuoteUnit): boolean {
+  const base = unit.baseText ?? unit.text
+  return OWN_ACTION.test(base) && !base.includes('的')
+}
 
 /** Syntax derived from a source atom, never from a model assertion. Unknown
  * syntax has no representation here and continues through exact matching. */
@@ -17,7 +21,7 @@ export function spokenFactSyntax(unit: SourceQuoteUnit): SpokenFactSyntax | unde
     const names = [scope.title, ...scope.aliases].flatMap(name => scope.kind === 'project' && !name.endsWith('项目') ? [name, `${name}项目`] : [name])
     if (role && names.includes(role[1]) && !/没有|并非|不是|不曾|未曾|假设|如果/u.test(role[2])) return { kind: 'candidate-role', actor: '我', role: role[2], location: role[1], eventId: scope.id }
     // Relative/possessive clauses can change the subject. Preserve them whole.
-    if (OWN_ACTION.test(base) && !base.includes('的') && unit.text === contextualSpokenFact(base, scope)) return { kind: 'own-action', actor: '我', predicate: base.slice(1), eventId: scope.id }
+    if (hasSimpleOwnAction(unit) && unit.text === contextualSpokenFact(base, scope)) return { kind: 'own-action', actor: '我', predicate: base.slice(1), eventId: scope.id }
   }
   const decision = base.match(/^([^，,。；;]{1,24})决定([^，,。；;]+)$/u)
   if (decision && !/没有|并非|不是|不曾|未曾|从未|不|未|没|可能|计划|准备|打算|如果|假设|会|曾经|已经/u.test(decision[1])) return { kind: 'decision', actor: decision[1], object: decision[2] }

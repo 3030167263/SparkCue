@@ -3,8 +3,9 @@ import { spokenFactUnits } from './spokenFacts'
 import type { SourceQuoteUnit } from './sourceQuote'
 import type { GenerateAnswerRequest, NaturalAnswerConfiguration } from './types'
 import { sourceQuotePolicy } from './sourceQuoteProtocol'
+import { spokenIntroductionPlan, spokenIntroductionText, type SpokenIntroductionPlan } from './spokenIntroduction'
 
-type Request = AnswerPolicyInput & Partial<Pick<GenerateAnswerRequest, 'candidateContext' | 'evidence'>>
+type Request = AnswerPolicyInput & Partial<Pick<GenerateAnswerRequest, 'candidateContext' | 'evidence' | 'stage'>>
 export interface SpokenTaskPart {
   id: string
   question: string
@@ -21,6 +22,7 @@ export interface SpokenTaskContract {
   revision: 1
   firstStepOnly: boolean
   parts: SpokenTaskPart[]
+  introduction?: SpokenIntroductionPlan
 }
 export interface SpokenTaskCoverage {
   contract: SpokenTaskContract
@@ -47,10 +49,13 @@ export function buildSpokenTaskContract(request: Request, policy: NaturalAnswerC
       firstStepOnly, planSlots: sourceQuotePolicy({ question, groundingLevel: request.groundingLevel ?? 5, interactionMode: request.interactionMode }, policy).slots,
       factIds: firstStepOnly ? [] : units.filter(unit => !selected || selected.has(key(unit))).map(unit => unit.id) }
   })
-  return { revision: 1, firstStepOnly: parts.length === 1 && parts[0].firstStepOnly, parts }
+  const introduction = parts.length === 1 && request.stage !== 'outline' ? spokenIntroductionPlan(effective, units) : undefined
+  if (introduction?.onlyIdentity) { parts[0].factIds = introduction.identityFactIds; parts[0].allowGeneral = false }
+  return { revision: 1, firstStepOnly: parts.length === 1 && parts[0].firstStepOnly, parts, ...(introduction ? { introduction } : {}) }
 }
 
 export function spokenTaskText(contract: SpokenTaskContract): string {
+  if (contract.introduction) return spokenIntroductionText(contract.introduction)
   if (contract.firstStepOnly) return '当前只要求第一步。它优先于表达档位与详尽度。只输出一个<<<P:action>>>段落并换行，说明第一个动作及必要的判断。不要输出第二步、后续执行方案、无关经历或G扩展段。最后照常输出独立辅助信息。'
   return ['本轮有多个明确要求。按顺序回应，不能用其中一部分代替其他部分。',
     '每部分先写<<<T:q编号>>>，再用已允许的F事实片段或自然口述回答。T标记只用于关联，不显示给用户。每部分只用下列允许的事实编号；不能把其他事件的职责移入本题。个人经过缺少依据时，用独立补充区说明，不改成假设方案。',

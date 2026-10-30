@@ -71,6 +71,50 @@ function windowFor(chunks: StreamChunk[], tap?: (chunk: StreamChunk) => void): B
   return { isDestroyed: () => false, webContents: { send: (_channel: string, chunk: StreamChunk) => { chunks.push(chunk); tap?.(chunk) } } } as unknown as BrowserWindow
 }
 describe('natural prose over real local HTTP/SSE transport', () => {
+  it('sends the same introduction organization in preview and transport and preserves missing connections', async () => {
+    runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
+    const input: GenerateAnswerRequest = { ...request('introduction-organization-http'), question: '请做个自我介绍。', evidence: [], candidateContext: { name: '周禾', sourceDocumentIds: ['cv'], facts: ['项目：槐溪\n我核对16个阈值。'] } }
+    const units = spokenFactUnits(input).units
+    const body = [units.find(unit => unit.sourceId === 'candidate-name')!, units.find(unit => unit.baseText === '我核对16个阈值')!].map(unit => `<<<F:${unit.id}>>>`).join('')
+    const connection = '我理解这个岗位需要先核清业务口径，再讨论流程改进。'
+    const metadata = SPEECH_SUPPORT_DELIMITER + JSON.stringify({ intent: { act: 'question', focus: '介绍与岗位的联系', questionQuote: '自我介绍' } })
+    responseOverride = body + '<<<G>>>' + connection + metadata
+    const preview = await previewPrompt({ source: 'published', request: input }), chunks: StreamChunk[] = []
+    expect(preview.spokenTaskContract?.introduction?.wantsConnection).toBe(true)
+    expect(preview.modules.find(item => item.id === 'runtime-spoken-task-contract')).toMatchObject({ included: true })
+    await generateAnswer(windowFor(chunks), input)
+    const done = chunks.find(chunk => chunk.done)!
+    expect(done.error).toBeUndefined()
+    expect(captured).toEqual(preview.providerRequest.body)
+    expect(done.promptTrace?.spokenTaskContract).toEqual(preview.spokenTaskContract)
+    expect(chunks.map(chunk => chunk.text).join('')).toContain(connection)
+    expect(done.speechSupport?.sourceCheck?.introduction?.missing).toEqual([])
+    responseOverride = body + metadata
+    const incomplete: StreamChunk[] = []
+    await generateAnswer(windowFor(incomplete), { ...input, requestId: 'introduction-facts-only-http' })
+    expect(incomplete.find(chunk => chunk.done)?.speechSupport?.status).toBe('partial')
+    expect(incomplete.find(chunk => chunk.done)?.speechSupport?.sourceCheck?.introduction?.missing).toEqual(['connection'])
+    responseOverride = body + '<<<G>>>我认为槐溪项目已经提升了90%的成功率。' + metadata
+    const unsupported: StreamChunk[] = []
+    await generateAnswer(windowFor(unsupported), { ...input, requestId: 'introduction-outcome-http' })
+    expect(unsupported.find(chunk => chunk.done)?.error).toBeUndefined()
+    expect(unsupported.map(chunk => chunk.text).join('')).not.toContain('90%')
+    expect(unsupported.find(chunk => chunk.done)?.speechSupport?.sourceCheck?.rejected).toHaveLength(1)
+  })
+  it('keeps an actual first-step question through a plain rephrase followup in HTTP', async () => {
+    runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
+    const prior = '如果申请在两个团队之间来回退，你的第一步是什么？只给第一步。'
+    const input: GenerateAnswerRequest = { ...request('rephrase-http'), question: '说得更直白一点。', actualDialogue: { sessionId: 's', capturedAt: 2, turns: [{ id: 'q', speaker: 'interviewer', label: '面试官', text: prior, timestamp: 1 }] } }
+    responseOverride = '<<<P:action>>>我会先把这笔申请的退回记录放在一起核对。\n<<<P:action>>>接下来再改流程。\n' + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ intent: { act: 'follow-up', focus: '直白的第一步', questionQuote: '说得更直白一点' } })
+    const preview = await previewPrompt({ source: 'published', request: input }), chunks: StreamChunk[] = []
+    expect(preview.spokenTaskContract?.firstStepOnly).toBe(true)
+    await generateAnswer(windowFor(chunks), input)
+    const done = chunks.find(chunk => chunk.done)!
+    expect(done.error).toBeUndefined()
+    expect(captured).toEqual(preview.providerRequest.body)
+    expect(done.promptTrace?.effectiveAnswerPolicy).toMatchObject({ inheritedQuestion: true, question: prior, currentQuestion: input.question })
+    expect(chunks.map(chunk => chunk.text).join('')).toBe('我会先把这笔申请的退回记录放在一起核对。\n')
+  })
   it('retains same-event role/action composition and raw provenance through HTTP', async () => {
     runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
     const source = '项目经历  槐溪项目 · 测试成员 2025.01 – 2025.03 • 我核对16个阈值。'

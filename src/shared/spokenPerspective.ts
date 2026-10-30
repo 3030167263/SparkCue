@@ -1,4 +1,5 @@
 import { hasUnsourcedPersonalClaim } from './sourceQuote'
+import type { SpokenEventScope } from './spokenEvents'
 
 const HISTORICAL = /^(?:(?:但|不过|而|所以)[，,\s]*)?(?:当时|那时|以前|过去|曾经|去年|前年|之前|此前|一直|平时|每次|经常)/u
 const CURRENT = /^(?:(?:但|不过|而)[，,\s]*)?(?:现在|目前|如今|如果|假如|假设)/u
@@ -6,6 +7,29 @@ const ACTION = '(?:负责|参与|主导|带领|推动|整理|提交|提供|协�
 const PAST_ACTION = new RegExp(`^(?:(?:当时|那时|以前|过去|曾经|去年|前年|之前|此前)[，,\\s]*(?:主要|独立|亲自)?${ACTION}|(?:主要|独立|亲自)?${ACTION}(?:了|过))`, 'u')
 const HEAD = /我((?:(?:也|更|很|比较|首先|先|可能|暂时|目前|现在))*?(?:不(?:太|完全|一定)?|并不|未必)?)(同意|认同|赞同|理解|认为|觉得|建议|倾向(?:于)?|愿意|希望|会|可以|打算|计划|准备先|想先)/gu
 const CAPABILITY = /^(?:说)?(?:Python|JavaScript|Java|SQL|C\+\+|英语|日语|法语|德语|(?:\d+|[一二三四五六七八九十两几]+)(?:种|门|项))/iu
+
+/** A completed project/team outcome is still personal history when I is
+ * omitted. Only explicit outcome syntax is recognized, not semantic overlap.
+ * Call after exact source verification, so sourced decisions/results remain. */
+export function requiresEventOutcomeSource(text: string, events: SpokenEventScope[], personalHistory: boolean): boolean {
+  if (/^(?:(?:我的理解是|我认为)[，,\s]*)?(?:如果|假设|假如|通常|一般而言|例如|举例来说)/u.test(text)) return false
+  const names = [...new Set(events.flatMap(event => [event.title, ...event.aliases]).filter(name => name.length >= 2))]
+  const escaped = names.map(name => name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')).map(name => /^[A-Za-z0-9_-]+$/u.test(name) ? `(?<![A-Za-z0-9_-])${name}(?![A-Za-z0-9_-])` : name)
+  const actors = [...escaped, ...(personalHistory ? ['(?:该|这个|本)?项目', '团队', '经理', '主管', '负责人'] : [])]
+  if (!actors.length) return false
+  const actor = `(?:${actors.join('|')})(?:项目)?(?:已经|最终|随后|后来|实际|累计|顺利|成功|仍|还|已)*`
+  const completed = '(?:完成|实现|取得|提升|提高|增长|降低|减少|节省|上线|交付|决定|负责|主导|带领)'
+  const pattern = new RegExp(`${actor}(?:(?:没有|并未|未能|没能|不曾|从未)${completed}|${completed}(?:了|过|\\d|[一二三四五六七八九十两百千万]|首轮|第[一二三四五六七八九十\\d]+轮))`, 'gu')
+  for (const match of text.matchAll(pattern)) {
+    const before = text.slice(0, match.index).split(/[，,；;]/u).at(-1) ?? ''
+    const after = text.slice(match.index! + match[0].length).split(/[，,；;。]/u)[0]
+    // Asking which value to verify is not asserting a completed value. This
+    // exception belongs to this relation, not every later comma in the line.
+    if (/我(?:会|可以)(?:先)?(?:确认|核对|检查|了解|询问)/u.test(before) && (/是否|有没有/u.test(before) || /^(?:多少|几|哪些|什么)/u.test(after))) continue
+    return true
+  }
+  return false
+}
 
 /** Keep the assertion after a viewpoint/modal head intact. Each subsequent
  * personal assertion and omitted-subject past clause is still checked. This

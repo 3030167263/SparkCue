@@ -11,6 +11,12 @@ export function mockNaturalAnswer(request: GenerateAnswerRequest, policy?: Natur
     const units = (protocol === 4 ? spokenFactUnits(request) : sourceQuoteUnits(request)).units, unit = units[0], selected = sourceQuotePolicy(request, policy ?? 'facts-only')
     if (protocol === 4) {
       const contract = buildSpokenTaskContract(request, policy ?? 'facts-only', units)
+      if (contract.introduction) {
+        const plan = contract.introduction
+        const ids = [...plan.identityFactIds, ...(plan.wantsExperience ? [...(plan.events[0]?.factIds.slice(0, 2) ?? []), ...(!plan.events.length ? plan.unscopedFactIds.slice(0, 2) : [])] : [])]
+        const body = ids.map(id => `<<<F:${id}>>>`).join('') + (plan.wantsConnection ? '<<<G>>>我理解这个岗位需要把问题说清楚，再用事实核对判断。\n' : '')
+        return body + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ intent: { act: 'question', focus: '演示自我介绍的来源与段落组成', questionQuote: request.question.slice(0, 100) } })
+      }
       if (contract.firstStepOnly || contract.parts.length > 1) {
         const gaps: string[] = []
         const body = contract.firstStepOnly ? '<<<P:action>>>我会先收集最近一轮的返工记录，按同一口径核对。\n' : contract.parts.map(part => {
