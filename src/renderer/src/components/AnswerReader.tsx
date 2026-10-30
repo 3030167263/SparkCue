@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { READING_ACTIONS, READING_LABELS, readingKey, type ReadingAction, type ReadingAnchor, type ReadingSession, type ReadingSettings } from '../../../shared/reading'
+import { READING_ACTIONS, readingKey, type ReadingAction, type ReadingAnchor, type ReadingSession, type ReadingSettings } from '../../../shared/reading'
 import { animateReading, captureReadingAnchor, restoreReadingAnchor } from '../services/readingScroll'
 import { useAnswerPresentation } from '../services/useAnswerPresentation'
 
@@ -35,14 +35,27 @@ export function AnswerReader({ session, settings }: { session: ReadingSession; s
   handler.current = (action) => {
     if (action === 'question') { if (newQuestion) select(newQuestion.id); return }
     if (action === 'follow') { const enabled = !followRef.current; followRef.current = enabled; setFollowing(enabled); if (enabled) move('latest'); else stop(); remember(); return }
-    move(action)
+    if (action === 'previous-question') {
+      const index = turns.indexOf(version?.turnId ?? '')
+      const turn = turns[Math.max(0, index - 1)]
+      const target = session.versions.find(item => item.id === session.selectedVersions[turn]) ?? [...session.versions].reverse().find(item => item.turnId === turn)
+      if (target) select(target.id)
+      return
+    }
+    if (action === 'next-version' || action === 'previous-version') {
+      const versions = session.versions.filter(item => item.turnId === version?.turnId), index = versions.findIndex(item => item.id === version?.id)
+      const target = versions[index + (action === 'next-version' ? 1 : -1)]
+      if (target) select(target.id)
+      return
+    }
+    if (action === 'next' || action === 'previous' || action === 'latest') move(action)
   }
   useEffect(() => window.interviewApi.reading.onAction((action) => handler.current(action)), [])
   useEffect(() => {
     const key = (event: KeyboardEvent): void => {
       if (settings.scope !== 'panel' || event.repeat || event.isComposing || event.defaultPrevented || (event.target as HTMLElement)?.closest('input,textarea,select,[contenteditable="true"],[role="dialog"]')) return
       const action = READING_ACTIONS.find((item) => settings.shortcuts[item] && settings.shortcuts[item] === readingKey(event))
-      if (action) { event.preventDefault(); handler.current(action) }
+      if (action && ['next', 'previous', 'latest', 'question', 'follow', 'previous-question', 'next-version', 'previous-version'].includes(action)) { event.preventDefault(); handler.current(action) }
     }
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key)
   }, [settings])
@@ -82,12 +95,8 @@ export function AnswerReader({ session, settings }: { session: ReadingSession; s
     if (paragraph.current) observer.observe(paragraph.current)
     return () => { observer.disconnect(); cancelAnimationFrame(frame); stop() }
   }, [version?.id])
-  const caption = (action: ReadingAction): JSX.Element => <>{READING_LABELS[action]}{settings.shortcuts[action] && <kbd>{settings.shortcuts[action].replace('Control', 'Ctrl')}</kbd>}</>
   return <section className="transparent-column ai answer-reader" aria-label="AI 连续阅读">
     <h2>AI 回答建议</h2>
-    {version && <div className="reader-heading"><label>阅读轮次<select aria-label="阅读轮次" value={version.turnId} onChange={(event) => { const saved = session.selectedVersions[event.target.value]; const next = session.versions.find((item) => item.id === saved) ?? [...session.versions].reverse().find((item) => item.turnId === event.target.value); if (next) select(next.id) }}>{turns.map((turnId, index) => <option key={turnId} value={turnId}>第 {index + 1} 轮 · {session.versions.find((item) => item.turnId === turnId)?.question}</option>)}</select></label><p>{version.question}</p>
-      {session.versions.filter((item) => item.turnId === version.turnId).length > 1 && <label>回答版本<select aria-label="阅读回答版本" value={version.id} onChange={(event) => select(event.target.value)}>{session.versions.filter((item) => item.turnId === version.turnId).map((item, index) => <option value={item.id} key={item.id}>{item.kind === 'outline' ? '快速骨架' : '完整回答'} · {index + 1}</option>)}</select></label>}
-    </div>}
     <div ref={feed} className="transparent-feed reader-feed" tabIndex={0} aria-label="AI 回答建议独立滚动区" onScroll={remember} onWheel={manual} onPointerDown={manual} onTouchStart={manual}
       onKeyDown={(event) => {
         const bound = settings.scope === 'panel' && Object.values(settings.shortcuts).includes(readingKey(event.nativeEvent))
@@ -99,9 +108,9 @@ export function AnswerReader({ session, settings }: { session: ReadingSession; s
     </div>
     <div className="reader-footer">
       <small role="status">{following ? '跟随生成' : '阅读位置已锁定'}{below ? ' · 下方还有内容' : ''}{version?.phase === 'generating' ? ' · 仍在生成' : version?.phase === 'error' ? ' · 生成失败，已保留内容' : version?.phase === 'cancelled' ? ' · 已停止生成，内容保留' : ''}</small>
-      {newQuestion && <div className="reader-notice"><span>后续追问{newQuestion.phase === 'generating' ? '正在准备' : newQuestion.phase === 'error' ? '生成失败' : newQuestion.phase === 'cancelled' ? '已停止生成' : '已有建议'}：{newQuestion.question}</span><button onClick={() => select(newQuestion.id)}>{caption('question')}</button></div>}
-      {newerVersion && <div className="reader-notice"><span>本题{newerVersion.kind === 'answer' ? '完整回答' : '新版'}{newerVersion.phase === 'generating' ? '正在生成' : newerVersion.phase === 'error' ? '生成失败' : newerVersion.phase === 'cancelled' ? '已停止生成' : '已就绪'}</span><button onClick={() => select(newerVersion.id)}>查看新版</button></div>}
-      <div className="reader-actions"><button disabled={!version} onClick={() => move('previous')}>{caption('previous')}</button><button disabled={!version} onClick={() => move('next')}>{caption('next')}</button><button disabled={!version} onClick={() => move('latest')}>{caption('latest')}</button><button disabled={!version} aria-pressed={following} onClick={() => handler.current('follow')}>{following ? '关闭跟随' : caption('follow')}</button></div>
+      {newQuestion && <div className="reader-notice"><span>后续追问{newQuestion.phase === 'generating' ? '正在准备' : newQuestion.phase === 'error' ? '生成失败' : newQuestion.phase === 'cancelled' ? '已停止生成' : '已有建议'}：{newQuestion.question}</span><span>使用“查看新追问”快捷键</span></div>}
+      {newerVersion && <div className="reader-notice"><span>本题{newerVersion.kind === 'answer' ? '完整回答' : '新版'}{newerVersion.phase === 'generating' ? '正在生成' : newerVersion.phase === 'error' ? '生成失败' : newerVersion.phase === 'cancelled' ? '已停止生成' : '已就绪'}</span><span>使用“查看下一版答案”快捷键</span></div>}
+
     </div>
   </section>
 }

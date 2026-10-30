@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "paidCalls": 0,
+  "checks": [
+    "three columns, only grounding selector, opaque palette, local shortcut routes, grounding command",
+    "two sizes without overflow, palette hot update and persisted settings, restore shortcut"
+  ],
+  "errors": [],
+  "profile": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-opaque-WjWJN2"
+}

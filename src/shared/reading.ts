@@ -1,13 +1,15 @@
-export const READING_ACTIONS = ['next', 'previous', 'latest', 'question', 'follow'] as const
+export const READING_ACTIONS = ['next', 'previous', 'latest', 'question', 'follow', 'previous-question', 'next-version', 'previous-version', 'restore', 'transcription', 'generation', 'rewrite', 'answer-now', 'model', 'detail', 'inference', 'stop'] as const
 export type ReadingAction = typeof READING_ACTIONS[number]
-export const READING_LABELS: Record<ReadingAction, string> = { next: '接着读', previous: '回看上文', latest: '跳到最新', question: '查看新追问', follow: '跟随生成' }
+export const READING_LABELS: Record<ReadingAction, string> = { next: '接着读', previous: '回看上文', latest: '跳到最新', question: '查看新追问', follow: '跟随生成', 'previous-question': '查看上一题', 'next-version': '查看下一版答案', 'previous-version': '查看上一版答案', restore: '返回完整面板', transcription: '暂停或恢复转写', generation: '暂停或恢复生成', rewrite: '按新设置重写', 'answer-now': '立即回答', model: '打开模型选择', detail: '切换回答详尽度', inference: '切换事实与推演', stop: '结束面试' }
 export interface ReadingSettings {
   scope: 'global' | 'panel'
   distance: number
   duration: number
-  shortcuts: Record<ReadingAction, string>
+  shortcuts: Partial<Record<ReadingAction, string>>
+  backgroundColor?: string
+  textColor?: string
 }
-export const DEFAULT_READING: ReadingSettings = { scope: 'global', distance: 50, duration: 300, shortcuts: { next: '', previous: '', latest: '', question: '', follow: '' } }
+export const DEFAULT_READING: ReadingSettings = { scope: 'global', distance: 50, duration: 300, backgroundColor: '#f5f5f7', textColor: '#242830', shortcuts: Object.fromEntries(READING_ACTIONS.map(action => [action, ''])) }
 const MODIFIERS = ['Control', 'Alt', 'Shift', 'Super']
 export function normalizeReadingShortcut(value: string): string {
   if (!value) return ''
@@ -36,7 +38,9 @@ export function normalizeReadingSettings(raw: unknown): ReadingSettings {
     if (parts.includes('Control') && parts.includes('Shift') && ['M', 'Space'].includes(parts.at(-1) ?? '')) throw new Error('此快捷键已用于面板切换或暂停生成，请换一个。')
     shortcuts[action] = key
   }
-  return { scope, distance, duration, shortcuts }
+  const backgroundColor = value.backgroundColor ?? DEFAULT_READING.backgroundColor!, textColor = value.textColor ?? DEFAULT_READING.textColor!
+  if (![backgroundColor, textColor].every(color => /^#[0-9a-f]{6}$/iu.test(color))) throw new Error('颜色请使用六位色值，例如 #242830。背景必须不透明。')
+  return { scope, distance, duration, shortcuts, backgroundColor, textColor }
 }
 export function readingKey(event: Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'>): string {
   const map: Record<string, string> = { ArrowDown: 'Down', ArrowUp: 'Up', ArrowLeft: 'Left', ArrowRight: 'Right' }

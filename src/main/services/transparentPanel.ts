@@ -48,7 +48,7 @@ export class TransparentPanelController {
     if (!this.window || this.window.isDestroyed()) {
       const area = screen.getDisplayMatching(this.main.getBounds()).workArea
       this.window = new BrowserWindow({ width: Math.min(1080, area.width), height: Math.min(640, area.height), minWidth: 600, minHeight: 360,
-        x: area.x + Math.max(0, Math.round((area.width - 1080) / 2)), y: area.y + 30, transparent: true, backgroundColor: '#00000000', frame: false, show: false, title: 'SparkCue · 透明极简面试', autoHideMenuBar: true,
+        x: area.x + Math.max(0, Math.round((area.width - 1080) / 2)), y: area.y + 30, transparent: false, backgroundColor: '#f5f5f7', frame: false, show: false, title: 'SparkCue · 极简面试', autoHideMenuBar: true,
         webPreferences: { preload: this.preload, contextIsolation: true, sandbox: true, nodeIntegration: false } })
       this.window.setAlwaysOnTop(this.main.isAlwaysOnTop(), 'floating')
       this.window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))

@@ -11,19 +11,19 @@ vi.mock('electron', () => ({ screen: { getDisplayMatching: () => ({ workArea: { 
   destroy() { this.destroyed = true }
 } }))
 import { TransparentPanelController } from '../src/main/services/transparentPanel'
-describe('display-only transparent window', () => {
+describe('display-only opaque window', () => {
   beforeEach(() => { runtime.created = [] })
   const fixture = () => {
     const main = { getBounds: () => ({ x: 0, y: 0, width: 1280, height: 800 }), isAlwaysOnTop: () => false, hide: vi.fn(), show: vi.fn(), focus: vi.fn(), isDestroyed: () => false, webContents: { send: vi.fn() } }
     const load = vi.fn(), controller = new TransparentPanelController(main as any, 'preload', load)
     return { main, load, controller }
   }
-  it('does not alter the primary native surface and hides it only after the transparent window is ready', () => {
+  it('does not alter the primary native surface and hides it only after the opaque window is ready', () => {
     const { main, load, controller } = fixture()
     controller.show(false); expect(runtime.created).toHaveLength(0)
     controller.show(true); expect(runtime.created).toHaveLength(1); expect(main.hide).not.toHaveBeenCalled()
     const panel = runtime.created[0]
-    expect(panel.options).toMatchObject({ transparent: true, frame: false, width: 1080, show: false })
+    expect(panel.options).toMatchObject({ transparent: false, backgroundColor: '#f5f5f7', frame: false, width: 1080, show: false })
     expect(panel.setAlwaysOnTop).toHaveBeenCalledWith(false, 'floating')
     controller.setAlwaysOnTop(true); expect(panel.setAlwaysOnTop).toHaveBeenLastCalledWith(true, 'floating')
     expect(load).toHaveBeenCalledOnce(); panel.events['ready-to-show'](); expect(main.hide).toHaveBeenCalledOnce()

@@ -23,7 +23,7 @@ export class ReadingControl {
       if (!key || settings.scope !== 'global') continue
       if (this.keys.isRegistered(key) || !this.keys.register(key, () => {
         if (probe || !this.active || this.suspended) return
-        if (action === 'follow') { const now = Date.now(); if (now - this.lastToggle < 600) return; this.lastToggle = now }
+        if (!['next', 'previous', 'latest'].includes(action)) { const now = Date.now(); if (now - this.lastToggle < 600) return; this.lastToggle = now }
         this.dispatch(action)
       })) throw new Error(`${key} 无法注册，可能已被其他程序占用。`)
       this.registered.set(action, key)

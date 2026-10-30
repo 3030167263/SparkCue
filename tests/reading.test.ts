@@ -36,6 +36,15 @@ describe('continuous reading identity and preservation', () => {
 })
 
 describe('reading shortcut lifecycle', () => {
+  it('migrates old reading settings and rejects transparency or invalid color input', () => {
+    const old = normalizeReadingSettings({ scope: 'panel', distance: 50, duration: 300, shortcuts: { next: 'PageDown' } })
+    expect(old.backgroundColor).toBe('#f5f5f7')
+    expect(old.shortcuts.next).toBe('PageDown')
+    expect(old.shortcuts.rewrite).toBe('')
+    expect(normalizeReadingSettings({ ...old, backgroundColor: '#112233', textColor: '#eeeeee' }).textColor).toBe('#eeeeee')
+    for (const color of ['transparent', '#00000000', 'url(test)', '#xyzxyz']) expect(() => normalizeReadingSettings({ ...old, backgroundColor: color })).toThrow('颜色')
+    expect(() => normalizeReadingSettings({ ...old, shortcuts: { rewrite: 'Alt+R', next: 'Alt+R' } })).toThrow('同一个')
+  })
   function fixture() {
     const registered = new Map<string, () => void>(), save = vi.fn(async () => {}), emit = vi.fn(), dispatch = vi.fn()
     registered.set('Control+Alt+Shift+Q', () => {})
