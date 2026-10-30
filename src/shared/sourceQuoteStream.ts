@@ -11,6 +11,7 @@ export interface SourceQuoteCheck {
   methods?: Array<{ slot: string; text: string }>
   taskCoverage?: import('./spokenTask').SpokenTaskCoverage
   factCompositions?: import('./spokenFactComposition').SpokenFactComposition[]
+  factProjections?: Array<{ kind: 'literal-quantity'; factId: string; sourceId: string; text: string }>
 }
 
 /** Converts model-selected source IDs into exact local text. Untagged personal prose is never emitted. */

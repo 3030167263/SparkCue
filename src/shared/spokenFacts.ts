@@ -5,6 +5,7 @@ import { spokenFactForm } from './spokenGrammar'
 import { selectSpokenFactScope } from './spokenFactScope'
 import { contextualSpokenFact, namesSpokenEvent, spokenEventScopes, spokenSourceText, type SpokenEventScope } from './spokenEvents'
 import { EXPLICIT_CORRECTION, preferExplicitNumericCorrections } from './spokenCorrections'
+import { spokenFactSurfaceForms } from './spokenFactSyntax'
 
 type Context = Pick<GenerateAnswerRequest, 'question' | 'candidateContext' | 'evidence' | 'actualDialogue'>
 const CONTACT = /(?:电子)?邮箱|手机(?:号码)?|联系(?:方式|电话)|电话号码|https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]+/iu
@@ -83,7 +84,7 @@ export function spokenFactRegistry(context: Context): string {
 /** Allow surface phrasing only; preserve content order, numbers, qualifiers,
  * negation and actor. This is deliberately not semantic similarity. */
 export function matchesSpokenFact(text: string, unit: SourceQuoteUnit): boolean {
-  const variants = [unit.text, ...(unit.baseText ? [unit.baseText] : []), ...(unit.eventScope && unit.baseText ? unit.eventScope.aliases.map(alias => contextualSpokenFact(unit.baseText!, unit.eventScope!, alias)) : [])]
+  const variants = [unit.text, ...(unit.baseText ? [unit.baseText] : []), ...spokenFactSurfaceForms(unit), ...(unit.eventScope && unit.baseText ? unit.eventScope.aliases.map(alias => contextualSpokenFact(unit.baseText!, unit.eventScope!, alias)) : [])]
   // Move only the explicit first-person subject around its source heading.
   // Keep the complete action unchanged. Team/manager statements cannot gain I.
   if (unit.eventScope && unit.baseText?.startsWith('我') && !unit.baseText.startsWith('我们')) {
@@ -99,8 +100,6 @@ export function matchesSpokenFact(text: string, unit: SourceQuoteUnit): boolean 
   if (role && /\d{4}/u.test(unit.quote)) {
     variants.push(`在${role[1]}做过${role[2]}`, `我之前在${role[1]}担任${role[2]}`, `我在${role[1]}做${role[2]}`)
   }
-  const decision = unit.text.match(/^(.{2,24})决定(.+)$/u)
-  if (decision) variants.push(`${decision[2]}由${decision[1]}决定`, `${decision[2]}是${decision[1]}定的`)
   // Subject stripping is only safe if the source itself is explicitly personal.
   if (!/^我(?!们)/u.test(unit.baseText ?? unit.text) && /^我(?!们)/u.test(text)) return false
   return variants.some(value => spokenFactForm(text) === spokenFactForm(value))

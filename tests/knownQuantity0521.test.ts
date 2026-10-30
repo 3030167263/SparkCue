@@ -17,7 +17,8 @@ describe('verified scalar recovery after successful transport',()=>{
   expect(done.support.needsInput).toEqual([])
   expect(stream.currentNeedsInput()).toBe('')
   expect(done.support.verifiedBody).toMatchObject({kind:'known-quantity',factId:known.unit.id,modelNeedsInput:['请再确认维护数量。']})
-  expect(done.support.sourceCheck?.used[0]).toMatchObject({quote:'我维护11条检索用例',text:'11条'})
+  expect(done.support.sourceCheck?.used[0]).toMatchObject({quote:'我维护11条检索用例',text:known.unit.text})
+  expect(done.support.sourceCheck?.factProjections).toEqual([{kind:'literal-quantity',factId:known.unit.id,sourceId:known.unit.sourceId,text:'11条'}])
  })
  it('does not overwrite a valid model answer or recover before successful completion',()=>{
   const stream=new SpeechStreamDecoder(base,'facts-first-inference',4)
@@ -26,8 +27,8 @@ describe('verified scalar recovery after successful transport',()=>{
   expect(stream.finish().support.verifiedBody).toBeUndefined()
   const normal=new SpeechStreamDecoder(base,'facts-first-inference',4)
   const unit=spokenFactUnits(base).units[0]
-  normal.push(`<<<F:${unit.id}>>>`)
-  expect(normal.completeVerifiedBody()).toBe('。\n')
+  expect(normal.push(`<<<F:${unit.id}>>>`)).toBe('11条。\n')
+  expect(normal.completeVerifiedBody()).toBe('')
   expect(normal.finish().support.verifiedBody).toBeUndefined()
  })
  it('does not invent, total, convert units or choose an ambiguous field',()=>{

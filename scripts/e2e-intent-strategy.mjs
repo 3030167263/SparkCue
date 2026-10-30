@@ -24,6 +24,7 @@ let needsInputFixture = false
 let missingSupportFixture = false
 let quantityFixture = false
 let perspectiveFixture = false
+let syntaxFixture = ''
 let repairCalls = 0
 const question = '我听下来这更像团队的结果，你个人那部分。'
 const priorQuestion = '请说明你在需求拆解与验证中负责的工作。'
@@ -56,6 +57,7 @@ const server = http.createServer(async (req, res) => {
   if (eventFixture) response = units.filter(item => item.text.startsWith('在星舟项目中，')).map(item => `<<<F:${item.id}>>>\n`).join('') + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '原文项目中的本人行动', questionQuote: currentInput(body).includes('SC项目') ? 'SC项目' : '你个人干的那部分' } })
   if (quantityFixture) response = '<<<SPARKCUE_NEEDS_INPUT_V1>>>请再确认维护数量。'
   if (perspectiveFixture) response = '我同意这个说法。\n我首先会怀疑交接信息没有对齐。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'chat', focus: '当前观点', questionQuote: '边界讲清楚' } })
+  if (syntaxFixture) response = (syntaxFixture === 'role' ? '我在槐溪项目是测试成员，核对16个阈值。' : '在槐溪项目中，我核对16个阈值。') + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '原文角色与行动', questionQuote: '槐溪项目' } })
   for (let i = 0; i < response.length && !res.destroyed; i += 8) {
     res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: response.slice(i, i + 8) } }] })}\n\n`)
     await new Promise((resolve) => setTimeout(resolve, 90))
@@ -73,6 +75,7 @@ state.documents = [
   { id: 'jd', shortId: 'JD-INTENT', version: 1, name: '合成岗位', type: 'job-description', createdAt: 1, content: '公司名称：合成科技\n岗位名称：产品经理\n岗位职责\n负责用户研究和跨团队协作。', metadata: { jobDescription: { companyName: '合成科技', jobTitle: '产品经理' } } }
 ]
 state.documents[0].content += '\n项目经历\n项目：星舟（简称 SC）\n我维护8条用例。\n我核对6份反馈。\n项目：星海\n我协调3次联调。\n项目：星湖\n我维护8条用例。'
+if (process.argv.includes('--source-syntax')) state.documents[0].content += '\n项目经历  槐溪项目 · 测试成员 2025.01 – 2025.03 • 我核对16个阈值。'
 const model = { providerId: 'local-intent', model: 'fixture-intent', temperature: 0, maxOutputTokens: 900 }
 const prep = { ...model, providerId: 'mock', model: 'demo-interview-model' }
 let old = api.installNaturalAnswerScheme(api.createPromptWorkspaceFromState(state, 1), model, prep, 2)
@@ -95,6 +98,7 @@ async function resizeMain(width, height, zoom) {
 async function captureMain(name) {
   const image = await app.evaluate(async ({ BrowserWindow }, id) => {
     const win = BrowserWindow.fromId(id); win.show(); win.focus(); win.webContents.invalidate()
+    await win.webContents.executeJavaScript('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
     return (await win.webContents.capturePage(undefined, { stayAwake: true })).toDataURL()
   }, mainWindowId)
   await writeFile(path.join(artifacts, name), Buffer.from(image.split(',')[1], 'base64'))
@@ -382,6 +386,36 @@ try {
     await captureMain('0521-verified-quantity.png')
     report.checks.push('verified-quantity-is-visible-with-provenance-notice-and-retained-in-history')
     quantityFixture = false
+  }
+  if (process.argv.includes('--source-syntax')) {
+    syntaxFixture = 'role'
+    const roleQuestion = '槐溪项目你担任什么角色，做了什么？'
+    await page.getByPlaceholder('输入测试问题…').fill(roleQuestion)
+    await page.getByTitle('提交测试问题', { exact: true }).click()
+    await waitForCondition(() => page.evaluate(async question => (await window.interviewApi.state.load()).sessions[0]?.answers.some(item => item.question === question && item.speechSupport?.intent), roleQuestion))
+    const roleAnswer = await page.evaluate(async question => (await window.interviewApi.state.load()).sessions[0].answers.find(item => item.question === question && item.speechSupport?.intent), roleQuestion)
+    assert.equal(roleAnswer.answer.trim(), '我在槐溪项目担任测试成员，核对16个阈值。')
+    assert.equal(roleAnswer.speechSupport.sourceCheck.used.length, 2)
+    assert.equal(roleAnswer.speechSupport.sourceCheck.factCompositions[0].factIds.length, 2)
+    assert.deepEqual(roleAnswer.speechSupport.sourceCheck.rejected, [])
+    await page.locator('.final-answer .answer-text').scrollIntoViewIfNeeded()
+    await captureMain('0521-role-action.png')
+    syntaxFixture = 'quantity'
+    const quantityQuestion = '只报数量，槐溪项目核对了几个阈值？'
+    await page.getByPlaceholder('输入测试问题…').fill(quantityQuestion)
+    await page.getByTitle('提交测试问题', { exact: true }).click()
+    await waitForCondition(() => page.evaluate(async question => (await window.interviewApi.state.load()).sessions[0]?.answers.some(item => item.question === question && item.speechSupport?.intent), quantityQuestion))
+    const scalar = await page.evaluate(async question => (await window.interviewApi.state.load()).sessions[0].answers.find(item => item.question === question && item.speechSupport?.intent), quantityQuestion)
+    assert.equal(scalar.answer.trim(), '16个。')
+    assert.equal(scalar.speechSupport.verifiedBody, undefined)
+    assert.equal(scalar.speechSupport.sourceCheck.factProjections[0].text, '16个')
+    assert.ok(scalar.speechSupport.sourceCheck.used[0].quote.includes('16个阈值'))
+    await page.getByText('本地来源核验：采用1条原文', { exact: true }).click()
+    await page.getByText('按本题要求只显示数量：16个', { exact: true }).scrollIntoViewIfNeeded()
+    await captureMain('0521-quantity-projection.png')
+    await page.getByText('按本题要求只显示数量：16个', { exact: true }).locator('..').screenshot({ path: path.join(artifacts, '0521-quantity-projection-detail.png') })
+    syntaxFixture = ''
+    report.checks.push('role-and-own-action-are-composed-with-both-source-spans-retained', 'quantity-only-normal-stream-keeps-source-and-projection-without-false-recovery-notice')
   }
   await page.getByRole('button', { name: /结束面试/ }).click()
   await page.getByText('历史面试', { exact: true }).waitFor()

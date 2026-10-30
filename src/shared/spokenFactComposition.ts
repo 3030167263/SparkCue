@@ -1,9 +1,5 @@
 import type { SourceQuoteUnit } from './sourceQuote'
-import { contextualSpokenFact } from './spokenEvents'
-
-// Bounded subject/action syntax, not a similarity score. Unrecognized clauses
-// remain separate; 我爸/我负责的团队 must not become the subject 我 when joined.
-const OWN_ACTION = /^我(?:(?:没有|从未|未|不曾|曾经|主要|实际|独立|亲自))*(?:协助|参与|负责|整理|校验|核对|记录|维护|复核|提交|访谈|完成|调研|统计|处理|累计|设计|开发|测试|汇总|梳理|收集|跟进|对接|编写|推动)(?![了过]?的)/u
+import { spokenFactSyntax } from './spokenFactSyntax'
 
 export interface SpokenFactComposition {
   eventId: string
@@ -21,19 +17,17 @@ export class SpokenFactComposer {
   private open?: SpokenFactComposition
 
   write(unit: SourceQuoteUnit, partId: string, prefix = ''): string {
-    const scope = unit.eventScope, base = unit.baseText
-    const ownAction = scope && base && OWN_ACTION.test(base) && !base.includes('的')
-      && unit.text === contextualSpokenFact(base, scope)
-    if (!ownAction) return this.close() + prefix + unit.text + (/[。！？!?]$/u.test(unit.text) ? '' : '。') + '\n'
-    const predicate = base.slice(1)
-    if (!prefix && this.open?.eventId === scope.id && this.open.partId === partId
+    const syntax = spokenFactSyntax(unit)
+    if (!syntax || syntax.kind === 'decision') return this.close() + prefix + unit.text + (/[。！？!?]$/u.test(unit.text) ? '' : '。') + '\n'
+    const predicate = syntax.kind === 'own-action' ? syntax.predicate : undefined
+    if (predicate && !prefix && this.open?.eventId === syntax.eventId && this.open.partId === partId
       && this.open.factIds.length < 3 && this.open.text.length + predicate.length < 160) {
       const text = `，${predicate}`
       this.open.factIds.push(unit.id); this.open.text += text
       return text
     }
     const ending = this.close()
-    this.open = { eventId: scope.id, partId, actor: '我', factIds: [unit.id], text: prefix + unit.text }
+    this.open = { eventId: syntax.eventId, partId, actor: '我', factIds: [unit.id], text: prefix + unit.text }
     this.groups.push(this.open)
     return ending + this.open.text
   }

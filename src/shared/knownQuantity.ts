@@ -1,6 +1,10 @@
 import type { SourceQuoteUnit } from './sourceQuote'
 import { spokenFactForm } from './spokenGrammar'
 import { namesSpokenEvent } from './spokenEvents'
+
+export function requestsQuantityOnly(question: string): boolean {
+  return /(?:只|仅)(?:报|说|回答|给出|需要|要)(?:出)?(?:数量|数字|个数|数值)/u.test(question)
+}
 function explicitlyNamesQuantityEvent(question: string, unit: SourceQuoteUnit): boolean {
   const scope = unit.eventScope
   if (!scope) return !/项目/u.test(question)

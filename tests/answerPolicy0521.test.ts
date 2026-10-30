@@ -117,9 +117,12 @@ describe('0.5.21 task, spoken sources and stream regressions', () => {
     const output = decoder.push('我叫林舟，在甲公司做过产品实习生，我调研了30位用户，我主导了预算谈判。')
     expect(output).toContain('我叫林舟')
     expect(output).toContain('我在甲公司担任产品实习生')
-    expect(output).toContain('在甲公司中，我调研30位用户')
+    expect(output).toContain('我在甲公司担任产品实习生，调研30位用户')
     expect(output).not.toContain('主导')
-    expect(decoder.finish().support.sourceCheck?.rejected).toHaveLength(1)
+    const check = decoder.finish().support.sourceCheck!
+    expect(check.rejected).toHaveLength(1)
+    expect(check.used.some(unit => unit.quote.includes('调研30位用户'))).toBe(true)
+    expect(check.factCompositions?.[0].factIds).toHaveLength(2)
   })
   it('buffers a connector until a verified sentence and separates hypothetical future gaps', () => {
     const decoder = new SpeechStreamDecoder(request, 'facts-first-inference', 4)

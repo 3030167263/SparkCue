@@ -1,0 +1,41 @@
+{
+  "scope": "R7 block3 role/action syntax and scalar display",
+  "accepted": false,
+  "realModelValidated": false,
+  "paidCalls": 0,
+  "searchCalls": 0,
+  "unit": {
+    "passed": 1288,
+    "skipped": 2
+  },
+  "build": {
+    "typecheck": true,
+    "production": true
+  },
+  "desktop": {
+    "passed": true,
+    "checks": 23
+  },
+  "sourceHashFormat": "UTF-8 with CRLF normalized to LF",
+  "sourceHashes": {
+    "src/shared/spokenFactSyntax.ts": "855081598b3438f59b13418168e5377cdc1bf966e193e04aa1e71cf0244425c5",
+    "src/shared/spokenFactComposition.ts": "a74c4e11d7e6d15901d126f6782c1efc87ac10b7f75c5f295970f079eb2e71fa",
+    "src/shared/spokenFacts.ts": "3c8b8a0c4da56e5b2205b700a07719b76ff710505c5f7eeb74a6089c587d61c4",
+    "src/shared/spokenAnswerStream.ts": "f8db6a99dd4775e61184b3389a6831ee53e59c2396c93c4553046deb8e5e991f",
+    "src/shared/knownQuantity.ts": "d63faab0063da84eea685504b2cba7d2e1edf4c7ff9c6e73061f8f2199729497",
+    "src/shared/sourceQuoteStream.ts": "09945ce3c382e889d31c454eb88dfb1163b8f3e7c7ccfa27161de7aedc74ba08",
+    "src/renderer/src/components/SpeechSupportCard.tsx": "4702d91ef11a5e85da688f4af5df4b0ea8f265f165e6a97237b89c56db770809"
+  },
+  "originalR6LedgerSha256": "1340e6ffec8eff1a1527f32e4350ebd6d8e915f1c4ab84b83de22e12b4e6609f",
+  "originalR6LedgerUnchanged": true,
+  "correctedRegressions": [
+    "old display assertion expected a repeated project prefix",
+    "future condition after a sourced role must remain subject to normal task/fact checks",
+    "a sourced decision belongs to its original actor"
+  ],
+  "remainingWork": [
+    "introduction spine and question-context continuity",
+    "final review and candidate packaging",
+    "independent real-model quality and first-character acceptance"
+  ]
+}

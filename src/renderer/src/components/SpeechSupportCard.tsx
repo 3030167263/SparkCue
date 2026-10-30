@@ -37,6 +37,7 @@ export function SpeechSupportCard({ support, onConfirmFact }: { support?: Speech
     {support?.sourceCheck && <details><summary>本地来源核验：采用{support.sourceCheck.used.length}条原文{support.sourceCheck.rejected.length ? `，拦截${support.sourceCheck.rejected.length}段` : ''}{support.sourceCheck.missingSlots.length ? '，方案段落未完整' : ''}</summary>
       {support.sourceCheck.used.map((item) => <article key={item.id}><strong>{item.id} · {item.sourceId}</strong>{item.eventScope && <p>所属原文事件：{item.eventScope.title}{item.eventScope.aliases.length ? `（原文简称：${item.eventScope.aliases.join('、')}）` : ''}</p>}<blockquote>{item.quote}</blockquote><small>核验后的完整事实：{item.text}</small></article>)}
       {support.sourceCheck.factCompositions?.map((group, index) => <article key={`composition:${index}`}><strong>同句采用：{group.factIds.join('、')}</strong><p>{group.text}</p><small>同一事件中的本人行动合并显示，原文与人物归属保持不变。</small></article>)}
+      {support.sourceCheck.factProjections?.map((item, index) => <article key={`projection:${index}`}><strong>按本题要求只显示数量：{item.text}</strong><small>取自{item.factId} · {item.sourceId}。完整事实与原文保留在上方，没有计算、换算或推测。</small></article>)}
       {support.sourceCheck.rejected.map((item, index) => <article key={index}><strong>未进入口述正文</strong><p>{item.reason}</p><blockquote>{item.text}</blockquote></article>)}
       {support.sourceCheck.missingSlots.length > 0 && <p>本轮要求的方案段落尚未完整。请使用“按新设置重写”。</p>}
     </details>}

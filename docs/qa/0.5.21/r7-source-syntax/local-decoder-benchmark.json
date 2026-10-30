@@ -1,0 +1,22 @@
+{
+  "scope": "Synthetic local decoder only; excludes HTTP/model/ASR/renderer",
+  "measuredAt": "2026-10-30T18:17:42.891Z",
+  "paidCalls": 0,
+  "searchCalls": 0,
+  "sourceUnits": 12,
+  "firstFactEmittedSynchronously": true,
+  "timingsMs": {
+    "localDecoderToFirstFact": {
+      "samples": 200,
+      "median": 0.2540000000000191,
+      "p95": 0.6459000000000117,
+      "max": 1.1533000000000015
+    },
+    "localDecoderComplete": {
+      "samples": 200,
+      "median": 0.32380000000000564,
+      "p95": 0.7882999999999925,
+      "max": 1.290300000000002
+    }
+  }
+}

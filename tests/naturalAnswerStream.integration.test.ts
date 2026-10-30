@@ -71,6 +71,34 @@ function windowFor(chunks: StreamChunk[], tap?: (chunk: StreamChunk) => void): B
   return { isDestroyed: () => false, webContents: { send: (_channel: string, chunk: StreamChunk) => { chunks.push(chunk); tap?.(chunk) } } } as unknown as BrowserWindow
 }
 describe('natural prose over real local HTTP/SSE transport', () => {
+  it('retains same-event role/action composition and raw provenance through HTTP', async () => {
+    runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
+    const source = '项目经历  槐溪项目 · 测试成员 2025.01 – 2025.03 • 我核对16个阈值。'
+    const input: GenerateAnswerRequest = { ...request('role-action-http'), question: '槐溪项目你担任什么角色，做了什么？', evidence: [], candidateContext: { sourceDocumentIds: ['cv'], facts: [source] } }
+    responseOverride = '我在槐溪项目是测试成员，核对16个阈值。' + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ intent: { act: 'question', focus: '角色与实际行动', questionQuote: '担任什么角色' } })
+    const preview = await previewPrompt({ source: 'published', request: input }), chunks: StreamChunk[] = []
+    await generateAnswer(windowFor(chunks), input)
+    const done = chunks.find(chunk => chunk.done)!
+    expect(done.error).toBeUndefined()
+    expect(chunks.map(chunk => chunk.text).join('')).toBe('我在槐溪项目担任测试成员，核对16个阈值。\n')
+    expect(done.speechSupport?.sourceCheck?.factCompositions?.[0].factIds).toHaveLength(2)
+    expect(done.speechSupport?.sourceCheck?.rejected).toEqual([])
+    for (const unit of done.speechSupport!.sourceCheck!.used) expect(source.slice(unit.start, unit.end)).toBe(unit.quote)
+    expect(captured).toEqual(preview.providerRequest.body)
+  })
+  it('projects a requested quantity during normal streaming without labeling it as refusal recovery', async () => {
+    runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
+    const input: GenerateAnswerRequest = { ...request('quantity-projection-http'), question: '只报数量，槐溪项目核对了几个阈值？', evidence: [], candidateContext: { sourceDocumentIds: ['cv'], facts: ['项目：槐溪\n我核对16个阈值。'] } }
+    responseOverride = '在槐溪项目中，我核对16个阈值。' + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ intent: { act: 'question', focus: '核对数量', questionQuote: '几个阈值' } })
+    const chunks: StreamChunk[] = []
+    await generateAnswer(windowFor(chunks), input)
+    const done = chunks.find(chunk => chunk.done)!
+    expect(done.error).toBeUndefined()
+    expect(chunks.map(chunk => chunk.text).join('')).toBe('16个。\n')
+    expect(done.speechSupport?.verifiedBody).toBeUndefined()
+    expect(done.speechSupport?.sourceCheck?.used[0].quote).toBe('我核对16个阈值')
+    expect(done.speechSupport?.sourceCheck?.factProjections).toMatchObject([{ kind: 'literal-quantity', text: '16个', sourceId: 'fact:1' }])
+  })
   it('keeps current perspective through the production assembler, transport and decoder', async () => {
     runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
     const input: GenerateAnswerRequest = { ...request('current-perspective'), question: '我们很看重把边界讲清楚，你怎么看？', interactionMode: 'chat' }
