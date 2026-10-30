@@ -139,6 +139,7 @@ export class SpeechStreamDecoder {
   private emitted = 0
   private prose = ''
   private sourceStream?: SourceQuoteStream | SpokenAnswerStream
+  private verifiedBody?: SpeechAnswerSupport['verifiedBody']
   constructor(private context: SupportContext, private policy: NaturalAnswerConfiguration['supplementPolicy'] = 'anchored-actions-qualitative', private protocol: 1 | 2 | 3 | 4 = 1, sourceIds?: string[], sourcePolicy?: SourceQuotePolicy) {
     if (protocol === 3 || protocol === 4) {
       const request = { ...context, question: context.question ?? '', groundingLevel: context.groundingLevel ?? 5 }
@@ -147,11 +148,25 @@ export class SpeechStreamDecoder {
     }
   }
   currentAnswer(): string { return this.prose }
+  /** Called only after a successful transport completion, never on API errors. */
+  completeVerifiedBody(): string {
+    if (this.protocol !== 4 || !(this.sourceStream instanceof SpokenAnswerStream)) return ''
+    const tail = this.consume(this.sourceStream.finish())
+    if (this.prose.trim() || !this.raw.trim()) return tail
+    const known = this.sourceStream.recoverKnownQuantity()
+    if (!known) return tail
+    this.verifiedBody = { kind: 'known-quantity', factId: known.factId, sourceId: known.sourceId, modelNeedsInput: needsPrompt(this.raw, this.protocol) ? [needsPrompt(this.raw, this.protocol)] : [] }
+    this.raw = known.text + this.raw
+    this.prose = known.text
+    this.emitted = known.text.length
+    return tail + known.text
+  }
   failureReason(): string | undefined {
     if (!this.prose.trim() && this.sourceStream?.check().rejected.length) return '模型返回了内容，但没有通过本轮口述校验。请按当前设置重写；若仍失败，可在辅助区查看被拦截的句子和原因。原资料保留。'
     return undefined
   }
   currentNeedsInput(): string {
+    if (this.verifiedBody) return ''
     if (this.protocol === 1) return ''
     const index = this.raw.indexOf(NEEDS_INPUT_TOKEN)
     if (index < 0) return this.protocol === 4
@@ -225,6 +240,12 @@ export class SpeechStreamDecoder {
       support.status = 'partial'
       if (support.parts) support.parts.needsInput = 'invalid'
       support.warnings.push('辅助信息后出现了不属于该区域的内容，已保留明确缺口，未采用后续段落。')
+    }
+    if (this.verifiedBody) {
+      support.verifiedBody = this.verifiedBody
+      support.needsInput = []
+      delete support.gapType
+      support.warnings.push('模型未给出可用正文；本题数量已从本地唯一对应的原文片段恢复，未新增模型调用。')
     }
     return { text: verifiedTail + suffix, answer: this.prose.trim(), support }
   }

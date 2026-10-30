@@ -47,6 +47,12 @@ describe('non-blocking auxiliary repair bound to an immutable answer', () => {
     for (const [req, tr, support] of [[request, trace, { ...incomplete, status: 'complete' }], [{ ...request, stage: 'outline' }, trace, incomplete], [request, { ...trace, modules: [] }, incomplete]] as Array<[GenerateAnswerRequest, PromptExecutionTrace, SpeechAnswerSupport]>) await scheduleSpeechSupportRepair(window, req, env.provider, tr, answer, support)
     expect(env.request).not.toHaveBeenCalled(); expect(await listSpeechSupportRepairs()).toEqual([])
   })
+  it('preserves the local quantity recovery origin when repairing auxiliary fields', async () => {
+    const verifiedBody: NonNullable<SpeechAnswerSupport['verifiedBody']> = { kind: 'known-quantity', factId: 'S1', sourceId: 'fact:1', modelNeedsInput: ['请确认数量。'] }
+    await scheduleSpeechSupportRepair(window, request, env.provider, trace, answer, { ...incomplete, verifiedBody })
+    await complete()
+    expect(chunks.at(-1)?.speechSupport?.verifiedBody).toEqual(verifiedBody)
+  })
   it('preserves permission guidance when repairing only the missing intent', async () => {
     const question = '你如何理解工具选择？', needsInput = ['当前设置只使用已确认资料，可开启通用知识与方法。']
     env.request.mockResolvedValue(JSON.stringify({ citations: [], supplements: [], needsInput, intent: { act: 'question', focus: '工具选择', questionQuote: '如何理解工具选择' } }))

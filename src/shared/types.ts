@@ -264,6 +264,7 @@ export interface SpeechSupplement {
 }
 
 export interface SpeechAnswerSupport {
+  verifiedBody?: { kind: 'known-quantity'; factId: string; sourceId: string; modelNeedsInput: string[] }
   gapType?: 'personal-fact' | 'permission'
   effectiveAnswerPolicy?: import('./answerPolicy').EffectiveAnswerPolicy
   optionalPreparation?: string[]

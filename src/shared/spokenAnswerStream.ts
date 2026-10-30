@@ -5,6 +5,7 @@ import type { SourceQuoteCheck, SourceQuotePolicy } from './sourceQuoteStream'
 import { implicitPersonalContinuation, incompleteSpokenClause } from './spokenGrammar'
 import { explicitLaterStep, type SpokenTaskContract, type SpokenTaskPart } from './spokenTask'
 import { namesSpokenEvent } from './spokenEvents'
+import { knownQuantityFact } from './knownQuantity'
 
 const NEEDS = '<<<SPARKCUE_NEEDS_INPUT_V1>>>'
 const SUPPORT = '<<<SPARKCUE_SUPPORT_V1>>>'
@@ -37,6 +38,14 @@ export class SpokenAnswerStream {
   constructor(private units: SourceQuoteUnit[], private policy: SourceQuotePolicy, private effective: EffectiveAnswerPolicy, private contract: SpokenTaskContract) {}
   push(text: string): string { this.buffer += text; return this.drain(false) }
   finish(): string { return this.drain(true) }
+  recoverKnownQuantity(): { text: string; factId: string; sourceId: string } | undefined {
+    if (this.effective.kind !== 'personal-fact' || this.effective.mixed || this.contract.parts.length !== 1) return
+    const known = knownQuantityFact(this.effective.question, this.units)
+    if (!known) return
+    this.transition = ''
+    const text = this.fact(known.unit, known.text)
+    return text ? { text, factId: known.unit.id, sourceId: known.unit.sourceId } : undefined
+  }
   check(): SourceQuoteCheck {
     const parts = this.contract.parts.map(part => {
       const receipt = this.receipts.get(part.id) ?? { facts: 0, statements: 0 }
@@ -57,17 +66,17 @@ export class SpokenAnswerStream {
     receipt[kind]++; this.receipts.set(part.id, receipt)
   }
   private closeFirstBlock(): void { const part = this.currentPart(); if (part?.firstStepOnly && this.receipts.get(part.id)?.statements) this.closedFirstParts.add(part.id) }
-  private fact(unit: SourceQuoteUnit): string {
+  private fact(unit: SourceQuoteUnit, displayText = unit.text): string {
     const part = this.currentPart()
     if (this.invalidPart || part?.firstStepOnly || (part && (this.clarifiedParts.has(part.id) || !part.factIds.includes(unit.id)))) { this.reject(unit.text, '这条事实不属于本轮指定的回答范围，未移入当前部分。', 'scope'); return '' }
     const occurrence = `${part?.id ?? 'unassigned'}:${unit.text}`
     if (this.factOccurrences.has(occurrence)) return ''
     if (!this.used.has(unit.id) && this.used.size >= (this.policy.maxFacts ?? 64)) { this.suppressed.push(unit); return '' }
     this.factOccurrences.add(occurrence)
-    this.used.set(unit.id, unit)
+    this.used.set(unit.id, displayText === unit.text ? unit : { ...unit, text: displayText })
     this.afterFact = true
     this.record('facts')
-    return this.deliver(unit.text)
+    return this.deliver(displayText)
   }
   private deliver(text: string): string {
     const prefix = this.transition; this.transition = ''

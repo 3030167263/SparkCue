@@ -71,6 +71,25 @@ function windowFor(chunks: StreamChunk[], tap?: (chunk: StreamChunk) => void): B
   return { isDestroyed: () => false, webContents: { send: (_channel: string, chunk: StreamChunk) => { chunks.push(chunk); tap?.(chunk) } } } as unknown as BrowserWindow
 }
 describe('natural prose over real local HTTP/SSE transport', () => {
+  it('recovers a known quantity after model refusal while preserving provider errors', async () => {
+    runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
+    const input: GenerateAnswerRequest = { ...request('quantity-http'), question: '只说数量，星岚项目维护了几条用例？', evidence: [], candidateContext: { sourceDocumentIds: ['cv'], facts: ['项目：星岚\n我维护11条检索用例。'] } }
+    responseOverride = '<<<SPARKCUE_NEEDS_INPUT_V1>>>请确认用例数量。' + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ intent: { act: 'question', focus: '维护用例数量', questionQuote: '维护了几条用例' } })
+    const chunks: StreamChunk[] = []
+    await generateAnswer(windowFor(chunks), input)
+    const done = chunks.find(chunk => chunk.done)!
+    expect(done.error).toBeUndefined()
+    expect(chunks.map(chunk => chunk.text).join('')).toBe('11条。\n')
+    expect(done.speechSupport?.verifiedBody).toMatchObject({ kind: 'known-quantity', sourceId: 'fact:1' })
+    expect(done.speechSupport?.needsInput).toEqual([])
+    expect(done.promptTrace?.runtimeLatency?.firstBodyCharacterAt).toBeDefined()
+    responseMode = 'error'
+    const failed: StreamChunk[] = []
+    await generateAnswer(windowFor(failed), { ...input, requestId: 'quantity-http-error' })
+    expect(failed.find(chunk => chunk.done)?.error).toContain('429')
+    expect(failed.map(chunk => chunk.text).join('')).toBe('')
+    expect(failed.find(chunk => chunk.done)?.speechSupport?.verifiedBody).toBeUndefined()
+  })
   it('sends and decodes the same explicit corrected fact with original turn provenance', async () => {
     runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
     const input: GenerateAnswerRequest = { ...request('corrected-number-http'), question: '锦帆项目按更正后的口径，实际整理了多少条记录？', evidence: [], candidateContext: { sourceDocumentIds: ['cv'], facts: ['项目：锦帆\n我整理17条记录。'] }, actualDialogue: { sessionId: 's', capturedAt: 3, turns: [{ id: 'fix', speaker: 'candidate', label: '我', text: '更正一下，实际整理了19条记录，不是17条。', timestamp: 2 }] } }

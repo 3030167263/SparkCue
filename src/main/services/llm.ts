@@ -48,9 +48,9 @@ export function acknowledgeAnswerPresentation(requestId: string, at: number, sur
   return { ...timing }
 }
 
-function emit(window: BrowserWindow, chunk: StreamChunk): void {
+function emit(window: BrowserWindow, chunk: StreamChunk, alreadyDecoded = false): void {
   const speech = speechStreams.get(chunk.requestId)
-  if (speech) {
+  if (speech && !alreadyDecoded) {
     const text = chunk.text ? speech.decoder.push(chunk.text) : ''
     if (text && firstMeaningfulSpeechSentence(speech.decoder.currentAnswer())) speech.onSentence()
     chunk = { ...chunk, text }
@@ -60,6 +60,7 @@ function emit(window: BrowserWindow, chunk: StreamChunk): void {
     }
     if (!chunk.text && !chunk.done && !chunk.error) return
   }
+  if (speech && alreadyDecoded && chunk.text && firstMeaningfulSpeechSentence(speech.decoder.currentAnswer())) speech.onSentence()
   const timing = responseTimings.get(chunk.requestId)
   if (timing) {
     recordBodyChunk(timing, chunk.text, Date.now())
@@ -441,6 +442,10 @@ async function executeAnswer(
     else await streamOpenAi(window, provider, apiKey, request, prepared, controller.signal, onText)
     })
     if (!controller.signal.aborted) {
+      if (runtimeLatency.firstTokenAt) {
+        const knownBody = speechStreams.get(request.requestId)?.decoder.completeVerifiedBody()
+        if (knownBody) emit(window, { requestId: request.requestId, text: knownBody, done: false }, true)
+      }
       if (!runtimeLatency.firstTokenAt || (speechStreams.has(request.requestId) && !speechStreams.get(request.requestId)!.decoder.currentAnswer().trim() && !speechStreams.get(request.requestId)!.decoder.currentNeedsInput())) throw new Error(speechStreams.get(request.requestId)?.decoder.failureReason() ?? '模型未返回回答或需要补充的信息，请检查模型配置或重试。')
       runtimeLatency.status = 'completed'
       runtimeLatency.fullResponseAt = Date.now()

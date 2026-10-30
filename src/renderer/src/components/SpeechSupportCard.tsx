@@ -27,6 +27,7 @@ export function SpeechSupportCard({ support, onConfirmFact }: { support?: Speech
   return <aside className="speech-support-card" data-testid="speech-support-card" aria-label="口述候选稿核实说明">
     <strong>本轮依据与补充</strong>
     {support?.effectiveAnswerPolicy && <p data-testid="effective-answer-policy">这条回答使用：{support.effectiveAnswerPolicy.label} · 表达档位{support.effectiveAnswerPolicy.level}/10 · {support.effectiveAnswerPolicy.allowKnowledge ? '允许通用知识与方法' : '仅使用已确认事实'}。个人经历须有来源。{support.effectiveAnswerPolicy.inheritedQuestion ? `承接的问题：${support.effectiveAnswerPolicy.question}` : ''}</p>}
+    {support?.verifiedBody && <p role="status">模型未给出可用正文。本题数量已从唯一对应的已核验片段恢复。可展开“本地来源核验”查看原文。</p>}
     {support?.optionalPreparation?.length ? <details><summary>后续可能需要的资料，不影响本题</summary>{support.optionalPreparation.map((item, index) => <p key={index}>{item}</p>)}</details> : null}
     {taskCoverage && <details data-testid="spoken-task-coverage"><summary>{taskCoverage.contract.firstStepOnly ? '本轮只要求第一步' : '本轮问题的回应情况'}</summary>
       {taskCoverage.contract.parts.map((part, index) => { const receipt = taskCoverage.parts.find(item => item.id === part.id); return <article key={part.id}><strong>第{index + 1}部分：{part.question}</strong><p>{receipt?.status === 'received' ? '已收到关联段落。' : receipt?.status === 'clarification' ? '这一部分需要先澄清对象。' : receipt?.status === 'empty' ? '尚未收到符合这一部分范围的内容。' : '尚未关联到这一部分，请对照正文核对。'}</p></article> })}
