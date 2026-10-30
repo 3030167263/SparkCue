@@ -1,0 +1,101 @@
+// User approved at most 40 R5 holdout requests on 2026-10-30. Fixed validation only.
+// No Prompt tuning, automatic support-repair call, retry or search in this run.
+import { _electron as electron } from 'playwright-core'
+import { build } from 'esbuild'
+import { copyFile, mkdir, readFile, writeFile, access } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import path from 'node:path'
+import assert from 'node:assert/strict'
+import { finalFacts, finalCases } from './fixtures/answer-0521-r5-holdout40.mjs'
+assert.ok(process.argv.includes('--user-approved-40'),'Explicit user authorization is required')
+const root=path.resolve(import.meta.dirname,'..'), folder=path.join(root,'work/0.5.21/r5-holdout40'), profile=path.join(folder,'profile')
+const ledger=path.join(folder,'calls.jsonl'), oldLedger=path.join(root,'work/0.5.21/real/calls.jsonl'), archive=path.join(root,'dist/win-unpacked/resources/app.asar')
+const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
+const exists=async file=>{try{await access(file);return true}catch(e){if(e.code==='ENOENT')return false;throw e}}
+const used=async()=>await exists(ledger)?(await readFile(ledger,'utf8')).trimEnd().split('\n').map(JSON.parse).filter(row=>row.type==='request').length:0
+const oldBytes=await readFile(oldLedger), oldCount=oldBytes.toString().trimEnd().split('\n').map(JSON.parse).filter(row=>row.type==='request').length
+assert.equal(oldCount,50)
+assert.equal(execFileSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8'}).trim(),'','Freeze source before validation')
+const checkpoint={campaign:'sparkcue-0.5.21-r5-holdout40',limit:40,searchLimit:0,model:'deepseek-flash',sourceCommit:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),asarSha256:sha(await readFile(archive)),fixtureSha256:sha(await readFile(path.join(root,'scripts/fixtures/answer-0521-r5-holdout40.mjs'))),runnerSha256:sha(await readFile(import.meta.filename)),prior50LedgerSha256:sha(oldBytes),facts:finalFacts,cases:finalCases,authorization:'User approved40 fixed-validation requests; failed and cancelled requests count. No retries or search.',scope:'Production assembler, provider transport, decoder and native compact renderer. Independent text scenarios; not ASR validation. Automatic auxiliary repair is disabled with a practice request identifier; primary Prompt and parsing stay unchanged.'}
+await mkdir(folder,{recursive:true})
+if(await exists(path.join(folder,'manifest.json'))) assert.deepEqual(JSON.parse(await readFile(path.join(folder,'manifest.json'),'utf8')),checkpoint)
+else{
+ const compiled=await build({stdin:{contents:`export {createDefaultState} from './src/shared/defaults';export {createPromptWorkspaceFromState} from './src/shared/promptWorkspace';export {installNaturalAnswerScheme,NATURAL_SCHEME_ID} from './src/shared/prompts/naturalAnswerPrompts';`,resolveDir:root},write:false,bundle:true,format:'esm',platform:'node',logLevel:'silent'})
+ const api=await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`)
+ await mkdir(profile,{recursive:true})
+ for(const file of ['provider-secrets.json','Local State']) await copyFile(path.join(root,'work/0.5.20/real/profile',file),path.join(profile,file))
+ const previous=JSON.parse(await readFile(path.join(root,'work/0.5.20/real/profile/interview-state.json'),'utf8')),state=api.createDefaultState()
+ state.providers=previous.providers;assert.ok(state.providers.some(item=>item.id==='deepseek'))
+ state.providers.find(item=>item.id==='deepseek').model=checkpoint.model
+ state.settings.asr={...state.settings.asr,mode:'demo',localAutoStart:false};state.settings.uiTheme='clear';state.settings.captureProtection=false
+ state.settings.activeProviderId='deepseek';state.settings.modelBindings={answer:{providerId:'deepseek',modelId:checkpoint.model},preparation:{providerId:'mock',modelId:'demo-interview-model'}}
+ const workspace=api.installNaturalAnswerScheme(api.createPromptWorkspaceFromState(state,1),{providerId:'deepseek',model:checkpoint.model,temperature:.25,maxOutputTokens:1600},{providerId:'mock',model:'demo-interview-model',temperature:.25,maxOutputTokens:900},2)
+ workspace.currentSchemeId=api.NATURAL_SCHEME_ID
+ await writeFile(path.join(profile,'interview-state.json'),JSON.stringify(state));await writeFile(path.join(profile,'prompt-workspace.json'),JSON.stringify(workspace))
+ await writeFile(path.join(profile,'window-privacy.json'),JSON.stringify({shortcut:'Control+Alt+Shift+F23'}))
+ // Existing transport format, separate immutable40-call ledger. No extension.
+ await writeFile(ledger,JSON.stringify({type:'campaign',id:'sparkcue-0.5.20',modelLimit:40,searchLimit:0})+'\n',{flag:'wx'})
+ await writeFile(path.join(folder,'manifest.json'),JSON.stringify(checkpoint,null,2),{flag:'wx'})
+}
+const results=[],errors=[], startedAt=Date.now(), env={...process.env,INTERVIEW_COPILOT_USER_DATA:profile,APPDATA:profile,LOCALAPPDATA:profile,SPARKCUE_0520_QA_LEDGER:ledger,SPARKCUE_0519_QA_LEDGER:'',SPARKCUE_EVALUATION_LEDGER:''}
+const app=await electron.launch({executablePath:path.join(root,'dist/win-unpacked/windows.software.exe'),args:[],cwd:root,env,timeout:60000})
+try{
+ const main=await app.firstWindow();await main.getByTestId('window-chrome').waitFor();assert.equal(await main.evaluate(()=>window.interviewApi.secrets.has('deepseek')),true)
+ await main.evaluate(async()=>{
+  window.finalChunks={};window.finalReading=null
+  window.interviewApi.llm.onChunk(chunk=>{
+   const list=window.finalChunks[chunk.requestId];if(!list)return;list.push(chunk)
+   if(window.finalReading?.generation.revisionId===chunk.requestId){
+    if(chunk.text)window.finalReading.answer+=chunk.text
+    if(chunk.done){window.finalReading.generation.phase=chunk.error?'error':'complete';window.finalReading.speechSupport=chunk.speechSupport;window.finalReading.error=chunk.error??''}
+    void window.interviewApi.transparent.publish(window.finalReading)
+   }
+  })
+  await window.interviewApi.media.setCompactInterview(true)
+ })
+ const until=Date.now()+10000
+ while(!app.windows().some(page=>page.url().includes('surface=overlay'))&&Date.now()<until)await new Promise(resolve=>setTimeout(resolve,50))
+ const panel=app.windows().find(page=>page.url().includes('surface=overlay'));assert.ok(panel)
+ for(const row of finalCases){
+  const file=path.join(folder,`${row.id}.json`), sent=path.join(folder,`${row.id}.sent.json`)
+  if(await exists(file)){results.push(JSON.parse(await readFile(file,'utf8')));continue}
+  if(await exists(sent)){errors.push(`Unresolved prior submission:${row.id}; no automatic resend`);break}
+  const before=await used();if(before>=40){errors.push('40-call cap reached');break}
+  assert.equal(sha(await readFile(archive)),checkpoint.asarSha256)
+  const selection=await main.evaluate(async policy=>{
+   let w=await window.interviewApi.prompts.load()
+   const saved=await window.interviewApi.prompts.configure({schemeId:w.currentSchemeId,inferencePolicy:policy,notes:'固定验收案例指定的事实权限；不修改提示词。'})
+   w=saved.workspace;const scheme=w.schemes.find(item=>item.id===w.currentSchemeId)
+   return{schemeId:scheme.id,versionId:scheme.activeVersionId,configurationRevision:w.configuration.current[scheme.id]}
+  },row.policy??'facts-first-inference')
+  const requestId=`preparation-practice-r5fixed40-${row.id}`
+  await main.evaluate(async({id,question,level})=>{
+   window.finalChunks[id]=[]
+   window.finalReading={sessionId:id,transcripts:[],records:[],question,answer:'',outline:'',status:'固定案例真实验收',error:'',answerLength:'standard',groundingLevel:level,transcriptionPaused:false,generationPaused:false,generation:{turnId:id,revisionId:id,question,stage:'final',phase:'generating'}}
+   await window.interviewApi.transparent.publish(window.finalReading)
+  },{id:requestId,question:row.question,level:row.level})
+  await panel.locator(`[data-reading-version="${requestId}"]`).waitFor({timeout:10000})
+  assert.equal(await panel.evaluate(()=>window.interviewApi.transparent.current().then(state=>state.readingSession.selectedId)),requestId)
+  const started=Date.now(), input={requestId,providerId:'deepseek',modelSelection:{providerId:'deepseek',modelId:checkpoint.model},question:row.question,interactionMode:row.interactionMode??'question',groundingLevel:row.level,stage:'final',answerLength:'standard',role:'客服产品经理',transcriptContext:'',evidence:[{documentId:'jd-final',documentName:'合成JD',documentType:'job-description',quote:'负责门店客服需求调研、工单分流与业务口径整理。重视协作、信息准确和可验证的个人贡献。',score:1}],candidateContext:{name:'顾宁',facts:finalFacts,sourceDocumentIds:['cv-final']},customInstructions:'',language:'zh',framework:'direct',promptScheme:selection,...(row.dialogue?{actualDialogue:{sessionId:requestId,capturedAt:started,turns:row.dialogue.map(([speaker,text],index)=>({id:`${requestId}-${index}`,speaker,label:speaker==='candidate'?'我':'面试官',text,timestamp:started-1000+index}))}}:{}),latencyContext:{origin:'live-answer',questionFinalizedAt:started,contextReadyAt:started}}
+  await writeFile(sent,JSON.stringify({requestId,started,before,sourceCommit:checkpoint.sourceCommit}),{flag:'wx'})
+  await main.evaluate(input=>{void window.interviewApi.llm.generate(input)},input)
+  let timeout=false
+  try{await main.waitForFunction(id=>window.finalChunks[id].some(chunk=>chunk.done),requestId,{timeout:60000})}catch{timeout=true;await main.evaluate(id=>window.interviewApi.llm.cancel(id),requestId)}
+  const snapshot=await main.evaluate(id=>({chunks:window.finalChunks[id]}),requestId),answer=snapshot.chunks.map(chunk=>chunk.text??'').join('').trim()
+  if(answer)await main.waitForFunction(id=>window.finalChunks[id].some(chunk=>chunk.runtimeLatency?.firstBodyVisibleAt),requestId,{timeout:3000}).catch(()=>{})
+  const chunks=await main.evaluate(id=>window.finalChunks[id],requestId),done=chunks.find(chunk=>chunk.done),after=await used()
+  const result={...row,requestId,timeout,answer,error:done?.error,support:done?.speechSupport,trace:done?.promptTrace,timings:chunks.filter(chunk=>chunk.runtimeLatency).map(chunk=>chunk.runtimeLatency),durationMs:Date.now()-started,callsBefore:before,callsAfter:after,qualityJudgment:'pending-human-review'}
+  await writeFile(file,JSON.stringify(result,null,2),{flag:'wx'});results.push(result)
+  if(['r5-intro-4','r5-depth-1','r5-depth-10','r5-chat-3','r5-fact-3','r5-compound-1'].includes(row.id))await panel.screenshot({path:path.join(folder,`${row.id}-real.png`)})
+  console.log(JSON.stringify({id:row.id,characters:answer.length,error:result.error,timeout,rejected:result.support?.sourceCheck?.rejected.length,callsUsed:after,firstVisibleMs:result.timings.find(t=>t.firstBodyVisibleAt)?.firstBodyVisibleAt-started}))
+  if(after-before!==1){errors.push(`Unexpected request count for${row.id}:${after-before}`);break}
+  if(/余额不足|Insufficient Balance|401|403|402/iu.test(result.error??'')){errors.push(result.error);break}
+ }
+}catch(error){errors.push(error.stack);process.exitCode=1}
+finally{
+ const count=await used();assert.equal(sha(await readFile(oldLedger)),checkpoint.prior50LedgerSha256)
+ const report={campaign:checkpoint.campaign,startedAt,completedAt:Date.now(),casesCompleted:results.length,modelCalls:count,priorDebugModelCalls:50,priorFrozenValidationModelCalls:40,newCampaignCalls:count,searchCalls:0,sourceCommit:checkpoint.sourceCommit,asarSha256:checkpoint.asarSha256,completed:results.length===40&&count===40&&!errors.length,qualityAccepted:false,results:results.map(({trace,support,timings,...rest})=>rest),errors}
+ await writeFile(path.join(folder,`report-${Date.now()}.json`),JSON.stringify(report,null,2));await app.close().catch(()=>{})
+ console.log(JSON.stringify({completed:results.length,callsUsed:count,errors}))
+}
