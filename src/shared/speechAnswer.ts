@@ -13,6 +13,16 @@ import { buildSpokenTaskContract, incompleteSpokenTask } from './spokenTask'
 
 const TOKEN = SPEECH_SUPPORT_DELIMITER.trim()
 export const NEEDS_INPUT_TOKEN = '<<<SPARKCUE_NEEDS_INPUT_V1>>>'
+function needsPrompt(raw: string, protocol: number): string {
+  const index = raw.indexOf(NEEDS_INPUT_TOKEN)
+  if (index < 0) return ''
+  const start = index + NEEDS_INPUT_TOKEN.length
+  const end = raw.indexOf(protocol === 4 ? '<<<' : TOKEN, start)
+  const text = raw.slice(start, end < 0 ? undefined : end)
+  // A later body/unknown marker does not belong in the visible gap prompt.
+  // Hold a split marker prefix until its next chunk arrives as well.
+  return (protocol === 4 ? text.replace(/<{1,2}$/u, '') : text).trim()
+}
 const normalized = (text: string) => text.replace(/\s+/gu, '').toLowerCase()
 const safeText = (value: unknown, limit: number) => typeof value === 'string' ? redactCredentialText(value).trim().slice(0, limit) : ''
 export function pendingSpeechSupport(): SpeechAnswerSupport {
@@ -147,8 +157,7 @@ export class SpeechStreamDecoder {
     if (index < 0) return this.protocol === 4
       ? speechGaps('', effectiveAnswerPolicy({ ...this.context, question: this.context.question ?? '' }, this.policy), this.sourceStream?.check().used.length ?? 0).needsInput.join('\n')
       : this.sourceStream?.check().rejected.length ? '本轮部分个人信息未能通过来源校验。请补充真实信息，或按当前资料重写。' : ''
-    const end = this.raw.indexOf(TOKEN, index + NEEDS_INPUT_TOKEN.length)
-    const prompt = this.raw.slice(index + NEEDS_INPUT_TOKEN.length, end < 0 ? undefined : end).trim()
+    const prompt = needsPrompt(this.raw, this.protocol)
     return this.protocol === 4 ? speechGaps(prompt, effectiveAnswerPolicy({ ...this.context, question: this.context.question ?? '' }, this.policy), this.sourceStream?.check().used.length ?? 0).needsInput.join('\n') : prompt
   }
   push(text: string): string {
@@ -178,8 +187,7 @@ export class SpeechStreamDecoder {
     const support: SpeechAnswerSupport = index >= 0
       ? parseSpeechSupport(this.raw.slice(index + TOKEN.length), { ...this.context, answer: this.prose.trim() }, this.policy, this.protocol === 1 ? 1 : 2)
       : { ...pendingSpeechSupport(), ...(this.protocol !== 1 ? { version: 2 as const } : {}), status: 'invalid', warnings: ['本次未返回辅助信息。'] }
-    const needsIndex = this.raw.indexOf(NEEDS_INPUT_TOKEN), needsEnd = needsIndex < 0 ? -1 : this.raw.indexOf(TOKEN, needsIndex + NEEDS_INPUT_TOKEN.length)
-    const prompt = needsIndex < 0 ? '' : this.raw.slice(needsIndex + NEEDS_INPUT_TOKEN.length, needsEnd < 0 ? undefined : needsEnd).trim()
+    const prompt = needsPrompt(this.raw, this.protocol)
     if (prompt && !this.sourceStream) {
       const lines = (text: string) => normalized(text.replace(/(?:^|\n)\s*(?:[-*•]|\d+[.、])\s*/gu, ''))
       const matches = lines((support.needsInput ?? []).join('\n')) === lines(prompt)
@@ -210,6 +218,13 @@ export class SpeechStreamDecoder {
         if (this.protocol !== 4 && support.sourceCheck.rejected.length && !support.needsInput?.length) support.needsInput = ['本轮部分个人信息未能通过来源校验。请补充真实信息，或按当前资料重写。']
         support.warnings.push(...(support.sourceCheck.rejected.some(item => item.category !== 'scope') ? ['部分内容未通过本地来源核验，未进入口述正文。'] : []), ...(support.sourceCheck.rejected.some(item => item.category === 'scope') ? ['部分候选内容超出本轮回答范围，未进入正文。'] : []), ...(support.sourceCheck.missingSlots.length ? ['本轮方案段落未完整生成，可按当前设置重写。'] : []))
       }
+    }
+    const needsStart = this.raw.indexOf(NEEDS_INPUT_TOKEN)
+    const nextMarker = needsStart < 0 ? -1 : this.raw.indexOf('<<<', needsStart + NEEDS_INPUT_TOKEN.length)
+    if (this.protocol === 4 && nextMarker >= 0 && !this.raw.startsWith(TOKEN, nextMarker)) {
+      support.status = 'partial'
+      if (support.parts) support.parts.needsInput = 'invalid'
+      support.warnings.push('辅助信息后出现了不属于该区域的内容，已保留明确缺口，未采用后续段落。')
     }
     return { text: verifiedTail + suffix, answer: this.prose.trim(), support }
   }

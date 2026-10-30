@@ -82,6 +82,17 @@ export function spokenFactRegistry(context: Context): string {
  * negation and actor. This is deliberately not semantic similarity. */
 export function matchesSpokenFact(text: string, unit: SourceQuoteUnit): boolean {
   const variants = [unit.text, ...(unit.baseText ? [unit.baseText] : []), ...(unit.eventScope && unit.baseText ? unit.eventScope.aliases.map(alias => contextualSpokenFact(unit.baseText!, unit.eventScope!, alias)) : [])]
+  // Move only the explicit first-person subject around its source heading.
+  // Keep the complete action unchanged. Team/manager statements cannot gain I.
+  if (unit.eventScope && unit.baseText?.startsWith('我') && !unit.baseText.startsWith('我们')) {
+    for (const title of [unit.eventScope.title, ...unit.eventScope.aliases]) {
+      const names = unit.eventScope.kind === 'project'
+        ? [title.endsWith('项目') ? title : `${title}项目`, title.replace(/项目$/u, '')] : [title]
+      for (const name of new Set(names)) for (const location of ['', '中', '里']) {
+        variants.push(`我在${name}${location}${unit.baseText.slice(1)}`)
+      }
+    }
+  }
   const role = unit.text.match(/^我在(.+?)担任(.+)$/u)
   if (role && /\d{4}/u.test(unit.quote)) {
     variants.push(`在${role[1]}做过${role[2]}`, `我之前在${role[1]}担任${role[2]}`, `我在${role[1]}做${role[2]}`)

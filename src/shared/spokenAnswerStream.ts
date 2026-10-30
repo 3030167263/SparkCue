@@ -71,7 +71,8 @@ export class SpokenAnswerStream {
   }
   private deliver(text: string): string {
     const prefix = this.transition; this.transition = ''
-    return (prefix ? prefix.replace(/[。！？!?，,]+$/u, '') + '，' : '') + text + (/[。！？!?]$/u.test(text) ? '' : '。') + '\n'
+    const connector = prefix.replace(/[。！？!?，,]+$/u, '')
+    return (connector ? connector + (/^(?:也|还|并)$/u.test(connector) ? '' : '，') : '') + text + (/[。！？!?]$/u.test(text) ? '' : '。') + '\n'
   }
   private speech(raw: string): string {
     const text = raw.trim().replace(/^[，,；;：:]+/u, '')
@@ -107,7 +108,15 @@ export class SpokenAnswerStream {
     // whole sentence by overlap, similarity or a shared number.
     const clauses = text.split(/[，,；;]/u).map(part => part.trim()).filter(Boolean)
     if (clauses.length > 1 && clauses.some(part => this.units.some(unit => matchesSpokenFact(part, unit)))) {
-      return clauses.map(part => this.speech(part)).join('')
+      // A fact boundary must not turn every remaining comma into a full stop.
+      // Preserve adjacent conditions and their main clauses as one statement.
+      let output = '', pending: string[] = []
+      const flush = () => { if (pending.length) { output += this.speech(pending.join('，')); pending = [] } }
+      for (const clause of clauses) {
+        if (this.units.some(unit => matchesSpokenFact(clause, unit))) { flush(); output += this.speech(clause) }
+        else pending.push(clause)
+      }
+      flush(); return output
     }
     const stance = text.replace(/我(?:自己)?的(?:结论|观点|看法|理解|判断|建议|思路|体会|感受)(?:是|在于)?/gu, '结论')
       // Remove only the viewpoint subject. Keep its object and the rest of
@@ -123,7 +132,7 @@ export class SpokenAnswerStream {
     const clarification = this.mode === 'C'
     if (clarification && (text.length > 80 || !/[？?]$/u.test(text))) { this.reject(text, '澄清应为一个简短问题。'); return '' }
     if (clarification && part) this.clarifiedParts.add(part.id)
-    const transition = /^(?:您好|你好|谢谢|具体来说|另外|同时|接下来|这部分|再说|我的理解是)[。！!]?$/u.test(text)
+    const transition = /^(?:您好|你好|谢谢|具体来说|另外|同时|接下来|这部分|再说|我的理解是|也|还|并)[。！!]?$/u.test(text)
     if (transition) { this.transition = text; return '' }
     if (!clarification && !transition && !this.effective.allowKnowledge && !this.effective.allowMethods) { this.reject(text, '本轮未开启通用知识或方法推演。'); return '' }
     if (!clarification && this.currentPart() && !this.currentPart()!.allowGeneral) { this.reject(text, '当前部分问的是本人过去事实，不能用未来方法或通用解释代替。', 'scope'); return '' }
