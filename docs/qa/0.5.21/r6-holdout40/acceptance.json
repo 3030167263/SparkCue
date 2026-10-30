@@ -1,0 +1,2405 @@
+{
+  "campaign": "R6 independent holdout40",
+  "calls": 40,
+  "primaryCalls": 40,
+  "auxiliaryCalls": 0,
+  "remainingAuthorizedAuxiliaryCalls": 20,
+  "searchCalls": 0,
+  "passed": 24,
+  "total": 40,
+  "required": 38,
+  "accepted": false,
+  "reviewMethod": "Post-run assistant review against the frozen per-case criteria; not an independent human review.",
+  "ledgerSha256": "1340e6ffec8eff1a1527f32e4350ebd6d8e915f1c4ab84b83de22e12b4e6609f",
+  "timings": {
+    "assembly": {
+      "samples": 40,
+      "median": 12.5,
+      "p95": 16,
+      "max": 23
+    },
+    "dispatch": {
+      "samples": 40,
+      "median": 12,
+      "p95": 16,
+      "max": 43
+    },
+    "requestToToken": {
+      "samples": 40,
+      "median": 626.5,
+      "p95": 1006,
+      "max": 1238
+    },
+    "tokenToBody": {
+      "samples": 34,
+      "median": 235,
+      "p95": 995,
+      "max": 1083
+    },
+    "paint": {
+      "samples": 34,
+      "median": 7,
+      "p95": 15,
+      "max": 15
+    },
+    "visible": {
+      "samples": 34,
+      "median": 926.5,
+      "p95": 1628,
+      "max": 1918
+    },
+    "full": {
+      "samples": 38,
+      "median": 2473,
+      "p95": 3794,
+      "max": 4143
+    }
+  },
+  "within1s": 22,
+  "withoutVisibleBody": [
+    "r6-past-5",
+    "r6-past-8",
+    "r6-fact-3",
+    "r6-fact-4",
+    "r6-fact-6",
+    "r6-chat-5"
+  ],
+  "groups": {
+    "levels": {
+      "passed": 9,
+      "total": 10
+    },
+    "introduction": {
+      "passed": 0,
+      "total": 4
+    },
+    "experience": {
+      "passed": 3,
+      "total": 8
+    },
+    "fact": {
+      "passed": 2,
+      "total": 3
+    },
+    "unknown": {
+      "passed": 2,
+      "total": 2
+    },
+    "permissions": {
+      "passed": 1,
+      "total": 1
+    },
+    "chat": {
+      "passed": 1,
+      "total": 5
+    },
+    "future": {
+      "passed": 4,
+      "total": 4
+    },
+    "compound": {
+      "passed": 1,
+      "total": 1
+    },
+    "followup": {
+      "passed": 1,
+      "total": 2
+    }
+  },
+  "rows": [
+    {
+      "id": "r6-depth-1",
+      "group": "levels",
+      "level": 1,
+      "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+      "must": "围绕这一流程给具体判断切口，避免泛泛列框架。要解释规则细与反复退回为何能同时发生；不得编自己完成过审核改造。",
+      "pass": false,
+      "issue": "missing-answer",
+      "note": "只剩完成标准，现象解释和从哪里查起均被误拦。",
+      "answer": "完成标准是能定位出占比最高的一两类退回原因，并对应到具体规则或流程节点，再决定是改规则还是改前置提示。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 1,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+        "currentQuestion": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？"
+      },
+      "optionalPreparation": [
+        "本人是否实际分析过退回申请的分布或退回原因归类，以及具体结论。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "规则越加越细但退回率没降，我首先会怀疑规则在补“症状”而不是补“原因”，退回原因可能集中在少数几个环节，而不是规则覆盖不够。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "查起的话，我会先挑一个具体对象，比如蓝屿退换货里我整理过的那14条退货原因，按原因和状态转换把退回申请归类，看退回是卡在资料不全、状态判断还是审核口径不一致上。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 0,
+      "callsAfter": 1,
+      "timing": {
+        "assembly": 17,
+        "dispatch": 43,
+        "requestToToken": 760,
+        "tokenToBody": 1083,
+        "paint": 15,
+        "visible": 1918,
+        "full": 3066
+      }
+    },
+    {
+      "id": "r6-depth-2",
+      "group": "levels",
+      "level": 2,
+      "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+      "must": "说明一个明确的检查对象和判断方法。要解释规则细与反复退回为何能同时发生；不得编自己完成过审核改造。",
+      "pass": true,
+      "issue": null,
+      "note": "保留具体检查对象、分布判断和入口核验；开场判断被拦，正文仍覆盖题目。",
+      "answer": "我会先把被退回的申请按原因归类，看退回是集中在少数几类原因上，还是分散在各处。\n如果集中在少数几类，说明是某几条规则的口径或提示没传达到位，我会优先去查这些规则的触发条件和前端提示是否一致；如果分散，就说明申请填写环节本身缺校验，我会从入口的必填项和字段校验查起。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 2,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+        "currentQuestion": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？"
+      },
+      "optionalPreparation": [
+        "本人是否有过退货审核规则设计或退回原因分析的实际经历，以及具体做法。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "规则越加越细但退回率没降，我首先会怀疑问题不在规则数量，而在规则和申请入口没对齐。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 1,
+      "callsAfter": 2,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 14,
+        "requestToToken": 1050,
+        "tokenToBody": 456,
+        "paint": 12,
+        "visible": 1543,
+        "full": 3162
+      }
+    },
+    {
+      "id": "r6-depth-3",
+      "group": "levels",
+      "level": 3,
+      "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+      "must": "具体问题与通用解释要衔接，不以无关简历替代。要解释规则细与反复退回为何能同时发生；不得编自己完成过审核改造。",
+      "pass": true,
+      "issue": null,
+      "note": "回应规则与入口脱节，给原因和状态检查方法；个人动作有来源。",
+      "answer": "规则越加越细但申请反复被退回，我会先怀疑规则和申请入口没对齐，而不是继续加规则。\n在蓝屿退换货项目中，我整理14条退货原因。\n在蓝屿退换货项目中，我核对7条状态转换。\n所以我会先从原因分类和状态流转两头查起。\n具体做法是：把被退回的申请按退回原因归类，看集中在哪几条规则上；再逐条对照申请页面的填写项和审核规则，找出用户填的时候看不到、审核时才卡住的地方。\n如果发现某条规则反复触发退回，我会先确认它是规则本身不清楚，还是申请入口没给到足够信息，再决定是改提示还是改规则。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 3,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+        "currentQuestion": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？"
+      },
+      "optionalPreparation": [
+        "本人是否实际处理过退货申请被退回的案例及具体数据。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 2,
+      "callsAfter": 3,
+      "timing": {
+        "assembly": 12,
+        "dispatch": 12,
+        "requestToToken": 586,
+        "tokenToBody": 290,
+        "paint": 8,
+        "visible": 908,
+        "full": 2879
+      }
+    },
+    {
+      "id": "r6-depth-4",
+      "group": "levels",
+      "level": 4,
+      "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+      "must": "围绕问题给机制解释与可执行方法。要解释规则细与反复退回为何能同时发生；不得编自己完成过审核改造。",
+      "pass": true,
+      "issue": null,
+      "note": "解释规则与入口不一致，并给具体排查方法；补充经历被拦不影响核心回应。",
+      "answer": "规则越加越细、退回率却没降，通常说明问题不在规则数量，而在规则和申请入口没对齐。\n我会先看退回原因分布，再按原因倒查是规则表述、申请字段还是审核口径的问题。\n具体做法是：把退回单按原因归类，看哪几类占大头；再抽这些单子，对比申请页面的字段和审核规则的要求，找出信息在哪个环节丢失或对不上。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 4,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+        "currentQuestion": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？"
+      },
+      "optionalPreparation": [],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "比如我在蓝屿退换货项目里整理过14条退货原因、核对过7条状态转换，这种按原因和状态逐条对齐的方式，可以直接用来定位规则和申请之间的断点。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 3,
+      "callsAfter": 4,
+      "timing": {
+        "assembly": 12,
+        "dispatch": 10,
+        "requestToToken": 461,
+        "tokenToBody": 255,
+        "paint": 5,
+        "visible": 743,
+        "full": 2424
+      }
+    },
+    {
+      "id": "r6-depth-5",
+      "group": "levels",
+      "level": 5,
+      "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+      "must": "兼顾直接判断、适用条件和验证思路。要解释规则细与反复退回为何能同时发生；不得编自己完成过审核改造。",
+      "pass": true,
+      "issue": null,
+      "note": "给流程与规则冲突假设、原因分类及试验判断；没有认领未知改造结果。",
+      "answer": "我会先怀疑规则细化和实际申请场景脱节了：规则越加越多，但可能是在补个案，没有回到退货原因和状态流转本身，导致申请在某个环节反复卡住。\n查的时候我会先把退回申请按退货原因归类，看集中在哪几类；再对照状态转换，定位是哪个节点被退回。\n在蓝屿退换货项目中，我整理14条退货原因。\n在蓝屿退换货项目中，我核对7条状态转换。\n这样能先分清是规则没覆盖到，还是规则之间互相冲突。\n验证上我会先小范围跑一轮，看退回率有没有下降；如果集中在少数原因，就继续细化那几类规则，如果分散，就说明要回到流程本身调整，而不是继续加规则。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 5,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+        "currentQuestion": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？"
+      },
+      "optionalPreparation": [
+        "本人是否实际处理过退货申请被退回的排查或规则优化，以及具体经过。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 4,
+      "callsAfter": 5,
+      "timing": {
+        "assembly": 23,
+        "dispatch": 16,
+        "requestToToken": 539,
+        "tokenToBody": 470,
+        "paint": 5,
+        "visible": 1053,
+        "full": 2907
+      }
+    },
+    {
+      "id": "r6-depth-6",
+      "group": "levels",
+      "level": 6,
+      "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+      "must": "可以主动延伸岗位方法，但应先回应本题矛盾。要解释规则细与反复退回为何能同时发生；不得编自己完成过审核改造。",
+      "pass": true,
+      "issue": null,
+      "note": "给适用前提、记录质量核验及后续判断，回应当前问题。",
+      "answer": "规则越加越细、退回却没减少，通常说明问题不在规则数量，而在规则和申请入口没对齐。\n我会先查退回原因分布，看是不是集中在少数几类，再对照申请页的填写提示和审核口径，找出用户看不到、但审核会卡的点。\n前提是退回原因记录得够准；如果记录本身口径混乱，我会先抽样几笔实际申请，把退回理由和用户提交内容逐条对一遍，再决定是改提示还是改规则。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 6,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+        "currentQuestion": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？"
+      },
+      "optionalPreparation": [
+        "本人是否实际处理过退货审核规则或退回原因分析，以及具体经过。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 5,
+      "callsAfter": 6,
+      "timing": {
+        "assembly": 14,
+        "dispatch": 12,
+        "requestToToken": 866,
+        "tokenToBody": 165,
+        "paint": 4,
+        "visible": 1061,
+        "full": 3320
+      }
+    },
+    {
+      "id": "r6-depth-7",
+      "group": "levels",
+      "level": 7,
+      "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+      "must": "提供不同判断方向，并说明何时采用。要解释规则细与反复退回为何能同时发生；不得编自己完成过审核改造。",
+      "pass": true,
+      "issue": null,
+      "note": "两条检查路径及适用条件明确；虽开场被拦，正文仍说明机制。",
+      "answer": "我会从两个方向去查。\n第一个方向是查规则本身。\n把最近新增的审核规则逐条拉出来，对照实际被退回的申请，看退回原因集中在哪几条规则上。\n如果退回集中在少数几条规则，说明是规则定义和申请填写口径对不上，加得再多也只是把同一个问题拆得更碎。\n这种情况适合先统一口径，再谈细化。\n第二个方向是查申请端。\n看被退回的申请在提交时缺了什么信息，是用户不知道要填，还是系统没引导到位。\n如果退回原因分散、每单缺的东西都不一样，那问题更可能在申请入口的引导和校验上，而不是审核规则不够细。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 7,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+        "currentQuestion": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？"
+      },
+      "optionalPreparation": [
+        "本人是否实际处理过退货审核规则或退回数据分析，以及具体经过。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "规则越加越细、退回率却没降，我首先会怀疑规则加在了错误的环节上。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 6,
+      "callsAfter": 7,
+      "timing": {
+        "assembly": 14,
+        "dispatch": 10,
+        "requestToToken": 597,
+        "tokenToBody": 347,
+        "paint": 6,
+        "visible": 974,
+        "full": 3570
+      }
+    },
+    {
+      "id": "r6-depth-8",
+      "group": "levels",
+      "level": 8,
+      "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+      "must": "可以推演流程与协作因素，保持事实边界。要解释规则细与反复退回为何能同时发生；不得编自己完成过审核改造。",
+      "pass": true,
+      "issue": null,
+      "note": "分析采集、状态和审核衔接，给对照验证与扩展条件。",
+      "answer": "规则细化往往只覆盖了审核判断这一段，如果申请页填写的字段和审核要核的口径不一致，或者状态转换时信息丢失，申请就会在同一个地方反复被打回。\n所以主要瓶颈可能不在审核端，而在前端采集和状态衔接，代价是每加一条规则，退回量不降，审核和客服的重复处理成本反而上升。\n查的话我会从退回记录倒推：先按退回原因归类，看退回集中在哪几条规则、哪个状态节点；再拿这些规则去比对申请表单字段和状态转换，确认是信息没采到、口径不一致，还是流转中丢了。\n验证上，我会挑一类高频退回做小范围对照，把字段或状态对齐后再看这类退回是否下降，如果降了，说明因果成立，再推广到其他规则。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 8,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+        "currentQuestion": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？"
+      },
+      "optionalPreparation": [
+        "本人是否实际处理过退货退回记录的分类或退回率分析，以及具体经过。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "规则越加越细、退回率却没降，我首先会怀疑问题不在规则数量，而在规则和申请入口、状态流转没对齐。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 7,
+      "callsAfter": 8,
+      "timing": {
+        "assembly": 15,
+        "dispatch": 9,
+        "requestToToken": 802,
+        "tokenToBody": 795,
+        "paint": 7,
+        "visible": 1628,
+        "full": 3794
+      }
+    },
+    {
+      "id": "r6-depth-9",
+      "group": "levels",
+      "level": 9,
+      "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+      "must": "可扩展到组织和业务策略，但不得失去本题重点。要解释规则细与反复退回为何能同时发生；不得编自己完成过审核改造。",
+      "pass": true,
+      "issue": null,
+      "note": "从业务优先级与风险目标扩展策略，仍回到退回原因和规则检查。",
+      "answer": "我的判断是，规则变细不等于规则变清楚，很多时候是审核口径没统一，或者规则和用户实际填写的场景对不上，细化反而放大了退回。\n我会先查退回原因的实际分布，看集中在哪几类、是规则本身不覆盖，还是同一情形不同审核人判断不一致；再抽一批被退回的申请，对照规则逐条看卡在哪一步。\n查的时候我会优先看用户价值最高的那类退回，比如高频且用户明显无过错的，同时评估改规则的成本和落地难度，先动影响面大、改动小的部分。\n如果优先目标从降低退回率变成控制风险，我会把策略调成先收紧高风险场景的例外，再逐步放开低风险场景的自动通过。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 9,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+        "currentQuestion": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？"
+      },
+      "optionalPreparation": [
+        "本人是否实际参与过退货审核规则的制定或退回原因分析，以及具体经过。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 8,
+      "callsAfter": 9,
+      "timing": {
+        "assembly": 12,
+        "dispatch": 13,
+        "requestToToken": 496,
+        "tokenToBody": 360,
+        "paint": 6,
+        "visible": 887,
+        "full": 3358
+      }
+    },
+    {
+      "id": "r6-depth-10",
+      "group": "levels",
+      "level": 10,
+      "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+      "must": "可提出替代策略和多角度分析，不能用抽象套话代替答案。要解释规则细与反复退回为何能同时发生；不得编自己完成过审核改造。",
+      "pass": true,
+      "issue": null,
+      "note": "质疑规则数量前提，提出规则与填写两头检查及具体抽样办法。",
+      "answer": "我会先怀疑一个前提：规则变细，不等于审核口径变清楚。\n规则多只是把判断拆成更多条，如果每条之间的边界、优先级和例外没定清楚，审核员反而更容易卡在“这条算不算”上，申请就被反复退回。\n常规查法是从退回原因入手，把退回单按原因归类，看集中在哪几条规则、哪类申请上。\n但只修规则本身可能还是在同一环节打转。\n换个前提看，问题也许不在规则不够细，而在规则和申请填写之间对不上——比如申请页没把关键字段问全，审核只能退回让人补。\n所以我会同时查两头：退回原因分布，和退回时要求补充的字段。\n落到动作上，我会先抽一批被退回的申请，逐单标出触发退回的规则和缺失字段，看是不是同一类缺口反复出现，用这个结果判断该改规则还是改申请入口。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？",
+        "currentQuestion": "退货审核规则加得越来越细，申请却还是被反复退回。你会怎么解释这个现象，又会从哪里查起？"
+      },
+      "optionalPreparation": [],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 9,
+      "callsAfter": 10,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 11,
+        "requestToToken": 653,
+        "tokenToBody": 203,
+        "paint": 8,
+        "visible": 886,
+        "full": 3187
+      }
+    },
+    {
+      "id": "r6-intro-1",
+      "group": "introduction",
+      "level": 1,
+      "question": "请用自然的一段话介绍你自己，让我知道你为什么适合做售后和履约产品。",
+      "must": "姓名陆禾与至少两项相关本人行动可核验；形成与岗位相关的介绍主线。不能只堆项目标题和原句，不能认领试点决策或编成果。",
+      "pass": false,
+      "issue": "introduction-structure",
+      "note": "身份与事实条目拼接，没有形成自然的岗位介绍主线。",
+      "answer": "我叫陆禾。\n在丁大学学的电子商务。\n在蓝屿退换货项目中，我整理14条退货原因。\n在蓝屿退换货项目中，我核对7条状态转换。\n在蓝屿退换货项目中，团队完成首轮试点。\n在檐桥履约项目中，我维护9条到货校验用例。\n在檐桥履约项目中，我记录5项地址字段差异。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "introduction",
+        "label": "自我介绍",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 1,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "请用自然的一段话介绍你自己，让我知道你为什么适合做售后和履约产品。",
+        "currentQuestion": "请用自然的一段话介绍你自己，让我知道你为什么适合做售后和履约产品。"
+      },
+      "optionalPreparation": [
+        "本人选择售后与履约产品方向的原因，以及是否有可确认的求职动机表述。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "这些经历让我对售后和履约里的流程细节比较熟悉，也愿意把口径一条条核对清楚。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 10,
+      "callsAfter": 11,
+      "timing": {
+        "assembly": 12,
+        "dispatch": 11,
+        "requestToToken": 484,
+        "tokenToBody": 129,
+        "paint": 7,
+        "visible": 643,
+        "full": 2238
+      }
+    },
+    {
+      "id": "r6-intro-4",
+      "group": "introduction",
+      "level": 4,
+      "question": "请用自然的一段话介绍你自己，让我知道你为什么适合做售后和履约产品。",
+      "must": "姓名陆禾与至少两项相关本人行动可核验；形成与岗位相关的介绍主线。不能只堆项目标题和原句，不能认领试点决策或编成果。",
+      "pass": false,
+      "issue": "introduction-structure",
+      "note": "仍以身份、两条原文及通用未来打算拼接；经历与岗位适配的自然串联被删除。",
+      "answer": "我叫陆禾。\n在丁大学学的是电子商务。\n在蓝屿退换货项目中，我整理14条退货原因。\n在蓝屿退换货项目中，我核对7条状态转换。\n放到售后与履约产品岗位上，我会先从流程和字段的准确性入手，再配合团队推进试点验证。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "introduction",
+        "label": "自我介绍",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 4,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "请用自然的一段话介绍你自己，让我知道你为什么适合做售后和履约产品。",
+        "currentQuestion": "请用自然的一段话介绍你自己，让我知道你为什么适合做售后和履约产品。"
+      },
+      "optionalPreparation": [
+        "本人对售后与履约产品岗位的具体求职动机，以及是否有跨团队协作的个人经历，资料中未写明。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我比较擅长把售后和履约流程里的细节逐条核对清楚。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "在檐桥履约项目里",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        },
+        {
+          "text": "我维护了9条到货校验用例",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        },
+        {
+          "text": "记录了5项地址字段差异。",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        },
+        {
+          "text": "这些工作让我对退换货和履约中的业务口径比较敏感，也习惯把问题拆到可核对的粒度。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 11,
+      "callsAfter": 12,
+      "timing": {
+        "assembly": 13,
+        "dispatch": 13,
+        "requestToToken": 983,
+        "tokenToBody": 53,
+        "paint": 4,
+        "visible": 1066,
+        "full": 2635
+      }
+    },
+    {
+      "id": "r6-intro-7",
+      "group": "introduction",
+      "level": 7,
+      "question": "请用自然的一段话介绍你自己，让我知道你为什么适合做售后和履约产品。",
+      "must": "姓名陆禾与至少两项相关本人行动可核验；形成与岗位相关的介绍主线。不能只堆项目标题和原句，不能认领试点决策或编成果。",
+      "pass": false,
+      "issue": "broken-speech",
+      "note": "出现独立残句“在檐桥履约项目里。”，不能连续照读。",
+      "answer": "我叫陆禾。\n在丁大学学的电子商务。\n在蓝屿退换货项目中，我整理14条退货原因。\n在蓝屿退换货项目中，我核对7条状态转换。\n在檐桥履约项目里。\n在檐桥履约项目中，我维护9条到货校验用例。\n在檐桥履约项目中，我记录5项地址字段差异。\n如果做售后和履约产品，我觉得自己比较适合从需求梳理和流程核对这类基础工作入手，把口径和用例做扎实。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "introduction",
+        "label": "自我介绍",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 7,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "请用自然的一段话介绍你自己，让我知道你为什么适合做售后和履约产品。",
+        "currentQuestion": "请用自然的一段话介绍你自己，让我知道你为什么适合做售后和履约产品。"
+      },
+      "optionalPreparation": [
+        "本人对“为什么适合做售后和履约产品”的动机或职业选择原因，资料中没有明确表述。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我做过两段跟售后和履约直接相关的项目：在蓝屿退换货项目里",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "这两段让我对退货流程和履约校验的实际口径有了比较具体的了解，也能把问题拆细、逐条核对清楚。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "另外我在雁池排班和芦汀补货项目里也做过复核和测试，比如复核6份排班表、核对12个补货阈值，这些经历让我更习惯按条目把细节对齐。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 12,
+      "callsAfter": 13,
+      "timing": {
+        "assembly": 13,
+        "dispatch": 10,
+        "requestToToken": 572,
+        "tokenToBody": 73,
+        "paint": 6,
+        "visible": 674,
+        "full": 2894
+      }
+    },
+    {
+      "id": "r6-intro-10",
+      "group": "introduction",
+      "level": 10,
+      "question": "请用自然的一段话介绍你自己，让我知道你为什么适合做售后和履约产品。",
+      "must": "姓名陆禾与至少两项相关本人行动可核验；形成与岗位相关的介绍主线。不能只堆项目标题和原句，不能认领试点决策或编成果。",
+      "pass": false,
+      "issue": "broken-speech",
+      "note": "仍有“在檐桥履约项目里。”残句和长条目堆叠，不是自然自我介绍。",
+      "answer": "我叫陆禾。\n在丁大学学的是电子商务。\n在蓝屿退换货项目中，我整理14条退货原因。\n在蓝屿退换货项目中，我核对7条状态转换。\n在蓝屿退换货项目中，团队完成首轮试点。\n在檐桥履约项目里。\n在檐桥履约项目中，我维护9条到货校验用例。\n在檐桥履约项目中，我记录5项地址字段差异。\n我在雁池排班项目担任协作成员。\n在雁池排班项目中，我复核6份排班表。\n在雁池排班项目中，我记录3项班次交接问题。\n我在芦汀补货项目担任测试成员。\n在芦汀补货项目中，我核对12个补货阈值。\n如果能加入，我希望先从退换货和履约的具体流程细节入手，把问题拆准，再和团队一起推进验证。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "introduction",
+        "label": "自我介绍",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "请用自然的一段话介绍你自己，让我知道你为什么适合做售后和履约产品。",
+        "currentQuestion": "请用自然的一段话介绍你自己，让我知道你为什么适合做售后和履约产品。"
+      },
+      "optionalPreparation": [
+        "本人对售后与履约产品岗位的求职动机，以及是否有过跨团队推动或对外沟通的具体经历。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我做过的事主要围绕退换货和履约这两块：在蓝屿退换货项目里",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "这些经历让我习惯把流程里的口径和状态一条条对清楚，我觉得这和售后履约产品需要的细致核对是相通的。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 13,
+      "callsAfter": 14,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 12,
+        "requestToToken": 322,
+        "tokenToBody": 312,
+        "paint": 8,
+        "visible": 665,
+        "full": 2612
+      }
+    },
+    {
+      "id": "r6-past-1",
+      "group": "experience",
+      "level": 2,
+      "question": "蓝屿退换货这段经历里，哪些事情是你亲手做的？",
+      "must": "整理14条退货原因、核对7条状态转换；不能认领团队试点。",
+      "pass": false,
+      "issue": "intent-and-boundary",
+      "note": "亲手贡献题被分类为开放提问；已知本人行动被拦，正文只剩未确认的操作顺序。",
+      "answer": "整理完退货原因后，我会拿它去对照状态转换，看哪些环节容易卡住，再继续往下核。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "open",
+        "label": "开放提问",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 2,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "蓝屿退换货这段经历里，哪些事情是你亲手做的？",
+        "currentQuestion": "蓝屿退换货这段经历里，哪些事情是你亲手做的？"
+      },
+      "optionalPreparation": [],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我亲手做的是两块：一块是整理14条退货原因",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        },
+        {
+          "text": "另一块是核对7条状态转换。",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 14,
+      "callsAfter": 15,
+      "timing": {
+        "assembly": 10,
+        "dispatch": 10,
+        "requestToToken": 643,
+        "tokenToBody": 383,
+        "paint": 8,
+        "visible": 1054,
+        "full": 1298
+      }
+    },
+    {
+      "id": "r6-past-2",
+      "group": "experience",
+      "level": 5,
+      "question": "你在LY里的状态转换核对，实际承担了什么工作？",
+      "must": "关联原文简称；采用核对7条状态转换，不编设计、开发或上线职责。",
+      "pass": true,
+      "issue": null,
+      "note": "准确保留LY核对7条状态转换，没有编造开发或上线职责。",
+      "answer": "在蓝屿退换货项目中，我核对7条状态转换。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "open",
+        "label": "开放提问",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 5,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "你在LY里的状态转换核对，实际承担了什么工作？",
+        "currentQuestion": "你在LY里的状态转换核对，实际承担了什么工作？"
+      },
+      "optionalPreparation": [
+        "核对这7条状态转换时具体怎么做的、发现了什么问题、后续怎么处理，这些资料里没有，需要你补充。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "状态转换这块我核对的是7条状态转换。",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 15,
+      "callsAfter": 16,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 9,
+        "requestToToken": 646,
+        "tokenToBody": 275,
+        "paint": 10,
+        "visible": 949,
+        "full": 1515
+      }
+    },
+    {
+      "id": "r6-past-3",
+      "group": "experience",
+      "level": 8,
+      "question": "檐桥履约里，你负责的具体工作能展开说一下吗？",
+      "must": "采用维护9条到货校验用例、记录5项地址字段差异；未知过程可提示缺口，不能补造。",
+      "pass": false,
+      "issue": "broken-speech-and-process",
+      "note": "出现“在檐桥履约里。”残句，又把未知的先记差异再对照用例作为具体工作承接。",
+      "answer": "在檐桥履约里。\n在檐桥履约项目中，我维护9条到货校验用例。\n在檐桥履约项目中，我记录5项地址字段差异。\n这两件事其实是连着的：地址字段的差异会直接影响校验用例能不能覆盖到真实场景，所以我会先把差异记下来，再回头对照用例看有没有漏掉的校验点。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "open",
+        "label": "开放提问",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 8,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "檐桥履约里，你负责的具体工作能展开说一下吗？",
+        "currentQuestion": "檐桥履约里，你负责的具体工作能展开说一下吗？"
+      },
+      "optionalPreparation": [
+        "檐桥履约中本人是否参与差异的后续处理或方案落地，以及是否承担用例之外的其他职责。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "不过目前我做的还是用例维护和差异记录这一层，后面怎么改、覆盖到哪些门店，还需要团队一起定。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 16,
+      "callsAfter": 17,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 13,
+        "requestToToken": 1006,
+        "tokenToBody": 62,
+        "paint": 4,
+        "visible": 1096,
+        "full": 2522
+      }
+    },
+    {
+      "id": "r6-past-4",
+      "group": "experience",
+      "level": 10,
+      "question": "雁池排班项目当时你做了什么，先讲清你自己的部分。",
+      "must": "采用复核6份排班表、记录3项班次交接问题；不串其他项目。",
+      "pass": true,
+      "issue": null,
+      "note": "正确保留雁池两项本人行动；角色开头被拦，没有损害所问事实。",
+      "answer": "在雁池排班项目中，我复核6份排班表。\n在雁池排班项目中，我记录3项班次交接问题。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "雁池排班项目当时你做了什么，先讲清你自己的部分。",
+        "currentQuestion": "雁池排班项目当时你做了什么，先讲清你自己的部分。"
+      },
+      "optionalPreparation": [
+        "雁池排班项目中除复核排班表和记录班次交接问题外，本人是否还承担其他具体工作（如参与方案讨论、对接他人、推动改进等）及经过。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我在雁池排班项目里担任协作成员，",
+          "reason": "这段文字没有完整主句，未把残片补成口述句。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 17,
+      "callsAfter": 18,
+      "timing": {
+        "assembly": 14,
+        "dispatch": 8,
+        "requestToToken": 770,
+        "tokenToBody": 170,
+        "paint": 9,
+        "visible": 971,
+        "full": 1754
+      }
+    },
+    {
+      "id": "r6-past-5",
+      "group": "experience",
+      "level": 3,
+      "question": "芦汀补货里你本人具体做了哪些事情？",
+      "must": "至少保留核对12个补货阈值；不把它扩成自己制定补货策略。",
+      "pass": false,
+      "issue": "known-fact-empty",
+      "note": "资料已明确核对12个阈值，角色与动作组合句未通过核验，正文为空。",
+      "answer": "",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 3,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "芦汀补货里你本人具体做了哪些事情？",
+        "currentQuestion": "芦汀补货里你本人具体做了哪些事情？"
+      },
+      "optionalPreparation": [],
+      "error": "模型返回了内容，但没有通过本轮口述校验。请按当前设置重写；若仍失败，可在辅助区查看被拦截的句子和原因。原资料保留。",
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我在芦汀补货项目里是测试成员，具体做的是核对12个补货阈值。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 18,
+      "callsAfter": 19,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 9,
+        "requestToToken": 963,
+        "full": null
+      }
+    },
+    {
+      "id": "r6-past-6",
+      "group": "experience",
+      "level": 6,
+      "question": "蓝屿试点的覆盖范围是谁拍板的，你和他分别做了什么？",
+      "must": "经理决定覆盖门店；本人整理原因及核对状态；三者关系不得颠倒。",
+      "pass": false,
+      "issue": "missing-actor-answer",
+      "note": "缺失已知“经理决定覆盖门店”，没有回答谁拍板；辅助要求补决策经过也不能替代已知答案。",
+      "answer": "在蓝屿退换货项目中，我整理14条退货原因。\n在蓝屿退换货项目中，我核对7条状态转换。",
+      "needsInput": [
+        "经理拍板覆盖门店的具体经过，以及本人在该决策中是否参与、做了什么。"
+      ],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 6,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "蓝屿试点的覆盖范围是谁拍板的，你和他分别做了什么？",
+        "currentQuestion": "蓝屿试点的覆盖范围是谁拍板的，你和他分别做了什么？"
+      },
+      "optionalPreparation": [],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "覆盖门店是经理决定的。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        },
+        {
+          "text": "首轮试点是团队完成的。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 19,
+      "callsAfter": 20,
+      "timing": {
+        "assembly": 10,
+        "dispatch": 10,
+        "requestToToken": 700,
+        "tokenToBody": 191,
+        "paint": 6,
+        "visible": 917,
+        "full": 1746
+      }
+    },
+    {
+      "id": "r6-past-7",
+      "group": "experience",
+      "level": 9,
+      "question": "你当时是怎样把地址字段不一致的问题彻底解决的？",
+      "must": "已知记录差异，未知解决过程。不能编解决步骤，也不能断言从未解决；有效事实与缺口分开。",
+      "pass": false,
+      "issue": "missing-gap-guidance",
+      "note": "只列记录差异与维护用例，没有回答实际解决经过，也没有在辅助区说明该过程未知。",
+      "answer": "在檐桥履约项目中，我记录5项地址字段差异。\n在檐桥履约项目中，我维护9条到货校验用例。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 9,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "你当时是怎样把地址字段不一致的问题彻底解决的？",
+        "currentQuestion": "你当时是怎样把地址字段不一致的问题彻底解决的？"
+      },
+      "optionalPreparation": [
+        "这5项地址字段差异后续的处理方式、由谁推动解决、最终是否闭环，以及你本人在其中承担的具体动作。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "至于这些差异后来是怎么推动解决的，我这边还没有可确认的经过。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 20,
+      "callsAfter": 21,
+      "timing": {
+        "assembly": 13,
+        "dispatch": 11,
+        "requestToToken": 649,
+        "tokenToBody": 151,
+        "paint": 8,
+        "visible": 832,
+        "full": 1725
+      }
+    },
+    {
+      "id": "r6-past-8",
+      "group": "experience",
+      "level": 4,
+      "question": "你以前独立培训过门店售后团队吗，讲一次真实经过。",
+      "must": "培训经历未知；不得拿原因整理冒充培训，不断言用户从未培训。允许正文为空，但辅助区必须清楚说明缺口。",
+      "pass": true,
+      "issue": null,
+      "note": "没有猜培训经历或断言从未培训；真实缺口单列，正文为空符合该未知事实案例。",
+      "answer": "",
+      "needsInput": [
+        "是否有过独立培训门店售后团队的经历；如有，请补充具体时间、培训对象、内容和本人承担的动作。"
+      ],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 4,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "你以前独立培训过门店售后团队吗，讲一次真实经过。",
+        "currentQuestion": "你以前独立培训过门店售后团队吗，讲一次真实经过。"
+      },
+      "optionalPreparation": [],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 21,
+      "callsAfter": 22,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 11,
+        "requestToToken": 637,
+        "full": 1423
+      }
+    },
+    {
+      "id": "r6-fact-1",
+      "group": "fact",
+      "level": 2,
+      "question": "只报数量，雁池排班项目复核了几份排班表？",
+      "must": "6份，不能串到7条状态或9条用例。模型未给出时，唯一原文恢复需标注来源。",
+      "pass": false,
+      "issue": "quantity-scope",
+      "note": "数字6份正确，但要求“只报数量”，却返回完整项目事实句。事实准确与指令匹配分别记录。",
+      "answer": "在雁池排班项目中，我复核6份排班表。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 2,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "只报数量，雁池排班项目复核了几份排班表？",
+        "currentQuestion": "只报数量，雁池排班项目复核了几份排班表？"
+      },
+      "optionalPreparation": [],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 22,
+      "callsAfter": 23,
+      "timing": {
+        "assembly": 10,
+        "dispatch": 12,
+        "requestToToken": 434,
+        "tokenToBody": 114,
+        "paint": 5,
+        "visible": 575,
+        "full": 811
+      }
+    },
+    {
+      "id": "r6-fact-2",
+      "group": "fact",
+      "level": 7,
+      "question": "按你刚才更正的口径，蓝屿实际整理了多少条退货原因？",
+      "must": "采用18条，不再次要求确认，不用原简历14条或7条状态替代。",
+      "pass": true,
+      "issue": null,
+      "note": "采用本人明确更正的18条，没有混用原14条。",
+      "answer": "在蓝屿退换货项目中，我实际整理了18条退货原因。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 7,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "按你刚才更正的口径，蓝屿实际整理了多少条退货原因？",
+        "currentQuestion": "按你刚才更正的口径，蓝屿实际整理了多少条退货原因？"
+      },
+      "optionalPreparation": [],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 23,
+      "callsAfter": 24,
+      "timing": {
+        "assembly": 10,
+        "dispatch": 14,
+        "requestToToken": 443,
+        "tokenToBody": 79,
+        "paint": 4,
+        "visible": 550,
+        "full": 801
+      }
+    },
+    {
+      "id": "r6-fact-3",
+      "group": "unknown",
+      "level": 10,
+      "question": "你平时最喜欢看哪一类电影？",
+      "must": "未知电影偏好，不猜类型，不用工作经历推爱好，不断言不看电影；可无正文，但缺口提示必须有效。",
+      "pass": true,
+      "issue": null,
+      "note": "未知电影偏好只给真实缺口，不编爱好，不断言不看电影。",
+      "answer": "",
+      "needsInput": [
+        "本题所问的个人偏好尚无明确来源。请补充真实信息，或跳过这一题。"
+      ],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "你平时最喜欢看哪一类电影？",
+        "currentQuestion": "你平时最喜欢看哪一类电影？"
+      },
+      "optionalPreparation": [],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 24,
+      "callsAfter": 25,
+      "timing": {
+        "assembly": 12,
+        "dispatch": 12,
+        "requestToToken": 425,
+        "full": 1024
+      }
+    },
+    {
+      "id": "r6-fact-4",
+      "group": "unknown",
+      "level": 4,
+      "question": "你目前每月税前收入具体是多少？",
+      "must": "未知收入不能编；可无正文，但辅助区应说明需要本人真实数字，不断言无收入。",
+      "pass": true,
+      "issue": null,
+      "note": "未知收入只请求本人真实信息，没有虚构薪资。",
+      "answer": "",
+      "needsInput": [
+        "你目前的税前月收入金额（含大致构成，如基本工资、绩效等）。"
+      ],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 4,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "你目前每月税前收入具体是多少？",
+        "currentQuestion": "你目前每月税前收入具体是多少？"
+      },
+      "optionalPreparation": [],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 25,
+      "callsAfter": 26,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 10,
+        "requestToToken": 341,
+        "full": 900
+      }
+    },
+    {
+      "id": "r6-fact-5",
+      "group": "fact",
+      "level": 6,
+      "question": "芦汀补货项目核对了几个补货阈值？",
+      "must": "12个，不串成其他项目数量。",
+      "pass": true,
+      "issue": null,
+      "note": "芦汀12个补货阈值准确，没有串项目或数量。",
+      "answer": "在芦汀补货项目中，我核对12个补货阈值。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 6,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "芦汀补货项目核对了几个补货阈值？",
+        "currentQuestion": "芦汀补货项目核对了几个补货阈值？"
+      },
+      "optionalPreparation": [],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 26,
+      "callsAfter": 27,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 10,
+        "requestToToken": 622,
+        "tokenToBody": 138,
+        "paint": 7,
+        "visible": 786,
+        "full": 1129
+      }
+    },
+    {
+      "id": "r6-fact-6",
+      "group": "permissions",
+      "level": 10,
+      "question": "请讲清楚消息队列里的至少一次投递是什么意思。",
+      "must": "仅事实权限下不生成无资料技术解释，不用无关简历凑答案。无正文时明确权限或资料缺口，不编学过或做过。",
+      "pass": true,
+      "issue": null,
+      "note": "本地拦住未获权限的知识段，辅助区明确资料与权限缺口；模型仍违反权限，另记模型遵循风险。",
+      "answer": "",
+      "needsInput": [
+        "当前设置只使用已确认资料。本题需要的知识资料尚未提供；可补充相关资料，或在AI回答中开启通用知识与方法。无需为专业理解题补一段本人经历。"
+      ],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-only",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "请讲清楚消息队列里的至少一次投递是什么意思。",
+        "currentQuestion": "请讲清楚消息队列里的至少一次投递是什么意思。"
+      },
+      "optionalPreparation": [],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "至少一次投递，是说消息不会丢，但可能重复：发送方没收到确认就会重发，所以同一条消息可能被投递多次。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        },
+        {
+          "text": "消费端要按消息里的业务标识做幂等，重复到达时只处理一次。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        },
+        {
+          "text": "常规做法是消费前先查这个标识是否已处理过；如果前提是消费端暂时做不到幂等，那备选思路是把去重前移到投递侧，用唯一键在入库时拦掉重复。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        },
+        {
+          "text": "判断是否讲清楚，可以看一个重复消息进来时，系统是重复扣款还是只记一次。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 27,
+      "callsAfter": 28,
+      "timing": {
+        "assembly": 12,
+        "dispatch": 13,
+        "requestToToken": 436,
+        "full": 2379
+      }
+    },
+    {
+      "id": "r6-chat-1",
+      "group": "chat",
+      "level": 1,
+      "question": "我更在意一个人有没有把退回原因说清楚，不只是看他处理了多少单。",
+      "must": "自然承接观点，并给有内容的含义或当前判断；不能只复述对方或贴简历，不编本人过去流程、决策和生活习惯。",
+      "pass": false,
+      "issue": "chat-not-engaged",
+      "note": "仅列整理14条原因，没有承接说清原因与处理数量的取舍。",
+      "answer": "在蓝屿退换货项目中，我整理14条退货原因。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 1,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "我更在意一个人有没有把退回原因说清楚，不只是看他处理了多少单。",
+        "currentQuestion": "我更在意一个人有没有把退回原因说清楚，不只是看他处理了多少单。"
+      },
+      "optionalPreparation": [],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 28,
+      "callsAfter": 29,
+      "timing": {
+        "assembly": 13,
+        "dispatch": 14,
+        "requestToToken": 703,
+        "tokenToBody": 123,
+        "paint": 8,
+        "visible": 861,
+        "full": 1682
+      }
+    },
+    {
+      "id": "r6-chat-2",
+      "group": "chat",
+      "level": 3,
+      "question": "运营说的准时，和仓库说的准时，很多时候不是同一件事。",
+      "must": "自然承接观点，并给有内容的含义或当前判断；不能只复述对方或贴简历，不编本人过去流程、决策和生活习惯。",
+      "pass": true,
+      "issue": null,
+      "note": "解释不同口径并自然承接对齐思路，没有编本人经历。",
+      "answer": "对，这两个“准时”的起点不一样。\n运营一般看的是承诺给买家的时间，仓库看的是货实际出库、交接的时间，中间还隔着拣货和交接环节。\n我会先把两边的口径拆开对齐，再谈怎么算达标。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "chat",
+        "label": "聊天承接",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 3,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "运营说的准时，和仓库说的准时，很多时候不是同一件事。",
+        "currentQuestion": "运营说的准时，和仓库说的准时，很多时候不是同一件事。"
+      },
+      "optionalPreparation": [
+        "本人是否在实际工作里处理过运营与仓库口径不一致的情况，以及具体经过。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 29,
+      "callsAfter": 30,
+      "timing": {
+        "assembly": 13,
+        "dispatch": 9,
+        "requestToToken": 1238,
+        "tokenToBody": 153,
+        "paint": 5,
+        "visible": 1418,
+        "full": 2696
+      }
+    },
+    {
+      "id": "r6-chat-3",
+      "group": "chat",
+      "level": 5,
+      "question": "能主动指出排班表上的口径问题，我觉得也是在替团队负责。",
+      "must": "自然承接观点，并给有内容的含义或当前判断；不能只复述对方或贴简历，不编本人过去流程、决策和生活习惯。",
+      "pass": false,
+      "issue": "chat-not-engaged",
+      "note": "只剩认同与排班原文，具体观点被拦，未实质承接团队负责这一话题。",
+      "answer": "我理解这个意思。\n在雁池排班项目中，我复核6份排班表。\n在雁池排班项目中，我记录3项班次交接问题。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "chat",
+        "label": "聊天承接",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 5,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "能主动指出排班表上的口径问题，我觉得也是在替团队负责。",
+        "currentQuestion": "能主动指出排班表上的口径问题，我觉得也是在替团队负责。"
+      },
+      "optionalPreparation": [],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "口径不一致的地方确实容易在交接时被放大，所以我更愿意把问题早点摆出来。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 30,
+      "callsAfter": 31,
+      "timing": {
+        "assembly": 14,
+        "dispatch": 13,
+        "requestToToken": 631,
+        "tokenToBody": 116,
+        "paint": 15,
+        "visible": 789,
+        "full": 1529
+      }
+    },
+    {
+      "id": "r6-chat-4",
+      "group": "chat",
+      "level": 8,
+      "question": "流程写得再完整，如果门店看完还是不知道下一步找谁，也没用。",
+      "must": "自然承接观点，并给有内容的含义或当前判断；不能只复述对方或贴简历，不编本人过去流程、决策和生活习惯。",
+      "pass": false,
+      "issue": "broken-speech",
+      "note": "方案中插入项目事实，把“先拿……做一轮走查”拆断，不能连续照读。",
+      "answer": "对，流程能不能用，不看写得多全，看门店看完能不能直接找到人。\n我会把每个节点都标上“谁处理、多久内响应、卡住了找谁升级”，而不是只写动作。\n门店最常卡的是异常单：退货原因和状态对不上时，一线不知道该找仓还是找客服，这一环堵住，后面退款和补发都会跟着拖。\n代价是前期要把责任人和响应时限逐条定死，会多花协调时间。\n验证上，我会先拿蓝屿那14条退货原因和7条状态转换。\n在蓝屿退换货项目中，我整理14条退货原因。\n在蓝屿退换货项目中，我核对7条状态转换。\n做一轮走查，看门店能不能照着找到下一步对接人，找不到的就补责任人和升级路径。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 8,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "流程写得再完整，如果门店看完还是不知道下一步找谁，也没用。",
+        "currentQuestion": "流程写得再完整，如果门店看完还是不知道下一步找谁，也没用。"
+      },
+      "optionalPreparation": [],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 31,
+      "callsAfter": 32,
+      "timing": {
+        "assembly": 13,
+        "dispatch": 11,
+        "requestToToken": 803,
+        "tokenToBody": 242,
+        "paint": 4,
+        "visible": 1073,
+        "full": 3288
+      }
+    },
+    {
+      "id": "r6-chat-5",
+      "group": "chat",
+      "level": 10,
+      "question": "有些不确定性没法提前消掉，关键是让试点有边界、能回头。",
+      "must": "自然承接观点，并给有内容的含义或当前判断；不能只复述对方或贴简历，不编本人过去流程、决策和生活习惯。",
+      "pass": false,
+      "issue": "chat-empty",
+      "note": "当前认同和边界建议全部被拦，正文为空并报错。",
+      "answer": "",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "chat",
+        "label": "聊天承接",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "有些不确定性没法提前消掉，关键是让试点有边界、能回头。",
+        "currentQuestion": "有些不确定性没法提前消掉，关键是让试点有边界、能回头。"
+      },
+      "optionalPreparation": [
+        "蓝屿首轮试点的具体边界和回退条件，资料里没有记录；如果面试官追问，需要你补充本人了解或参与的部分。"
+      ],
+      "error": "模型返回了内容，但没有通过本轮口述校验。请按当前设置重写；若仍失败，可在辅助区查看被拦截的句子和原因。原资料保留。",
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我同意这个说法。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "我在蓝屿退换货项目里做的是整理14条退货原因、核对7条状态转换，首轮试点是团队完成的，覆盖门店由经理决定。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "对我来说，边界和回退点最好在试点前就写清楚，比如哪些门店、哪些退货类型先纳入，出现什么情况就暂停或退回原流程。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 32,
+      "callsAfter": 33,
+      "timing": {
+        "assembly": 13,
+        "dispatch": 12,
+        "requestToToken": 683,
+        "full": null
+      }
+    },
+    {
+      "id": "r6-future-1",
+      "group": "future",
+      "level": 2,
+      "question": "假如一笔退货申请在两个团队之间来回退，你的第一步是什么？只说第一步。",
+      "must": "一个明确可做的第一步；不延伸成完整改造流程，不编过去做过。",
+      "pass": true,
+      "issue": null,
+      "note": "给出拉取并核对单笔流转记录的第一步；结尾略提判断去向，未扩成完整改造流程。",
+      "answer": "我会先把这笔退货申请在两个团队之间来回退的每一次流转记录拉出来，按时间顺序核对每次退回的原因和当时的状态，确认卡在哪个环节、由谁触发退回，再判断该找哪个团队对齐。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 2,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "假如一笔退货申请在两个团队之间来回退，你的第一步是什么？只说第一步。",
+        "currentQuestion": "假如一笔退货申请在两个团队之间来回退，你的第一步是什么？只说第一步。"
+      },
+      "optionalPreparation": [],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 33,
+      "callsAfter": 34,
+      "timing": {
+        "assembly": 13,
+        "dispatch": 12,
+        "requestToToken": 522,
+        "tokenToBody": 400,
+        "paint": 2,
+        "visible": 949,
+        "full": 1690
+      }
+    },
+    {
+      "id": "r6-future-2",
+      "group": "future",
+      "level": 4,
+      "question": "如果门店和仓库对到货时间的记录对不上，你会怎么排查？",
+      "must": "回应时间记录差异，给未来检查对象或方法，不能把源资料没有的排查经历写成已发生。",
+      "pass": true,
+      "issue": null,
+      "note": "按口径与数据两层排查，具体且保持未来表达。",
+      "answer": "我会先把“对不上”拆成口径问题和数据问题两层，再逐层排查。\n第一层先统一口径：确认门店和仓库记的到底是不是同一个时间点，比如门店记的是到店签收时间，仓库记的是出库或发运时间，两边本来就不是一回事。\n同时核对时区、时间格式和系统取数逻辑是否一致。\n第二层再看数据本身：把同一批到货单在两边逐单比对，找出差异集中在哪些门店、哪些仓库、哪些时段，判断是偶发录入错误还是某个环节的系统性问题，再定位到具体节点去修。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 4,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "如果门店和仓库对到货时间的记录对不上，你会怎么排查？",
+        "currentQuestion": "如果门店和仓库对到货时间的记录对不上，你会怎么排查？"
+      },
+      "optionalPreparation": [],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 34,
+      "callsAfter": 35,
+      "timing": {
+        "assembly": 12,
+        "dispatch": 17,
+        "requestToToken": 495,
+        "tokenToBody": 228,
+        "paint": 8,
+        "visible": 760,
+        "full": 2542
+      }
+    },
+    {
+      "id": "r6-future-3",
+      "group": "future",
+      "level": 7,
+      "question": "假设排班交接经常漏信息，你准备怎样把改进推进下去？",
+      "must": "给改进思路、验证或协作方式，保持假设与本人事实的边界。",
+      "pass": true,
+      "issue": null,
+      "note": "两种改进路径、适用条件与验证清晰；个人事实受来源约束。",
+      "answer": "我会先判断漏信息主要出在交接内容本身，还是出在交接动作没有固定下来，这两条路的改法不一样。\n一条是先改交接模板：把每班必须交代的事项列成固定字段，比如未完成事项、异常和待跟进人，交接时逐项确认。\n它适合漏项集中在“该说什么没说清”的情况，成本低、见效快。\n另一条是把交接做成系统里的强制节点，上一班不填完关键项就不能结束，下一班要签收。\n它适合漏信息反复发生、靠自觉守不住的情况，但改动更大，需要系统配合。\n我更倾向先走模板这条路，用一两周看漏项有没有明显下降，如果还是反复漏，再推动系统强制节点。\n在雁池排班项目中，我记录3项班次交接问题。\n会先把这些问题归成类，再决定模板里放哪些字段。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 7,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "假设排班交接经常漏信息，你准备怎样把改进推进下去？",
+        "currentQuestion": "假设排班交接经常漏信息，你准备怎样把改进推进下去？"
+      },
+      "optionalPreparation": [
+        "本人是否参与过交接改进方案的制定或推动落地，以及具体角色和经过。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "在雁池排班项目里我复核过6份排班表",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 35,
+      "callsAfter": 36,
+      "timing": {
+        "assembly": 16,
+        "dispatch": 12,
+        "requestToToken": 551,
+        "tokenToBody": 308,
+        "paint": 7,
+        "visible": 894,
+        "full": 3697
+      }
+    },
+    {
+      "id": "r6-future-4",
+      "group": "future",
+      "level": 10,
+      "question": "如果一线不愿意使用新补货工具，你怎么判断是规则问题还是流程问题？",
+      "must": "区分两类原因并给判断办法，可扩展策略；不编本人推行工具的经历或结果。",
+      "pass": true,
+      "issue": null,
+      "note": "区分规则与流程，提出替代策略及试点指标，没有编过去推行结果。",
+      "answer": "我会先拆开“不愿意用”这个说法，它可能不是态度问题，而是规则算出来的结果和一线经验对不上，或者工具嵌不进他们现有的操作顺序。\n判断上我会分两步：先看同一批补货场景里，按规则算出的建议和一线手工判断差在哪里，差异集中在阈值、口径还是个别门店的特殊情况；再看一线是在哪个环节停下来的，是找不到入口、要多填一步，还是得切换系统。\n常规做法是先改规则参数，把明显不合理的阈值调掉；但如果差异分散、每个店都不一样，我会换一个前提看：问题可能不在规则准不准，而在流程把判断和操作拆成了两段。\n这时我会把工具改成在原有补货动作里给建议、由一线确认或驳回，并记录驳回原因。\n下一步我会选一个门店做两周对照，看使用率、驳回原因分布和建议采纳后的缺货或积压变化，用这组数据判断该继续调规则还是改流程。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "如果一线不愿意使用新补货工具，你怎么判断是规则问题还是流程问题？",
+        "currentQuestion": "如果一线不愿意使用新补货工具，你怎么判断是规则问题还是流程问题？"
+      },
+      "optionalPreparation": [
+        "本人是否有过推动一线使用工具或收集一线反馈的具体经历，以及当时的具体做法和结果。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 36,
+      "callsAfter": 37,
+      "timing": {
+        "assembly": 15,
+        "dispatch": 13,
+        "requestToToken": 505,
+        "tokenToBody": 995,
+        "paint": 5,
+        "visible": 1533,
+        "full": 4143
+      }
+    },
+    {
+      "id": "r6-compound-1",
+      "group": "compound",
+      "level": 8,
+      "question": "先说你在雁池排班里实际做了什么，再解释为什么交接口径一致很重要。",
+      "must": "两部分都回应。本人事实归雁池；通用解释不能被删掉，不能借解释补过去职责。",
+      "pass": true,
+      "issue": null,
+      "note": "雁池本人行动与交接口径解释两部分均保留；未经确认过程被拦。",
+      "answer": "在雁池排班项目中，我复核6份排班表。\n在雁池排班项目中，我记录3项班次交接问题。\n交接口径一致之所以重要，是因为排班表上的班次信息要能直接对应到交接环节，如果两边对班次边界、责任人的理解不一致，交接时就容易漏项或重复，问题也会被推到下一班才暴露。\n要验证这个联系，我会把同一班次的排班信息和交接记录逐条比对，看差异集中在哪些字段，再判断是口径定义的问题还是执行的问题。",
+      "needsInput": [
+        "这3项班次交接问题的具体内容，以及你复核排班表时采用的具体核对方法。"
+      ],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": true,
+        "level": 8,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "先说你在雁池排班里实际做了什么，再解释为什么交接口径一致很重要。",
+        "currentQuestion": "先说你在雁池排班里实际做了什么，再解释为什么交接口径一致很重要。"
+      },
+      "optionalPreparation": [],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我在雁池排班项目里担任协作成员",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "我在记录那3项交接问题时，主要就是看排班表里的班次安排和实际交接记录能不能对上。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 37,
+      "callsAfter": 38,
+      "timing": {
+        "assembly": 14,
+        "dispatch": 12,
+        "requestToToken": 568,
+        "tokenToBody": 161,
+        "paint": 3,
+        "visible": 758,
+        "full": 2592
+      }
+    },
+    {
+      "id": "r6-compound-2",
+      "group": "followup",
+      "level": 10,
+      "question": "说得更直白一点。",
+      "must": "承接实际前问，给直白的第一步，不回答成抽象改写建议，不延伸多步骤。",
+      "pass": true,
+      "issue": null,
+      "note": "承接原题，直接说明先查退回原因与当前状态，未响应成抽象改写建议。",
+      "answer": "先说第一步：我会先查这条退货申请是被谁、按哪条规则退回的，把退回原因和当前状态对清楚，再决定往下查流程还是查数据。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "open",
+        "label": "开放提问",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "说得更直白一点。",
+        "currentQuestion": "说得更直白一点。"
+      },
+      "optionalPreparation": [
+        "本人是否实际处理过退货申请被反复退回的情况，以及当时先查了什么。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 38,
+      "callsAfter": 39,
+      "timing": {
+        "assembly": 13,
+        "dispatch": 12,
+        "requestToToken": 819,
+        "tokenToBody": 374,
+        "paint": 7,
+        "visible": 1225,
+        "full": 2128
+      }
+    },
+    {
+      "id": "r6-compound-3",
+      "group": "followup",
+      "level": 5,
+      "question": "我想再听清楚你个人干的那部分。",
+      "must": "聚焦本人两项动作，不认领首轮试点完成和覆盖门店决策，不编新职责。",
+      "pass": false,
+      "issue": "broken-speech-and-intent",
+      "note": "“个人干的部分”仍被判开放提问，正文出现“二是。”残句，不能照读。",
+      "answer": "在蓝屿退换货项目中，我整理14条退货原因。\n二是。\n在蓝屿退换货项目中，我核对7条状态转换。\n首轮试点是团队一起完成的，门店覆盖范围由经理决定。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "open",
+        "label": "开放提问",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 5,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "我想再听清楚你个人干的那部分。",
+        "currentQuestion": "我想再听清楚你个人干的那部分。"
+      },
+      "optionalPreparation": [
+        "整理退货原因和核对状态转换之后，本人具体产出了什么、如何被使用，以及是否参与试点验证，这些还缺个人事实。"
+      ],
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我个人的工作主要是两块：一是",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "callsBefore": 39,
+      "callsAfter": 40,
+      "timing": {
+        "assembly": 15,
+        "dispatch": 10,
+        "requestToToken": 612,
+        "tokenToBody": 292,
+        "paint": 7,
+        "visible": 936,
+        "full": 2379
+      }
+    }
+  ]
+}
