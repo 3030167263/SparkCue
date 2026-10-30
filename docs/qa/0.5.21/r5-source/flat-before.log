@@ -1,0 +1,49 @@
+
+ RUN  v4.1.11 C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp
+
+ ❯ tests/spokenEvents0521.test.ts (22 tests | 2 failed) 44ms
+     × recognizes dated PDF headers without requiring physical newlines 10ms
+     × does not mistake a dated sentence for an event title or absorb education 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/spokenEvents0521.test.ts > explicit source event boundaries > recognizes dated PDF headers without requiring physical newlines
+AssertionError: expected [] to deeply equal [ '星舟智能计划', '星海检索项目' ]
+
+- Expected
++ Received
+
+- [
+-   "星舟智能计划",
+-   "星海检索项目",
+- ]
++ []
+
+ ❯ tests/spokenEvents0521.test.ts:18:46
+     16|   it('recognizes dated PDF headers without requiring physical newlines…
+     17|     const scopes = spokenEventScopes('fact:1', flat)
+     18|     expect(scopes.map(scope => scope.title)).toEqual(['星舟智能计划', '星海检索项…
+       |                                              ^
+     19|     for (const scope of scopes) expect(flat.slice(scope.anchorStart, s…
+     20|     expect(spokenFactUnits(build(flat, '星舟智能计划中你本人做了什么？')).units.map(u…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/spokenEvents0521.test.ts > explicit source event boundaries > does not mistake a dated sentence for an event title or absorb education
+TypeError: Cannot read properties of undefined (reading 'start')
+ ❯ tests/spokenEvents0521.test.ts:26:33
+     24|     expect(spokenEventScopes('fact:1', '我在2026.06 – 至今负责测试。')).toEqual…
+     25|     const scopes = spokenEventScopes('fact:1', flat)
+     26|     expect(flat.slice(scopes[1].start, scopes[1].end)).not.toContain('…
+       |                                 ^
+     27|   })
+     28|   it('keeps subsequent sentences under an explicit project title until…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 20 passed (22)
+   Start at  10:20:19
+   Duration  1.01s (transform 296ms, setup 0ms, import 743ms, tests 44ms, environment 0ms)
+

@@ -1,0 +1,149 @@
+
+> interview-copilot-mvp@0.5.21 test
+> vitest run
+
+
+ RUN  v4.1.11 C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp
+
+ ❯ tests/answerPolicy0521.test.ts (23 tests | 3 failed) 229ms
+     × compiles readable facts without page headers, contacts or role escalation 25ms
+     × permits grammar-level fact phrasing and keeps sources available separately 6ms
+     × buffers a connector until a verified sentence and separates hypothetical future gaps 2ms
+ ❯ tests/spokenSentence0521.test.ts (23 tests | 3 failed) 137ms
+     × can salvage an exact known action without its malformed trailing punctuation 15ms
+     × does not move an implicit personal process into the knowledge channel 2ms
+     × keeps complete explanations and explicitly future methods after facts 2ms
+ ❯ tests/spokenFactScope0521.test.ts (10 tests | 1 failed) 58ms
+     × retains all topics explicitly requested by a multi-part question 7ms
+ ❯ tests/evaluationBudget.test.ts (7 tests | 1 failed) 8403ms
+     × appends the explicitly approved sixty calls without resetting or rewriting the original ledger 5029ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/answerPolicy0521.test.ts > 0.5.21 task, spoken sources and stream regressions > compiles readable facts without page headers, contacts or role escalation
+AssertionError: expected [ '我在甲公司担任产品实习生', …(5) ] to include '我调研30位用户'
+ ❯ tests/answerPolicy0521.test.ts:53:42
+     51|   it('compiles readable facts without page headers, contacts or role e…
+     52|     const units = spokenFactUnits(request).units
+     53|     expect(units.map(unit => unit.text)).toContain('我调研30位用户')
+       |                                          ^
+     54|     expect(units.map(unit => unit.text)).toContain('我协助产品设计')
+     55|     expect(units.map(unit => unit.text)).toContain('我在甲公司担任产品实习生')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  tests/answerPolicy0521.test.ts > 0.5.21 task, spoken sources and stream regressions > permits grammar-level fact phrasing and keeps sources available separately
+AssertionError: expected '在甲公司中，我协助产品设计。\n' to be '我协助产品设计。\n' // Object.is equality
+
+- Expected
++ Received
+
+- 我协助产品设计。
++ 在甲公司中，我协助产品设计。
+
+
+ ❯ tests/answerPolicy0521.test.ts:107:40
+    105|   it('permits grammar-level fact phrasing and keeps sources available …
+    106|     const decoder = new SpeechStreamDecoder(request, 'facts-first-infe…
+    107|     expect(decoder.push('我主要协助产品设计。')).toBe('我协助产品设计。\n')
+       |                                        ^
+    108|     const support = decoder.finish().support
+    109|     expect(support.sourceCheck?.used[0].quote).toBe('协助产品设计')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  tests/answerPolicy0521.test.ts > 0.5.21 task, spoken sources and stream regressions > buffers a connector until a verified sentence and separates hypothetical future gaps
+AssertionError: expected '另外，在甲公司中，我协助产品设计。\n' to be '另外，我协助产品设计。\n' // Object.is equality
+
+- Expected
++ Received
+
+- 另外，我协助产品设计。
++ 另外，在甲公司中，我协助产品设计。
+
+
+ ❯ tests/answerPolicy0521.test.ts:124:39
+    122|     const decoder = new SpeechStreamDecoder(request, 'facts-first-infe…
+    123|     expect(decoder.push('另外\n')).toBe('')
+    124|     expect(decoder.push('我也协助产品设计。')).toBe('另外，我协助产品设计。\n')
+       |                                       ^
+    125|     decoder.push('<<<SPARKCUE_NEEDS_INPUT_V1>>>如果面试官继续追问，可补充真实评测经历。')
+    126|     const support = decoder.finish().support
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  tests/evaluationBudget.test.ts > release QA durable hard budget > appends the explicitly approved sixty calls without resetting or rewriting the original ledger
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/evaluationBudget.test.ts:76:3
+     74|   })
+     75|
+     76|   it('appends the explicitly approved sixty calls without resetting or…
+       |   ^
+     77|     await expect(authorizeOctober24Extension(ledger)).rejects.toThrow(…
+     78|     for (let i = 0; i < 96; i++) await reserveEvaluationCall(ledger)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  tests/spokenFactScope0521.test.ts > facts retain their explicitly stated event scope > retains all topics explicitly requested by a multi-part question
+AssertionError: expected [ '我在辰公司担任产品实习生', …(4) ] to include '我访谈24位用户'
+ ❯ tests/spokenFactScope0521.test.ts:27:22
+     25|   it('retains all topics explicitly requested by a multi-part question…
+     26|     const selected = texts({ ...input, question: '你当时做用户访谈和验收支持，能分别讲清楚…
+     27|     expect(selected).toContain('我访谈24位用户')
+       |                      ^
+     28|     expect(selected).toContain('我维护8条验收用例')
+     29|     expect(selected).not.toContain('我通知4位参会者')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  tests/spokenSentence0521.test.ts > complete spoken units and bounded grammar, offline regression only > can salvage an exact known action without its malformed trailing punctuation
+AssertionError: expected '在辰公司中，我协助需求梳理。\n' to be '我协助需求梳理。\n' // Object.is equality
+
+- Expected
++ Received
+
+- 我协助需求梳理。
++ 在辰公司中，我协助需求梳理。
+
+
+ ❯ tests/spokenSentence0521.test.ts:33:27
+     31|   it('can salvage an exact known action without its malformed trailing…
+     32|     const result = stream('协助过需求梳理，。')
+     33|     expect(result.answer).toBe('我协助需求梳理。\n')
+       |                           ^
+     34|     expect(result.support.sourceCheck?.rejected).toEqual([])
+     35|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  tests/spokenSentence0521.test.ts > complete spoken units and bounded grammar, offline regression only > does not move an implicit personal process into the knowledge channel
+TypeError: Cannot read properties of undefined (reading 'id')
+ ❯ tests/spokenSentence0521.test.ts:43:40
+     41|   it('does not move an implicit personal process into the knowledge ch…
+     42|     const fact = spokenFactUnits(input).units.find(unit => unit.text =…
+     43|     const result = stream(`<<<F:${fact.id}>>>\n也是先把需求梳理清楚，再跟研发一条条确认，习惯…
+       |                                        ^
+     44|     expect(result.answer).toBe('我协助需求梳理。\n')
+     45|     expect(result.support.sourceCheck?.rejected.length).toBeGreaterTha…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  tests/spokenSentence0521.test.ts > complete spoken units and bounded grammar, offline regression only > keeps complete explanations and explicitly future methods after facts
+TypeError: Cannot read properties of undefined (reading 'id')
+ ❯ tests/spokenSentence0521.test.ts:50:32
+     48|     const fact = spokenFactUnits(input).units.find(unit => unit.text =…
+     49|     const text = '信息不一致时，先对齐判断口径能减少返工。\n如果遇到类似问题，我会先明确验收标准。'
+     50|     expect(stream(`<<<F:${fact.id}>>>\n${text}`).answer).toBe('我协助需求梳理…
+       |                                ^
+     51|     expect(stream('这条数据必须保持实时。').answer).toBe('这条数据必须保持实时。\n')
+     52|     expect(stream('同时\n我会先对齐验收标准。').answer).toBe('同时，我会先对齐验收标准。\n')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+
+ Test Files  4 failed | 142 passed | 1 skipped (147)
+      Tests  8 failed | 1164 passed | 2 skipped (1174)
+   Start at  10:23:18
+   Duration  24.48s (transform 19.70s, setup 0ms, import 46.54s, tests 76.90s, environment 27ms)
+
