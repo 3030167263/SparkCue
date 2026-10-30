@@ -71,6 +71,19 @@ function windowFor(chunks: StreamChunk[], tap?: (chunk: StreamChunk) => void): B
   return { isDestroyed: () => false, webContents: { send: (_channel: string, chunk: StreamChunk) => { chunks.push(chunk); tap?.(chunk) } } } as unknown as BrowserWindow
 }
 describe('natural prose over real local HTTP/SSE transport', () => {
+  it('sends and decodes the same explicit corrected fact with original turn provenance', async () => {
+    runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
+    const input: GenerateAnswerRequest = { ...request('corrected-number-http'), question: '锦帆项目按更正后的口径，实际整理了多少条记录？', evidence: [], candidateContext: { sourceDocumentIds: ['cv'], facts: ['项目：锦帆\n我整理17条记录。'] }, actualDialogue: { sessionId: 's', capturedAt: 3, turns: [{ id: 'fix', speaker: 'candidate', label: '我', text: '更正一下，实际整理了19条记录，不是17条。', timestamp: 2 }] } }
+    const unit = spokenFactUnits(input).units.find(unit => unit.correction)!
+    const preview = await previewPrompt({ source: 'published', request: input })
+    expect(preview.modules.find(item => item.id === 'runtime-verified-source-units')?.content).toContain('本场最新明确数字更正')
+    responseOverride = `<<<F:${unit.id}>>>\n` + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ intent: { act: 'question', focus: '更正数字', questionQuote: '实际整理了多少条记录' } })
+    const chunks: StreamChunk[] = []
+    await generateAnswer(windowFor(chunks), input)
+    expect(captured).toEqual(preview.providerRequest.body)
+    expect(chunks.map(chunk => chunk.text).join('')).toBe('在锦帆项目中，我实际整理了19条记录。\n')
+    expect(chunks.find(chunk => chunk.done)?.speechSupport?.sourceCheck?.used[0]).toMatchObject({ sourceId: 'turn:fix', quote: '实际整理了19条记录', correction: { supersededSourceId: 'fact:1' }, eventScope: { sourceId: 'fact:1', title: '锦帆' } })
+  })
   it('keeps a declared project scope identical in preview, transport and source-backed speech', async () => {
     runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
     const source = '项目：星舟（简称 SC）\n我维护8条用例。\n我核对6份反馈。\n项目：星海\n我协调3次联调。'

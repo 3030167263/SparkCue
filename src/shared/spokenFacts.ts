@@ -4,6 +4,7 @@ import type { GenerateAnswerRequest } from './types'
 import { spokenFactForm } from './spokenGrammar'
 import { selectSpokenFactScope } from './spokenFactScope'
 import { contextualSpokenFact, namesSpokenEvent, spokenEventScopes, spokenSourceText, type SpokenEventScope } from './spokenEvents'
+import { EXPLICIT_CORRECTION, preferExplicitNumericCorrections } from './spokenCorrections'
 
 type Context = Pick<GenerateAnswerRequest, 'question' | 'candidateContext' | 'evidence' | 'actualDialogue'>
 const CONTACT = /(?:电子)?邮箱|手机(?:号码)?|联系(?:方式|电话)|电话号码|https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]+/iu
@@ -61,13 +62,13 @@ export function spokenFactUnits(context: Context): { units: SourceQuoteUnit[]; o
         const [, organization, position] = header
         text = /大学|学院|学校/u.test(organization) && !/实习|助理|经理|工程师/u.test(position)
           ? `我在${organization.trim()}学习${position.trim()}` : `我在${organization.trim()}担任${position.trim()}`
-      } else if (ACTION.test(text)) text = `我${text}`
+      } else if (ACTION.test(text) || unit.sourceId.startsWith('turn:') && EXPLICIT_CORRECTION.test(spokenSourceText(context, unit.sourceId)) && text.startsWith('实际') && ACTION.test(text.slice(2))) text = `我${text}`
       // Unknown document titles, page furniture and contact blobs are never oral facts.
       if (/个人信息|\[第\s*\d+\s*页\]/u.test(text)) continue
       add(unit, quote, text, offset, Boolean(header))
     }
   }
-  const scope = selectSpokenFactScope(context, units)
+  const scope = selectSpokenFactScope(context, preferExplicitNumericCorrections(units, context))
   return { units: scope.units, omitted, ...(scope.reason ? { scopeReason: scope.reason, outsideScope: scope.excluded } : {}) }
 }
 
@@ -75,7 +76,8 @@ export function spokenFactRegistry(context: Context): string {
   const { units, omitted, scopeReason, outsideScope } = spokenFactUnits(context)
   const events = new Map(units.flatMap(unit => unit.eventScope ? [[unit.eventScope.id, unit.eventScope] as const] : []))
   const eventText = [...events.values()].map(scope => `${units.filter(unit => unit.eventScope?.id === scope.id).map(unit => unit.id).join('、')} 对应原文事件“${scope.title}”${scope.aliases.length ? `（原文简称：${scope.aliases.join('、')}）` : ''}。`).join('\n')
-  return `本轮已核验的口述事实（编号仅本次有效；口述句只调整语法，原文单独留存）：\n${units.map(item => `${item.id} [${item.sourceId}] ${item.text}`).join('\n') || '无可用个人事实。'}${eventText ? `\n原文明确的事件范围（不是新增个人事实）：\n${eventText}` : ''}${scopeReason ? `\n${scopeReason} 本轮排除${outsideScope}条范围外片段。` : ''}${omitted ? `\n${omitted}项联系字段、文档装饰或容量外内容未作为口述事实。` : ''}`
+  const corrections = units.filter(unit => unit.correction).map(unit => `${unit.id}：${unit.text}（来自本人明确更正，本轮采用该数字，不要求再次确认；原资料保留不改写）。`).join('\n')
+  return `本轮已核验的口述事实（编号仅本次有效；口述句只调整语法，原文单独留存）：\n${units.map(item => `${item.id} [${item.sourceId}] ${item.text}`).join('\n') || '无可用个人事实。'}${eventText ? `\n原文明确的事件范围（不是新增个人事实）：\n${eventText}` : ''}${corrections ? `\n本场最新明确数字更正：\n${corrections}` : ''}${scopeReason ? `\n${scopeReason} 本轮排除${outsideScope}条范围外片段。` : ''}${omitted ? `\n${omitted}项联系字段、文档装饰或容量外内容未作为口述事实。` : ''}`
 }
 
 /** Allow surface phrasing only; preserve content order, numbers, qualifiers,

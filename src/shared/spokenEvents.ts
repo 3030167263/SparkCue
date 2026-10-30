@@ -3,6 +3,7 @@ import { redactCredentialText } from './sourceQuality'
 
 type Context = Pick<GenerateAnswerRequest, 'question' | 'candidateContext' | 'evidence' | 'actualDialogue'>
 export interface SpokenEventScope {
+  sourceId?: string
   id: string
   kind: 'project' | 'event'
   title: string
@@ -52,7 +53,7 @@ export function spokenEventScopes(sourceId: string, source: string): SpokenEvent
   anchors.sort((a, b) => a.start - b.start)
   const sections = [...source.matchAll(/(?:^|\n|[ \t]{2,})[ \t]*(?:#{1,6}[ \t]*)?(?:个人信息|个人概况|教育背景|教育经历|工作经历|实习经历|项目经历|项目经验|技能专长|专业技能|奖项与证书)(?=[：:\s]|$)/gu)].map(match => match.index!)
   const stops = [...boundaries, ...sections].sort((a, b) => a - b)
-  return anchors.map(anchor => ({ ...anchor, id: `${sourceId}:${anchor.start}`, end: stops.find(start => start > anchor.start) ?? source.length }))
+  return anchors.map(anchor => ({ ...anchor, sourceId, id: `${sourceId}:${anchor.start}`, end: stops.find(start => start > anchor.start) ?? source.length }))
 }
 
 /** The relationship is an explicit source heading/prefix, not a model guess. */

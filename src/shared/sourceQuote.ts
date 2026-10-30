@@ -12,6 +12,7 @@ export interface SourceQuoteUnit {
   end: number
   eventScope?: SpokenEventScope
   baseText?: string
+  correction?: { sourceId: string; supersededSourceId: string; supersededQuote: string }
 }
 type Context = Pick<GenerateAnswerRequest, 'question' | 'candidateContext' | 'evidence' | 'actualDialogue'>
 

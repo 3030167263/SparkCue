@@ -44,7 +44,8 @@ export function selectSpokenFactScope(context: Context, units: SourceQuoteUnit[]
     if (unit.sourceId === 'candidate-name') continue
     const source = spokenSourceText(context, unit.sourceId)
     if (unit.eventScope) {
-      const key = unit.eventScope.id, entry = groups.get(key) ?? { text: source.slice(unit.eventScope.start, unit.eventScope.end), units: [], event: unit.eventScope }
+      const eventSource = spokenSourceText(context, unit.eventScope.sourceId ?? unit.sourceId)
+      const key = unit.eventScope.id, entry = groups.get(key) ?? { text: eventSource.slice(unit.eventScope.start, unit.eventScope.end), units: [], event: unit.eventScope }
       entry.units.push(unit); groups.set(key, entry); continue
     }
     // Keep an explicit experience title on the same non-blank block. A full
