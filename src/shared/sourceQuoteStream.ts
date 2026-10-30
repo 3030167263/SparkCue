@@ -10,6 +10,7 @@ export interface SourceQuoteCheck {
   suppressed?: SourceQuoteUnit[]
   methods?: Array<{ slot: string; text: string }>
   taskCoverage?: import('./spokenTask').SpokenTaskCoverage
+  factCompositions?: import('./spokenFactComposition').SpokenFactComposition[]
 }
 
 /** Converts model-selected source IDs into exact local text. Untagged personal prose is never emitted. */

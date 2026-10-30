@@ -1,0 +1,26 @@
+{
+  "scope": "R7 source composition block only",
+  "accepted": false,
+  "realModelValidated": false,
+  "paidCalls": 0,
+  "searchCalls": 0,
+  "unit": {
+    "passed": 1218,
+    "skipped": 2
+  },
+  "desktop": {
+    "passed": true,
+    "checks": 19
+  },
+  "reading": {
+    "passed": true,
+    "checks": 12
+  },
+  "productBuild": true,
+  "originalR6LedgerUnchanged": true,
+  "limitations": [
+    "Not a complete R7 release",
+    "No new real model quality or first character results",
+    "Task classification, stance, introduction and quantity scope remain"
+  ]
+}

@@ -104,8 +104,11 @@ describe('0.5.21 task, spoken sources and stream regressions', () => {
   })
   it('permits grammar-level fact phrasing and keeps sources available separately', () => {
     const decoder = new SpeechStreamDecoder(request, 'facts-first-inference', 4)
-    expect(decoder.push('我主要协助产品设计。')).toBe('在甲公司中，我协助产品设计。\n')
-    const support = decoder.finish().support
+    const first = decoder.push('我主要协助产品设计。')
+    expect(first).toBe('在甲公司中，我协助产品设计')
+    const finished = decoder.finish()
+    expect(first + finished.text).toBe('在甲公司中，我协助产品设计。\n')
+    const support = finished.support
     expect(support.sourceCheck?.used[0].quote).toBe('协助产品设计')
     expect(support.effectiveAnswerPolicy?.kind).toBe('concept')
   })
@@ -121,8 +124,8 @@ describe('0.5.21 task, spoken sources and stream regressions', () => {
   it('buffers a connector until a verified sentence and separates hypothetical future gaps', () => {
     const decoder = new SpeechStreamDecoder(request, 'facts-first-inference', 4)
     expect(decoder.push('另外\n')).toBe('')
-    expect(decoder.push('我也协助产品设计。')).toBe('另外，在甲公司中，我协助产品设计。\n')
-    decoder.push('<<<SPARKCUE_NEEDS_INPUT_V1>>>如果面试官继续追问，可补充真实评测经历。')
+    expect(decoder.push('我也协助产品设计。')).toBe('另外，在甲公司中，我协助产品设计')
+    expect(decoder.push('<<<SPARKCUE_NEEDS_INPUT_V1>>>如果面试官继续追问，可补充真实评测经历。')).toBe('。\n')
     const support = decoder.finish().support
     expect(support.needsInput).toEqual([])
     expect(support.optionalPreparation).toHaveLength(1)

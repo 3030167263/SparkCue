@@ -6,6 +6,7 @@ import { implicitPersonalContinuation, incompleteSpokenClause } from './spokenGr
 import { explicitLaterStep, type SpokenTaskContract, type SpokenTaskPart } from './spokenTask'
 import { namesSpokenEvent } from './spokenEvents'
 import { knownQuantityFact } from './knownQuantity'
+import { SpokenFactComposer, spokenPresentationLead, type SpokenPresentationLead } from './spokenFactComposition'
 
 const NEEDS = '<<<SPARKCUE_NEEDS_INPUT_V1>>>'
 const SUPPORT = '<<<SPARKCUE_SUPPORT_V1>>>'
@@ -35,9 +36,15 @@ export class SpokenAnswerStream {
   private slot?: string
   private closedFirstParts = new Set<string>()
   private clarifiedParts = new Set<string>()
+  private composer = new SpokenFactComposer()
+  private presentationLead?: SpokenPresentationLead
   constructor(private units: SourceQuoteUnit[], private policy: SourceQuotePolicy, private effective: EffectiveAnswerPolicy, private contract: SpokenTaskContract) {}
   push(text: string): string { this.buffer += text; return this.drain(false) }
-  finish(): string { return this.drain(true) }
+  finish(): string {
+    const tail = this.drain(true)
+    this.discardPresentationLead()
+    return tail + this.composer.close()
+  }
   recoverKnownQuantity(): { text: string; factId: string; sourceId: string } | undefined {
     if (this.effective.kind !== 'personal-fact' || this.effective.mixed || this.contract.parts.length !== 1) return
     const known = knownQuantityFact(this.effective.question, this.units)
@@ -53,7 +60,9 @@ export class SpokenAnswerStream {
       const received = expectsExplanation ? receipt.statements > 0 : receipt.facts + receipt.statements > 0
       return { id: part.id, status: this.clarifiedParts.has(part.id) ? 'clarification' as const : received ? 'received' as const : this.selectedParts.has(part.id) ? 'empty' as const : 'unassigned' as const, ...receipt }
     })
+    const factCompositions = this.composer.composed()
     return { used: [...this.used.values()], rejected: this.rejected, methods: this.methods, suppressed: this.suppressed,
+      ...(factCompositions.length ? { factCompositions } : {}),
       missingSlots: this.contract.parts.filter(part => part.firstStepOnly && !this.receipts.get(part.id)?.statements && !this.clarifiedParts.has(part.id) && (this.contract.firstStepOnly || this.selectedParts.has(part.id))).map(part => this.contract.parts.length === 1 ? 'action' : `${part.id}:action`),
       ...(this.contract.firstStepOnly || this.contract.parts.length > 1 ? { taskCoverage: { contract: this.contract, parts, unassignedStatements: this.unassigned } } : {}) }
   }
@@ -66,6 +75,11 @@ export class SpokenAnswerStream {
     receipt[kind]++; this.receipts.set(part.id, receipt)
   }
   private closeFirstBlock(): void { const part = this.currentPart(); if (part?.firstStepOnly && this.receipts.get(part.id)?.statements) this.closedFirstParts.add(part.id) }
+  private discardPresentationLead(unit?: SourceQuoteUnit): void {
+    const lead = this.presentationLead
+    this.presentationLead = undefined
+    if (lead && (!unit || lead.eventIds && !lead.eventIds.includes(unit.eventScope?.id ?? ''))) this.reject(lead.text, '这个前导片段没有同一事件的完整事实承接，未单独显示为句子。', 'scope')
+  }
   private fact(unit: SourceQuoteUnit, displayText = unit.text): string {
     const part = this.currentPart()
     if (this.invalidPart || part?.firstStepOnly || (part && (this.clarifiedParts.has(part.id) || !part.factIds.includes(unit.id)))) { this.reject(unit.text, '这条事实不属于本轮指定的回答范围，未移入当前部分。', 'scope'); return '' }
@@ -76,12 +90,19 @@ export class SpokenAnswerStream {
     this.used.set(unit.id, displayText === unit.text ? unit : { ...unit, text: displayText })
     this.afterFact = true
     this.record('facts')
-    return this.deliver(displayText)
+    this.discardPresentationLead(unit)
+    const prefix = this.takeTransition()
+    if (displayText !== unit.text) return this.composer.close() + prefix + displayText + (/[。！？!?]$/u.test(displayText) ? '' : '。') + '\n'
+    return this.composer.write(unit, part?.id ?? 'unassigned', prefix)
   }
-  private deliver(text: string): string {
+  private takeTransition(): string {
     const prefix = this.transition; this.transition = ''
     const connector = prefix.replace(/[。！？!?，,]+$/u, '')
-    return (connector ? connector + (/^(?:也|还|并)$/u.test(connector) ? '' : '，') : '') + text + (/[。！？!?]$/u.test(text) ? '' : '。') + '\n'
+    return connector ? connector + (/^(?:也|还|并)$/u.test(connector) ? '' : '，') : ''
+  }
+  private deliver(text: string): string {
+    this.discardPresentationLead()
+    return this.composer.close() + this.takeTransition() + text + (/[。！？!?]$/u.test(text) ? '' : '。') + '\n'
   }
   private speech(raw: string): string {
     const text = raw.trim().replace(/^[，,；;：:]+/u, '')
@@ -91,6 +112,8 @@ export class SpokenAnswerStream {
     if (!text || /^[。！？!?，,；;：:\s]+$/u.test(text)) return ''
     if (META.test(text) || STRUCTURE.test(text)) { this.reject(text, '这是资料说明或操作提示，已移到辅助区，不作为口述正文。'); return '' }
     if (this.invalidPart || this.mode === 'blocked') { this.reject(text, '段落标记不属于本轮指定范围，已保留其他有效部分。', 'scope'); return '' }
+    const lead = spokenPresentationLead(text, this.units)
+    if (lead) { this.discardPresentationLead(); this.presentationLead = lead; return '' }
     const part = this.currentPart()
     if (part && this.clarifiedParts.has(part.id) && this.mode !== 'C') { this.reject(text, '当前部分已请求澄清，未继续猜测对象或经过。', 'scope'); return '' }
     if (part?.firstStepOnly && this.mode !== 'C' && (this.mode !== 'P' || this.slot !== 'action' || this.closedFirstParts.has(part.id) || explicitLaterStep(text, Boolean(this.receipts.get(part.id)?.statements)))) { this.reject(text, '当前部分只要求第一步；这段超出指定范围或未关联第一步，未进入正文。', 'scope'); return '' }
@@ -158,7 +181,7 @@ export class SpokenAnswerStream {
       if (whitespace.includes('\n')) this.closeFirstBlock()
       this.buffer = this.buffer.slice(whitespace.length)
       if (!this.buffer) break
-      if (this.buffer.startsWith(NEEDS) || this.buffer.startsWith(SUPPORT)) { this.passthrough = true; continue }
+      if (this.buffer.startsWith(NEEDS) || this.buffer.startsWith(SUPPORT)) { this.discardPresentationLead(); output += this.composer.close(); this.passthrough = true; continue }
       if (this.buffer.startsWith('<<<')) {
         const end = this.buffer.indexOf('>>>')
         if (end < 0 && !final && this.buffer.length < 100) break
@@ -167,6 +190,7 @@ export class SpokenAnswerStream {
         this.closeFirstBlock()
         const task = token.match(/^<<<T:(q\d+)>>>$/u)
         if (task) {
+          this.discardPresentationLead(); output += this.composer.close()
           this.invalidPart = !this.contract.parts.some(part => part.id === task[1])
           if (this.invalidPart) this.reject(token, '这个问题编号不在本轮要求中。', 'scope')
           else { this.partId = task[1]; this.selectedParts.add(task[1]) }

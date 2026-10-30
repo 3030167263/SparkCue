@@ -27,7 +27,7 @@ describe('verified scalar recovery after successful transport',()=>{
   const normal=new SpeechStreamDecoder(base,'facts-first-inference',4)
   const unit=spokenFactUnits(base).units[0]
   normal.push(`<<<F:${unit.id}>>>`)
-  expect(normal.completeVerifiedBody()).toBe('')
+  expect(normal.completeVerifiedBody()).toBe('。\n')
   expect(normal.finish().support.verifiedBody).toBeUndefined()
  })
  it('does not invent, total, convert units or choose an ambiguous field',()=>{

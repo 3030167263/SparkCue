@@ -33,7 +33,7 @@ describe('personal contribution follows actual event and owns only personal fact
  it('accepts a list of exact own actions without asserting its introductory count',()=>{
   const stream=new SpeechStreamDecoder(request,'facts-first-inference',4)
   const answer=stream.push('我具体做的是两块：一是核对14份记录，二是整理6项问题。')+stream.finish().text
-  expect(answer).toBe('在北辰项目中，我核对14份记录。\n在北辰项目中，我整理6项问题。\n')
+  expect(answer).toBe('在北辰项目中，我核对14份记录，整理6项问题。\n')
  })
  it('does not let an enumerated unknown action or changed number pass',()=>{
   for(const raw of ['一是核对140份记录。','二是主导工具发布。','一是没有核对14份记录。']){

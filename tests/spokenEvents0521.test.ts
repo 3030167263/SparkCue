@@ -126,7 +126,7 @@ describe('explicit source event boundaries', () => {
   })
   it('keeps independently supported action clauses inside their stated event', () => {
     const stream = new SpeechStreamDecoder(build(content), 'facts-first-inference', 4)
-    expect(stream.push('在星舟项目中，我维护了8条用例，也核对6份反馈。') + stream.finish().text).toBe('在星舟项目中，我维护8条用例。\n在星舟项目中，我核对6份反馈。\n')
+    expect(stream.push('在星舟项目中，我维护了8条用例，也核对6份反馈。') + stream.finish().text).toBe('在星舟项目中，我维护8条用例，核对6份反馈。\n')
   })
   it('scopes a named project even when the prompt has no past-tense cue', () => {
     expect(spokenFactUnits(build(content, '讲讲星舟项目。')).units.map(unit => unit.baseText)).toEqual(['我维护8条用例', '我核对6份反馈'])

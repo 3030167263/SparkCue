@@ -321,7 +321,7 @@ try {
   await page.getByPlaceholder('输入测试问题…').fill(eventQuestion)
   await page.getByTitle('提交测试问题', { exact: true }).click()
   await waitForCondition(() => page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0]?.answers.some(item => item.question === 'SC项目当时你本人做了什么？' && item.speechSupport?.sourceCheck?.used.length === 2)))
-  assert.equal((await page.locator('.final-answer .answer-text').innerText()).trim(), '在星舟项目中，我维护8条用例。\n在星舟项目中，我核对6份反馈。')
+  assert.equal((await page.locator('.final-answer .answer-text').innerText()).trim(), '在星舟项目中，我维护8条用例，核对6份反馈。')
   await page.locator('.final-answer .answer-text').scrollIntoViewIfNeeded()
   await captureMain('0521-event-main.png')
   await page.getByText('本地来源核验：采用2条原文', { exact: true }).click()
@@ -330,12 +330,17 @@ try {
   await captureMain('0521-event-source.png')
   await page.getByRole('button', { name: /极简面板/ }).first().click()
   await selectPanelVersion(panel, eventQuestion)
-  await waitForCondition(() => panel.locator('[data-reading-version]').innerText().then(text => text.includes('在星舟项目中，我核对6份反馈')))
+  await waitForCondition(() => panel.locator('[data-reading-version]').innerText().then(text => text.includes('在星舟项目中，我维护8条用例，核对6份反馈。')))
   assert.ok(!(await panel.locator('[data-reading-version]').innerText()).includes('星海'))
   await panel.screenshot({ path: path.join(artifacts, '0521-event-panel.png') })
   await panel.keyboard.press('Control+Shift+M')
   const eventState = await page.evaluate(() => window.interviewApi.state.load())
   assert.ok(eventState.sessions[0].answers.find(item => item.question === eventQuestion).speechSupport.sourceCheck.used.every(item => item.eventScope.title === '星舟' && item.eventScope.aliases.includes('SC')))
+  const eventCheck = eventState.sessions[0].answers.find(item => item.question === eventQuestion).speechSupport.sourceCheck
+  assert.equal(eventCheck.factCompositions[0].text, '在星舟项目中，我维护8条用例，核对6份反馈。')
+  assert.deepEqual(eventCheck.factCompositions[0].factIds, eventCheck.used.map(item => item.id))
+  await page.getByText(`同句采用：${eventCheck.factCompositions[0].factIds.join('、')}`, { exact: true }).scrollIntoViewIfNeeded()
+  await captureMain('0521-event-composition-source.png')
   eventFixture = false
   report.checks.push('source-project-headings-survive-the-real-pre-interview-scan', 'declared-alias-selects-complete-own-actions-with-original-source-anchors', 'contextual-speech-is-readable-in-main-and-the-selected-transparent-reading-version')
   if (process.argv.includes('--verified-quantity')) {

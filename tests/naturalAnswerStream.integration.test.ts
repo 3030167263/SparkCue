@@ -113,7 +113,8 @@ describe('natural prose over real local HTTP/SSE transport', () => {
     const done = chunks.find(chunk => chunk.done)!
     expect(done.error).toBeUndefined()
     expect(captured).toEqual(preview.providerRequest.body)
-    expect(chunks.map(chunk => chunk.text).join('')).toBe('在星舟项目中，我维护8条用例。\n在星舟项目中，我核对6份反馈。\n')
+    expect(chunks.map(chunk => chunk.text).join('')).toBe('在星舟项目中，我维护8条用例，核对6份反馈。\n')
+    expect(done.speechSupport!.sourceCheck!.factCompositions?.[0].text).toBe('在星舟项目中，我维护8条用例，核对6份反馈。')
     expect(JSON.stringify(preview.providerRequest.body)).toContain('原文简称：SC')
     for (const unit of done.speechSupport!.sourceCheck!.used) {
       expect(unit.eventScope?.title).toBe('星舟')
