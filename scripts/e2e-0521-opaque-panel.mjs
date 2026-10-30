@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, writeFile, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import assert from 'node:assert/strict'
-const root = path.resolve(import.meta.dirname, '..'), artifacts = path.join(root, 'work/0.5.21/panel-opaque')
+const root = path.resolve(import.meta.dirname, '..'), artifacts = process.env.SPARKCUE_E2E_ARTIFACT_DIR || path.join(root, 'work/0.5.21/panel-opaque')
 await mkdir(artifacts, { recursive: true })
 const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-opaque-'))
 await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify({ settings: { asr: { mode: 'mock', localAutoStart: false } }, sessions: [], documents: [] }))
@@ -12,7 +12,7 @@ await writeFile(path.join(profile, 'window-privacy.json'), JSON.stringify({ shor
 const report = { passed: false, paidCalls: 0, checks: [], errors: [], profile }
 let app
 try {
-  app = await electron.launch({ executablePath: createRequire(import.meta.url)('electron'), args: [root], cwd: root, env: { ...process.env, INTERVIEW_COPILOT_USER_DATA: profile, APPDATA: profile, LOCALAPPDATA: profile }, timeout: 45000 })
+  app = await electron.launch({ executablePath: process.env.E2E_EXECUTABLE || createRequire(import.meta.url)('electron'), args: process.env.E2E_EXECUTABLE ? [] : [root], cwd: root, env: { ...process.env, INTERVIEW_COPILOT_USER_DATA: profile, APPDATA: profile, LOCALAPPDATA: profile }, timeout: 45000 })
   const main = await app.firstWindow()
   await main.getByTestId('window-chrome').waitFor()
   await main.evaluate(async () => {

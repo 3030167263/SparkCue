@@ -8,6 +8,7 @@ const root = path.resolve(import.meta.dirname, '..'), directory = path.resolve(p
 const executable = path.join(root, 'dist/win-unpacked/windows.software.exe'), archive = path.join(root, 'dist/win-unpacked/resources/app.asar')
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex'), packageSha256 = hash(await readFile(archive))
 const checks = [
+  ['opaque-panel', 'e2e-0521-opaque-panel'], ['continuous-reading', 'e2e-continuous-reading'],
   ['workbench', 'e2e-0519-preparation'], ['desktop-copy', 'e2e-0519-desktop-identity'],
   ['first-character', 'e2e-first-character'], ['conversation-memory', 'e2e-conversation-memory'],
   ['intent-strategy', 'e2e-intent-strategy', '--support-repair'], ['intent-review', 'e2e-intent-review'],

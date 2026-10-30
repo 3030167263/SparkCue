@@ -1,0 +1,56 @@
+{
+  "status": "本地回归通过，真实模型质量尚未通过的候选版",
+  "zip": "C:\\Users\\ccq\\Documents\\Codex\\2026-08-29\\github\\outputs\\0.5.21-实色极简与来源修复-候选版-r5-20261030\\SparkCue-Windows-x64-0.5.21-r5-候选版.zip",
+  "zipSha256": "267de811cb60c7bac570bb97e5d97ed374d236d26e6f97665ae4c0f71e0d5436",
+  "exeSha256": "6b942feb76732d888cce753eecb657ca725139dfb98bcb3ab5a04632af70146b",
+  "asarSha256": "ef8fa1b7712a149929933cfa0a58c2372fd5190f39a64e09a124ab93af2a19a4",
+  "runtime": {
+    "version": "0.5.21",
+    "arch": "x64",
+    "name": "windows.software.exe",
+    "visible": true,
+    "title": "SparkCue · 为面试来点灵感"
+  },
+  "verifiedFiles": 142,
+  "verifiedDocuments": [
+    {
+      "name": "使用说明.md",
+      "sha256": "211cef4a96e0d11f71c77c95f60c0351aff9f8610b546cfb9f0582579f9f5f77"
+    },
+    {
+      "name": "验收报告.md",
+      "sha256": "fba9386722c9dca8de63fe2de4c49f19992263cc25935ba4cbe5d218b4efbcf5"
+    },
+    {
+      "name": "结构修复与剩余问题.md",
+      "sha256": "016e5e6e4936932f33242dfb3887f85a81a38f56e5c4fae526e49b4509d215f6"
+    },
+    {
+      "name": "本地验收记录.json",
+      "sha256": "a36b691bb158b13139bbd092631d2b467779d3f2e498cce8442e048914175223"
+    },
+    {
+      "name": "R2历史验收报告.md",
+      "sha256": "b3d2f4b671d1af3b25ef4a583a6fed6ac672d974b2ea1061c4af8c000e1b7575"
+    },
+    {
+      "name": "R2固定40例记录.md",
+      "sha256": "191c98c965167d2b0f61a358edff5aad398ef96903ed09bcc73d9a7dedf64bdf"
+    },
+    {
+      "name": "R2根因分析.md",
+      "sha256": "4b4fc84a0e93ca9d6e4792107ab51c1380858f6dd05ebc78d2f62ea53d8b085e"
+    },
+    {
+      "name": "R2请求记录.json",
+      "sha256": "2ea5ad593aa2caf92e08105a41a82a36b3a7ae543ce9c2ade2f5f9481a899bfe"
+    },
+    {
+      "name": "R2调用账本.jsonl",
+      "sha256": "02ae5eabc8603b41441e981b5d31ea75a4ecef856125f6fd3637c5ce9e3cbee4"
+    }
+  ],
+  "paidCalls": 0,
+  "extracted": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-0521-zip-HU1ZOt",
+  "profile": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-0521-zip-profile-4KMOhL"
+}

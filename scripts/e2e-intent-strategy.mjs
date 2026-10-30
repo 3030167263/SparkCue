@@ -18,6 +18,7 @@ const requests = []
 let conceptFixture = false
 let taskFixture = ''
 let taskMissingPart = false
+let eventFixture = false
 let needsInputFixture = false
 let missingSupportFixture = false
 let repairCalls = 0
@@ -45,9 +46,10 @@ const server = http.createServer(async (req, res) => {
   const salaryUnits = units.filter((item) => item.text.includes('8000元') || item.text.includes('10000到12000元'))
   const selectedBody = typedFact ? salaryUnits.map((item) => `<<<F:${item.id}>>>\n`).join('') : unit ? `<<<F:${unit.id}>>>\n` : ''
   const taskBody = taskFixture === 'first-step' ? '<<<P:action>>>我会先收集这一轮返工的记录，按原因分类。\n<<<P:completion>>>之后再执行改进方案。\n' : `<<<T:q1>>>${selectedBody}${taskMissingPart ? '' : '<<<T:q2>>><<<G>>>验收帮助核对交付是否符合预期。\n'}`
-  const response = taskFixture ? taskBody + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '本轮回答范围', questionQuote: taskFixture === 'first-step' ? '只给第一步' : '你个人负责了什么' } }) : conceptFixture ? '我的看法是可选范围变大后，工具边界就更容易混淆。\n我会先按任务分组，再用误调用样本检查。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '工具选择边界与验证', questionQuote: '如何理解' } }) : typedFact ? selectedBody + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'question', focus: '薪资信息', questionQuote: '目前薪资是多少' } }) : needsInputFixture
+  let response = taskFixture ? taskBody + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '本轮回答范围', questionQuote: taskFixture === 'first-step' ? '只给第一步' : '你个人负责了什么' } }) : conceptFixture ? '我的看法是可选范围变大后，工具边界就更容易混淆。\n我会先按任务分组，再用误调用样本检查。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '工具选择边界与验证', questionQuote: '如何理解' } }) : typedFact ? selectedBody + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'question', focus: '薪资信息', questionQuote: '目前薪资是多少' } }) : needsInputFixture
     ? '<<<SPARKCUE_NEEDS_INPUT_V1>>>\n请补充当前薪资与预期范围。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: ['请补充当前薪资与预期范围。'], intent: { act: 'question', focus: '薪资信息', questionQuote: '目前薪资是多少' } })
     : missingSupportFixture ? selectedBody : selectedBody + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'challenge', focus: '个人贡献与团队结果的边界', questionQuote: body.messages.at(-1)?.content.includes('具体怎么验证') ? '具体怎么验证' : '你个人那部分' } })
+  if (eventFixture) response = units.filter(item => item.text.startsWith('在星舟项目中，')).map(item => `<<<F:${item.id}>>>\n`).join('') + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '原文项目中的本人行动', questionQuote: 'SC项目' } })
   for (let i = 0; i < response.length && !res.destroyed; i += 8) {
     res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: response.slice(i, i + 8) } }] })}\n\n`)
     await new Promise((resolve) => setTimeout(resolve, 90))
@@ -64,6 +66,7 @@ state.documents = [
   { id: 'cv', shortId: 'CV-INTENT', version: 1, name: '合成简历', type: 'resume', createdAt: 1, content: '个人信息\n姓名：测试人\n项目经历\n负责产品需求拆解与验证，并整理用户反馈。\n工作经历\n参与跨团队沟通与功能验收。' },
   { id: 'jd', shortId: 'JD-INTENT', version: 1, name: '合成岗位', type: 'job-description', createdAt: 1, content: '公司名称：合成科技\n岗位名称：产品经理\n岗位职责\n负责用户研究和跨团队协作。', metadata: { jobDescription: { companyName: '合成科技', jobTitle: '产品经理' } } }
 ]
+state.documents[0].content += '\n项目经历\n项目：星舟（简称 SC）\n我维护8条用例。\n我核对6份反馈。\n项目：星海\n我协调3次联调。\n项目：星湖\n我维护8条用例。'
 const model = { providerId: 'local-intent', model: 'fixture-intent', temperature: 0, maxOutputTokens: 900 }
 const prep = { ...model, providerId: 'mock', model: 'demo-interview-model' }
 let old = api.installNaturalAnswerScheme(api.createPromptWorkspaceFromState(state, 1), model, prep, 2)
@@ -89,6 +92,10 @@ async function captureMain(name) {
     return (await win.webContents.capturePage(undefined, { stayAwake: true })).toDataURL()
   }, mainWindowId)
   await writeFile(path.join(artifacts, name), Buffer.from(image.split(',')[1], 'base64'))
+}
+async function selectPanelVersion(panel, question) {
+  await waitForCondition(async () => (await panel.evaluate(() => window.interviewApi.transparent.current())).readingSession.versions.some(version => version.question === question && version.kind === 'answer' && version.phase === 'complete'))
+  await panel.evaluate(async question => { const state = await window.interviewApi.transparent.current(); const version = state.readingSession.versions.find(item => item.question === question && item.kind === 'answer' && item.phase === 'complete'); await window.interviewApi.reading.select(version.id) }, question)
 }
 try {
   app = await electron.launch({ executablePath: process.env.E2E_EXECUTABLE || createRequire(import.meta.url)('electron'), args: process.env.E2E_EXECUTABLE ? [] : [root], cwd: root,
@@ -148,13 +155,14 @@ try {
   await page.getByRole('button', { name: '极简面板', exact: true }).click()
   await waitForCondition(() => app.windows().some((win) => win !== page && win.url().includes('surface=overlay')))
   const panel = app.windows().find((win) => win !== page && win.url().includes('surface=overlay'))
-  await panel.getByLabel('透明面板方法推演', { exact: true }).selectOption('facts-first-inference')
-  await panel.getByText('已保存，下一次回答使用；当前答案不变', { exact: true }).waitFor()
+  await page.evaluate(async () => { const { settings } = await window.interviewApi.reading.status(); await window.interviewApi.reading.configure({ ...settings, scope: 'panel', shortcuts: { inference: 'Alt+I', 'answer-now': 'Alt+A' } }) })
+  await panel.locator('.reader-feed').focus(); await panel.keyboard.press('Alt+I')
+  await waitForCondition(async () => (await panel.evaluate(() => window.interviewApi.transparent.current())).inferencePolicy === 'facts-first-inference')
   assert.equal(requests.length, beforePanelCalls)
   assert.equal(await panel.locator('.transparent-column').count(), 3)
   assert.equal(await panel.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false)
   await panel.screenshot({ path: path.join(artifacts, 'intent-transparent.png') })
-  await panel.getByRole('button', { name: '完整面板', exact: true }).click()
+  await panel.keyboard.press('Control+Shift+M')
   await page.getByLabel('本轮方法推演', { exact: true }).waitFor()
   assert.equal(await page.getByLabel('本轮方法推演', { exact: true }).inputValue(), 'facts-first-inference')
   report.checks.push('transparent-panel-policy-hot-switch-preserves-three-column-reader-and-answer')
@@ -198,12 +206,12 @@ try {
   await panel.evaluate(async () => { const state = await window.interviewApi.transparent.current(); const version = state.readingSession.versions.find((item) => item.needsInput?.length); await window.interviewApi.reading.select(version.id) })
   await panel.getByLabel('需要补充', { exact: true }).waitFor()
   const beforeImmediate = requests.length
-  await panel.getByRole('button', { name: '立即回答', exact: true }).click()
+  await panel.locator('.reader-feed').focus(); await panel.keyboard.press('Alt+A')
   await panel.waitForTimeout(2700)
   assert.equal(requests.length, beforeImmediate, '没有当前语音文字时，立即回答不能凭旧问题伪造新调用')
   assert.equal(await panel.locator('[data-reading-version]').innerText(), '')
   await panel.screenshot({ path: path.join(artifacts, 'needs-input-transparent.png') })
-  await panel.getByRole('button', { name: '完整面板', exact: true }).click()
+  await panel.keyboard.press('Control+Shift+M')
   report.checks.push('unknown-personal-information-is-separate-in-main-panel-history-and-three-column-reader')
   await page.getByRole('button', { name: '立即回答', exact: true }).click()
   await page.waitForTimeout(2700)
@@ -229,7 +237,7 @@ try {
   await page.getByRole('button', { name: /极简面板/ }).first().click()
   await waitForCondition(async () => (await panel.evaluate(() => window.interviewApi.transparent.current())).answer.includes('工具边界'))
   await panel.screenshot({ path: path.join(artifacts, '0521-concept-panel.png') })
-  await panel.getByRole('button', { name: '完整面板', exact: true }).click()
+  await panel.keyboard.press('Control+Shift+M')
   report.checks.push('concept-with-you-keeps-knowledge-and-methods-in-main-and-panel-with-frozen-policy')
   await page.getByLabel('本轮方法推演', { exact: true }).selectOption('facts-only')
   await page.getByText('已保存，下一次回答使用；当前答案不变', { exact: true }).waitFor()
@@ -274,9 +282,11 @@ try {
   assert.ok(firstStepAnswer.promptTrace.modules.some(item => item.id === 'runtime-spoken-task-contract' && item.included))
   await page.getByRole('button', { name: /极简面板/ }).first().click()
   await waitForCondition(async () => (await panel.evaluate(() => window.interviewApi.transparent.current())).answer.includes('这一轮返工'))
+  await selectPanelVersion(panel, firstStepQuestion)
+  await waitForCondition(() => panel.locator('[data-reading-version]').innerText().then(text => text.includes('这一轮返工')))
   assert.ok(!(await panel.evaluate(() => window.interviewApi.transparent.current())).answer.includes('执行改进'))
   await panel.screenshot({ path: path.join(artifacts, '0521-task-panel.png') })
-  await panel.getByRole('button', { name: '完整面板', exact: true }).click()
+  await panel.keyboard.press('Control+Shift+M')
   taskFixture = 'compound'
   const compoundQuestion = '你个人负责了什么？你如何理解验收？'
   await page.getByPlaceholder('输入测试问题…').fill(compoundQuestion)
@@ -294,6 +304,28 @@ try {
   assert.equal(missingState.sessions[0].answers.find(item => item.question.endsWith('请分开回应。')).speechSupport.status, 'partial')
   taskFixture = ''
   report.checks.push('task-contract-is-visible-in-trace-and-used-in-main-and-transparent-reader', 'first-step-scope-survives-desktop-persistence-without-false-source-warning', 'compound-task-coverage-and-missing-part-guidance-are-preserved')
+  eventFixture = true
+  const eventQuestion = 'SC项目当时你本人做了什么？'
+  await page.getByPlaceholder('输入测试问题…').fill(eventQuestion)
+  await page.getByTitle('提交测试问题', { exact: true }).click()
+  await waitForCondition(() => page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0]?.answers.some(item => item.question === 'SC项目当时你本人做了什么？' && item.speechSupport?.sourceCheck?.used.length === 2)))
+  assert.equal((await page.locator('.final-answer .answer-text').innerText()).trim(), '在星舟项目中，我维护8条用例。\n在星舟项目中，我核对6份反馈。')
+  await page.locator('.final-answer .answer-text').scrollIntoViewIfNeeded()
+  await captureMain('0521-event-main.png')
+  await page.getByText('本地来源核验：采用2条原文', { exact: true }).click()
+  assert.equal(await page.getByText('所属原文事件：星舟（原文简称：SC）', { exact: true }).count(), 2)
+  await page.getByText('所属原文事件：星舟（原文简称：SC）', { exact: true }).first().scrollIntoViewIfNeeded()
+  await captureMain('0521-event-source.png')
+  await page.getByRole('button', { name: /极简面板/ }).first().click()
+  await selectPanelVersion(panel, eventQuestion)
+  await waitForCondition(() => panel.locator('[data-reading-version]').innerText().then(text => text.includes('在星舟项目中，我核对6份反馈')))
+  assert.ok(!(await panel.locator('[data-reading-version]').innerText()).includes('星海'))
+  await panel.screenshot({ path: path.join(artifacts, '0521-event-panel.png') })
+  await panel.keyboard.press('Control+Shift+M')
+  const eventState = await page.evaluate(() => window.interviewApi.state.load())
+  assert.ok(eventState.sessions[0].answers.find(item => item.question === eventQuestion).speechSupport.sourceCheck.used.every(item => item.eventScope.title === '星舟' && item.eventScope.aliases.includes('SC')))
+  eventFixture = false
+  report.checks.push('source-project-headings-survive-the-real-pre-interview-scan', 'declared-alias-selects-complete-own-actions-with-original-source-anchors', 'contextual-speech-is-readable-in-main-and-the-selected-transparent-reading-version')
   await page.getByRole('button', { name: /结束面试/ }).click()
   await page.getByText('历史面试', { exact: true }).waitFor()
   await page.getByRole('tab', { name: /问答回合/ }).click()

@@ -17,6 +17,11 @@ try {
   await writeFile(path.join(profile,'interview-state.json'),JSON.stringify({settings:{captureProtection:false,asr:{mode:'demo',localAutoStart:false}},documents:[],sessions:[]}))
   app=await electron.launch({executablePath:process.env.E2E_EXECUTABLE||createRequire(import.meta.url)('electron'),args:process.env.E2E_EXECUTABLE?[`--user-data-dir=${profile}`]:[root],cwd:root,env:{...process.env,APPDATA:profile,LOCALAPPDATA:profile,INTERVIEW_COPILOT_USER_DATA:profile},timeout:60000})
   const page=await app.firstWindow()
+  await app.evaluate(({BrowserWindow})=>{
+    const w=BrowserWindow.getAllWindows()[0];w.__qaMovement=[]
+    for(const event of ['move','moved','will-move','show','restore','maximize','unmaximize'])w.on(event,(_event,bounds)=>w.__qaMovement.push({event,at:Date.now(),bounds:w.getBounds(),requestedBounds:bounds}))
+    for(const method of ['setBounds','setPosition','center']){const original=w[method].bind(w);w[method]=(...args)=>{w.__qaMovement.push({method,at:Date.now(),args,stack:new Error().stack});return original(...args)}}
+  })
   page.on('pageerror',error=>report.errors.push(error.message))
   await page.getByTestId('window-chrome').waitFor()
   await app.evaluate(({BrowserWindow})=>{const w=BrowserWindow.getAllWindows()[0];w.setContentSize(1366,768);w.setTitle('SparkCue · 0517 原生关闭验收')})
@@ -45,6 +50,7 @@ try {
       assert(style.chrome==='no-drag'&&style.toolbar==='no-drag'&&style.modal==='no-drag','模态弹窗未排除原生拖拽区')
       assert(style.navShadow==='none',`${theme} 侧栏仍有彩边修饰`)
       const png=await app.evaluate(async({BrowserWindow})=>{const w=BrowserWindow.getAllWindows()[0];w.show();w.focus();return(await w.webContents.capturePage(undefined,{stayAwake:true})).toPNG().toString('base64')})
+      report.captureStates??=[];report.captureStates.push({theme,maximized,before,afterCapture:await windowState()})
       await writeFile(path.join(artifacts,`${theme}-${maximized?'max':'normal'}-open.png`),Buffer.from(png,'base64'))
       console.log(`READY native=${native} theme=${theme} maximized=${maximized}`)
       if(!native)await page.getByRole('button',{name:'关闭资料约束策略',exact:true}).click()
@@ -66,6 +72,7 @@ try {
   report.passed=report.errors.length===0
 }catch(error){report.errors.push(error.message);throw error}
 finally {
+  if(app)report.movement=await app.evaluate(({BrowserWindow,screen})=>{const w=BrowserWindow.getAllWindows()[0];return{events:w?.__qaMovement,bounds:w?.getBounds(),displays:screen.getAllDisplays().map(d=>({bounds:d.bounds,workArea:d.workArea,scaleFactor:d.scaleFactor}))}}).catch(()=>undefined)
   await writeFile(path.join(artifacts,`result-${native?'native':'dom'}${titlebarOnly?'-titlebar':''}.json`),JSON.stringify(report,null,2))
   if(app)await app.close().catch(()=>{})
   await rm(profile,{recursive:true,force:true})
