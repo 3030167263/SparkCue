@@ -32,10 +32,10 @@ describe('facts retain their explicitly stated event scope', () => {
     const next = { ...input, question: '你个人那部分，别讲整个团队。', actualDialogue: { sessionId: 's', capturedAt: 2, turns: [
       { id: 'q', speaker: 'interviewer' as const, label: '面试官', text: input.question, timestamp: 1 }
     ] } }
-    expect(texts(next)).toEqual(['团队完成报表上线', '我维护8条验收用例'])
+    expect(texts(next)).toEqual(['我维护8条验收用例'])
   })
   it('does not establish a new event scope when the personal-part follow-up has no prior question', () => {
-    expect(texts({ ...input, question: '我听下来更像团队的结果，你个人那部分。' })).toContain('我维护8条验收用例')
+    expect(texts({ ...input, question: '我听下来更像团队的结果，你个人那部分。' })).toEqual([])
   })
   it('keeps full identity and experience available for an introduction', () => {
     const selected = texts({ ...input, question: '请做个自我介绍。' })

@@ -1,4 +1,4 @@
-import { classifyAnswerTask, explicitAnswerParts } from './answerPolicy'
+import { classifyAnswerTask, explicitAnswerParts, requestsPersonalContribution } from './answerPolicy'
 import type { GenerateAnswerRequest } from './types'
 import type { SourceQuoteUnit } from './sourceQuote'
 import { spokenSourceText, namesSpokenEvent, type SpokenEventScope } from './spokenEvents'
@@ -27,16 +27,17 @@ export function selectSpokenFactScope(context: Context, units: SourceQuoteUnit[]
   // Keep the shared registry complete. Each explicit part gets its own scoped
   // allow-list in the task contract, using stable original source positions.
   if (explicitAnswerParts(task.question).length > 1) return { units, excluded: 0 }
-  const personalFollowup = /你(?:个人|本人).{0,4}(?:那部分|部分)/u.test(context.question)
+  const personalFollowup = requestsPersonalContribution(context.question)
   // Scalar personal fields already use sourceQuoteUnits' facet filtering.
   // Event selection must not reinterpret a salary synonym or remove a name.
   const namedEvent = ['open', 'personal-fact'].includes(task.kind) && units.some(unit => unit.eventScope && namesSpokenEvent(task.question, unit.eventScope))
   if (task.kind !== 'experience' && !personalFollowup && !namedEvent) return { units, excluded: 0 }
-  const previous = personalFollowup ? [...(context.actualDialogue?.turns ?? [])].reverse().find(turn => turn.speaker === 'interviewer' && turn.text !== context.question)?.text : undefined
+  const explicitCurrent = personalFollowup && /项目|经历/u.test(context.question)
+  const previous = personalFollowup ? [...(context.actualDialogue?.turns ?? [])].reverse().find(turn => turn.speaker === 'interviewer' && turn.text !== context.question && (!requestsPersonalContribution(turn.text) || /项目|经历/u.test(turn.text)))?.text : undefined
   // No preceding explicit event means there is no new scope to establish.
   // Do not infer a project from a conversational phrase such as “that part”.
-  if (personalFollowup && !previous) return { units, excluded: 0 }
-  let question = personalFollowup ? previous! : task.question
+  if (personalFollowup && !explicitCurrent && !previous) return { units: [], excluded: units.length, reason: '当前实际对话没有明确所问事件，未从简历或AI建议猜测项目。请先确认是哪段经历。' }
+  let question = personalFollowup && !explicitCurrent ? previous! : task.question
   if (task.mixed) question = question.split(/再说说|再说|你如何理解|如何理解|怎么理解|谈谈.*理解/u)[0]
   const groups = new Map<string, { text: string; units: SourceQuoteUnit[]; event?: SpokenEventScope }>()
   for (const unit of units) {
@@ -67,6 +68,7 @@ export function selectSpokenFactScope(context: Context, units: SourceQuoteUnit[]
     const best = Math.max(0, ...scored.map(row => row.score))
     if (best) for (const { group, score } of scored) if (score === best) for (const unit of group.units) selected.add(unit)
   }
-  return { units: units.filter(unit => selected.has(unit)), excluded: units.length - selected.size,
-    reason: selected.size ? '已按当前问题的明确事件保留原文片段。岗位层面的其他职责不自动归入该事件。' : '本次资料未明确关联所问事件。没有用无关简历片段填充个人回答。' }
+  const scoped = units.filter(unit => selected.has(unit) && (!personalFollowup || /^我(?!们)/u.test(unit.baseText ?? unit.text) && !/^我(?:在.+(?:担任|学习)|叫)/u.test(unit.baseText ?? unit.text)))
+  return { units: scoped, excluded: units.length - scoped.length,
+    reason: scoped.length ? '已按当前问题的明确事件保留原文片段。岗位层面的其他职责不自动归入该事件。' : '本次资料未明确关联所问事件或本人行动。没有用无关简历片段填充个人回答。' }
 }

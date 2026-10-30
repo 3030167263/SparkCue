@@ -9,6 +9,11 @@ export const ANSWER_TASK_LABELS: Record<AnswerTaskKind, string> = {
 export type AnswerPolicyInput = Pick<GenerateAnswerRequest, 'question'> & Partial<Pick<GenerateAnswerRequest, 'actualDialogue' | 'interactionMode' | 'groundingLevel'>>
 const REPEAT = /^(?:请|麻烦)?(?:重新(?:回答|说)(?:一下|一遍)?|再(?:回答|说)(?:一下|一遍|一次)?|继续(?:说|讲)?|展开(?:一点|讲讲)?|具体(?:些|一点))(?:吧|呢|啊|嗯|。|！|!|\s)*$/u
 const SHORT_FOLLOWUP = /^(?:那|那么)?(?:怎么处理|怎么解决|如何处理|如何解决|然后呢|后来呢|还有呢)[？?。\s]*$/u
+/** Narrow a past event to the candidate's own contribution. */
+export function requestsPersonalContribution(question: string): boolean {
+  return /你(?:个人|本人)(?:做的|负责的|承担的)?(?:那部分|这部分|部分)|你(?:个人|本人)(?:的)?(?:贡献|动作)/u.test(question)
+    && !/如果|假设|假如|你会|如何理解|怎么理解/u.test(question)
+}
 
 /** Split only explicit questions/joiners. Keep narrative context with its
  * question; this is not a claim to identify every implicit sub-question. */
@@ -40,7 +45,7 @@ export function classifyAnswerTask(input: AnswerPolicyInput): { kind: AnswerTask
   const resolved = resolveAnswerQuestion(input), question = resolved.question
   const introduction = /自我介绍|介绍(?:一下|下)?(?:你)?自己|介绍一下你的基本情况/u.test(question)
   const hypothetical = /^(?:那|你)?(?:如果|假设|假如)/u.test(question)
-  const past = !hypothetical && /当时|以前|过去|做过|负责过|参与过|后来.{0,16}(?:怎么|怎样|如何|重新安排|处理)|怎么做的|如何推动|怎么定的|为什么停|(?:最近|之前|那段).{0,10}(?:实习|经历|项目)|(?:你|本人).{0,8}(?:做了什么|做了哪些|负责什么|负责哪些|承担什么)|具体.{0,6}经历/u.test(question)
+  const past = requestsPersonalContribution(question) || !hypothetical && /当时|以前|过去|做过|负责过|参与过|后来.{0,16}(?:怎么|怎样|如何|重新安排|处理)|怎么做的|如何推动|怎么定的|为什么停|(?:最近|之前|那段).{0,10}(?:实习|经历|项目)|(?:你|本人).{0,8}(?:做了什么|做了哪些|负责什么|负责哪些|承担什么)|具体.{0,6}经历/u.test(question)
   const concept = /如何理解|怎么理解|怎样理解|什么是|是什么意思|解释(?:一下|下)?|(?:原理|机制|概念|区别|为什么会)|谈谈.{0,10}(?:认识|理解)/u.test(question)
   const opinion = /怎么看|怎么看待|你觉得|你认为|你的看法|你认同|你赞同|如何看待/u.test(question)
   const scenario = !past && /如果|假设|假如|你会|会怎样|你打算|如何设计|怎么设计|你建议|应当如何|(?:怎么|如何|怎样)(?:处理|解决|验证|优化|治理|判断|安排)/u.test(question)
