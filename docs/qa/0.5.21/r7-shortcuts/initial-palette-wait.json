@@ -1,0 +1,87 @@
+{
+  "passed": false,
+  "asarSha256": "7d70540d666420e1621f123ed0d718589b7f08416affce3fb749cb57f6caff3b",
+  "paidCalls": 0,
+  "searchCalls": 0,
+  "recorded": [
+    "next",
+    "previous",
+    "latest",
+    "question",
+    "follow",
+    "previous-question",
+    "next-version",
+    "previous-version",
+    "restore",
+    "transcription",
+    "generation",
+    "rewrite",
+    "answer-now",
+    "model",
+    "detail",
+    "inference",
+    "stop"
+  ],
+  "readingActions": [
+    "next",
+    "previous",
+    "latest",
+    "question",
+    "follow",
+    "previous-question",
+    "next-version",
+    "previous-version"
+  ],
+  "businessRoutes": [
+    "restore",
+    "transcription",
+    "generation",
+    "rewrite",
+    "answer-now",
+    "model",
+    "detail",
+    "inference",
+    "stop"
+  ],
+  "palettes": [
+    {
+      "backgroundColor": "#18212b",
+      "textColor": "#edf4ff",
+      "computed": [
+        {
+          "tag": "LABEL",
+          "color": "rgb(237, 244, 255)",
+          "background": "rgb(24, 33, 43)",
+          "fill": "rgb(237, 244, 255)"
+        },
+        {
+          "tag": "SELECT",
+          "color": "rgb(237, 244, 255)",
+          "background": "rgb(24, 33, 43)",
+          "fill": "rgb(237, 244, 255)"
+        },
+        {
+          "tag": "SECTION",
+          "color": "rgb(237, 244, 255)",
+          "background": "rgb(24, 33, 43)",
+          "fill": "rgb(237, 244, 255)"
+        },
+        {
+          "tag": "SECTION",
+          "color": "rgb(237, 244, 255)",
+          "background": "rgb(24, 33, 43)",
+          "fill": "rgb(237, 244, 255)"
+        },
+        {
+          "tag": "SECTION",
+          "color": "rgb(237, 244, 255)",
+          "background": "rgb(24, 33, 43)",
+          "fill": "rgb(237, 244, 255)"
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "scope": "17 settings key recordings; 8 reader effects; 9 keyboard-to-main IPC routes. No business/model/ASR invocation.",
+  "error": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert.ok(colors.every(item => item.color === expectedText))\n\n    at file:///C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/scripts/e2e-0521-r7-shortcut-audit.mjs:103:12"
+}
