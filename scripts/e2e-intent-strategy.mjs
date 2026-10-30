@@ -15,14 +15,17 @@ await mkdir(artifacts, { recursive: true })
 const compiled = await build({ stdin: { contents: "export {createDefaultState} from './src/shared/defaults'; export {createPromptWorkspaceFromState} from './src/shared/promptWorkspace'; export {installNaturalAnswerScheme,legacyNaturalDefaultSnapshot,NATURAL_SCHEME_ID} from './src/shared/prompts/naturalAnswerPrompts'; export {migratePromptConfiguration} from './src/shared/promptConfiguration';", resolveDir: root, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' })
 const api = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`)
 const requests = []
+const currentInput = body => body.messages?.map(message => message.content.match(/【面试官当前(?:问题|表达)】\n([\s\S]*?)(?=\n\n【|$)/u)?.[1]?.trim()).find(Boolean) ?? ''
 let conceptFixture = false
 let taskFixture = ''
 let taskMissingPart = false
 let eventFixture = false
 let needsInputFixture = false
 let missingSupportFixture = false
+let quantityFixture = false
 let repairCalls = 0
 const question = '我听下来这更像团队的结果，你个人那部分。'
+const priorQuestion = '请说明你在需求拆解与验证中负责的工作。'
 const prose = '我负责产品需求拆解与验证。'
 const method = { text: '如果继续处理类似问题，我会先明确验证标准，再逐项核对反馈。', kind: 'method', basis: 'general', anchor: '', reason: '明确采用未来语气的通用方法' }
 const server = http.createServer(async (req, res) => {
@@ -48,8 +51,9 @@ const server = http.createServer(async (req, res) => {
   const taskBody = taskFixture === 'first-step' ? '<<<P:action>>>我会先收集这一轮返工的记录，按原因分类。\n<<<P:completion>>>之后再执行改进方案。\n' : `<<<T:q1>>>${selectedBody}${taskMissingPart ? '' : '<<<T:q2>>><<<G>>>验收帮助核对交付是否符合预期。\n'}`
   let response = taskFixture ? taskBody + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '本轮回答范围', questionQuote: taskFixture === 'first-step' ? '只给第一步' : '你个人负责了什么' } }) : conceptFixture ? '我的看法是可选范围变大后，工具边界就更容易混淆。\n我会先按任务分组，再用误调用样本检查。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '工具选择边界与验证', questionQuote: '如何理解' } }) : typedFact ? selectedBody + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'question', focus: '薪资信息', questionQuote: '目前薪资是多少' } }) : needsInputFixture
     ? '<<<SPARKCUE_NEEDS_INPUT_V1>>>\n请补充当前薪资与预期范围。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: ['请补充当前薪资与预期范围。'], intent: { act: 'question', focus: '薪资信息', questionQuote: '目前薪资是多少' } })
-    : missingSupportFixture ? selectedBody : selectedBody + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'challenge', focus: '个人贡献与团队结果的边界', questionQuote: body.messages.at(-1)?.content.includes('具体怎么验证') ? '具体怎么验证' : '你个人那部分' } })
+    : missingSupportFixture ? selectedBody : selectedBody + '\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ citations: [], supplements: [], needsInput: [], intent: { act: 'challenge', focus: '个人贡献与团队结果的边界', questionQuote: currentInput(body) === priorQuestion ? '需求拆解' : body.messages.at(-1)?.content.includes('具体怎么验证') ? '具体怎么验证' : '你个人那部分' } })
   if (eventFixture) response = units.filter(item => item.text.startsWith('在星舟项目中，')).map(item => `<<<F:${item.id}>>>\n`).join('') + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '原文项目中的本人行动', questionQuote: 'SC项目' } })
+  if (quantityFixture) response = '<<<SPARKCUE_NEEDS_INPUT_V1>>>请再确认维护数量。'
   for (let i = 0; i < response.length && !res.destroyed; i += 8) {
     res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: response.slice(i, i + 8) } }] })}\n\n`)
     await new Promise((resolve) => setTimeout(resolve, 90))
@@ -114,8 +118,16 @@ try {
   await page.getByRole('button', { name: '识别并校验资料', exact: true }).click()
   await page.getByText('资料已准备就绪', { exact: true }).waitFor()
   await page.getByRole('button', { name: '开始面试', exact: true }).click()
+  // A personal-part follow-up needs an actual previous interviewer turn.
+  // Do not let the fixture silently supply a project from the resume.
+  await page.getByPlaceholder('输入测试问题…').fill(priorQuestion)
+  await page.getByTitle('提交测试问题', { exact: true }).click()
+  await waitForCondition(() => page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0]?.answers.some(item => item.question === '请说明你在需求拆解与验证中负责的工作。' && item.answer.includes('需求拆解与验证'))), { timeoutMs: 15000 })
   await page.getByPlaceholder('输入测试问题…').fill(question)
   await page.getByTitle('提交测试问题', { exact: true }).click()
+  // Outline and final are separate requests. Change controls only after the
+  // final request has frozen its configuration, not while outline is running.
+  await waitForCondition(() => requests.some(body => currentInput(body) === question && !body.messages.some(message => message.content.includes('当前输出为回答骨架：'))), { timeoutMs: 15000 })
   await waitForCondition(() => page.locator('.final-answer .answer-text').textContent().then((text) => Boolean(text?.includes('负责产品需求拆解与验证'))), { timeoutMs: 15000 })
   const beforeCount = requests.length
   await page.getByLabel('本轮方法推演', { exact: true }).selectOption('facts-only')
@@ -326,6 +338,19 @@ try {
   assert.ok(eventState.sessions[0].answers.find(item => item.question === eventQuestion).speechSupport.sourceCheck.used.every(item => item.eventScope.title === '星舟' && item.eventScope.aliases.includes('SC')))
   eventFixture = false
   report.checks.push('source-project-headings-survive-the-real-pre-interview-scan', 'declared-alias-selects-complete-own-actions-with-original-source-anchors', 'contextual-speech-is-readable-in-main-and-the-selected-transparent-reading-version')
+  if (process.argv.includes('--verified-quantity')) {
+    quantityFixture = true
+    const quantityQuestion = '只说数量，SC项目维护了几条用例？'
+    await page.getByPlaceholder('输入测试问题…').fill(quantityQuestion)
+    await page.getByTitle('提交测试问题', { exact: true }).click()
+    await waitForCondition(() => page.evaluate(async () => (await window.interviewApi.state.load()).sessions[0]?.answers.some(item => item.question === '只说数量，SC项目维护了几条用例？' && item.speechSupport?.verifiedBody?.kind === 'known-quantity')))
+    assert.equal((await page.locator('.final-answer .answer-text').innerText()).trim(), '8条。')
+    const notice = page.getByText('模型未给出可用正文。本题数量已从唯一对应的已核验片段恢复。可展开“本地来源核验”查看原文。', { exact: true })
+    await notice.scrollIntoViewIfNeeded()
+    await captureMain('0521-verified-quantity.png')
+    report.checks.push('verified-quantity-is-visible-with-provenance-notice-and-retained-in-history')
+    quantityFixture = false
+  }
   await page.getByRole('button', { name: /结束面试/ }).click()
   await page.getByText('历史面试', { exact: true }).waitFor()
   await page.getByRole('tab', { name: /问答回合/ }).click()

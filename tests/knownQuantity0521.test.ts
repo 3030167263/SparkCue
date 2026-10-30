@@ -31,7 +31,8 @@ describe('verified scalar recovery after successful transport',()=>{
   expect(normal.finish().support.verifiedBody).toBeUndefined()
  })
  it('does not invent, total, convert units or choose an ambiguous field',()=>{
-  for(const q of ['星海项目维护了几条用例？','星岚项目维护了几份用例？','星岚项目维护了几条规则？','如果再维护几条用例呢？','星岚项目团队维护了几条用例？','星岚项目你和同事分别维护了几条用例？'])expect(knownQuantityFact(q,spokenFactUnits(base).units),q).toBeUndefined()
+  for(const q of ['星海项目维护了几条用例？','新星岚项目维护了几条用例？','星岚二期项目维护了几条用例？','星岚项目维护了几份用例？','星岚项目维护了几条规则？','如果再维护几条用例呢？','星岚项目团队维护了几条用例？','星岚项目你和同事分别维护了几条用例？'])expect(knownQuantityFact(q,spokenFactUnits(base).units),q).toBeUndefined()
+  expect(knownQuantityFact('你在星岚项目维护了几条用例？',spokenFactUnits(base).units)?.text).toBe('11条')
   const duplicate={...base,candidateContext:{...base.candidateContext!,facts:['项目：星岚\n我维护11条检索用例。\n我维护12条检索用例。']}}
   expect(knownQuantityFact(base.question,spokenFactUnits(duplicate).units)).toBeUndefined()
   const future={...base,question:'如果要维护几条用例，你会怎样准备？'}

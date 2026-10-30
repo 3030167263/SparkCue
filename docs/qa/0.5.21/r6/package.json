@@ -1,0 +1,68 @@
+{
+  "status": "R6本地回归通过；95%真实模型质量尚未通过的候选版",
+  "zip": "C:\\Users\\ccq\\Documents\\Codex\\2026-08-29\\github\\outputs\\0.5.21-来源与连续口述修复-候选版-r6-20261030\\SparkCue-Windows-x64-0.5.21-r6-候选版.zip",
+  "zipSha256": "fc21e1be493c27a2110b55802c65fc53080b28749fc279048f37cb8c25630401",
+  "exeSha256": "5abfc71026971e49c26f6bd351a2e5e896b475807a30fdd5ad87df5694357095",
+  "asarSha256": "26cc061a513105f91a8d5032ef5d401657686c0cffa07ea5ddef969b2719741e",
+  "runtime": {
+    "version": "0.5.21",
+    "arch": "x64",
+    "name": "windows.software.exe",
+    "visible": true,
+    "title": "SparkCue · 为面试来点灵感"
+  },
+  "verifiedFiles": 142,
+  "verifiedDocuments": [
+    {
+      "name": "使用说明.md",
+      "sha256": "8a2105c2799462fc98492f4952785d9f1e34cc4d3e6ea94179c0b4cd1231b3a0"
+    },
+    {
+      "name": "验收报告.md",
+      "sha256": "40ab36779d9eff8ceb357ec2fa7519905342e7917b19f5bb71c93f8e2eb3d3ca"
+    },
+    {
+      "name": "结构修复与剩余问题.md",
+      "sha256": "1190a08d7c6607d09ed2c981caab84a418a3970c1dfed3c3bad67abf7b2aadee"
+    },
+    {
+      "name": "本地验收记录.json",
+      "sha256": "7b5bc44889293e2662e36e6ad28b93d8e791b9d7bad328618d6892e88c2b1f41"
+    },
+    {
+      "name": "R2历史验收报告.md",
+      "sha256": "b3d2f4b671d1af3b25ef4a583a6fed6ac672d974b2ea1061c4af8c000e1b7575"
+    },
+    {
+      "name": "R2固定40例记录.md",
+      "sha256": "191c98c965167d2b0f61a358edff5aad398ef96903ed09bcc73d9a7dedf64bdf"
+    },
+    {
+      "name": "R2根因分析.md",
+      "sha256": "4b4fc84a0e93ca9d6e4792107ab51c1380858f6dd05ebc78d2f62ea53d8b085e"
+    },
+    {
+      "name": "R2请求记录.json",
+      "sha256": "2ea5ad593aa2caf92e08105a41a82a36b3a7ae543ce9c2ade2f5f9481a899bfe"
+    },
+    {
+      "name": "R2调用账本.jsonl",
+      "sha256": "02ae5eabc8603b41441e981b5d31ea75a4ecef856125f6fd3637c5ce9e3cbee4"
+    },
+    {
+      "name": "R5真实40例结果.md",
+      "sha256": "444a4f2c17a0cc8e4fe24013f72ec65a74507b2a07768c1da2e10496c95aa1dc"
+    },
+    {
+      "name": "R5真实验收记录.json",
+      "sha256": "92312c10aae0747f876e4301486c6d3a4d7280c91f6cc1566693ddaff0d63916"
+    },
+    {
+      "name": "R5真实调用账本.jsonl",
+      "sha256": "89bc7711c6c25a3cf0ab0d262ed94e38d1d38e0dd32638e32333928d3a291033"
+    }
+  ],
+  "paidCalls": 0,
+  "extracted": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-0521-zip-Ta11me",
+  "profile": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-0521-zip-profile-1vTHLW"
+}

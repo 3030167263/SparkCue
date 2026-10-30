@@ -12,15 +12,16 @@ const r2=process.argv.includes('--r2')
 const r3=process.argv.includes('--r3')
 const r4=process.argv.includes('--r4')
 const r5=process.argv.includes('--r5')
-assert.ok([r2,r3,r4,r5].filter(Boolean).length<=1,'Choose one candidate revision')
-const root=path.resolve(import.meta.dirname,'..'), source=path.join(root,'dist/win-unpacked'), destination=path.resolve(root, r5 ? '../../outputs/0.5.21-实色极简与来源修复-候选版-r5-20261030' : r4 ? '../../outputs/0.5.21-回答范围修复-候选版-r4-20261029' : r3 ? '../../outputs/0.5.21-口述结构修复-候选版-r3-20261029' : r2 ? '../../outputs/0.5.21-口述与回答规则-候选版-r2-20261029' : '../../outputs/0.5.21-口述与回答规则-候选版-20261029')
-const qaDirectory=path.join(root, r5 ? 'docs/qa/0.5.21/r5' : r4 ? 'docs/qa/0.5.21/r4' : r3 ? 'docs/qa/0.5.21/r3' : r2 ? 'docs/qa/0.5.21/r2' : 'docs/qa/0.5.21')
+const r6=process.argv.includes('--r6')
+assert.ok([r2,r3,r4,r5,r6].filter(Boolean).length<=1,'Choose one candidate revision')
+const root=path.resolve(import.meta.dirname,'..'), source=path.join(root,'dist/win-unpacked'), destination=path.resolve(root, r6 ? '../../outputs/0.5.21-来源与连续口述修复-候选版-r6-20261030' : r5 ? '../../outputs/0.5.21-实色极简与来源修复-候选版-r5-20261030' : r4 ? '../../outputs/0.5.21-回答范围修复-候选版-r4-20261029' : r3 ? '../../outputs/0.5.21-口述结构修复-候选版-r3-20261029' : r2 ? '../../outputs/0.5.21-口述与回答规则-候选版-r2-20261029' : '../../outputs/0.5.21-口述与回答规则-候选版-20261029')
+const qaDirectory=path.join(root, r6 ? 'docs/qa/0.5.21/r6' : r5 ? 'docs/qa/0.5.21/r5' : r4 ? 'docs/qa/0.5.21/r4' : r3 ? 'docs/qa/0.5.21/r3' : r2 ? 'docs/qa/0.5.21/r2' : 'docs/qa/0.5.21')
 const report=JSON.parse(await readFile(path.join(qaDirectory,'acceptance.json'),'utf8'))
 assert.equal(report.desktop.passed,true);assert.equal(report.accepted,false)
 const hash=data=>createHash('sha256').update(data).digest('hex')
 assert.equal(hash(await readFile(path.join(source,'resources/app.asar'))),report.actualAsarSha256)
 await mkdir(destination,{recursive:true})
-const folderName=r5?'SparkCue-0.5.21-r5-x64':r4?'SparkCue-0.5.21-r4-x64':r3?'SparkCue-0.5.21-r3-x64':r2?'SparkCue-0.5.21-r2-x64':'SparkCue-0.5.21-x64', zipFile=path.join(destination,r5?'SparkCue-Windows-x64-0.5.21-r5-候选版.zip':r4?'SparkCue-Windows-x64-0.5.21-r4-候选版.zip':r3?'SparkCue-Windows-x64-0.5.21-r3-候选版.zip':r2?'SparkCue-Windows-x64-0.5.21-r2-候选版.zip':'SparkCue-Windows-x64-0.5.21-候选版.zip'), archive=new JSZip(), manifest=[]
+const folderName=r6?'SparkCue-0.5.21-r6-x64':r5?'SparkCue-0.5.21-r5-x64':r4?'SparkCue-0.5.21-r4-x64':r3?'SparkCue-0.5.21-r3-x64':r2?'SparkCue-0.5.21-r2-x64':'SparkCue-0.5.21-x64', zipFile=path.join(destination,r6?'SparkCue-Windows-x64-0.5.21-r6-候选版.zip':r5?'SparkCue-Windows-x64-0.5.21-r5-候选版.zip':r4?'SparkCue-Windows-x64-0.5.21-r4-候选版.zip':r3?'SparkCue-Windows-x64-0.5.21-r3-候选版.zip':r2?'SparkCue-Windows-x64-0.5.21-r2-候选版.zip':'SparkCue-Windows-x64-0.5.21-候选版.zip'), archive=new JSZip(), manifest=[]
 async function add(directory, relative=''){
  for(const entry of await readdir(directory,{withFileTypes:true})){
   const name=path.posix.join(relative,entry.name), file=path.join(directory,entry.name)
@@ -33,15 +34,16 @@ async function add(directory, relative=''){
  }
 }
 await add(source)
-const structuralRevision=r5?'r5':r4?'r4':'r3'
-const delivery=(r3||r4||r5)?[
+const structuralRevision=r6?'r6':r5?'r5':r4?'r4':'r3'
+const delivery=(r3||r4||r5||r6)?[
  [`docs/0.5.21-${structuralRevision}-usage.md`,'使用说明.md'],[`docs/0.5.21-${structuralRevision}-verification.md`,'验收报告.md'],[`docs/0.5.21-${structuralRevision}-structural-progress.md`,'结构修复与剩余问题.md'],[`docs/qa/0.5.21/${structuralRevision}/acceptance.json`,'本地验收记录.json'],
- ['docs/0.5.21-final40-acceptance.md','R2历史验收报告.md'],['docs/0.5.21-final40-cases.md','R2固定40例记录.md'],['docs/0.5.21-final40-root-causes.md','R2根因分析.md'],['docs/qa/0.5.21/r2/acceptance.json','R2请求记录.json'],['docs/qa/0.5.21/r2/calls.jsonl','R2调用账本.jsonl']
+ ['docs/0.5.21-final40-acceptance.md','R2历史验收报告.md'],['docs/0.5.21-final40-cases.md','R2固定40例记录.md'],['docs/0.5.21-final40-root-causes.md','R2根因分析.md'],['docs/qa/0.5.21/r2/acceptance.json','R2请求记录.json'],['docs/qa/0.5.21/r2/calls.jsonl','R2调用账本.jsonl'],
+ ...(r6 ? [['docs/0.5.21-r5-holdout40-review.md','R5真实40例结果.md'],['docs/qa/0.5.21/r5-holdout40/acceptance.json','R5真实验收记录.json'],['docs/qa/0.5.21/r5-holdout40/calls.jsonl','R5真实调用账本.jsonl']] : [])
 ]:[[r2?'docs/0.5.21-r2-usage.md':'docs/0.5.21-usage.md','使用说明.md'],[r2?'docs/0.5.21-final40-acceptance.md':'docs/0.5.21-acceptance.md','验收报告.md'],['docs/0.5.21-design.md','四项问题处理方案.md'],[r2?'docs/qa/0.5.21/r2/acceptance.json':'docs/qa/0.5.21/acceptance.json','逐例验收记录.json'], ...(r2?[['docs/0.5.21-r2-followup.md','R2补充验收说明.md'],['docs/0.5.21-final40-cases.md','固定40例逐例记录.md'],['docs/0.5.21-final40-root-causes.md','代码Review与根治方案.md'],['docs/qa/0.5.21/r2/calls.jsonl','调用账本.jsonl']]:[])]
 const deliveredNames=new Map(delivery.map(([file,name])=>[path.resolve(root,file),name])), deliveredManifest=[]
 for(const [file,name]of delivery){
  let bytes=await readFile(path.join(root,file))
- if((r2||r3||r4||r5)&&file.endsWith('.md')) bytes=Buffer.from(bytes.toString('utf8').replace(/\]\(([^)]+)\)/gu,(match,target)=>{
+ if((r2||r3||r4||r5||r6)&&file.endsWith('.md')) bytes=Buffer.from(bytes.toString('utf8').replace(/\]\(([^)]+)\)/gu,(match,target)=>{
   const delivered=deliveredNames.get(path.resolve(root,path.dirname(file),target));return delivered?`](${delivered})`:match
  }))
  deliveredManifest.push({name,sha256:hash(bytes)})
