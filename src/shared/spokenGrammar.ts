@@ -8,6 +8,10 @@ export function spokenFactForm(value: string): string {
   if (cached !== undefined) return cached
   const grammatical = [...words.segment(value)].filter(part => part.segment !== '了' && part.segment !== '过').map(part => part.segment).join('')
   const result = grammatical
+    // List introductions are presentation syntax. They do not establish a
+    // count or a new action; only the remaining exact source fact can pass.
+    .replace(/^我(?:具体)?(?:做的|负责的)(?:工作|部分)?是(?:[一二三四五六七八九十两]|\d+)(?:块|部分|项)[：:]\s*/u, '')
+    .replace(/^(?:一|二|三|四|五|六|七|八|九|十)是/u, '')
     .replace(/(?<=\d)[\s，,；;]+(?=\d)/gu, '\u0000')
     .replace(/[。！？!?，,；;：:\s]/gu, '')
     .replace(/^(?:具体来说|这部分|其中|另外|并且|同时|并|也)/u, '')
