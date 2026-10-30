@@ -24,7 +24,7 @@ describe('facts retain their explicitly stated event scope', () => {
   })
   it('retains all topics explicitly requested by a multi-part question', () => {
     const selected = texts({ ...input, question: '你当时做用户访谈和验收支持，能分别讲清楚吗？' })
-    expect(selected).toContain('我访谈24位用户')
+    expect(selected).toContain('在辰公司中，我访谈24位用户')
     expect(selected).toContain('我维护8条验收用例')
     expect(selected).not.toContain('我通知4位参会者')
   })

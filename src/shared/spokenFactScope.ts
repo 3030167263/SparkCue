@@ -1,6 +1,7 @@
 import { classifyAnswerTask, explicitAnswerParts } from './answerPolicy'
 import type { GenerateAnswerRequest } from './types'
 import type { SourceQuoteUnit } from './sourceQuote'
+import { spokenSourceText, namesSpokenEvent, type SpokenEventScope } from './spokenEvents'
 
 type Context = Pick<GenerateAnswerRequest, 'question' | 'candidateContext' | 'evidence' | 'actualDialogue'>
 const words = new Intl.Segmenter('zh', { granularity: 'word' })
@@ -18,14 +19,6 @@ function terms(text: string): string[] {
   flush()
   return [...new Set(result)]
 }
-function sourceText(context: Context, id: string): string {
-  if (id.startsWith('fact:')) return context.candidateContext?.facts[Number(id.slice(5)) - 1] ?? ''
-  if (id.startsWith('evidence:')) return context.evidence[Number(id.slice(9)) - 1]?.quote ?? ''
-  if (id.startsWith('turn:')) return context.actualDialogue?.turns.find(turn => turn.id === id.slice(5))?.text ?? ''
-  if (id === 'current-explicit-correction') return context.question.split(/(?:请|再)(?:确认|回答)|[？?]/u)[0]
-  return ''
-}
-
 /** Do not infer a project relationship. Only retain the source sentence/block
  * which actually names the requested event. Semicolon clauses stay together.
  * A multi-part question selects the union of its explicitly requested topics. */
@@ -37,17 +30,22 @@ export function selectSpokenFactScope(context: Context, units: SourceQuoteUnit[]
   const personalFollowup = /你(?:个人|本人).{0,4}(?:那部分|部分)/u.test(context.question)
   // Scalar personal fields already use sourceQuoteUnits' facet filtering.
   // Event selection must not reinterpret a salary synonym or remove a name.
-  if (task.kind !== 'experience' && !personalFollowup) return { units, excluded: 0 }
+  const namedEvent = ['open', 'personal-fact'].includes(task.kind) && units.some(unit => unit.eventScope && namesSpokenEvent(task.question, unit.eventScope))
+  if (task.kind !== 'experience' && !personalFollowup && !namedEvent) return { units, excluded: 0 }
   const previous = personalFollowup ? [...(context.actualDialogue?.turns ?? [])].reverse().find(turn => turn.speaker === 'interviewer' && turn.text !== context.question)?.text : undefined
   // No preceding explicit event means there is no new scope to establish.
   // Do not infer a project from a conversational phrase such as “that part”.
   if (personalFollowup && !previous) return { units, excluded: 0 }
   let question = personalFollowup ? previous! : task.question
   if (task.mixed) question = question.split(/再说说|再说|你如何理解|如何理解|怎么理解|谈谈.*理解/u)[0]
-  const groups = new Map<string, { text: string; units: SourceQuoteUnit[] }>()
+  const groups = new Map<string, { text: string; units: SourceQuoteUnit[]; event?: SpokenEventScope }>()
   for (const unit of units) {
     if (unit.sourceId === 'candidate-name') continue
-    const source = sourceText(context, unit.sourceId)
+    const source = spokenSourceText(context, unit.sourceId)
+    if (unit.eventScope) {
+      const key = unit.eventScope.id, entry = groups.get(key) ?? { text: source.slice(unit.eventScope.start, unit.eventScope.end), units: [], event: unit.eventScope }
+      entry.units.push(unit); groups.set(key, entry); continue
+    }
     // Keep an explicit experience title on the same non-blank block. A full
     // stop ends an event assertion; a semicolon may bind its team/person roles.
     const before = source.slice(0, unit.start), after = source.slice(unit.end)
@@ -58,11 +56,14 @@ export function selectSpokenFactScope(context: Context, units: SourceQuoteUnit[]
     const entry = groups.get(key) ?? { text: source.slice(start, end), units: [] }
     entry.units.push(unit); groups.set(key, entry)
   }
-  const queries = question.split(/和|与|以及|分别|再说说/u).map(terms).filter(query => query.length)
+  const queries = question.split(/和|与|以及|分别|再说说/u).map(text => ({ text, terms: terms(text) })).filter(query => query.terms.length)
   if (!queries.length) return { units, excluded: 0 }
   const selected = new Set<SourceQuoteUnit>()
   for (const query of queries) {
-    const scored = [...groups.values()].map(group => ({ group, score: query.reduce((sum, term) => sum + (group.text.includes(term) ? 1 : 0), 0) }))
+    const named = [...groups.values()].filter(group => group.event && namesSpokenEvent(query.text, group.event))
+    if (named.length) { for (const group of named) for (const unit of group.units) selected.add(unit); continue }
+    if ([...groups.values()].some(group => group.event) && /项目/u.test(query.text)) continue
+    const scored = [...groups.values()].map(group => ({ group, score: query.terms.reduce((sum, term) => sum + (group.text.includes(term) ? 1 : 0), 0) }))
     const best = Math.max(0, ...scored.map(row => row.score))
     if (best) for (const { group, score } of scored) if (score === best) for (const unit of group.units) selected.add(unit)
   }

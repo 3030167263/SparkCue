@@ -4,6 +4,7 @@ import type { EffectiveAnswerPolicy } from './answerPolicy'
 import type { SourceQuoteCheck, SourceQuotePolicy } from './sourceQuoteStream'
 import { implicitPersonalContinuation, incompleteSpokenClause } from './spokenGrammar'
 import { explicitLaterStep, type SpokenTaskContract, type SpokenTaskPart } from './spokenTask'
+import { namesSpokenEvent } from './spokenEvents'
 
 const NEEDS = '<<<SPARKCUE_NEEDS_INPUT_V1>>>'
 const SUPPORT = '<<<SPARKCUE_SUPPORT_V1>>>'
@@ -59,7 +60,7 @@ export class SpokenAnswerStream {
   private fact(unit: SourceQuoteUnit): string {
     const part = this.currentPart()
     if (this.invalidPart || part?.firstStepOnly || (part && (this.clarifiedParts.has(part.id) || !part.factIds.includes(unit.id)))) { this.reject(unit.text, '这条事实不属于本轮指定的回答范围，未移入当前部分。', 'scope'); return '' }
-    const occurrence = `${part?.id ?? 'unassigned'}:${unit.id}`
+    const occurrence = `${part?.id ?? 'unassigned'}:${unit.text}`
     if (this.factOccurrences.has(occurrence)) return ''
     if (!this.used.has(unit.id) && this.used.size >= (this.policy.maxFacts ?? 64)) { this.suppressed.push(unit); return '' }
     this.factOccurrences.add(occurrence)
@@ -83,8 +84,23 @@ export class SpokenAnswerStream {
     const part = this.currentPart()
     if (part && this.clarifiedParts.has(part.id) && this.mode !== 'C') { this.reject(text, '当前部分已请求澄清，未继续猜测对象或经过。', 'scope'); return '' }
     if (part?.firstStepOnly && this.mode !== 'C' && (this.mode !== 'P' || this.slot !== 'action' || this.closedFirstParts.has(part.id) || explicitLaterStep(text, Boolean(this.receipts.get(part.id)?.statements)))) { this.reject(text, '当前部分只要求第一步；这段超出指定范围或未关联第一步，未进入正文。', 'scope'); return '' }
-    const exact = this.units.find(unit => matchesSpokenFact(text, unit))
+    const exacts = this.units.filter(unit => matchesSpokenFact(text, unit))
+    const exact = exacts.find(unit => !part || part.factIds.includes(unit.id)) ?? exacts[0]
     if (exact) return this.fact(exact)
+    // Keep an explicit project prefix attached to its action clauses. Dropping
+    // a rejected prefix must not silently relocate the action to another event.
+    const event = text.match(/^(?:我|本人)?在([^，,。；;]{1,80}项目)(?:中|里|上)?[，,](.+)$/u)
+    const eventClauses = event?.[2].split(/[，,；;]/u).map(clause => clause.trim()).filter(Boolean)
+    if (event && eventClauses && (hasUnsourcedPersonalClaim(text) || eventClauses.some(clause => this.units.some(unit => matchesSpokenFact(clause, unit))))) {
+      const eligible = this.units.filter(unit => unit.eventScope && namesSpokenEvent(event[1], unit.eventScope) && (!part || part.factIds.includes(unit.id)))
+      if (!eligible.length) { this.reject(text, '这段个人行动没有对应本轮可用的原文事件，未将其转移到其他项目。', 'scope'); return '' }
+      return eventClauses.map(clause => {
+        const unit = eligible.find(item => matchesSpokenFact(clause, item))
+        if (unit) return this.fact(unit)
+        this.reject(clause, '这段内容未对应所述事件中的已确认行动，已保留其他有效原文。')
+        return ''
+      }).join('')
+    }
     if (incompleteSpokenClause(text, this.effective.question)) { this.reject(text, '这段文字没有完整主句，未把残片补成口述句。'); return '' }
     // A natural sentence may combine several independently sourced clauses.
     // Verify each clause using bounded grammar equivalences. Never approve a

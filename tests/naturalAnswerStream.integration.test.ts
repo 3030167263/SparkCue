@@ -5,6 +5,7 @@ import type { GenerateAnswerRequest, PersistedState, PromptWorkspace, StreamChun
 import { createDefaultState } from '../src/shared/defaults'
 import { createPromptWorkspaceFromState } from '../src/shared/promptWorkspace'
 import { installNaturalAnswerScheme, NATURAL_SCHEME_ID, SPEECH_SUPPORT_DELIMITER } from '../src/shared/prompts/naturalAnswerPrompts'
+import { spokenFactUnits } from '../src/shared/spokenFacts'
 
 const runtime = vi.hoisted(() => ({ state: undefined as PersistedState | undefined, workspace: undefined as PromptWorkspace | undefined }))
 vi.mock('../src/main/services/storage', () => ({ loadState: async () => runtime.state, getSecret: async () => 'local-test-credential' }))
@@ -70,6 +71,24 @@ function windowFor(chunks: StreamChunk[], tap?: (chunk: StreamChunk) => void): B
   return { isDestroyed: () => false, webContents: { send: (_channel: string, chunk: StreamChunk) => { chunks.push(chunk); tap?.(chunk) } } } as unknown as BrowserWindow
 }
 describe('natural prose over real local HTTP/SSE transport', () => {
+  it('keeps a declared project scope identical in preview, transport and source-backed speech', async () => {
+    runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
+    const source = '项目：星舟（简称 SC）\n我维护8条用例。\n我核对6份反馈。\n项目：星海\n我协调3次联调。'
+    const input = { ...request('event-scope-http'), question: 'SC项目当时你本人做了什么？', groundingLevel: 5 as const, evidence: [], candidateContext: { sourceDocumentIds: ['cv'], facts: [source] } }
+    const units = spokenFactUnits(input).units, preview = await previewPrompt({ source: 'published', request: input }), chunks: StreamChunk[] = []
+    responseOverride = units.map(unit => `<<<F:${unit.id}>>>\n`).join('') + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ intent: { act: 'question', focus: '本项目的实际工作', questionQuote: 'SC项目' } })
+    await generateAnswer(windowFor(chunks), input)
+    const done = chunks.find(chunk => chunk.done)!
+    expect(done.error).toBeUndefined()
+    expect(captured).toEqual(preview.providerRequest.body)
+    expect(chunks.map(chunk => chunk.text).join('')).toBe('在星舟项目中，我维护8条用例。\n在星舟项目中，我核对6份反馈。\n')
+    expect(JSON.stringify(preview.providerRequest.body)).toContain('原文简称：SC')
+    for (const unit of done.speechSupport!.sourceCheck!.used) {
+      expect(unit.eventScope?.title).toBe('星舟')
+      expect(source.slice(unit.start, unit.end)).toBe(unit.quote)
+      expect(source.slice(unit.eventScope!.anchorStart, unit.eventScope!.anchorEnd)).toBe(unit.eventScope!.anchorQuote)
+    }
+  })
   it('uses one visible first-step contract for preview, transport and received speech', async () => {
     runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
     responseOverride = '<<<P:action>>>我会先按同一口径整理返工记录。\n<<<P:completion>>>之后再执行改进方案。\n' + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ intent: { act: 'question', focus: '返工的第一步', questionQuote: '第一步' } })

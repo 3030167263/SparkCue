@@ -30,7 +30,7 @@ describe('complete spoken units and bounded grammar, offline regression only', (
   })
   it('can salvage an exact known action without its malformed trailing punctuation', () => {
     const result = stream('协助过需求梳理，。')
-    expect(result.answer).toBe('我协助需求梳理。\n')
+    expect(result.answer).toBe('在辰公司中，我协助需求梳理。\n')
     expect(result.support.sourceCheck?.rejected).toEqual([])
   })
   it('does not create a fragment after removing an unsupported main clause', () => {
@@ -39,15 +39,15 @@ describe('complete spoken units and bounded grammar, offline regression only', (
     expect(result.support.sourceCheck?.rejected.length).toBeGreaterThan(0)
   })
   it('does not move an implicit personal process into the knowledge channel', () => {
-    const fact = spokenFactUnits(input).units.find(unit => unit.text === '我协助需求梳理')!
+    const fact = spokenFactUnits(input).units.find(unit => unit.baseText === '我协助需求梳理')!
     const result = stream(`<<<F:${fact.id}>>>\n也是先把需求梳理清楚，再跟研发一条条确认，习惯把事情做到位。`)
-    expect(result.answer).toBe('我协助需求梳理。\n')
+    expect(result.answer).toBe('在辰公司中，我协助需求梳理。\n')
     expect(result.support.sourceCheck?.rejected.length).toBeGreaterThan(0)
   })
   it('keeps complete explanations and explicitly future methods after facts', () => {
-    const fact = spokenFactUnits(input).units.find(unit => unit.text === '我协助需求梳理')!
+    const fact = spokenFactUnits(input).units.find(unit => unit.baseText === '我协助需求梳理')!
     const text = '信息不一致时，先对齐判断口径能减少返工。\n如果遇到类似问题，我会先明确验收标准。'
-    expect(stream(`<<<F:${fact.id}>>>\n${text}`).answer).toBe('我协助需求梳理。\n' + text + '\n')
+    expect(stream(`<<<F:${fact.id}>>>\n${text}`).answer).toBe('在辰公司中，我协助需求梳理。\n' + text + '\n')
     expect(stream('这条数据必须保持实时。').answer).toBe('这条数据必须保持实时。\n')
     expect(stream('同时\n我会先对齐验收标准。').answer).toBe('同时，我会先对齐验收标准。\n')
   })

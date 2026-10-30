@@ -50,8 +50,8 @@ describe('0.5.21 task, spoken sources and stream regressions', () => {
   })
   it('compiles readable facts without page headers, contacts or role escalation', () => {
     const units = spokenFactUnits(request).units
-    expect(units.map(unit => unit.text)).toContain('我调研30位用户')
-    expect(units.map(unit => unit.text)).toContain('我协助产品设计')
+    expect(units.map(unit => unit.text)).toContain('在甲公司中，我调研30位用户')
+    expect(units.map(unit => unit.text)).toContain('在甲公司中，我协助产品设计')
     expect(units.map(unit => unit.text)).toContain('我在甲公司担任产品实习生')
     expect(units.map(unit => unit.text)).toContain('团队完成系统升级')
     expect(units.map(unit => unit.text)).toContain('我叫林舟')
@@ -104,7 +104,7 @@ describe('0.5.21 task, spoken sources and stream regressions', () => {
   })
   it('permits grammar-level fact phrasing and keeps sources available separately', () => {
     const decoder = new SpeechStreamDecoder(request, 'facts-first-inference', 4)
-    expect(decoder.push('我主要协助产品设计。')).toBe('我协助产品设计。\n')
+    expect(decoder.push('我主要协助产品设计。')).toBe('在甲公司中，我协助产品设计。\n')
     const support = decoder.finish().support
     expect(support.sourceCheck?.used[0].quote).toBe('协助产品设计')
     expect(support.effectiveAnswerPolicy?.kind).toBe('concept')
@@ -114,14 +114,14 @@ describe('0.5.21 task, spoken sources and stream regressions', () => {
     const output = decoder.push('我叫林舟，在甲公司做过产品实习生，我调研了30位用户，我主导了预算谈判。')
     expect(output).toContain('我叫林舟')
     expect(output).toContain('我在甲公司担任产品实习生')
-    expect(output).toContain('我调研30位用户')
+    expect(output).toContain('在甲公司中，我调研30位用户')
     expect(output).not.toContain('主导')
     expect(decoder.finish().support.sourceCheck?.rejected).toHaveLength(1)
   })
   it('buffers a connector until a verified sentence and separates hypothetical future gaps', () => {
     const decoder = new SpeechStreamDecoder(request, 'facts-first-inference', 4)
     expect(decoder.push('另外\n')).toBe('')
-    expect(decoder.push('我也协助产品设计。')).toBe('另外，我协助产品设计。\n')
+    expect(decoder.push('我也协助产品设计。')).toBe('另外，在甲公司中，我协助产品设计。\n')
     decoder.push('<<<SPARKCUE_NEEDS_INPUT_V1>>>如果面试官继续追问，可补充真实评测经历。')
     const support = decoder.finish().support
     expect(support.needsInput).toEqual([])

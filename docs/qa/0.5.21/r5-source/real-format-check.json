@@ -1,0 +1,32 @@
+{
+  "source": "read-only existing morning backup",
+  "paidCalls": 0,
+  "physicalLines": 2,
+  "scopeCount": 3,
+  "checks": [
+    {
+      "kind": "project",
+      "titleLength": 22,
+      "anchorVerified": true,
+      "units": 16,
+      "allOwnScope": true,
+      "rawOffsetsVerified": true
+    },
+    {
+      "kind": "project",
+      "titleLength": 5,
+      "anchorVerified": true,
+      "units": 19,
+      "allOwnScope": true,
+      "rawOffsetsVerified": true
+    },
+    {
+      "kind": "event",
+      "titleLength": 12,
+      "anchorVerified": true,
+      "units": 24,
+      "allOwnScope": true,
+      "rawOffsetsVerified": true
+    }
+  ]
+}

@@ -707,12 +707,16 @@ export function LiveView({ isForeground = true }: LiveViewProps): JSX.Element {
   const candidateContext = useMemo(() => {
     const analysis = analyzedBinding?.analysis
     if (!analysis) return undefined
+    // Rebuild the local oral source view for legacy flattened scans, without
+    // changing saved analysis or substituting a different document version.
+    const refreshed = analyzeInterviewBinding(boundDocuments, analyzedBinding, analysis.readyAt).binding.analysis
+    const sourceAnalysis = refreshed?.sourceFingerprint === analysis.sourceFingerprint ? refreshed : analysis
     return {
-      ...(analysis.candidateName ? { name: analysis.candidateName } : {}),
-      facts: analysis.candidateFacts ?? [],
+      ...(sourceAnalysis.candidateName ? { name: sourceAnalysis.candidateName } : {}),
+      facts: sourceAnalysis.candidateFacts ?? [],
       sourceDocumentIds: boundDocuments.filter((document) => document.type === 'resume').map((document) => document.id)
     }
-  }, [analyzedBinding?.analysis, boundDocuments])
+  }, [analyzedBinding, boundDocuments])
   const preparationRef = workbenchPreparation && !workbenchPreparation.stale && ['complete', 'partial'].includes(workbenchPreparation.phase)
     ? { id: workbenchPreparation.id, documentIds: [workbenchPreparation.draft.primaryResumeId, workbenchPreparation.draft.jobDescriptionId, ...workbenchPreparation.draft.materialIds] } : undefined
   const candidateContextFor = (hasCapabilityContext: boolean): GenerateAnswerRequest['candidateContext'] => {

@@ -1,6 +1,7 @@
 import type { GenerateAnswerRequest } from './types'
 import { redactCredentialText } from './sourceQuality'
 import { explicitAnswerParts } from './answerPolicy'
+import type { SpokenEventScope } from './spokenEvents'
 
 export interface SourceQuoteUnit {
   id: string
@@ -9,11 +10,13 @@ export interface SourceQuoteUnit {
   text: string
   start: number
   end: number
+  eventScope?: SpokenEventScope
+  baseText?: string
 }
 type Context = Pick<GenerateAnswerRequest, 'question' | 'candidateContext' | 'evidence' | 'actualDialogue'>
 
 /** These are selectable statements, not inferred triples or generated personal facts. */
-export function sourceQuoteUnits(context: Context): { units: SourceQuoteUnit[]; omitted: number } {
+export function sourceQuoteUnits(context: Context, options?: { preserveOccurrences: boolean }): { units: SourceQuoteUnit[]; omitted: number } {
   const sources = [
     ...(context.actualDialogue?.turns ?? []).filter((item) => item.speaker === 'candidate').slice(-12).reverse().map((item) => ({ id: `turn:${item.id}`, text: item.text })),
     ...(context.candidateContext?.facts ?? []).slice(0, 16).map((text, index) => ({ id: `fact:${index + 1}`, text })),
@@ -46,9 +49,10 @@ export function sourceQuoteUnits(context: Context): { units: SourceQuoteUnit[]; 
         let text = quote
         const name = context.candidateContext?.name?.trim()
         if (name && text.startsWith(name)) text = `我${text.slice(name.length)}`
-        if (seen.has(text)) continue
+        const occurrence = options?.preserveOccurrences ? `${source.id}:${start}:${text}` : text
+        if (seen.has(occurrence)) continue
         if (units.length >= 64 || characters + text.length > 6000 || text.length > 600) { omitted++; continue }
-        seen.add(text); characters += text.length
+        seen.add(occurrence); characters += text.length
         units.push({ id: `S${units.length + 1}`, sourceId: source.id, quote, text, start, end: start + quote.length })
       }
     }

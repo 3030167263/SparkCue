@@ -95,10 +95,6 @@ function compactCandidates(text: string, max = 8): string[] {
     .slice(0, max)
 }
 
-function normalizeFact(text: string): string {
-  return text.replace(/\s+/gu, ' ').replace(/^[\-•*\d.\s]+/u, '').trim()
-}
-
 /**
  * Extracts a name only when the resume explicitly labels it or places it
  * immediately before a conventional personal-information heading. This keeps
@@ -111,7 +107,9 @@ function extractCandidateName(resumeText: string): string | undefined {
   return heading?.[1]?.trim()
 }
 
-/** Preserves source wording while compacting each structured resume section for low-latency prompts. */
+/** Keep source layout and complete statements. Flattening or slicing a section
+ * loses event ownership and can manufacture a partial personal assertion.
+ * The request assembler and fact registry enforce their visible budgets. */
 function candidateFactsFromBlocks(
   blocks: Array<{ document: KnowledgeDocument; block: ReturnType<typeof structureForDocument>['blocks'][number] }>
 ): string[] {
@@ -120,9 +118,9 @@ function candidateFactsFromBlocks(
   const facts: string[] = []
   for (const kind of preferredKinds) {
     for (const { document, block } of blocks.filter((item) => item.block.kind === kind)) {
-      const source = normalizeFact(block.text)
+      const source = block.text.trim()
       if (!source) continue
-      const fact = `${document.shortId || document.name} · ${block.title || '资料'}：${source.slice(0, 420)}`
+      const fact = `${document.shortId || document.name} · ${block.title || '资料'}：\n${source}`
       const key = fact.toLowerCase()
       if (seen.has(key)) continue
       seen.add(key)

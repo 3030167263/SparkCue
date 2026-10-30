@@ -34,7 +34,7 @@ export function SpeechSupportCard({ support, onConfirmFact }: { support?: Speech
     </details>}
     {support?.derivedFields?.length ? <small>来源引用、方法清单与缺口由本机根据实际显示片段整理；意图说明由模型返回。</small> : null}
     {support?.sourceCheck && <details><summary>本地来源核验：采用{support.sourceCheck.used.length}条原文{support.sourceCheck.rejected.length ? `，拦截${support.sourceCheck.rejected.length}段` : ''}{support.sourceCheck.missingSlots.length ? '，方案段落未完整' : ''}</summary>
-      {support.sourceCheck.used.map((item) => <article key={item.id}><strong>{item.id} · {item.sourceId}</strong><blockquote>{item.quote}</blockquote><small>显示文字：{item.text}</small></article>)}
+      {support.sourceCheck.used.map((item) => <article key={item.id}><strong>{item.id} · {item.sourceId}</strong>{item.eventScope && <p>所属原文事件：{item.eventScope.title}{item.eventScope.aliases.length ? `（原文简称：${item.eventScope.aliases.join('、')}）` : ''}</p>}<blockquote>{item.quote}</blockquote><small>显示文字：{item.text}</small></article>)}
       {support.sourceCheck.rejected.map((item, index) => <article key={index}><strong>未进入口述正文</strong><p>{item.reason}</p><blockquote>{item.text}</blockquote></article>)}
       {support.sourceCheck.missingSlots.length > 0 && <p>本轮要求的方案段落尚未完整。请使用“按新设置重写”。</p>}
     </details>}
