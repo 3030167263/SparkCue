@@ -1,0 +1,987 @@
+{
+  "status": "R7本地回归通过；真实模型质量与首字尚未独立验收的候选版",
+  "accepted": false,
+  "generatedAt": "2026-10-30T19:29:57.050Z",
+  "softwareCommit": "1d26b44e79e0368535923689bd4fcc4312085061",
+  "actualAsarSha256": "7d70540d666420e1621f123ed0d718589b7f08416affce3fb749cb57f6caff3b",
+  "exeSha256": "21942a8ca70d44eb58c7d69ef489696006ab51419a42f60d56af0c915bf306ba",
+  "build": {
+    "passed": true,
+    "architecture": "x64",
+    "source": "work/0.5.21/r7-release-build.log"
+  },
+  "unit": {
+    "passed": 1318,
+    "skipped": 2
+  },
+  "desktop": {
+    "passed": true,
+    "total": 21,
+    "final": {
+      "complete": true,
+      "passed": true,
+      "paidCalls": 0,
+      "packageSha256": "7d70540d666420e1621f123ed0d718589b7f08416affce3fb749cb57f6caff3b",
+      "results": [
+        {
+          "id": "opaque-panel",
+          "script": "e2e-0521-opaque-panel",
+          "flags": [],
+          "scriptSha256": "8623ce47376ea355a783ed7a859daf8498b0daf18bb035eb125add46d5e641c4",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 6255
+        },
+        {
+          "id": "continuous-reading",
+          "script": "e2e-continuous-reading",
+          "flags": [],
+          "scriptSha256": "ceb21d010e57fd919c445144b514aee03e2f012d9c6f1058399fa09cce34fd25",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 12637
+        },
+        {
+          "id": "workbench",
+          "script": "e2e-0519-preparation",
+          "flags": [],
+          "scriptSha256": "1a726ae8ff9140130ab155d0cfac88d869049f866ac89cac384e71fe7a991e9d",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 15727
+        },
+        {
+          "id": "desktop-copy",
+          "script": "e2e-0519-desktop-identity",
+          "flags": [],
+          "scriptSha256": "b0ddd25e923ccabf1430555e9ddc8b6bbf1d5b8a6f769fe9ba7c1f16519c4f94",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 29926
+        },
+        {
+          "id": "first-character",
+          "script": "e2e-first-character",
+          "flags": [],
+          "scriptSha256": "214ed0e5e39bedf14589fc48d58b053c8be93e02f91351941bf12c40f8a994f1",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 2988
+        },
+        {
+          "id": "conversation-memory",
+          "script": "e2e-conversation-memory",
+          "flags": [],
+          "scriptSha256": "e779a89ae61c85e4cd6c66540c4aa3a61371a3bbe44309dbff534156d65418e3",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 10917
+        },
+        {
+          "id": "intent-strategy",
+          "script": "e2e-intent-strategy",
+          "flags": [
+            "--support-repair",
+            "--verified-quantity",
+            "--task-perspective",
+            "--source-syntax",
+            "--introduction"
+          ],
+          "scriptSha256": "92994e18ee9eb61ab1033a6fce36eb2fcf399972400148cd7be2469003423d46",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 75203
+        },
+        {
+          "id": "intent-review",
+          "script": "e2e-intent-review",
+          "flags": [],
+          "scriptSha256": "b61d04e36bfa984cf30002ad8074fa7475206dddadfb01404a26b9f8daa358c7",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 4887
+        },
+        {
+          "id": "settings",
+          "script": "e2e-0510-settings",
+          "flags": [],
+          "scriptSha256": "0305dd5b05aa0e31d0b5cacc9859fd05f6bfa1f35c74666f8b6e849b53593902",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 12796
+        },
+        {
+          "id": "history-learning",
+          "script": "e2e-history-learning",
+          "flags": [],
+          "scriptSha256": "ddf14d154da44bf6106f0d935119917d2ce74ab62f0c1f635593ef59edf42353",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 4687
+        },
+        {
+          "id": "speech-style",
+          "script": "e2e-speech-style",
+          "flags": [],
+          "scriptSha256": "d74aa56fe1c3e56c0ab688f547d000b3bb1a5bb8c2cbd4511c0484544e1f0738",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 13716
+        },
+        {
+          "id": "group",
+          "script": "e2e-group-foundation",
+          "flags": [],
+          "scriptSha256": "466dbf0a5943e9bfbc138583f121c720c1295b6247a02638af7acc17070aa6d3",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 20270
+        },
+        {
+          "id": "documents",
+          "script": "e2e-documents-preview",
+          "flags": [],
+          "scriptSha256": "b305a17ec1922c6901cbdf7ec2d9759e8e68f09b4501d4a56ffba046058b916a",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 11294
+        },
+        {
+          "id": "compact",
+          "script": "e2e-native-compact",
+          "flags": [],
+          "scriptSha256": "7a0fdd2081057c988b02f4e405746d4b7830e41534e55f9748af2d06271d1f10",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 2980
+        },
+        {
+          "id": "backup-upgrade",
+          "script": "e2e-upgrade-0.5.5",
+          "flags": [],
+          "scriptSha256": "db9f586765ff3db08400c6059020967312ec96721592bb74c259fee89520a2d9",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 2069
+        },
+        {
+          "id": "data",
+          "script": "e2e-data-reliability",
+          "flags": [],
+          "scriptSha256": "ead01d8835a294d4b4009e5aeeafb0b168b803bf4f432b42247dba5c78f20e7c",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 5680
+        },
+        {
+          "id": "hot-controls",
+          "script": "e2e-p0-generation-interruption",
+          "flags": [
+            "--hot-controls"
+          ],
+          "scriptSha256": "10130a77ed4d328ce62e68522d7414adf1faaec003648dd6eceb86e009a6cdd5",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 14245
+        },
+        {
+          "id": "brand",
+          "script": "e2e-0517-brand",
+          "flags": [],
+          "scriptSha256": "cc0b56eb97e25390855a2f872556400b1b5f26aa2857fcae55483bde652a2968",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 5832
+        },
+        {
+          "id": "dialog",
+          "script": "e2e-0517-dialog",
+          "flags": [],
+          "scriptSha256": "f09a8bcf373a301d1b5695ec6346d0cf0c5f5515a23d9c6866d9597cc4d5b753",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 5866
+        },
+        {
+          "id": "layout",
+          "script": "e2e-0517-layout",
+          "flags": [],
+          "scriptSha256": "bda2f79a4d084284deabbd582f92e33eaaf50a437fe04213eedefe5669df0482",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 104197
+        },
+        {
+          "id": "document-heading",
+          "script": "e2e-0517-document-heading",
+          "flags": [],
+          "scriptSha256": "9a661ec11c4c4d1e6e8de6c52a3bdde96132525c13428d015131be03e23f3f82",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 8992
+        }
+      ]
+    },
+    "intent": {
+      "passed": true,
+      "paidCalls": 0,
+      "realModelQualityValidated": false,
+      "checks": [
+        "startup-upgrades-current-rules-but-preserves-original-versions",
+        "policy-hot-switch-does-not-cancel-or-rewrite-current-stream",
+        "saved-intent-and-actual-request-trace-match-frozen-policy",
+        "next-request-uses-new-policy-and-historical-trace-unchanged",
+        "transparent-panel-policy-hot-switch-preserves-three-column-reader-and-answer",
+        "missing-support-fails-once-retries-with-frozen-context-and-recovers-after-navigation-without-rewriting-prose",
+        "unknown-personal-information-is-separate-in-main-panel-history-and-three-column-reader",
+        "manual-answer-fallback-in-both-panels-does-not-send-an-empty-or-stale-question",
+        "typed-confirmed-detail-is-used-on-explicit-rewrite-without-changing-transcript-or-original-answer",
+        "concept-with-you-keeps-knowledge-and-methods-in-main-and-panel-with-frozen-policy",
+        "knowledge-permission-has-its-own-guidance-without-claiming-personal-experience-or-showing-a-fact-editor",
+        "plain-rephrase-followup-retains-actual-first-step-question-and-frozen-task",
+        "task-contract-is-visible-in-trace-and-used-in-main-and-transparent-reader",
+        "first-step-scope-survives-desktop-persistence-without-false-source-warning",
+        "compound-task-coverage-and-missing-part-guidance-are-preserved",
+        "source-project-headings-survive-the-real-pre-interview-scan",
+        "declared-alias-selects-complete-own-actions-with-original-source-anchors",
+        "contextual-speech-is-readable-in-main-and-the-selected-transparent-reading-version",
+        "neutral-personal-action-followup-keeps-actual-event-and-action-request-in-history",
+        "current-opinion-and-forward-looking-hypothesis-are-not-rejected-as-unknown-experience",
+        "verified-quantity-is-visible-with-provenance-notice-and-retained-in-history",
+        "role-and-own-action-are-composed-with-both-source-spans-retained",
+        "quantity-only-normal-stream-keeps-source-and-projection-without-false-recovery-notice",
+        "introduction-uses-same-visible-source-plan-in-main-panel-and-saved-trace",
+        "introduction-fact-list-retains-body-and-missing-connection-guidance",
+        "intent-visible-in-history-and-editable-in-existing-workbench"
+      ],
+      "errors": [],
+      "geometry": [
+        {
+          "width": 1366,
+          "height": 768,
+          "zoom": 1,
+          "overflow": false,
+          "fieldRight": 466,
+          "toolbarHeight": 159.3541717529297
+        },
+        {
+          "width": 1920,
+          "height": 1080,
+          "zoom": 1,
+          "overflow": false,
+          "fieldRight": 1796.666748046875,
+          "toolbarHeight": 107.26042175292969
+        },
+        {
+          "width": 1093,
+          "height": 768,
+          "zoom": 1.25,
+          "overflow": false,
+          "fieldRight": 753.9583435058594,
+          "toolbarHeight": 157.23333740234375
+        },
+        {
+          "scope": "spoken-task",
+          "requested": {
+            "width": 1366,
+            "height": 768,
+            "zoom": 1
+          },
+          "native": {
+            "id": 1,
+            "contentSize": [
+              1366,
+              768
+            ],
+            "url": "file:///C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/dist/r7-candidate/win-unpacked/resources/app.asar/out/renderer/index.html"
+          },
+          "viewport": {
+            "width": 1366,
+            "height": 768,
+            "devicePixelRatio": 1.5
+          }
+        },
+        {
+          "scope": "spoken-task",
+          "requested": {
+            "width": 1920,
+            "height": 1080,
+            "zoom": 1
+          },
+          "native": {
+            "id": 1,
+            "contentSize": [
+              1920,
+              1080
+            ],
+            "url": "file:///C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/dist/r7-candidate/win-unpacked/resources/app.asar/out/renderer/index.html"
+          },
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "devicePixelRatio": 1.5
+          }
+        },
+        {
+          "scope": "spoken-task",
+          "requested": {
+            "width": 1366,
+            "height": 768,
+            "zoom": 1.25
+          },
+          "native": {
+            "id": 1,
+            "contentSize": [
+              1366,
+              768
+            ],
+            "url": "file:///C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/dist/r7-candidate/win-unpacked/resources/app.asar/out/renderer/index.html"
+          },
+          "viewport": {
+            "width": 1093,
+            "height": 614,
+            "devicePixelRatio": 1.875
+          }
+        }
+      ]
+    },
+    "reading": {
+      "passed": true,
+      "checks": [
+        "settings-key-recording-clear-conflict-escape-and-live-persistence",
+        "streaming-appends-without-moving-reading-anchor",
+        "custom-local-key-smooth-monotonic-motion-two-lines-overlap-no-repeat-queue",
+        "new-question-background-generation-manual-switch-and-old-position-restored",
+        "rewrite-isolation-and-error-retains-partial-answer",
+        "explicit-follow-tracks-live-tail-and-wheel-takes-over",
+        "reduced-motion-preference",
+        "pointer-scrollbar-takeover-cancels-animation",
+        "large-normal-and-minimum-window-layout-controls-visible",
+        "real-windows-global-key-works-unfocused-without-stealing-focus",
+        "global-registration-conflict-rollback-visibility-release-and-renderer-reload",
+        "restart-persistence-and-inactive-no-key-capture"
+      ],
+      "errors": [],
+      "profile": "C:\\Users\\ccq\\AppData\\Local\\Temp\\sparkcue-reading-j6iQLj",
+      "artifacts": "C:\\Users\\ccq\\Documents\\Codex\\2026-08-29\\github\\work\\interview-copilot-mvp\\work\\0.5.21\\r7-release-regression\\continuous-reading",
+      "paidCalls": 0,
+      "animation": {
+        "expectedDistance": 251.5,
+        "actualDistance": 251.3333282470703,
+        "sampledFrames": [
+          {
+            "time": 0.8999999985098839,
+            "top": 0
+          },
+          {
+            "time": 1.6999999955296516,
+            "top": 0
+          },
+          {
+            "time": 8.199999995529652,
+            "top": 0
+          },
+          {
+            "time": 13.600000001490116,
+            "top": 0
+          },
+          {
+            "time": 20,
+            "top": 0
+          },
+          {
+            "time": 26,
+            "top": 1.3333333730697632
+          },
+          {
+            "time": 33,
+            "top": 11.333333015441895
+          },
+          {
+            "time": 38.100000001490116,
+            "top": 21.33333396911621
+          },
+          {
+            "time": 44.79999999701977,
+            "top": 30.66666603088379
+          },
+          {
+            "time": 50.100000001490116,
+            "top": 39.33333206176758
+          },
+          {
+            "time": 56.69999999552965,
+            "top": 48.66666793823242
+          },
+          {
+            "time": 63.399999998509884,
+            "top": 57.33333206176758
+          },
+          {
+            "time": 69.10000000149012,
+            "top": 66
+          },
+          {
+            "time": 75.10000000149012,
+            "top": 74
+          },
+          {
+            "time": 81.39999999850988,
+            "top": 82
+          },
+          {
+            "time": 86.69999999552965,
+            "top": 89.33333587646484
+          },
+          {
+            "time": 92.79999999701977,
+            "top": 97.33333587646484
+          },
+          {
+            "time": 98.79999999701977,
+            "top": 104
+          },
+          {
+            "time": 105.39999999850988,
+            "top": 111.33333587646484
+          },
+          {
+            "time": 111.29999999701977,
+            "top": 118
+          },
+          {
+            "time": 117.79999999701977,
+            "top": 124.66666412353516
+          },
+          {
+            "time": 123.79999999701977,
+            "top": 131.3333282470703
+          },
+          {
+            "time": 130.10000000149012,
+            "top": 137.3333282470703
+          },
+          {
+            "time": 135.5,
+            "top": 143.3333282470703
+          },
+          {
+            "time": 141.89999999850988,
+            "top": 148.6666717529297
+          },
+          {
+            "time": 147.69999999552965,
+            "top": 154
+          },
+          {
+            "time": 154.19999999552965,
+            "top": 159.3333282470703
+          },
+          {
+            "time": 160,
+            "top": 164.6666717529297
+          },
+          {
+            "time": 165.89999999850988,
+            "top": 169.3333282470703
+          },
+          {
+            "time": 171.69999999552965,
+            "top": 174
+          },
+          {
+            "time": 177.69999999552965,
+            "top": 178.6666717529297
+          },
+          {
+            "time": 183.5,
+            "top": 183.3333282470703
+          },
+          {
+            "time": 190.39999999850988,
+            "top": 187.3333282470703
+          },
+          {
+            "time": 195.60000000149012,
+            "top": 191.3333282470703
+          },
+          {
+            "time": 201.79999999701977,
+            "top": 195.3333282470703
+          },
+          {
+            "time": 207.79999999701977,
+            "top": 198.6666717529297
+          },
+          {
+            "time": 214.5,
+            "top": 202
+          },
+          {
+            "time": 220.10000000149012,
+            "top": 205.3333282470703
+          },
+          {
+            "time": 226.39999999850988,
+            "top": 208.6666717529297
+          },
+          {
+            "time": 231.89999999850988,
+            "top": 212
+          },
+          {
+            "time": 239.60000000149012,
+            "top": 214.6666717529297
+          },
+          {
+            "time": 244.89999999850988,
+            "top": 217.3333282470703
+          },
+          {
+            "time": 251.29999999701977,
+            "top": 220
+          },
+          {
+            "time": 257.3999999985099,
+            "top": 222.6666717529297
+          },
+          {
+            "time": 263.5,
+            "top": 224.6666717529297
+          },
+          {
+            "time": 269,
+            "top": 227.3333282470703
+          },
+          {
+            "time": 275,
+            "top": 229.3333282470703
+          },
+          {
+            "time": 281.1000000014901,
+            "top": 231.3333282470703
+          },
+          {
+            "time": 287.29999999701977,
+            "top": 232.6666717529297
+          },
+          {
+            "time": 292.79999999701977,
+            "top": 234.6666717529297
+          },
+          {
+            "time": 299.3999999985099,
+            "top": 236
+          },
+          {
+            "time": 305.6000000014901,
+            "top": 238
+          },
+          {
+            "time": 310.8999999985099,
+            "top": 239.3333282470703
+          },
+          {
+            "time": 317.79999999701977,
+            "top": 240.6666717529297
+          },
+          {
+            "time": 323.1000000014901,
+            "top": 242
+          },
+          {
+            "time": 329.8999999985099,
+            "top": 242.6666717529297
+          },
+          {
+            "time": 335,
+            "top": 244
+          },
+          {
+            "time": 341.8999999985099,
+            "top": 244.6666717529297
+          },
+          {
+            "time": 347.3999999985099,
+            "top": 246
+          },
+          {
+            "time": 354,
+            "top": 246.6666717529297
+          },
+          {
+            "time": 359.29999999701977,
+            "top": 247.3333282470703
+          },
+          {
+            "time": 366.3999999985099,
+            "top": 248
+          },
+          {
+            "time": 371.69999999552965,
+            "top": 248.6666717529297
+          },
+          {
+            "time": 377.6000000014901,
+            "top": 248.6666717529297
+          },
+          {
+            "time": 383.3999999985099,
+            "top": 249.3333282470703
+          },
+          {
+            "time": 390.29999999701977,
+            "top": 250
+          },
+          {
+            "time": 395.5,
+            "top": 250
+          },
+          {
+            "time": 402.29999999701977,
+            "top": 250.6666717529297
+          },
+          {
+            "time": 407.79999999701977,
+            "top": 250.6666717529297
+          },
+          {
+            "time": 413.79999999701977,
+            "top": 250.6666717529297
+          },
+          {
+            "time": 419.8999999985099,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 426.19999999552965,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 432.3999999985099,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 440,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 444,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 450.1000000014901,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 456.19999999552965,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 462.3999999985099,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 468.5,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 474.3999999985099,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 480.5,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 486.8999999985099,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 493.1000000014901,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 499.19999999552965,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 505.19999999552965,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 511.1000000014901,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 516.7999999970198,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 523.1000000014901,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 529,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 535.1000000014901,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 541,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 547.2999999970198,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 553.3999999985099,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 559.6000000014901,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 566.1000000014901,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 571.6999999955297,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 577.6999999955297,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 583.3999999985099,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 590.1000000014901,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 595.7999999970198,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 602.1000000014901,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 608,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 613.8999999985099,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 620,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 626.7999999970198,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 632.2999999970198,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 638.2999999970198,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 645.7999999970198,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 651.3999999985099,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 657.2999999970198,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 663.2999999970198,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 669.5,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 675.6000000014901,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 681.5,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 687.6999999955297,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 693.6000000014901,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 700.1000000014901,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 705.7999999970198,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 712.2999999970198,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 718.1000000014901,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 724.5,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 730,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 736.5,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 742.1999999955297,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 748.6000000014901,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 754.2999999970198,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 760.6999999955297,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 766.3999999985099,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 773.8999999985099,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 778.5,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 785.2999999970198,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 790.6999999955297,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 796.8999999985099,
+            "top": 251.3333282470703
+          },
+          {
+            "time": 803.6000000014901,
+            "top": 251.3333282470703
+          }
+        ]
+      }
+    }
+  },
+  "realModel": {
+    "r7Calls": 0,
+    "r7QualityValidated": false,
+    "r7FirstCharacterValidated": false,
+    "required": 38,
+    "total": 40,
+    "previousR6": {
+      "calls": 40,
+      "passed": 24,
+      "accepted": false,
+      "ledgerSha256": "1340e6ffec8eff1a1527f32e4350ebd6d8e915f1c4ab84b83de22e12b4e6609f",
+      "timings": {
+        "assembly": {
+          "samples": 40,
+          "median": 12.5,
+          "p95": 16,
+          "max": 23
+        },
+        "dispatch": {
+          "samples": 40,
+          "median": 12,
+          "p95": 16,
+          "max": 43
+        },
+        "requestToToken": {
+          "samples": 40,
+          "median": 626.5,
+          "p95": 1006,
+          "max": 1238
+        },
+        "tokenToBody": {
+          "samples": 34,
+          "median": 235,
+          "p95": 995,
+          "max": 1083
+        },
+        "paint": {
+          "samples": 34,
+          "median": 7,
+          "p95": 15,
+          "max": 15
+        },
+        "visible": {
+          "samples": 34,
+          "median": 926.5,
+          "p95": 1628,
+          "max": 1918
+        },
+        "full": {
+          "samples": 38,
+          "median": 2473,
+          "p95": 3794,
+          "max": 4143
+        }
+      }
+    },
+    "remainingR6AuxiliaryOnly": 20
+  },
+  "preserved": {
+    "r6LedgerSha256": "1340e6ffec8eff1a1527f32e4350ebd6d8e915f1c4ab84b83de22e12b4e6609f",
+    "r6AsarSha256": "26cc061a513105f91a8d5032ef5d401657686c0cffa07ea5ddef969b2719741e",
+    "r6ZipSha256": "fc21e1be493c27a2110b55802c65fc53080b28749fc279048f37cb8c25630401"
+  },
+  "review": "docs/0.5.21-r7-review.md",
+  "paidCalls": 0,
+  "searchCalls": 0,
+  "screenshots": [
+    "panel-dark.png",
+    "panel-light.png",
+    "introduction-main.png",
+    "introduction-missing.png",
+    "role-action.png",
+    "quantity.png",
+    "reading-settings.png"
+  ]
+}

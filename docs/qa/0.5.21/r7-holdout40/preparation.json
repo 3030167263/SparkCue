@@ -1,0 +1,38 @@
+{
+  "campaign": "R7 independent holdout40",
+  "status": "prepared-not-started",
+  "authorization": "pending-user-choice",
+  "callsUsed": 0,
+  "searchCalls": 0,
+  "cases": 40,
+  "requiredCompleteCases": 38,
+  "model": "deepseek-flash",
+  "temperature": 0.25,
+  "maxOutputTokens": 1600,
+  "asarSha256": "7d70540d666420e1621f123ed0d718589b7f08416affce3fb749cb57f6caff3b",
+  "zipSha256": "3209a2235d80715eb4427c6f48aac7337326d91ce6fdbe7a80c2a1fe8bb1114f",
+  "fixtureSha256": "827e4064dd5d0f76ecebf502ae22a40472311cccc9cffa0ecfad29da0dbb2e40",
+  "runnerSha256": "adbb6ae5e9cc57c335548064288746bde93cca729411c3819a073c1d44651864",
+  "criteriaFrozenBeforeFirstCall": true,
+  "qualityReview": "Post-run assistant review against per-case criteria; not independent human review.",
+  "rules": [
+    "No search",
+    "No tuning or replacing failed cases",
+    "No primary retry",
+    "Failures and sent cancellations count",
+    "R6 auxiliary reserve cannot be reassigned",
+    "Auxiliary allowance only if separately selected by user"
+  ],
+  "caseGroups": {
+    "levels": 10,
+    "introduction": 4,
+    "experience": 8,
+    "fact": 3,
+    "unknown": 2,
+    "permissions": 1,
+    "chat": 5,
+    "future": 4,
+    "compound": 1,
+    "followup": 2
+  }
+}

@@ -5,13 +5,14 @@ import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { cleanupFailedWindowsE2e } from './lib/windows-e2e-cleanup.mjs'
 const root = path.resolve(import.meta.dirname, '..'), directory = path.resolve(process.env.SPARKCUE_E2E_ARTIFACT_DIR || path.join(root, 'work/0.5.21/regression'))
-const executable = path.join(root, 'dist/win-unpacked/windows.software.exe'), archive = path.join(root, 'dist/win-unpacked/resources/app.asar')
+const executable = path.resolve(process.env.E2E_EXECUTABLE || path.join(root, 'dist/win-unpacked/windows.software.exe')), archive = path.join(path.dirname(executable), 'resources/app.asar')
+const r7 = process.argv.includes('--r7')
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex'), packageSha256 = hash(await readFile(archive))
 const checks = [
   ['opaque-panel', 'e2e-0521-opaque-panel'], ['continuous-reading', 'e2e-continuous-reading'],
   ['workbench', 'e2e-0519-preparation'], ['desktop-copy', 'e2e-0519-desktop-identity'],
   ['first-character', 'e2e-first-character'], ['conversation-memory', 'e2e-conversation-memory'],
-  ['intent-strategy', 'e2e-intent-strategy', '--support-repair'], ['intent-review', 'e2e-intent-review'],
+  ['intent-strategy', 'e2e-intent-strategy', '--support-repair', ...(r7 ? ['--verified-quantity', '--task-perspective', '--source-syntax', '--introduction'] : [])], ['intent-review', 'e2e-intent-review'],
   ['settings', 'e2e-0510-settings'], ['history-learning', 'e2e-history-learning'], ['speech-style', 'e2e-speech-style'],
   ['group', 'e2e-group-foundation'], ['documents', 'e2e-documents-preview'], ['compact', 'e2e-native-compact'],
   ['backup-upgrade', 'e2e-upgrade-0.5.5'], ['data', 'e2e-data-reliability'], ['hot-controls', 'e2e-p0-generation-interruption', '--hot-controls'],
