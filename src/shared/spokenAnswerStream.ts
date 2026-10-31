@@ -79,8 +79,8 @@ export class SpokenAnswerStream {
       return { id: part.id, status: this.clarifiedParts.has(part.id) ? 'clarification' as const : received ? 'received' as const : this.selectedParts.has(part.id) ? 'empty' as const : 'unassigned' as const, ...receipt, ...(decisionReference ? { decisionReference } : {}) }
     })
     const factCompositions = this.composer.composed()
-    const planCoverage: SpokenPlanCoverage[] = this.contract.parts.filter(part => part.kind === 'scenario' && !part.firstStepOnly && part.planSlots.length && !this.clarifiedParts.has(part.id)).map(part => ({ partId: part.id, slots: part.planSlots.map(id => ({ id,
-      description: SOURCE_PLAN_SLOTS[this.effective.level].find(([name]) => name === id)?.[1] ?? id,
+    const planCoverage: SpokenPlanCoverage[] = this.contract.parts.filter(part => ['scenario', 'concept'].includes(part.kind) && !part.firstStepOnly && part.planSlots.length && !this.clarifiedParts.has(part.id)).map(part => ({ partId: part.id, slots: part.planSlots.map(id => ({ id,
+      description: part.planDescriptions?.[id] ?? SOURCE_PLAN_SLOTS[this.effective.level].find(([name]) => name === id)?.[1] ?? id,
       status: this.rejectedPlanSlots.get(part.id)?.has(id) ? 'blocked' : this.acceptedPlanSlots.get(part.id)?.has(id) ? 'received' : this.untaggedPlanParts.has(part.id) || !this.seenPlanParts.has(part.id) ? 'unverified' : 'missing' })) }))
     const deliveryIssues: SpokenDeliveryIssue[] = []
     if (this.effective.kind === 'chat' && !this.clarifiedParts.size) {
@@ -291,7 +291,10 @@ export class SpokenAnswerStream {
         if (mode) {
           this.mode = mode[1]; this.slot = mode[1] === 'P' ? mode[2] : undefined
           const slots = this.currentPart()?.planSlots ?? this.policy.slots
-          if (mode[1] === 'P' && slots.length && !slots.includes(mode[2] ?? '')) this.mode = 'blocked'
+          if (mode[1] === 'P' && slots.length && !slots.includes(mode[2] ?? '')) {
+            if (this.currentPart()?.kind === 'concept') this.slot = undefined // Legacy explanatory markers remain natural, unverified prose.
+            else this.mode = 'blocked'
+          }
           if (this.mode === 'P' && this.currentPart() && this.slot && slots.includes(this.slot)) this.seenPlanParts.add(this.currentPart()!.id)
           if (this.currentPart()?.firstStepOnly && this.mode === 'P' && this.slot === 'action') this.selectedParts.add(this.currentPart()!.id)
         }

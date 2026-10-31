@@ -1,0 +1,77 @@
+{
+  "scope": "Local decoder construction to first complete sentence only. Excludes network, model, ASR and screen rendering. Not real latency acceptance.",
+  "paidCalls": 0,
+  "searchCalls": 0,
+  "rows": [
+    {
+      "level": 1,
+      "samples": 80,
+      "medianMs": 0.09364999999999668,
+      "p95Ms": 0.21539999999998827,
+      "maxMs": 0.44249999999999545
+    },
+    {
+      "level": 2,
+      "samples": 80,
+      "medianMs": 0.06850000000000023,
+      "p95Ms": 0.21680000000000632,
+      "maxMs": 0.26310000000000855
+    },
+    {
+      "level": 3,
+      "samples": 80,
+      "medianMs": 0.06945000000000334,
+      "p95Ms": 0.22900000000001342,
+      "maxMs": 0.4007000000000005
+    },
+    {
+      "level": 4,
+      "samples": 80,
+      "medianMs": 0.06724999999998715,
+      "p95Ms": 0.10320000000001528,
+      "maxMs": 0.238900000000001
+    },
+    {
+      "level": 5,
+      "samples": 80,
+      "medianMs": 0.06649999999999068,
+      "p95Ms": 0.09340000000000259,
+      "maxMs": 0.2995999999999981
+    },
+    {
+      "level": 6,
+      "samples": 80,
+      "medianMs": 0.07295000000000584,
+      "p95Ms": 0.2609000000000208,
+      "maxMs": 0.47620000000000573
+    },
+    {
+      "level": 7,
+      "samples": 80,
+      "medianMs": 0.06004999999998972,
+      "p95Ms": 0.16469999999998208,
+      "maxMs": 0.23930000000001428
+    },
+    {
+      "level": 8,
+      "samples": 80,
+      "medianMs": 0.05924999999999159,
+      "p95Ms": 0.19570000000001642,
+      "maxMs": 0.27649999999999864
+    },
+    {
+      "level": 9,
+      "samples": 80,
+      "medianMs": 0.059650000000004866,
+      "p95Ms": 0.16220000000001278,
+      "maxMs": 0.25
+    },
+    {
+      "level": 10,
+      "samples": 80,
+      "medianMs": 0.05904999999999916,
+      "p95Ms": 0.1057999999999879,
+      "maxMs": 0.28540000000000987
+    }
+  ]
+}

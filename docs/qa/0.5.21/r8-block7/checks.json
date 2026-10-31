@@ -1,0 +1,10 @@
+{
+  "paidCalls": 0,
+  "searchCalls": 0,
+  "unitPassed": 1448,
+  "ocrSkipped": 2,
+  "desktopChecks": 25,
+  "R7LedgerSha256": "1a4324a1493e2e9e3e6205f05546dc84a6148e8ea807ed22b60729d7df37932a",
+  "R7BusinessPass": 28,
+  "required": 38
+}

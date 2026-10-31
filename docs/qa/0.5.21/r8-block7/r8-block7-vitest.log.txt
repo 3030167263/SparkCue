@@ -1,0 +1,9 @@
+
+ RUN  v4.1.11 C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp
+
+
+ Test Files  164 passed | 1 skipped (165)
+      Tests  1442 passed | 2 skipped (1444)
+   Start at  14:34:38
+   Duration  25.30s (transform 20.02s, setup 0ms, import 52.00s, tests 75.91s, environment 33ms)
+

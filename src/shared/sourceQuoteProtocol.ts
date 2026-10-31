@@ -43,7 +43,7 @@ export function sourceQuotePolicy(request: Pick<GenerateAnswerRequest, 'question
 export function sourceQuotePlanText(request: Pick<GenerateAnswerRequest, 'question' | 'groundingLevel' | 'interactionMode'> & Partial<Pick<GenerateAnswerRequest, 'actualDialogue'>>, policy: NaturalAnswerConfiguration['supplementPolicy']): string {
   const selected = sourceQuotePolicy(request, policy)
   const slots = selected.slots.map((name) => SOURCE_PLAN_SLOTS[request.groundingLevel].find(([key]) => key === name) ?? [name, '只给本轮要求的一个优先动作'])
-  return `${answerPolicyText(effectiveAnswerPolicy(request, policy))}\n本轮允许：F已确认片段、C必要澄清、需要补充；${selected.allowGeneral ? '允许G通用解释。' : '不允许G通用内容替代事实。'}${selected.maxFacts ? slots.length ? '先回应本轮理解或处理方法；如需引用经历，最多一句相关F，不复述他人工作。' : `本轮是窄事实追问，最多选择${selected.maxFacts}条最相关F；已有片段足够回答时needsInput必须为空。` : ''}\n${slots.length ? `解释或方案可使用以下P段落，也可用允许的G自然回答：\n${slots.map(([name, description]) => `${name}：${description}`).join('\n')}` : '不套用方案框架；按本轮任务组织回答。'}`
+  return `${answerPolicyText(effectiveAnswerPolicy(request, policy))}\n本轮允许：F已确认片段、C必要澄清、需要补充；${selected.allowGeneral ? '允许G通用解释。' : '不允许G通用内容替代事实。'}${selected.maxFacts ? slots.length ? '先回应本轮理解或处理方法；如需引用经历，最多一句相关F，不复述他人工作。' : `本轮是窄事实追问，最多选择${selected.maxFacts}条最相关F；已有片段足够回答时needsInput必须为空。` : ''}\n${slots.length ? `解释或方案可使用以下P段落，也可用允许的G自然回答：\n${slots.map(([name, description]) => `${name}：${description}`).join('\n')}` : '没有预设未来方案；按本轮任务组织解释或回答。若另有本轮段落清单，以该任务清单为准。'}`
 }
 
 export const SOURCE_QUOTE_RULES = `正文只写候选人能直接对面试官说的话；资料说明、来源、缺口和校验结果只放辅助区。
