@@ -1,0 +1,43 @@
+{
+  "passed": true,
+  "checks": [
+    "双主题侧栏与顶栏均使用新线稿",
+    "深色主题白色线稿",
+    "窗口及侧栏统一新标语",
+    "10 档尺寸 Windows 图标"
+  ],
+  "themes": [
+    {
+      "theme": "clear",
+      "marks": [
+        {
+          "loaded": true,
+          "src": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2048%2048'%20fill='none'%20stroke='%23202024'%20stroke-width='2.2'%20stroke-linecap='round'%20stroke-linejoin='round'%3e%3cpath%20d='M33%2039h2a8%208%200%200%200%208-8V14a9%209%200%200%200-9-9H14a9%209%200%200%200-9%209v17a8%208%200%200%200%205%207.4L8%2044l9-5h1'/%3e%3cpath%20d='M18%2028c0-3.1-4-4.7-4-10a10%2010%200%200%201%2020%200c0%205.3-4%206.9-4%2010'/%3e%3cpath%20d='M18.5%2031.5h11M20%2035.5h8M22%2039.5h4'/%3e%3cpath%20d='m24%2013%201.6%204.4L30%2019l-4.4%201.6L24%2025l-1.6-4.4L18%2019l4.4-1.6L24%2013Z'%20stroke-width='1.7'/%3e%3c/svg%3e",
+          "filter": "none"
+        },
+        {
+          "loaded": true,
+          "src": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2048%2048'%20fill='none'%20stroke='%23202024'%20stroke-width='2.2'%20stroke-linecap='round'%20stroke-linejoin='round'%3e%3cpath%20d='M33%2039h2a8%208%200%200%200%208-8V14a9%209%200%200%200-9-9H14a9%209%200%200%200-9%209v17a8%208%200%200%200%205%207.4L8%2044l9-5h1'/%3e%3cpath%20d='M18%2028c0-3.1-4-4.7-4-10a10%2010%200%200%201%2020%200c0%205.3-4%206.9-4%2010'/%3e%3cpath%20d='M18.5%2031.5h11M20%2035.5h8M22%2039.5h4'/%3e%3cpath%20d='m24%2013%201.6%204.4L30%2019l-4.4%201.6L24%2025l-1.6-4.4L18%2019l4.4-1.6L24%2013Z'%20stroke-width='1.7'/%3e%3c/svg%3e",
+          "filter": "none"
+        }
+      ],
+      "file": "C:\\Users\\ccq\\Documents\\Codex\\2026-08-29\\github\\work\\interview-copilot-mvp\\work\\0.5.21\\r9-brand-reviewed\\clear.png"
+    },
+    {
+      "theme": "dark",
+      "marks": [
+        {
+          "loaded": true,
+          "src": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2048%2048'%20fill='none'%20stroke='%23202024'%20stroke-width='2.2'%20stroke-linecap='round'%20stroke-linejoin='round'%3e%3cpath%20d='M33%2039h2a8%208%200%200%200%208-8V14a9%209%200%200%200-9-9H14a9%209%200%200%200-9%209v17a8%208%200%200%200%205%207.4L8%2044l9-5h1'/%3e%3cpath%20d='M18%2028c0-3.1-4-4.7-4-10a10%2010%200%200%201%2020%200c0%205.3-4%206.9-4%2010'/%3e%3cpath%20d='M18.5%2031.5h11M20%2035.5h8M22%2039.5h4'/%3e%3cpath%20d='m24%2013%201.6%204.4L30%2019l-4.4%201.6L24%2025l-1.6-4.4L18%2019l4.4-1.6L24%2013Z'%20stroke-width='1.7'/%3e%3c/svg%3e",
+          "filter": "brightness(0) invert(1)"
+        },
+        {
+          "loaded": true,
+          "src": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2048%2048'%20fill='none'%20stroke='%23202024'%20stroke-width='2.2'%20stroke-linecap='round'%20stroke-linejoin='round'%3e%3cpath%20d='M33%2039h2a8%208%200%200%200%208-8V14a9%209%200%200%200-9-9H14a9%209%200%200%200-9%209v17a8%208%200%200%200%205%207.4L8%2044l9-5h1'/%3e%3cpath%20d='M18%2028c0-3.1-4-4.7-4-10a10%2010%200%200%201%2020%200c0%205.3-4%206.9-4%2010'/%3e%3cpath%20d='M18.5%2031.5h11M20%2035.5h8M22%2039.5h4'/%3e%3cpath%20d='m24%2013%201.6%204.4L30%2019l-4.4%201.6L24%2025l-1.6-4.4L18%2019l4.4-1.6L24%2013Z'%20stroke-width='1.7'/%3e%3c/svg%3e",
+          "filter": "brightness(0) invert(1)"
+        }
+      ],
+      "file": "C:\\Users\\ccq\\Documents\\Codex\\2026-08-29\\github\\work\\interview-copilot-mvp\\work\\0.5.21\\r9-brand-reviewed\\dark.png"
+    }
+  ]
+}

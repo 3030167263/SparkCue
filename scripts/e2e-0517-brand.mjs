@@ -10,7 +10,7 @@ try {
  await mkdir(artifacts,{recursive:true})
  await writeFile(path.join(profile,'window-privacy.json'),JSON.stringify({shortcut:'Control+Alt+Shift+F24'}))
  await writeFile(path.join(profile,'interview-state.json'),JSON.stringify({settings:{captureProtection:false,asr:{mode:'demo',localAutoStart:false}}}))
- app=await electron.launch({executablePath:path.join(root,'dist/win-unpacked/windows.software.exe'),args:[`--user-data-dir=${profile}`],cwd:root,env:{...process.env,APPDATA:profile,LOCALAPPDATA:profile,INTERVIEW_COPILOT_USER_DATA:profile},timeout:60000})
+ app=await electron.launch({executablePath:process.env.E2E_EXECUTABLE||path.join(root,'dist/win-unpacked/windows.software.exe'),args:[`--user-data-dir=${profile}`],cwd:root,env:{...process.env,APPDATA:profile,LOCALAPPDATA:profile,INTERVIEW_COPILOT_USER_DATA:profile},timeout:60000})
  const page=await app.firstWindow()
  await page.getByTestId('window-chrome').waitFor()
  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(1586,994))

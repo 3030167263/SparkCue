@@ -1,0 +1,12 @@
+{
+  "id": "brand",
+  "script": "e2e-0517-brand",
+  "flags": [],
+  "scriptSha256": "a746a7a433b2792796375daccb422ab1ba4cf2905a8dbe6da941a049c21d406d",
+  "exitCode": 0,
+  "timedOut": false,
+  "durationMs": 3821.0,
+  "packageSha256": "2533a44e4a1d227da037789dacd438176db03c4e4dd43f6da62b08359b440def",
+  "executable": "C:\\Users\\ccq\\Documents\\Codex\\2026-08-29\\github\\work\\interview-copilot-mvp\\dist\\r9-candidate\\win-unpacked\\windows.software.exe",
+  "paidCalls": 0
+}

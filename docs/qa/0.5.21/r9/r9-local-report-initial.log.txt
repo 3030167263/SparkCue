@@ -1,0 +1,12 @@
+C:\Users\ccq\Documents\Codex\2026-08-29\github\work\interview-copilot-mvp\node_modules\@electron\asar\lib\filesystem.js:187
+            throw new Error(`"${p}" was not found in this archive`);
+                  ^
+
+Error: "out/main/index.js" was not found in this archive
+    at Filesystem.getFile (C:\Users\ccq\Documents\Codex\2026-08-29\github\work\interview-copilot-mvp\node_modules\@electron\asar\lib\filesystem.js:187:19)
+    at extractFile (C:\Users\ccq\Documents\Codex\2026-08-29\github\work\interview-copilot-mvp\node_modules\@electron\asar\lib\asar.js:256:33)
+    at compare (file:///C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/scripts/report-0521-r9-local.mjs:34:67)
+    at async compare (file:///C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/scripts/report-0521-r9-local.mjs:33:30)
+    at async file:///C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/scripts/report-0521-r9-local.mjs:37:1
+
+Node.js v24.15.0

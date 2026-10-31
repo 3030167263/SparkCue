@@ -1,0 +1,73 @@
+{
+  "candidate": "R9",
+  "status": "local-candidate-awaiting-independent-real-acceptance",
+  "accepted": false,
+  "realAcceptance": "not-run",
+  "sourceCommit": "025b0fa3c1a91119edac44a06d290ba0328e814d",
+  "actualAsarSha256": "2533a44e4a1d227da037789dacd438176db03c4e4dd43f6da62b08359b440def",
+  "exeSha256": "f87cd5d61631fe48e7ab2ffaed2d03a00de67977d3df066669bab38d65b9d0a3",
+  "payload": [
+    {
+      "file": "out/main/index.js",
+      "sha256": "8f0b313fd543528092efee4f9f493b3b9086f2981384007614970d5d999d85ba"
+    },
+    {
+      "file": "out/preload/index.cjs",
+      "sha256": "ac4c689829e0e480943ae401c83c7e16094a697d98fb6187d061f71a0df1df29"
+    },
+    {
+      "file": "out/renderer/assets/index-DphXecG-.css",
+      "sha256": "f000c689a21524f8ee82c5d4d339319381b65132f76e261ff39882c3cfcf5ec1"
+    },
+    {
+      "file": "out/renderer/assets/index-gndaXunw.js",
+      "sha256": "3f5656c35c6616821e0992fc3428900b936661d32beb3756939e12311b2c225a"
+    },
+    {
+      "file": "out/renderer/assets/theme-clear-preview-CDyBh0X6.png",
+      "sha256": "4afda5ccf122c69d8a06b48b3b04efca209ffaeab480029fc1e4474d22722283"
+    },
+    {
+      "file": "out/renderer/assets/theme-dark-preview-CxvWtlq_.png",
+      "sha256": "1224911dd1340b706a721f7b4d7c8a1a0a6ee73f7e1bb2861f7ba594f766540b"
+    },
+    {
+      "file": "out/renderer/index.html",
+      "sha256": "fbaddc5bc0ebe522a3e5501f6d5ffc346ba6b58214b60139a24ac87714f4476a"
+    }
+  ],
+  "paidCalls": 0,
+  "searchCalls": 0,
+  "unitPassed": 1630,
+  "skipped": 2,
+  "desktop": {
+    "passed": true,
+    "groups": 21,
+    "intentChecks": 32
+  },
+  "shortcuts": {
+    "recorded": 17,
+    "readingRoutes": 8,
+    "businessRoutes": 9
+  },
+  "previousRealResult": {
+    "candidate": "R8",
+    "passed": 31,
+    "cases": 40,
+    "required": 38,
+    "calls": 43,
+    "ledgerSha256": "011e130cbba169e15b3c9904f7e2acb929bc537b133cfbd2137945cafb6a4f4f",
+    "unchanged": true
+  },
+  "realFirstCharacter": {
+    "candidate": "R9",
+    "measured": false,
+    "asrIncluded": false
+  },
+  "limitations": [
+    "No independent R9 quality score or real latency yet",
+    "Finite source grammar, not semantic similarity approval",
+    "Ambiguous context01 remains deferred",
+    "Offline checks do not prove model semantic completeness"
+  ]
+}

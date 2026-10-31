@@ -1,0 +1,38 @@
+{
+  "candidate": "R9",
+  "accepted": false,
+  "zip": "C:\\Users\\ccq\\Documents\\Codex\\2026-08-29\\github\\outputs\\0.5.21-来源与实际回答修复-候选版-r9-20261031\\SparkCue-Windows-x64-0.5.21-r9-候选版.zip",
+  "zipSha256": "2205febafc98afbdd6893cbb452afda1e0ba101fe30b5a2ea076b394c3a146fd",
+  "exeSha256": "f87cd5d61631fe48e7ab2ffaed2d03a00de67977d3df066669bab38d65b9d0a3",
+  "asarSha256": "2533a44e4a1d227da037789dacd438176db03c4e4dd43f6da62b08359b440def",
+  "runtime": {
+    "version": "0.5.21",
+    "arch": "x64",
+    "visible": true,
+    "title": "SparkCue · 为面试来点灵感"
+  },
+  "verifiedFiles": 142,
+  "verifiedDocuments": [
+    {
+      "name": "使用说明.md",
+      "sha256": "c18b34d4a43bc2313347a2a4a4ff100a4e43315bd2153614a8ea1931c0afbc22"
+    },
+    {
+      "name": "本地验收与剩余问题.md",
+      "sha256": "2f28c8a1570ca429207b325eecfeb02e5e1eeaf43f72689be3e15b23658be29a"
+    },
+    {
+      "name": "源码修复与Review.md",
+      "sha256": "7adc3dc71ad2293862eed6e24bed8646ffe75627a2febd68f07bd5b4c4e86182"
+    },
+    {
+      "name": "本地验收记录.json",
+      "sha256": "67c9ee073662d477bdfe3c126331f94969067578c0389142a1b7e14b63cd3f05"
+    },
+    {
+      "name": "R8真实验收与耗时.md",
+      "sha256": "d10d427f7c9fc102d3b806427ef6889695a9da84ae3c73e8f3c2d79821456cd9"
+    }
+  ],
+  "paidCalls": 0
+}

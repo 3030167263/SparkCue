@@ -1,0 +1,158 @@
+VISIBLE_FIXTURE {"initialVisible":false,"initialMinimized":false,"nowVisible":true}
+{
+  "passed": true,
+  "asarSha256": "2533a44e4a1d227da037789dacd438176db03c4e4dd43f6da62b08359b440def",
+  "paidCalls": 0,
+  "searchCalls": 0,
+  "recorded": [
+    "next",
+    "previous",
+    "latest",
+    "question",
+    "follow",
+    "previous-question",
+    "next-version",
+    "previous-version",
+    "restore",
+    "transcription",
+    "generation",
+    "rewrite",
+    "answer-now",
+    "model",
+    "detail",
+    "inference",
+    "stop"
+  ],
+  "readingActions": [
+    "next",
+    "previous",
+    "latest",
+    "question",
+    "follow",
+    "previous-question",
+    "next-version",
+    "previous-version"
+  ],
+  "businessRoutes": [
+    "restore",
+    "transcription",
+    "generation",
+    "rewrite",
+    "answer-now",
+    "model",
+    "detail",
+    "inference",
+    "stop"
+  ],
+  "palettes": [
+    {
+      "backgroundColor": "#18212b",
+      "textColor": "#edf4ff",
+      "computed": [
+        {
+          "tag": "LABEL",
+          "color": "rgb(237, 244, 255)",
+          "background": "rgb(24, 33, 43)",
+          "fill": "rgb(237, 244, 255)"
+        },
+        {
+          "tag": "SELECT",
+          "color": "rgb(237, 244, 255)",
+          "background": "rgb(24, 33, 43)",
+          "fill": "rgb(237, 244, 255)"
+        },
+        {
+          "tag": "SECTION",
+          "color": "rgb(237, 244, 255)",
+          "background": "rgb(24, 33, 43)",
+          "fill": "rgb(237, 244, 255)"
+        },
+        {
+          "tag": "SECTION",
+          "color": "rgb(237, 244, 255)",
+          "background": "rgb(24, 33, 43)",
+          "fill": "rgb(237, 244, 255)"
+        },
+        {
+          "tag": "SECTION",
+          "color": "rgb(237, 244, 255)",
+          "background": "rgb(24, 33, 43)",
+          "fill": "rgb(237, 244, 255)"
+        }
+      ]
+    },
+    {
+      "backgroundColor": "#fff6e6",
+      "textColor": "#302818",
+      "computed": [
+        {
+          "tag": "LABEL",
+          "color": "rgb(48, 40, 24)",
+          "background": "rgb(255, 246, 230)",
+          "fill": "rgb(48, 40, 24)"
+        },
+        {
+          "tag": "SELECT",
+          "color": "rgb(48, 40, 24)",
+          "background": "rgb(255, 246, 230)",
+          "fill": "rgb(48, 40, 24)"
+        },
+        {
+          "tag": "SECTION",
+          "color": "rgb(48, 40, 24)",
+          "background": "rgb(255, 246, 230)",
+          "fill": "rgb(48, 40, 24)"
+        },
+        {
+          "tag": "SECTION",
+          "color": "rgb(48, 40, 24)",
+          "background": "rgb(255, 246, 230)",
+          "fill": "rgb(48, 40, 24)"
+        },
+        {
+          "tag": "SECTION",
+          "color": "rgb(48, 40, 24)",
+          "background": "rgb(255, 246, 230)",
+          "fill": "rgb(48, 40, 24)"
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "scope": "17 settings key recordings; 8 reader effects; 9 keyboard-to-main IPC routes. No business/model/ASR invocation.",
+  "paletteProbe": {
+    "expectedText": "rgb(48, 40, 24)",
+    "observed": [
+      {
+        "tag": "LABEL",
+        "color": "rgb(48, 40, 24)",
+        "background": "rgb(255, 246, 230)",
+        "fill": "rgb(48, 40, 24)"
+      },
+      {
+        "tag": "SELECT",
+        "color": "rgb(48, 40, 24)",
+        "background": "rgb(255, 246, 230)",
+        "fill": "rgb(48, 40, 24)"
+      },
+      {
+        "tag": "SECTION",
+        "color": "rgb(48, 40, 24)",
+        "background": "rgb(255, 246, 230)",
+        "fill": "rgb(48, 40, 24)"
+      },
+      {
+        "tag": "SECTION",
+        "color": "rgb(48, 40, 24)",
+        "background": "rgb(255, 246, 230)",
+        "fill": "rgb(48, 40, 24)"
+      },
+      {
+        "tag": "SECTION",
+        "color": "rgb(48, 40, 24)",
+        "background": "rgb(255, 246, 230)",
+        "fill": "rgb(48, 40, 24)"
+      }
+    ]
+  }
+}

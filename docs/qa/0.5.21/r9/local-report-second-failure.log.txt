@@ -1,0 +1,16 @@
+node:internal/fs/promises:640
+  return new FileHandle(await PromisePrototypeThen(
+                        ^
+
+Error: ENOENT: no such file or directory, open 'C:\Users\ccq\Documents\Codex\2026-08-29\github\work\interview-copilot-mvp\work\0.5.21\r9-brand-reviewed\report.json'
+    at async open (node:internal/fs/promises:640:25)
+    at async readFile (node:internal/fs/promises:1287:14)
+    at async json (file:///C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/scripts/report-0521-r9-local.mjs:10:39)
+    at async file:///C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/scripts/report-0521-r9-local.mjs:13:15 {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\ccq\\Documents\\Codex\\2026-08-29\\github\\work\\interview-copilot-mvp\\work\\0.5.21\\r9-brand-reviewed\\report.json'
+}
+
+Node.js v24.15.0

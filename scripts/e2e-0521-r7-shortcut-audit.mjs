@@ -12,12 +12,13 @@ import { waitForCondition } from './lib/wait-for-condition.mjs'
 // destination; actual business effects belong to the release regression.
 const root = path.resolve(import.meta.dirname, '..')
 const r8 = process.argv.includes('--r8')
+const r9 = process.argv.includes('--r9')
 const artifacts = process.env.SPARKCUE_E2E_ARTIFACT_DIR || path.join(root, 'work/0.5.21/r7-shortcut-audit')
-const executable = path.join(root, r8 ? 'dist/r8-candidate/win-unpacked/windows.software.exe' : 'dist/r7-candidate/win-unpacked/windows.software.exe')
+const executable = path.join(root, r9 ? 'dist/r9-candidate/win-unpacked/windows.software.exe' : r8 ? 'dist/r8-candidate/win-unpacked/windows.software.exe' : 'dist/r7-candidate/win-unpacked/windows.software.exe')
 const archive = path.join(path.dirname(executable), 'resources/app.asar')
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
-const frozen = r8 ? process.env.SPARKCUE_FROZEN_ASAR_SHA256 : '7d70540d666420e1621f123ed0d718589b7f08416affce3fb749cb57f6caff3b'
-assert.match(frozen ?? '', /^[a-f0-9]{64}$/u, 'R8 requires an explicit frozen archive hash')
+const frozen = r8 || r9 ? process.env.SPARKCUE_FROZEN_ASAR_SHA256 : '7d70540d666420e1621f123ed0d718589b7f08416affce3fb749cb57f6caff3b'
+assert.match(frozen ?? '', /^[a-f0-9]{64}$/u, 'Candidate requires an explicit frozen archive hash')
 assert.equal(hash(await readFile(archive)), frozen)
 const compiled = await build({ stdin: { contents: "export {READING_ACTIONS,READING_LABELS} from './src/shared/reading'; export {ANSWER_DETAIL_OPTIONS} from './src/shared/answerDetail';", resolveDir: root }, bundle: true, write: false, format: 'esm', platform: 'node' })
 const api = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`)
