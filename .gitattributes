@@ -12,3 +12,5 @@ docs/qa/0.5.21/r7-holdout40/calls.jsonl -text
 docs/qa/0.5.21/r7-holdout40/results/*.json -text
 # Preserve initial and final R8 local check logs, including failed runs.
 docs/qa/0.5.21/r8-blocks-1-3/*.log -text whitespace=-trailing-space
+# Tool output retains its original spacing and final blank lines.
+docs/qa/0.5.21/r8-block4/*.log.txt -text whitespace=-trailing-space,-blank-at-eof

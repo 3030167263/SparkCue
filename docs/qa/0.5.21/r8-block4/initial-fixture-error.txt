@@ -1,0 +1,2 @@
+Error: Dynamic require of "stream" is not supported
+Original full log retained in work/0.5.21/r8-block4-component.log

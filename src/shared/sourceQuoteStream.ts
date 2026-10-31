@@ -4,6 +4,7 @@ const NEEDS = '<<<SPARKCUE_NEEDS_INPUT_V1>>>'
 const SUPPORT = '<<<SPARKCUE_SUPPORT_V1>>>'
 export interface SourceQuotePolicy { slots: string[]; allowGeneral: boolean; maxFacts?: number; acceptPlainMethods?: boolean }
 export interface SourceQuoteCheck {
+  deliveryIssues?: import('./spokenDelivery').SpokenDeliveryIssue[]
   used: SourceQuoteUnit[]
   rejected: Array<{ text: string; reason: string; category?: 'scope' }>
   missingSlots: string[]

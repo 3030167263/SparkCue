@@ -91,6 +91,22 @@ describe('non-blocking auxiliary repair bound to an immutable answer', () => {
     expect(chunks.at(-1)?.speechSupport?.sourceCheck?.introduction).toEqual(introduction)
     expect(chunks.at(-1)?.speechSupport?.warnings).toContain(warning)
   })
+  it('does not turn bare agreement into a complete answer after metadata repair', async () => {
+    const issue = { code: 'chat-acknowledgement-only' as const, message: '当前回答只有认同表达，尚未说明具体判断或配合方式。有效原话已保留，可按当前设置重写。' }
+    const support = { ...incomplete, sourceCheck: { used: [], rejected: [], missingSlots: [], deliveryIssues: [issue] }, warnings: [issue.message] }
+    await scheduleSpeechSupportRepair(window, request, env.provider, trace, answer, support)
+    await complete()
+    expect(chunks.at(-1)?.speechSupport?.status).toBe('partial')
+    expect(chunks.at(-1)?.speechSupport?.sourceCheck?.deliveryIssues).toEqual([issue])
+    expect(chunks.at(-1)?.speechSupport?.warnings).toContain(issue.message)
+  })
+  it('does not schedule a new model call solely for a delivery issue', async () => {
+    const support: SpeechAnswerSupport = { ...incomplete, status: 'partial', parts: { citations: 'valid', supplements: 'valid', needsInput: 'valid', intent: 'valid' },
+      sourceCheck: { used: [], rejected: [], missingSlots: [], deliveryIssues: [{ code: 'chat-acknowledgement-only', message: '当前回答只有认同表达。' }] } }
+    await scheduleSpeechSupportRepair(window, request, env.provider, trace, answer, support)
+    expect(env.request).not.toHaveBeenCalled()
+    expect(await listSpeechSupportRepairs()).toEqual([])
+  })
   it('cancels a repair when another question starts without adopting a late response', async () => {
     env.request.mockImplementation((_p, _key, _prompt, _purpose, _tokens, options) => new Promise((resolve) => setTimeout(() => resolve(valid), 60)))
     await scheduleSpeechSupportRepair(window, request, env.provider, trace, answer, incomplete)

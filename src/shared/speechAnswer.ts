@@ -228,6 +228,10 @@ export class SpeechStreamDecoder {
       if (this.protocol === 4) Object.assign(support, speechGaps(prompt, support.effectiveAnswerPolicy!, support.sourceCheck.used.length))
       support.warnings = support.warnings.filter((warning) => !/^(?:资料引用|方法建议|需要补充)(?:未返回|校验未通过)/u.test(warning))
       support.status = support.parts.intent === 'valid' ? 'complete' : 'partial'
+      if (support.sourceCheck.deliveryIssues?.length) {
+        support.status = 'partial'
+        support.warnings.push(...support.sourceCheck.deliveryIssues.map(issue => issue.message))
+      }
       if (support.sourceCheck.introduction?.missing.length) {
         support.status = 'partial'
         support.warnings.push('自我介绍的段落组成尚未完整，请核对是否缺少本人行动或岗位关联表达；有效正文已保留。')

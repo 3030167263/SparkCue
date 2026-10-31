@@ -10,6 +10,7 @@ import { SpokenFactComposer, spokenPresentationLead, type SpokenPresentationLead
 import { inspectSpokenPerspective, requiresEventOutcomeSource } from './spokenPerspective'
 import { spokenFactSyntax } from './spokenFactSyntax'
 import { spokenIntroductionCoverage } from './spokenIntroduction'
+import { CHAT_ACKNOWLEDGEMENT_MESSAGE, CHAT_FACTS_ONLY_MESSAGE, isBareAgreement, type SpokenDeliveryIssue } from './spokenDelivery'
 
 const NEEDS = '<<<SPARKCUE_NEEDS_INPUT_V1>>>'
 const SUPPORT = '<<<SPARKCUE_SUPPORT_V1>>>'
@@ -68,7 +69,13 @@ export class SpokenAnswerStream {
       return { id: part.id, status: this.clarifiedParts.has(part.id) ? 'clarification' as const : received ? 'received' as const : this.selectedParts.has(part.id) ? 'empty' as const : 'unassigned' as const, ...receipt }
     })
     const factCompositions = this.composer.composed()
+    const deliveryIssues: SpokenDeliveryIssue[] = []
+    if (this.effective.kind === 'chat' && !this.clarifiedParts.size) {
+      if (this.methods.length > 0 && this.methods.every(item => isBareAgreement(item.text))) deliveryIssues.push({ code: 'chat-acknowledgement-only', message: CHAT_ACKNOWLEDGEMENT_MESSAGE })
+      else if (!this.methods.length && this.used.size > 0) deliveryIssues.push({ code: 'chat-facts-only', message: CHAT_FACTS_ONLY_MESSAGE })
+    }
     return { used: [...this.used.values()], rejected: this.rejected, methods: this.methods, suppressed: this.suppressed,
+      ...(deliveryIssues.length ? { deliveryIssues } : {}),
       ...(factCompositions.length ? { factCompositions } : {}),
       ...(this.projections.length ? { factProjections: this.projections } : {}),
       ...(this.contract.introduction ? { introduction: spokenIntroductionCoverage(this.contract.introduction, [...this.used.values()], this.methods.length) } : {}),
