@@ -1,0 +1,61 @@
+
+> interview-copilot-mvp@0.5.21 test
+> vitest run
+
+
+ RUN  v4.1.11 C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp
+
+ ❯ tests/spokenFactScope0521.test.ts (10 tests | 2 failed) 70ms
+     × does not transfer general duties into a specific launch event 17ms
+     × uses actual dialogue for an explicit personal-part follow-up, not an AI draft 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/spokenFactScope0521.test.ts > facts retain their explicitly stated event scope > does not transfer general duties into a specific launch event
+AssertionError: expected [ '我维护8条验收用例' ] to deeply equal [ '团队完成报表上线', '我维护8条验收用例' ]
+
+- Expected
++ Received
+
+  [
+-   "团队完成报表上线",
+    "我维护8条验收用例",
+  ]
+
+ ❯ tests/spokenFactScope0521.test.ts:14:26
+     12|   })
+     13|   it('does not transfer general duties into a specific launch event', …
+     14|     expect(texts(input)).toEqual(['团队完成报表上线', '我维护8条验收用例'])
+       |                          ^
+     15|     expect(spokenFactRegistry(input)).toContain('岗位层面的其他职责不自动归入该事件')
+     16|     const decoder = new SpeechStreamDecoder(input, 'facts-first-infere…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/spokenFactScope0521.test.ts > facts retain their explicitly stated event scope > uses actual dialogue for an explicit personal-part follow-up, not an AI draft
+AssertionError: expected [] to deeply equal [ '我维护8条验收用例' ]
+
+- Expected
++ Received
+
+- [
+-   "我维护8条验收用例",
+- ]
++ []
+
+ ❯ tests/spokenFactScope0521.test.ts:35:25
+     33|       { id: 'q', speaker: 'interviewer' as const, label: '面试官', text: …
+     34|     ] } }
+     35|     expect(texts(next)).toEqual(['我维护8条验收用例'])
+       |                         ^
+     36|   })
+     37|   it('does not establish a new event scope when the personal-part foll…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 166 passed | 1 skipped (168)
+      Tests  2 failed | 1501 passed | 2 skipped (1505)
+   Start at  18:16:44
+   Duration  25.53s (transform 21.14s, setup 0ms, import 52.32s, tests 77.14s, environment 34ms)
+

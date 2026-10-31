@@ -11,7 +11,7 @@ describe('facts retain their explicitly stated event scope', () => {
     expect(texts({ ...input, question: '请说明你具体做了什么' })).toContain('我维护8条验收用例')
   })
   it('does not transfer general duties into a specific launch event', () => {
-    expect(texts(input)).toEqual(['团队完成报表上线', '我维护8条验收用例'])
+    expect(texts(input)).toEqual(['我维护8条验收用例'])
     expect(spokenFactRegistry(input)).toContain('岗位层面的其他职责不自动归入该事件')
     const decoder = new SpeechStreamDecoder(input, 'facts-first-inference', 4)
     expect(decoder.push('我协助需求梳理和功能验收。')).toBe('')

@@ -1,0 +1,15 @@
+{
+  "paidCalls": 0,
+  "searchCalls": 0,
+  "initialFullPassed": 1501,
+  "initialFullFailed": 2,
+  "unitPassed": 1508,
+  "ocrSkipped": 2,
+  "newResponsibilityTests": 22,
+  "desktopChecks": 28,
+  "R8LedgerSha256": "011e130cbba169e15b3c9904f7e2acb929bc537b133cfbd2137945cafb6a4f4f",
+  "R8AsarSha256": "4b8d42bb313d61f3168627dab221314d293f64a8d1b3da278acbd89be39d1e71",
+  "R8Passed": 31,
+  "required": 38,
+  "R9RealAcceptance": "not-run"
+}

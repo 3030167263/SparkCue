@@ -468,6 +468,24 @@ try {
     syntaxFixture = ''
     report.checks.push('source-derived-action-presentation-reaches-main-panel-and-saved-history')
   }
+  if (process.argv.includes('--responsibility-scope')) {
+    eventFixture = true
+    const scopeQuestion = 'SC项目里，你实际负责的是哪一块？'
+    await page.getByPlaceholder('输入测试问题…').fill(scopeQuestion)
+    await page.getByTitle('提交测试问题', { exact: true }).click()
+    await waitForCondition(() => page.evaluate(async question => (await window.interviewApi.state.load()).sessions[0]?.answers.some(item => item.question === question && item.speechSupport?.intent), scopeQuestion))
+    const scoped = await page.evaluate(async question => (await window.interviewApi.state.load()).sessions[0].answers.find(item => item.question === question && item.speechSupport?.intent), scopeQuestion)
+    assert.equal(scoped.promptTrace.effectiveAnswerPolicy.kind, 'experience')
+    assert.equal(scoped.answer.trim(), '在星舟项目中，我维护8条用例，核对6份反馈。')
+    assert.deepEqual(scoped.speechSupport.sourceCheck.rejected, [])
+    assert.ok(scoped.speechSupport.sourceCheck.used.every(unit => /^我(?!们)/u.test(unit.baseText ?? unit.text)))
+    const transport = requests.findLast(body => currentInput(body) === scopeQuestion)
+    assert.deepEqual(scoped.promptTrace.providerRequest.body, transport)
+    await page.locator('.final-answer .answer-text').scrollIntoViewIfNeeded()
+    await captureMain('0521-responsibility-scope-main.png')
+    eventFixture = false
+    report.checks.push('responsibility-copula-and-alias-keep-only-personal-actions-in-actual-transport')
+  }
   if (process.argv.includes('--introduction')) {
     introductionFixture = 'complete'
     const introQuestion = '请做个自我介绍，让我知道你为什么适合这个岗位。'
