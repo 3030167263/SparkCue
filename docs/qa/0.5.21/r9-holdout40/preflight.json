@@ -1,0 +1,62 @@
+{
+  "status": "prepared-not-executed",
+  "paidCalls": 0,
+  "searchCalls": 0,
+  "cases": 40,
+  "requiredPasses": 38,
+  "candidate": "R9",
+  "model": "deepseek-flash",
+  "approvedLimit": 60,
+  "primaryLimit": 40,
+  "auxiliaryLimit": 20,
+  "authorization": "User explicitly approved at most60 calls for frozen R9:40 primary and up to20 auxiliary. This preflight does not send requests.",
+  "fixtureSha256": "53d92eafd95576662ea5f6492bfd309cbbf4f95e6b01cb1d9b4c689e976bfab6",
+  "runnerSha256": "41af1e87741b55e3c97313b8cd23475a7b53d15c46733d05674b944820fe649e",
+  "integrity": [
+    {
+      "file": "work/0.5.21/r8-holdout40/calls.jsonl",
+      "sha256": "011e130cbba169e15b3c9904f7e2acb929bc537b133cfbd2137945cafb6a4f4f",
+      "unchanged": true
+    },
+    {
+      "file": "dist/r8-candidate/win-unpacked/resources/app.asar",
+      "sha256": "4b8d42bb313d61f3168627dab221314d293f64a8d1b3da278acbd89be39d1e71",
+      "unchanged": true
+    },
+    {
+      "file": "dist/r9-candidate/win-unpacked/resources/app.asar",
+      "sha256": "2533a44e4a1d227da037789dacd438176db03c4e4dd43f6da62b08359b440def",
+      "unchanged": true
+    },
+    {
+      "file": "dist/r9-candidate/win-unpacked/windows.software.exe",
+      "sha256": "f87cd5d61631fe48e7ab2ffaed2d03a00de67977d3df066669bab38d65b9d0a3",
+      "unchanged": true
+    },
+    {
+      "file": "../../outputs/0.5.21-来源与实际回答修复-候选版-r9-20261031/SparkCue-Windows-x64-0.5.21-r9-候选版.zip",
+      "sha256": "2205febafc98afbdd6893cbb452afda1e0ba101fe30b5a2ea076b394c3a146fd",
+      "unchanged": true
+    },
+    {
+      "file": "work/0.5.21/r7-holdout40/calls.jsonl",
+      "sha256": "1a4324a1493e2e9e3e6205f05546dc84a6148e8ea807ed22b60729d7df37932a",
+      "unchanged": true
+    },
+    {
+      "file": "work/0.5.21/r6-holdout40/calls.jsonl",
+      "sha256": "1340e6ffec8eff1a1527f32e4350ebd6d8e915f1c4ab84b83de22e12b4e6609f",
+      "unchanged": true
+    }
+  ],
+  "realQualityJudgments": "all pending",
+  "timingScope": "Text question finalized to first actually painted body character; ASR excluded; unknown/permission no-body cases reported separately",
+  "freezeRules": [
+    "No product edits during campaign",
+    "No primary retries",
+    "No replacing questions or criteria",
+    "All sent, failed, cancelled and auxiliary requests count",
+    "No search",
+    "No transfer of R6/R7 reserves"
+  ]
+}
