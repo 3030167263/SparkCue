@@ -20,9 +20,13 @@ export function requiresEventOutcomeSource(text: string, events: SpokenEventScop
   const actor = `(?:${actors.join('|')})(?:项目)?(?:已经|最终|随后|后来|实际|累计|顺利|成功|仍|还|已)*`
   const completed = '(?:完成|实现|取得|提升|提高|增长|降低|减少|节省|上线|交付|决定|负责|主导|带领)'
   const pattern = new RegExp(`${actor}(?:(?:没有|并未|未能|没能|不曾|从未)${completed}|${completed}(?:了|过|\\d|[一二三四五六七八九十两百千万]|首轮|第[一二三四五六七八九十\\d]+轮))`, 'gu')
-  for (const match of text.matchAll(pattern)) {
+  // A concrete third-person action is history too when answering personal
+  // experience. It must not become general knowledge merely by omitting 我.
+  const detailPattern = new RegExp(`${actor}(?:没有|并未|未能|没能|不曾|从未)?(?:核对|维护|记录|复核|整理|校验|提交|测试|访谈)(?:的是|了|过|\\d|[一二三四五六七八九十两])`, 'gu')
+  for (const match of [...text.matchAll(pattern), ...text.matchAll(detailPattern)]) {
     const before = text.slice(0, match.index).split(/[，,；;]/u).at(-1) ?? ''
     const after = text.slice(match.index! + match[0].length).split(/[，,；;。]/u)[0]
+    if (/(?:会|可以|打算|计划|准备)(?:请|让|由|和|与|跟)$/u.test(before)) continue
     // Asking which value to verify is not asserting a completed value. This
     // exception belongs to this relation, not every later comma in the line.
     if (/我(?:会|可以)(?:先)?(?:确认|核对|检查|了解|询问)/u.test(before) && (/是否|有没有/u.test(before) || /^(?:多少|几|哪些|什么)/u.test(after))) continue

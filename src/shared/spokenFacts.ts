@@ -84,6 +84,9 @@ export function spokenFactRegistry(context: Context): string {
 /** Allow surface phrasing only; preserve content order, numbers, qualifiers,
  * negation and actor. This is deliberately not semantic similarity. */
 export function matchesSpokenFact(text: string, unit: SourceQuoteUnit): boolean {
+  // A role sentence may prepend its verified first-person actor before this
+  // check. An unowned continuation must not establish that actor by itself.
+  if (/^(?:具体)?做的是/u.test(text)) return false
   const variants = [unit.text, ...(unit.baseText ? [unit.baseText] : []), ...spokenFactSurfaceForms(unit), ...(unit.eventScope && unit.baseText ? unit.eventScope.aliases.map(alias => contextualSpokenFact(unit.baseText!, unit.eventScope!, alias)) : [])]
   // Move only the explicit first-person subject around its source heading.
   // Keep the complete action unchanged. Team/manager statements cannot gain I.

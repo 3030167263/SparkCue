@@ -41,6 +41,17 @@ export function spokenFactSurfaceForms(unit: SourceQuoteUnit): string[] {
       ]))
     })
   }
+  if (syntax.kind === 'own-action' && scope) {
+    // These are presentations of this exact predicate, not inferred work.
+    // A bare continuation is accepted separately only after a verified role.
+    const forms = [`我具体做的是${syntax.predicate}`, `我做的是${syntax.predicate}`]
+    const counted = syntax.predicate.match(/^([^\d]+)(\d+(?:\.\d+)?(?:条|个|份|项|位|名|次|人))(.+)$/u)
+    if (counted && !/没有|从未|不曾|未|不/u.test(counted[1])) {
+      const [, action, quantity, object] = counted
+      forms.push(`我${action}的是${quantity}${object}`, `${object}这块我${action}的是${quantity}${object}`)
+    }
+    return [...forms, ...[scope.title, ...scope.aliases].flatMap(title => forms.map(form => contextualSpokenFact(form, scope, title)))]
+  }
   if (syntax.kind !== 'decision') return []
   const forms = [`${syntax.object}由${syntax.actor}决定`, `${syntax.object}是${syntax.actor}决定的`, `${syntax.object}是由${syntax.actor}决定的`, `${syntax.object}是${syntax.actor}定的`]
   return scope ? [...forms, ...[scope.title, ...scope.aliases].flatMap(title => forms.map(form => contextualSpokenFact(form, scope, title)))] : forms

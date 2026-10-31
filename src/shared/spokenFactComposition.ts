@@ -52,6 +52,9 @@ export type SpokenPresentationLead = { text: string; eventIds?: string[] }
 export function spokenPresentationLead(text: string, units: SourceQuoteUnit[]): SpokenPresentationLead | undefined {
   const core = text.replace(/[，,。！？!?：:\s]+$/gu, '')
   if (/^(?:[一二三四五六七八九十]是|第[一二三四五六七八九十\d]+(?:点|项|部分))$/u.test(core)) return { text }
+  // A topic label is never a standalone spoken sentence. Suppressing it does
+  // not assign its topic or event to the next fact; source scope still applies.
+  if (/^[^，,。！？!?；;：:]{1,24}(?:这边|那边)$/u.test(core)) return { text }
   const location = core.match(/^(?:我|本人)?在(.+?)(?:里面|当中|中|里|上|内)$/u)
   if (!location) return
   const name = (value: string) => value.replace(/项目$/u, '').trim().toLocaleLowerCase('en-US')

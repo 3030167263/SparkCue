@@ -10,7 +10,7 @@ export function spokenFactForm(value: string): string {
   const result = grammatical
     // List introductions are presentation syntax. They do not establish a
     // count or a new action; only the remaining exact source fact can pass.
-    .replace(/^我(?:具体)?(?:做的|负责的)(?:工作|部分)?是(?:[一二三四五六七八九十两]|\d+)(?:块|部分|项)[：:]\s*/u, '')
+    .replace(/^我(?:具体|主要)?(?:(?:做的|负责的)(?:工作|部分)?是|做|负责)(?:[一二三四五六七八九十两]|\d+)(?:块|部分|项|件事)[：:]\s*/u, '')
     .replace(/^(?:一|二|三|四|五|六|七|八|九|十)是/u, '')
     .replace(/(?<=\d)[\s，,；;]+(?=\d)/gu, '\u0000')
     .replace(/[。！？!?，,；;：:\s]/gu, '')
@@ -25,6 +25,7 @@ export function spokenFactForm(value: string): string {
 /** Check the complete display unit, before adding terminal punctuation. */
 export function incompleteSpokenClause(text: string, question: string): boolean {
   const core = text.replace(/[。！？!?\s]+$/gu, '')
+  if (/自我介绍|介绍(?:一下|下)?(?:你)?自己/u.test(question) && /^[^，,。！？!?；;]{1,24}专业$/u.test(core) && !/需要|要求|应当|应该|必须|很|更|非常|显得|变得|是/u.test(core)) return true
   if (/[，,；;：:]$/u.test(core)) return true
   const last = [...words.segment(core)].filter(part => part.isWordLike).at(-1)?.segment
   // ICU can split “实时/超时” as two single characters. These are lexical

@@ -1,0 +1,64 @@
+{
+  "candidate": "R8 source work in progress",
+  "paidCalls": 0,
+  "searchCalls": 0,
+  "unitTests": {
+    "passed": 1365,
+    "skippedOcr": 2
+  },
+  "desktopChecks": 26,
+  "continuousReadingChecks": 12,
+  "desktopScope": "First block3 build, before final bare-major predicate refinement; final refinement covered by final full unit suite and production build.",
+  "frozenR7BusinessQuality": {
+    "passed": 28,
+    "total": 40,
+    "required": 38,
+    "accepted": false
+  },
+  "R8RealModelAcceptance": null,
+  "sourceParentCommit": "6bb7b97a7d9d2f474b580fd8ba84a40a28ad4163",
+  "sourceFilesSha256": {
+    "src/shared/actionRequest.ts": "05fae965b32a1928950e91e1485dacac2a75079585e1cdde7d74ad4be178a325",
+    "src/shared/answerPolicy.ts": "982175411b28029be2dfe0c2104487daae14ea8bdd3524d6caa4306a4a5ca952",
+    "src/shared/spokenTask.ts": "e0ef80d446bd1f4569034b548c180016342723171a55cc95ae7f68d039e52a38",
+    "src/shared/spokenPerspective.ts": "09867814c50daa71d3388c08ce9a65b8191258b57b83e6da0c5285ffdc1101f6",
+    "src/shared/spokenAnswerStream.ts": "8d93a9fab10d0598ef68020118eff7f29f1dedb52d542afaf5cb29c150e394fa",
+    "src/shared/spokenFactComposition.ts": "2b402dbd73f86d0ef7f5ffc88b607a5ac66ef7565e865415df0bf0634d459e1f",
+    "src/shared/spokenFactSyntax.ts": "65d3759a40f8c6d13a1032f5c2aa62c68576a58f312ceffe95fd5fb1921de545",
+    "src/shared/spokenFacts.ts": "f1f7bab921036293436f7456a8e4b3668cd247bb10f5000c4a9969c3509f4f17",
+    "src/shared/spokenGrammar.ts": "685d58c9f097a018170086165628735d0ceff568481b9f64237edc67a0337d23"
+  },
+  "finalBuiltMainSha256": "ec533c07e2620d6ca63f71cc95c379fc38b462d4cc0d750fadc003565b1d74e9",
+  "preservedArtifacts": [
+    {
+      "file": "scripts/real-0521-r7-holdout40.mjs",
+      "sha256": "adbb6ae5e9cc57c335548064288746bde93cca729411c3819a073c1d44651864",
+      "unchanged": true
+    },
+    {
+      "file": "scripts/fixtures/answer-0521-r7-holdout40.mjs",
+      "sha256": "827e4064dd5d0f76ecebf502ae22a40472311cccc9cffa0ecfad29da0dbb2e40",
+      "unchanged": true
+    },
+    {
+      "file": "dist/r7-candidate/win-unpacked/resources/app.asar",
+      "sha256": "7d70540d666420e1621f123ed0d718589b7f08416affce3fb749cb57f6caff3b",
+      "unchanged": true
+    },
+    {
+      "file": "work/0.5.21/r6-holdout40/calls.jsonl",
+      "sha256": "1340e6ffec8eff1a1527f32e4350ebd6d8e915f1c4ab84b83de22e12b4e6609f",
+      "unchanged": true
+    },
+    {
+      "file": "work/0.5.21/r7-holdout40/calls.jsonl",
+      "sha256": "1a4324a1493e2e9e3e6205f05546dc84a6148e8ea807ed22b60729d7df37932a",
+      "unchanged": true
+    },
+    {
+      "file": "../../outputs/0.5.21-口述与任务结构修复-候选版-r7-20261031/SparkCue-Windows-x64-0.5.21-r7-候选版.zip",
+      "sha256": "3209a2235d80715eb4427c6f48aac7337326d91ce6fdbe7a80c2a1fe8bb1114f",
+      "unchanged": true
+    }
+  ]
+}
