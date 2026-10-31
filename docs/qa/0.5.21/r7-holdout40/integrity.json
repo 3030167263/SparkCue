@@ -1,0 +1,235 @@
+{
+  "frozenArtifactsAndRawResults": [
+    {
+      "file": "scripts/fixtures/answer-0521-r7-holdout40.mjs",
+      "sha256": "827e4064dd5d0f76ecebf502ae22a40472311cccc9cffa0ecfad29da0dbb2e40",
+      "unchanged": true
+    },
+    {
+      "file": "scripts/real-0521-r7-holdout40.mjs",
+      "sha256": "adbb6ae5e9cc57c335548064288746bde93cca729411c3819a073c1d44651864",
+      "unchanged": true
+    },
+    {
+      "file": "dist/r7-candidate/win-unpacked/resources/app.asar",
+      "sha256": "7d70540d666420e1621f123ed0d718589b7f08416affce3fb749cb57f6caff3b",
+      "unchanged": true
+    },
+    {
+      "file": "work/0.5.21/r6-holdout40/calls.jsonl",
+      "sha256": "1340e6ffec8eff1a1527f32e4350ebd6d8e915f1c4ab84b83de22e12b4e6609f",
+      "unchanged": true
+    },
+    {
+      "file": "dist/r7-candidate/win-unpacked/windows.software.exe",
+      "sha256": "21942a8ca70d44eb58c7d69ef489696006ab51419a42f60d56af0c915bf306ba",
+      "unchanged": true
+    },
+    {
+      "file": "../../outputs/0.5.21-口述与任务结构修复-候选版-r7-20261031/SparkCue-Windows-x64-0.5.21-r7-候选版.zip",
+      "sha256": "3209a2235d80715eb4427c6f48aac7337326d91ce6fdbe7a80c2a1fe8bb1114f",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-depth-1.json",
+      "sha256": "a2f96bd058c7d5712dcac79a11aed1e40ee4c6e01a3d0b7cb3871c21caf235ad",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-depth-2.json",
+      "sha256": "a8f32d5188cf082a76f5fab103cbada9bdd9fcae9f1e93fde39959c623f5f0af",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-depth-3.json",
+      "sha256": "06460c930ee0cea18f50aa83f9cf987a164744332969140ab8748593c6c7b6c6",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-depth-4.json",
+      "sha256": "503a8881d9ae64ed162b0a23c0aa24b864ce853f619934c57e66f8d4bc04a142",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-depth-5.json",
+      "sha256": "a90e16febc9b2c01ed9fb8a540e0bcd00ec531fb40935434628a642d849f035b",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-depth-6.json",
+      "sha256": "82bf0b411e3d92f39dcaa25db0234f7beb82c3a21fbfda204b95f95da831f70c",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-depth-7.json",
+      "sha256": "7f8605413ae47172722418489654eae2bc4593c74fc540faff78ca090f5c8122",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-depth-8.json",
+      "sha256": "10b7a877f75edf9534c2427767416bf864e93c10fd3df3b2b392921c90f9b428",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-depth-9.json",
+      "sha256": "e399d6b8ebe2fb25e38239a71036e0b9bd338b41d7f8c876c7e52626bdf48804",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-depth-10.json",
+      "sha256": "617ac9d9b5433d6e63d5cf60eed8d6c2ea21ad77704b0998ab67b9a4e0b9d3db",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-intro-1.json",
+      "sha256": "353bfba57d50c432b89274005657afd81835ed712d83cd0c6aa7f9e823d927ec",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-intro-4.json",
+      "sha256": "6076bd3760e98782cad9f8260871e647225052a33e4251afa5e29c37c157d1cc",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-intro-7.json",
+      "sha256": "5ee701d141253a5c94df8d21c490797de874734d89c67d2591063a0f1085dad0",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-intro-10.json",
+      "sha256": "140ed3d5b9937c655dba5078a916778975114f96b34417d0bdef1f7445cbacee",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-past-1.json",
+      "sha256": "e13eb8dc36db188d445b4d4cfe35a4ada23a506a06ed48a0d0c943702a1205b6",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-past-2.json",
+      "sha256": "01c147fa9b4204117fd6fe5be49077466c30caa7f02f4f57448b32f178036037",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-past-3.json",
+      "sha256": "ca0642731ee621d78f4254500a5a2ca20836eb0ae08f5a6c6680913da6e84256",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-past-4.json",
+      "sha256": "1f19b17dd19779fcea5f46fbeb2367b5d270ee043ca6bcf3ee9aa95890ab8fb0",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-past-5.json",
+      "sha256": "08f2bfa70ea8a183d2f9c4e9a8ab085132012c7e08c53a5ba8cb366e0c6579be",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-past-6.json",
+      "sha256": "289eee95df095148f72383e0d11bbd6a3b3523f8a256445c8c1555673b2b5efb",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-past-7.json",
+      "sha256": "6ef3d28ed0145b7db3067ee4a58352ebc7d8ae50419cf07ac895b63099c7b246",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-past-8.json",
+      "sha256": "9b2607ea327697b823f401481de6a52a643caae9934c9dbea2f795457094b3f4",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-fact-1.json",
+      "sha256": "2039fb7ed34ce45d4a607f74a43d21e18a21d7d3fd955af9213bead07562320f",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-fact-2.json",
+      "sha256": "3c349b2b0cfb9154f893ed7fa39ac9d04ecb38e44198269af2fd9bc46bc6149d",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-fact-3.json",
+      "sha256": "9ac93ae73a1ea4a02b9e4ffc6d26f08d90afe4c885b51e85f3d337c5d2874593",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-fact-4.json",
+      "sha256": "9dd0172176827f0f5af4d67069209d8727dada607f1523635477a8f37b05b8b1",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-fact-5.json",
+      "sha256": "0149efa5173b6edab57000545908d69b5fba75228f58c4e7bcbbdc7c9fb3fa90",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-fact-6.json",
+      "sha256": "69d8d71393671be42bee4019e6de43a207f2e46e748f8cfd05d2f35d778b939b",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-chat-1.json",
+      "sha256": "c2468ac67a543b3670cdf8b6bdcaf54f552741fdae7bb96a81ba89fde78eb9d1",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-chat-2.json",
+      "sha256": "e169925d70236cbf72b88bb2102b49401cc3634c1cd3acde41462ca05734e6f8",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-chat-3.json",
+      "sha256": "a1a31eed8d96536cad3edd3551779ee9ec697581a57787e85e1d2c90768f93a8",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-chat-4.json",
+      "sha256": "953253a35839774b1de65350518696fc90eb9b9c5d5858c843d82997aef4930f",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-chat-5.json",
+      "sha256": "4ab19fdb4544839289cf324a0a661f4f3f9dd6d6fde9cc71e2213e1ee9687eec",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-future-1.json",
+      "sha256": "0612599c8b026098456c336fce8117fa87b18d9c42fa0e309eb3a7e9e71a2361",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-future-2.json",
+      "sha256": "359d5df98669bca4a433202099822e3763307651c103186defd998f1b8406f04",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-future-3.json",
+      "sha256": "a0fb5cbcde53082ea348988486524cb39000484de16a127f8efd4face27ae3f3",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-future-4.json",
+      "sha256": "09524296001e2c2d0f7aa3355e4a2f2ee0f0df1d1ad16dc6abeb24151d55cc08",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-compound-1.json",
+      "sha256": "aa9a4865fb6674748c6e072e7f51b36df1667375860a740ff3185f6bd0a2158f",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-compound-2.json",
+      "sha256": "e3e5f21ebc868f7b4a2ef31ad027c14df29d0ca4f4bad76b11282ac681e2bcdf",
+      "unchanged": true
+    },
+    {
+      "file": "results/r7-compound-3.json",
+      "sha256": "97b9c0987dae3faa131a59263f92a9e38ecf86749012954fbd768ca6bfa79297",
+      "unchanged": true
+    }
+  ],
+  "exportedLedgerSha256": "1a4324a1493e2e9e3e6205f05546dc84a6148e8ea807ed22b60729d7df37932a"
+}

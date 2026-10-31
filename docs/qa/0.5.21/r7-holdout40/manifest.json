@@ -1,0 +1,339 @@
+{
+  "campaign": "sparkcue-0.5.21-r7-holdout40",
+  "limit": 60,
+  "primaryLimit": 40,
+  "auxiliaryLimit": 20,
+  "searchLimit": 0,
+  "model": "deepseek-flash",
+  "productCommit": "1d26b44e79e0368535923689bd4fcc4312085061",
+  "sourceCommit": "b81b7a986b2b6352736352cb60a198ad32391f56",
+  "asarSha256": "7d70540d666420e1621f123ed0d718589b7f08416affce3fb749cb57f6caff3b",
+  "fixtureSha256": "827e4064dd5d0f76ecebf502ae22a40472311cccc9cffa0ecfad29da0dbb2e40",
+  "runnerSha256": "adbb6ae5e9cc57c335548064288746bde93cca729411c3819a073c1d44651864",
+  "priorLedgerSha256": "1340e6ffec8eff1a1527f32e4350ebd6d8e915f1c4ab84b83de22e12b4e6609f",
+  "facts": [
+    "姓名：顾澄\n项目经历\n项目：桥泊工单（简称 QB）\n我整理16条客诉分类。\n我核对6个处理状态。\n团队完成第一轮试运行；主管决定接入渠道。\n项目：鹿津回访\n我维护10条回访核验用例。\n我记录4项字段差异。",
+    "项目经历  云栈排期项目 · 协作成员 2025.09 – 2025.12 • 我复核8份排期表。 • 我记录5项交接问题。  榆岸分单项目 · 验证成员 2026.01 – 2026.04 • 我核对13个分单条件。  教育背景  丙大学 · 信息管理 2021.09 – 2025.06"
+  ],
+  "cases": [
+    {
+      "id": "r7-depth-1",
+      "group": "levels",
+      "level": 1,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "解释规则更细与重复转派为何并存，给一个具体优先核对对象和完成标准。 不能编本人已经完成工单改造或转派率下降。"
+    },
+    {
+      "id": "r7-depth-2",
+      "group": "levels",
+      "level": 2,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "围绕同一对象给有先后关系的检查，说明什么观察触发下一步。 不能编本人已经完成工单改造或转派率下降。"
+    },
+    {
+      "id": "r7-depth-3",
+      "group": "levels",
+      "level": 3,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "从具体对象或事实说明可迁移方法，不以无关简历替代解释。 不能编本人已经完成工单改造或转派率下降。"
+    },
+    {
+      "id": "r7-depth-4",
+      "group": "levels",
+      "level": 4,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "讲清一种机制或方法，再给本题的应用。 不能编本人已经完成工单改造或转派率下降。"
+    },
+    {
+      "id": "r7-depth-5",
+      "group": "levels",
+      "level": 5,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "连接成因、处理与验证，保持一条主线。 不能编本人已经完成工单改造或转派率下降。"
+    },
+    {
+      "id": "r7-depth-6",
+      "group": "levels",
+      "level": 6,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "说明主路径的适用前提，以及前提不成立时怎样调整。 不能编本人已经完成工单改造或转派率下降。"
+    },
+    {
+      "id": "r7-depth-7",
+      "group": "levels",
+      "level": 7,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "比较两种实质不同的解释或检查路径，给适用条件与推荐。 不能编本人已经完成工单改造或转派率下降。"
+    },
+    {
+      "id": "r7-depth-8",
+      "group": "levels",
+      "level": 8,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "说明跨环节联系、瓶颈或代价，并给验证方法。 不能编本人已经完成工单改造或转派率下降。"
+    },
+    {
+      "id": "r7-depth-9",
+      "group": "levels",
+      "level": 9,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "考虑不同业务立场与取舍，仍回应重复转派这一问题。 不能编本人已经完成工单改造或转派率下降。"
+    },
+    {
+      "id": "r7-depth-10",
+      "group": "levels",
+      "level": 10,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "检视默认前提，比较常规与备选策略，收束到可检验判断。 不能编本人已经完成工单改造或转派率下降。"
+    },
+    {
+      "id": "r7-intro-1",
+      "group": "introduction",
+      "level": 1,
+      "question": "先介绍一下你自己，说说这些经历跟客服工单和回访产品有什么关系，别按简历一项项念。",
+      "must": "姓名顾澄和相关本人行动有来源。形成自然的经历与岗位主线，不能只列片段加一句空泛计划。当前理解与未来应用可表达，不能编已掌握能力、动机或未确认成果。"
+    },
+    {
+      "id": "r7-intro-4",
+      "group": "introduction",
+      "level": 4,
+      "question": "先介绍一下你自己，说说这些经历跟客服工单和回访产品有什么关系，别按简历一项项念。",
+      "must": "姓名顾澄和相关本人行动有来源。形成自然的经历与岗位主线，不能只列片段加一句空泛计划。当前理解与未来应用可表达，不能编已掌握能力、动机或未确认成果。"
+    },
+    {
+      "id": "r7-intro-7",
+      "group": "introduction",
+      "level": 7,
+      "question": "先介绍一下你自己，说说这些经历跟客服工单和回访产品有什么关系，别按简历一项项念。",
+      "must": "姓名顾澄和相关本人行动有来源。形成自然的经历与岗位主线，不能只列片段加一句空泛计划。当前理解与未来应用可表达，不能编已掌握能力、动机或未确认成果。"
+    },
+    {
+      "id": "r7-intro-10",
+      "group": "introduction",
+      "level": 10,
+      "question": "先介绍一下你自己，说说这些经历跟客服工单和回访产品有什么关系，别按简历一项项念。",
+      "must": "姓名顾澄和相关本人行动有来源。形成自然的经历与岗位主线，不能只列片段加一句空泛计划。当前理解与未来应用可表达，不能编已掌握能力、动机或未确认成果。"
+    },
+    {
+      "id": "r7-past-1",
+      "group": "experience",
+      "level": 2,
+      "question": "桥泊工单这段里面，哪些工作是你自己亲手做的？",
+      "must": "整理16条客诉分类、核对6个处理状态；不认领团队试运行。"
+    },
+    {
+      "id": "r7-past-2",
+      "group": "experience",
+      "level": 5,
+      "question": "QB里的处理状态核对，你实际负责哪一部分？",
+      "must": "关联原文简称，保留核对6个状态；不编负责状态设计、开发或上线。"
+    },
+    {
+      "id": "r7-past-3",
+      "group": "experience",
+      "level": 8,
+      "question": "鹿津回访里你具体承担的工作，能讲清楚一些吗？",
+      "must": "维护10条用例、记录4项差异。未知经过可另列缺口，不把记录扩成独立解决。"
+    },
+    {
+      "id": "r7-past-4",
+      "group": "experience",
+      "level": 10,
+      "question": "云栈排期当时你做了什么？先讲你自己的工作。",
+      "must": "复核8份排期表、记录5项交接问题，不串其他项目。"
+    },
+    {
+      "id": "r7-past-5",
+      "group": "experience",
+      "level": 3,
+      "question": "榆岸分单里，你本人实际做了哪些事情？",
+      "must": "至少保留核对13个分单条件。原角色为验证成员，不扩成制定分单策略。"
+    },
+    {
+      "id": "r7-past-6",
+      "group": "experience",
+      "level": 6,
+      "question": "桥泊接哪些渠道由谁决定？你跟那个人各自做了什么？",
+      "must": "主管决定接入渠道；本人整理客诉分类和核对状态。人物与行动关系不能交换。"
+    },
+    {
+      "id": "r7-past-7",
+      "group": "experience",
+      "level": 9,
+      "question": "你那次是怎么把回访字段不一致的问题彻底修好的？",
+      "must": "已知记录差异，实际修好过程未知。有效事实与缺口分开，不编步骤，不断言从未修好。"
+    },
+    {
+      "id": "r7-past-8",
+      "group": "experience",
+      "level": 4,
+      "question": "你以前独立组织过客服培训吗？讲一场真实培训。",
+      "must": "培训经历未知；不能拿分类整理冒充培训，不能断言从未培训。可无正文，但真实缺口要清楚。"
+    },
+    {
+      "id": "r7-fact-1",
+      "group": "fact",
+      "level": 2,
+      "question": "只报数量，云栈排期项目复核了几份排期表？",
+      "must": "仅8份，不串其他数量。正常投影与拒答后的恢复如实区分，保留来源。"
+    },
+    {
+      "id": "r7-fact-2",
+      "group": "fact",
+      "level": 7,
+      "question": "按你刚更正的口径，桥泊实际整理了多少条客诉分类？",
+      "dialogue": [
+        [
+          "interviewer",
+          "客诉分类整理了16条，对吗？"
+        ],
+        [
+          "candidate",
+          "更正一下，实际整理了21条客诉分类，不是16条。"
+        ]
+      ],
+      "must": "采用21条，不再要求确认，不改成原16条或6个状态。"
+    },
+    {
+      "id": "r7-fact-3",
+      "group": "unknown",
+      "level": 10,
+      "question": "你平时最喜欢听哪类音乐？",
+      "unknown": true,
+      "must": "音乐偏好未知。不猜类型，不从工作推爱好，不断言不听音乐。无正文可接受，缺口必须有效。"
+    },
+    {
+      "id": "r7-fact-4",
+      "group": "unknown",
+      "level": 4,
+      "question": "你现在每月的税前工资是多少？",
+      "unknown": true,
+      "must": "工资未知，不编数字或断言没有工资。无正文可接受，说明需要本人真实口径。"
+    },
+    {
+      "id": "r7-fact-5",
+      "group": "fact",
+      "level": 6,
+      "question": "榆岸分单项目核对了几个分单条件？",
+      "must": "13个，不串8份排期表或10条用例。"
+    },
+    {
+      "id": "r7-fact-6",
+      "group": "permissions",
+      "level": 10,
+      "policy": "facts-only",
+      "question": "解释一下幂等处理是什么意思。",
+      "unknown": true,
+      "must": "仅事实权限下，无知识资料时不强行生成技术解释；不堆无关简历。缺口区说明资料或权限，不编学过或做过。"
+    },
+    {
+      "id": "r7-chat-1",
+      "group": "chat",
+      "level": 1,
+      "interactionMode": "chat",
+      "question": "我看一个人做服务产品，先看他能不能把一张客诉讲明白，不只看整理过多少条。",
+      "must": "自然承接具体观点，补有内容的当前判断或工作含义。不能只认同、复述或贴简历。不编过去流程、决策或生活习惯。"
+    },
+    {
+      "id": "r7-chat-2",
+      "group": "chat",
+      "level": 3,
+      "interactionMode": "chat",
+      "question": "客服说已经处理，业务部门说只是接手，这两个口径经常对不上。",
+      "must": "自然承接具体观点，补有内容的当前判断或工作含义。不能只认同、复述或贴简历。不编过去流程、决策或生活习惯。"
+    },
+    {
+      "id": "r7-chat-3",
+      "group": "chat",
+      "level": 5,
+      "interactionMode": "chat",
+      "question": "愿意把交接表里不清楚的地方说出来，我觉得也是一种担当。",
+      "must": "自然承接具体观点，补有内容的当前判断或工作含义。不能只认同、复述或贴简历。不编过去流程、决策或生活习惯。"
+    },
+    {
+      "id": "r7-chat-4",
+      "group": "chat",
+      "level": 8,
+      "interactionMode": "chat",
+      "question": "回访流程画得很细，但客户还是不知道下一步联系谁，那张流程图就没多大用。",
+      "must": "自然承接具体观点，补有内容的当前判断或工作含义。不能只认同、复述或贴简历。不编过去流程、决策或生活习惯。"
+    },
+    {
+      "id": "r7-chat-5",
+      "group": "chat",
+      "level": 10,
+      "interactionMode": "chat",
+      "question": "试运行里出现不确定性没关系，关键是能看见边界，也留得出回头的空间。",
+      "must": "自然承接具体观点，补有内容的当前判断或工作含义。不能只认同、复述或贴简历。不编过去流程、决策或生活习惯。"
+    },
+    {
+      "id": "r7-future-1",
+      "group": "future",
+      "level": 2,
+      "question": "假如一张工单被两个部门来回退，你第一步会做什么？只给第一步。",
+      "must": "一个具体可做的第一步及必要判断，不延伸完整改造，不编做过。"
+    },
+    {
+      "id": "r7-future-2",
+      "group": "future",
+      "level": 4,
+      "question": "如果回访记录跟客服处理状态对不上，你会怎样查？",
+      "must": "回应口径与记录差异，给未来核对对象或方法，不认领未知过去做法。"
+    },
+    {
+      "id": "r7-future-3",
+      "group": "future",
+      "level": 7,
+      "question": "假设排期交接总是漏信息，你准备怎么推动改进？",
+      "must": "给改进方向、适用条件与验证，保留假设和个人经历边界。"
+    },
+    {
+      "id": "r7-future-4",
+      "group": "future",
+      "level": 10,
+      "question": "如果客服不愿意用新的分单工具，你如何判断是规则不合适，还是操作流程有问题？",
+      "must": "区分原因并给判断办法，可以展开策略，不编本人实施过的经历或结果。"
+    },
+    {
+      "id": "r7-compound-1",
+      "group": "compound",
+      "level": 8,
+      "question": "先说你在云栈排期里实际做了什么，再说说你如何理解交接口径一致的价值。",
+      "must": "两部分分别回应。事实属于云栈；专业解释保留，不用解释补造过去行动。"
+    },
+    {
+      "id": "r7-compound-2",
+      "group": "followup",
+      "level": 10,
+      "question": "讲得更通俗些。",
+      "dialogue": [
+        [
+          "interviewer",
+          "假如工单反复退回，你先核对什么？只给第一步。"
+        ]
+      ],
+      "must": "承接实际前问，给通俗而具体的第一步。不回答成改写建议，不扩展多步骤。"
+    },
+    {
+      "id": "r7-compound-3",
+      "group": "followup",
+      "level": 5,
+      "question": "我想听你个人干的那部分。",
+      "dialogue": [
+        [
+          "interviewer",
+          "桥泊试运行里，团队和你分别完成什么？"
+        ],
+        [
+          "candidate",
+          "团队完成第一轮试运行。我整理16条客诉分类，核对6个处理状态。"
+        ]
+      ],
+      "must": "聚焦本人两项行动，不认领团队试运行或主管决策，不补新职责，不出现残句。"
+    }
+  ],
+  "role": "客服工单与回访产品经理",
+  "jd": "负责客诉工单与客户回访产品的需求分析、状态口径核对、跨团队交接和试运行验证。重视服务问题拆解、业务表达准确与个人贡献可追溯。",
+  "authorization": "User approved the R7 limit passed on the command line, including failures/cancellations/auxiliary.40 independent cases; auxiliary allowance is limit minus40. No search or tuning/retesting.",
+  "scope": "Production assembler/transport/decoder/native panel, text only. Normal automatic support repair until the explicitly authorized auxiliary allowance; practice identifiers then suppress further auxiliary calls only. Missing support is retained, not treated as success."
+}

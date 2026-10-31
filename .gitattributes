@@ -8,3 +8,5 @@ scripts/fixtures/answer-0521-r6-holdout40.mjs -text
 scripts/real-0521-r7-holdout40.mjs -text
 scripts/fixtures/answer-0521-r7-holdout40.mjs -text
 docs/qa/0.5.21/r7-holdout40/calls.jsonl -text
+# Preserve exported raw result bytes and their integrity hashes.
+docs/qa/0.5.21/r7-holdout40/results/*.json -text

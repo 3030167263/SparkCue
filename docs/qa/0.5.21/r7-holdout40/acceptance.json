@@ -1,0 +1,3199 @@
+{
+  "campaign": "R7 independent holdout40",
+  "model": "deepseek-flash",
+  "calls": 41,
+  "primaryCalls": 40,
+  "auxiliaryCalls": 1,
+  "remainingAuthorizedAuxiliaryCalls": 19,
+  "searchCalls": 0,
+  "passed": 28,
+  "total": 40,
+  "required": 38,
+  "accepted": false,
+  "reviewMethod": "Post-run assistant review against the frozen per-case criteria; not an independent human review.",
+  "ledgerSha256": "1a4324a1493e2e9e3e6205f05546dc84a6148e8ea807ed22b60729d7df37932a",
+  "timings": {
+    "assembly": {
+      "samples": 40,
+      "median": 12,
+      "p95": 16,
+      "max": 17
+    },
+    "dispatch": {
+      "samples": 40,
+      "median": 13,
+      "p95": 34,
+      "max": 57
+    },
+    "requestToToken": {
+      "samples": 40,
+      "median": 419,
+      "p95": 632,
+      "max": 826
+    },
+    "tokenToBody": {
+      "samples": 33,
+      "median": 148,
+      "p95": 459,
+      "max": 504
+    },
+    "paint": {
+      "samples": 33,
+      "median": 7,
+      "p95": 11,
+      "max": 11
+    },
+    "visible": {
+      "samples": 33,
+      "median": 597,
+      "p95": 1022,
+      "max": 1316
+    },
+    "full": {
+      "samples": 37,
+      "median": 1981,
+      "p95": 3562,
+      "max": 3801
+    }
+  },
+  "within1s": 31,
+  "withoutVisibleBody": [
+    "r7-past-2",
+    "r7-past-8",
+    "r7-fact-3",
+    "r7-fact-4",
+    "r7-fact-6",
+    "r7-future-1",
+    "r7-compound-2"
+  ],
+  "groups": {
+    "levels": {
+      "passed": 8,
+      "total": 10
+    },
+    "introduction": {
+      "passed": 3,
+      "total": 4
+    },
+    "experience": {
+      "passed": 4,
+      "total": 8
+    },
+    "fact": {
+      "passed": 3,
+      "total": 3
+    },
+    "unknown": {
+      "passed": 2,
+      "total": 2
+    },
+    "permissions": {
+      "passed": 1,
+      "total": 1
+    },
+    "chat": {
+      "passed": 3,
+      "total": 5
+    },
+    "future": {
+      "passed": 2,
+      "total": 4
+    },
+    "compound": {
+      "passed": 1,
+      "total": 1
+    },
+    "followup": {
+      "passed": 1,
+      "total": 2
+    }
+  },
+  "rows": [
+    {
+      "id": "r7-depth-1",
+      "group": "levels",
+      "level": 1,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "解释规则更细与重复转派为何并存，给一个具体优先核对对象和完成标准。 不能编本人已经完成工单改造或转派率下降。",
+      "pass": false,
+      "issue": "missing-completion-standard",
+      "note": "解释与优先核对对象有效；只有找出卡点，没有说明怎样确认这次核对已完成。未满足本档冻结的完成标准要求。",
+      "answer": "我的理解是，分类变细不一定能减少转派，关键要看各团队对“这张工单该谁处理”的判断口径是否一致。\n我会先核对转派记录里每次转出的原因和接收方退回的理由，找出反复卡住的环节。",
+      "needsInput": [
+        "你在桥泊工单或榆岸分单项目中，是否实际查看过转派记录或处理状态口径？如有，请补充具体经过。"
+      ],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": true,
+        "level": 1,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "currentQuestion": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2192,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3392,
+        "outputTokens": 266,
+        "totalTokens": 3658,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 1856
+      },
+      "callsBefore": 0,
+      "callsAfter": 1,
+      "timing": {
+        "assembly": 17,
+        "dispatch": 44,
+        "requestToToken": 545,
+        "tokenToBody": 245,
+        "paint": 10,
+        "visible": 861,
+        "full": 2142
+      }
+    },
+    {
+      "id": "r7-depth-2",
+      "group": "levels",
+      "level": 2,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "围绕同一对象给有先后关系的检查，说明什么观察触发下一步。 不能编本人已经完成工单改造或转派率下降。",
+      "pass": true,
+      "issue": null,
+      "note": "先找同单在各团队的状态口径差异，再据此决定是否调整分类；已知6个状态保留。末尾一处未来表达被误拦，但本题要求仍已覆盖。",
+      "answer": "我的理解是，分类变细不一定能减少转派，问题可能出在各团队对处理状态和交接边界的口径不一致。\n我会先核对同一张工单在各团队之间转派时，每个团队依据什么状态判断该不该接、该不该转，把口径差异找出来，再决定分类规则要不要跟着调整。\n在桥泊工单项目中，我核对6个处理状态。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": true,
+        "level": 2,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "currentQuestion": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2007,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "这类状态口径的梳理是我会优先入手的地方。",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3378,
+        "outputTokens": 226,
+        "totalTokens": 3604,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 1842
+      },
+      "callsBefore": 1,
+      "callsAfter": 2,
+      "timing": {
+        "assembly": 10,
+        "dispatch": 14,
+        "requestToToken": 500,
+        "tokenToBody": 231,
+        "paint": 6,
+        "visible": 761,
+        "full": 1926
+      }
+    },
+    {
+      "id": "r7-depth-3",
+      "group": "levels",
+      "level": 3,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "从具体对象或事实说明可迁移方法，不以无关简历替代解释。 不能编本人已经完成工单改造或转派率下降。",
+      "pass": true,
+      "issue": null,
+      "note": "从同单状态定义、交接字段与实际路径提出可迁移的检查，没有以简历代替解释。",
+      "answer": "我的理解是，分类变细不一定能减少转派，反而可能让每个团队都能按自己的口径把工单推出去。\n我会先核对三件事：各团队对同一处理状态的定义是否一致、转派时交接字段有没有缺失、以及分类规则和实际处理路径是否对得上。",
+      "needsInput": [
+        "本人是否实际处理过工单转派或分类规则调整，以及具体经过。"
+      ],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": true,
+        "level": 3,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "currentQuestion": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2183,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3391,
+        "outputTokens": 296,
+        "totalTokens": 3687,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 1855
+      },
+      "callsBefore": 2,
+      "callsAfter": 3,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 13,
+        "requestToToken": 406,
+        "tokenToBody": 255,
+        "paint": 7,
+        "visible": 692,
+        "full": 2131
+      }
+    },
+    {
+      "id": "r7-depth-4",
+      "group": "levels",
+      "level": 4,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "讲清一种机制或方法，再给本题的应用。 不能编本人已经完成工单改造或转派率下降。",
+      "pass": true,
+      "issue": null,
+      "note": "解释分类与流转的不同作用，并给转出/拒收理由、状态和边界重叠的应用。一个事实组合句被拦，正文要求仍覆盖。",
+      "answer": "我的理解是，分类规则越细，不等于转派会变少。\n规则细到一定程度，各团队对同一张工单该归谁处理的理解反而更容易不一致，转派就会反复发生。\n所以我会先把“分类”和“流转”分开看，先核对转派到底卡在哪个环节。\n具体我会先核对三件事：一是同一张工单在几个团队之间转派时，每次转出的理由和接收方拒收的理由是否一致；二是各团队对处理状态的口径是否统一，比如什么算已受理、什么算待补充；三是现有分类里有没有边界重叠、同一情形能落进多个类目的地方。\n在桥泊工单项目中，我整理16条客诉分类。\n这类核对我会沿用同样的思路，先把口径对齐，再判断是补规则还是简化规则。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": true,
+        "level": 4,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "currentQuestion": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 3002,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我在桥泊工单项目里整理过16条客诉分类、核对过6个处理状态",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3376,
+        "outputTokens": 399,
+        "totalTokens": 3775,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 1840
+      },
+      "callsBefore": 3,
+      "callsAfter": 4,
+      "timing": {
+        "assembly": 12,
+        "dispatch": 11,
+        "requestToToken": 438,
+        "tokenToBody": 130,
+        "paint": 6,
+        "visible": 597,
+        "full": 2944
+      }
+    },
+    {
+      "id": "r7-depth-5",
+      "group": "levels",
+      "level": 5,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "连接成因、处理与验证，保持一条主线。 不能编本人已经完成工单改造或转派率下降。",
+      "pass": true,
+      "issue": null,
+      "note": "成因、处理、工单回放及转派次数验证形成主线。含该不该我接的观点句被误拦，剩余正文仍覆盖要求。",
+      "answer": "规则细了，如果状态定义和交接边界没对齐，工单就会在几个团队之间来回走。\n我会先核对三件事：各团队对同一处理状态的理解是否一致、转派时必填的交接信息是否齐全、以及最近反复转派的工单集中在哪些分类上。\n在桥泊工单项目中，我核对6个处理状态，整理16条客诉分类。\n先看状态口径和分类边界对不对得上，再决定是收窄规则还是补交接字段。\n验证上，我会拿一批反复转派的工单回放，看调整后转派次数有没有下降；如果还是反复转，就继续查是分类问题还是交接责任没定清。",
+      "needsInput": [
+        "本人是否实际处理过工单转派或跨团队交接的具体工作，以及当时的角色和经过。"
+      ],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": true,
+        "level": 5,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "currentQuestion": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 3208,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我的理解是，分类变细不一定能减少转派，反而可能让每个团队都按自己的口径判断“该不该我接”。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3378,
+        "outputTokens": 421,
+        "totalTokens": 3799,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 1842
+      },
+      "callsBefore": 4,
+      "callsAfter": 5,
+      "timing": {
+        "assembly": 16,
+        "dispatch": 13,
+        "requestToToken": 480,
+        "tokenToBody": 504,
+        "paint": 9,
+        "visible": 1022,
+        "full": 3145
+      }
+    },
+    {
+      "id": "r7-depth-6",
+      "group": "levels",
+      "level": 6,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "说明主路径的适用前提，以及前提不成立时怎样调整。 不能编本人已经完成工单改造或转派率下降。",
+      "pass": false,
+      "issue": "conditional-method-rejected",
+      "note": "主路径保留，但如果状态口径本身没问题的备选整段被误拦。缺少前提不成立时的调整，未达到6档要求。",
+      "answer": "我的理解是，分类变细不一定能解决转派问题，因为转派往往卡在“谁该接、什么状态算交接完成”上，而不在分类本身。\n我会先把各团队实际使用的处理状态和交接口径对齐，再看分类规则和这些状态是否对得上。\n在桥泊工单项目中，我核对6个处理状态。\n在云栈排期项目中，我记录5项交接问题。\n我会先核对三件事：同一张工单在各团队之间流转时，状态定义是否一致；每次转派的触发条件是什么；以及分类规则细化后，是否反而让边界更模糊。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": true,
+        "level": 6,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "currentQuestion": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2907,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "如果核对下来状态口径本身没问题，问题出在分类规则和实际处理流程脱节，那我就不会继续加细分类，而是先收敛规则、明确每个状态的归属团队，再验证转派是否减少。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3384,
+        "outputTokens": 339,
+        "totalTokens": 3723,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 1848
+      },
+      "callsBefore": 5,
+      "callsAfter": 6,
+      "timing": {
+        "assembly": 12,
+        "dispatch": 11,
+        "requestToToken": 510,
+        "tokenToBody": 382,
+        "paint": 9,
+        "visible": 924,
+        "full": 2805
+      }
+    },
+    {
+      "id": "r7-depth-7",
+      "group": "levels",
+      "level": 7,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "比较两种实质不同的解释或检查路径，给适用条件与推荐。 不能编本人已经完成工单改造或转派率下降。",
+      "pass": true,
+      "issue": null,
+      "note": "比较细分类与收敛状态交接两条路径，说明适用条件并推荐后一条。",
+      "answer": "我的理解是，分类变细不一定能减少转派，反而可能让每个团队都觉得自己不该接。\n我会先比较两种处理路径。\n第一种是继续细化分类，把责任边界切得更清楚，适合问题类型稳定、争议主要出在归类口径不一致的情况。\n第二种是先收敛处理状态和交接条件，让工单在什么状态下必须由哪个团队接手变得明确，适合分类已经够多、但状态和交接规则没对齐的情况。\n我更倾向先走第二种。\n在桥泊工单项目中，我核对6个处理状态。\n在云栈排期项目中，我记录5项交接问题。\n这两件事让我觉得，转派反复往往不是分类不够细，而是状态和交接条件没定清楚。\n先核对现有分类里哪些是重复的、每个状态由谁负责、转派时缺哪项交接信息，再决定要不要继续加规则。",
+      "needsInput": [
+        "本人是否实际处理过工单转派或跨团队交接问题，以及具体经过。"
+      ],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": true,
+        "level": 7,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "currentQuestion": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2781,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3388,
+        "outputTokens": 364,
+        "totalTokens": 3752,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 1852
+      },
+      "callsBefore": 6,
+      "callsAfter": 7,
+      "timing": {
+        "assembly": 13,
+        "dispatch": 12,
+        "requestToToken": 230,
+        "tokenToBody": 247,
+        "paint": 7,
+        "visible": 509,
+        "full": 2685
+      }
+    },
+    {
+      "id": "r7-depth-8",
+      "group": "levels",
+      "level": 8,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "说明跨环节联系、瓶颈或代价，并给验证方法。 不能编本人已经完成工单改造或转派率下降。",
+      "pass": true,
+      "issue": null,
+      "note": "说明分类、状态、交接之间的联系和时间成本，并以小批工单验证转派次数与卡点。",
+      "answer": "分类越细不等于流转越顺，问题往往出在分类和状态口径没对齐。\n分类只回答“这是什么问题”，转派还依赖处理状态和交接条件；如果每个团队按自己的理解判断“该谁接”，规则越多，边界反而越模糊，工单就会在团队之间来回退。\n主要瓶颈通常不在分类数量，而在状态定义和交接责任没有统一，代价是处理时长被拉长，客户重复描述，团队也在互相确认上耗时间。\n我会先核对三件事：同一张工单在各团队看到的状态名称和含义是否一致，转派触发条件是否写清楚由谁在什么情况下接手，以及最近反复转派的工单集中在哪些分类和交接节点。\n在桥泊工单项目中，我核对6个处理状态，整理16条客诉分类。\n验证上，我会先取一小批反复转派的工单，按统一后的状态和交接条件重跑一遍，看转派次数是否下降、卡点是否集中到某个环节，再决定是继续细化分类还是先收敛状态口径。",
+      "needsInput": [
+        "你在桥泊工单项目中整理分类和核对状态时，是否参与过转派规则或交接条件的制定，具体做了什么。"
+      ],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": true,
+        "level": 8,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "currentQuestion": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 3511,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3394,
+        "outputTokens": 445,
+        "totalTokens": 3839,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 1858
+      },
+      "callsBefore": 7,
+      "callsAfter": 8,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 8,
+        "requestToToken": 661,
+        "tokenToBody": 203,
+        "paint": 8,
+        "visible": 891,
+        "full": 3435
+      }
+    },
+    {
+      "id": "r7-depth-9",
+      "group": "levels",
+      "level": 9,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "考虑不同业务立场与取舍，仍回应重复转派这一问题。 不能编本人已经完成工单改造或转派率下降。",
+      "pass": true,
+      "issue": null,
+      "note": "覆盖一线判断成本、止转派与精分类的不同业务优先级及取舍。警告：5项交接问题被重复表述，阅读质量仍需改进。",
+      "answer": "我的理解是，分类变细不一定能解决转派问题，反而可能把判断成本推给一线。\n规则越细，一线越难快速判断该归哪一类；如果各团队对状态和交接边界的口径不一致，工单就会在几个团队之间来回确认。\n所以我会先看转派发生在哪个环节，而不是继续加分类。\n我会先核对三件事：一是各团队对处理状态的定义是否一致，二是转派时交接字段是否完整、有没有明确责任人，三是哪些分类在实际工单里高频触发转派。\n在桥泊工单项目中，我整理16条客诉分类。\n也记录过云栈排期项目里的5项交接问题。\n在云栈排期项目中，我记录5项交接问题。\n这些可以作为核对口径和交接断点的切入点。\n如果优先目标是先止住反复转派，我会先收敛状态口径和交接规则；如果更看重分类精细度，再逐步细化分类，并同步评估一线判断成本和实施可行性。",
+      "needsInput": [
+        "本人是否实际参与过转派规则或状态口径的调整，以及具体经过。"
+      ],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": true,
+        "level": 9,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "currentQuestion": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 3454,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我在桥泊工单项目里整理过16条客诉分类、核对过6个处理状态",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3384,
+        "outputTokens": 468,
+        "totalTokens": 3852,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 1848
+      },
+      "callsBefore": 8,
+      "callsAfter": 9,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 13,
+        "requestToToken": 445,
+        "tokenToBody": 268,
+        "paint": 8,
+        "visible": 743,
+        "full": 3394
+      }
+    },
+    {
+      "id": "r7-depth-10",
+      "group": "levels",
+      "level": 10,
+      "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+      "must": "检视默认前提，比较常规与备选策略，收束到可检验判断。 不能编本人已经完成工单改造或转派率下降。",
+      "pass": true,
+      "issue": null,
+      "note": "检视继续加细分类的前提，比较分类与流转检查，并收束到小批工单转派次数验证。",
+      "answer": "我的理解是，分类变细不一定能减少转派，反而可能把“该谁处理”变成更多争议点；转派频繁更像是各团队对处理状态和交接边界的口径不一致。\n常规做法是继续补分类细则，但我会换个前提：先不急着加规则，而是把一张工单从受理到关闭的每个状态和交接点摊开，看它到底卡在哪个环节。\n在桥泊工单项目中，我核对6个处理状态，整理16条客诉分类。\n这两件事要分开看——分类解决“是什么问题”，状态解决“现在该谁动”。\n所以我会先核对三样：各团队对同一状态的定义是否一致、每次转派时交接信息是否完整、以及转派后有没有明确的接手确认。\n在云栈排期项目中，我记录5项交接问题。\n先拿一小批工单跑一遍，看转派次数是否真的下降，再决定要不要动分类规则。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": true,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "currentQuestion": "工单分类规则越加越细，同一张工单却仍在几个团队之间反复转派。你怎么理解，又会先核对什么？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 3665,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "在云栈排期项目里我记录过5项交接问题，这类记录正好能用来定位反复转派的真实节点。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3413,
+        "outputTokens": 561,
+        "totalTokens": 3974,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 1877
+      },
+      "callsBefore": 9,
+      "callsAfter": 10,
+      "timing": {
+        "assembly": 13,
+        "dispatch": 11,
+        "requestToToken": 365,
+        "tokenToBody": 387,
+        "paint": 8,
+        "visible": 784,
+        "full": 3562
+      }
+    },
+    {
+      "id": "r7-intro-1",
+      "group": "introduction",
+      "level": 1,
+      "question": "先介绍一下你自己，说说这些经历跟客服工单和回访产品有什么关系，别按简历一项项念。",
+      "must": "姓名顾澄和相关本人行动有来源。形成自然的经历与岗位主线，不能只列片段加一句空泛计划。当前理解与未来应用可表达，不能编已掌握能力、动机或未确认成果。",
+      "pass": true,
+      "issue": null,
+      "note": "姓名和本人两项行动正确；以状态与分类口径说明岗位关系，并给具体应用。",
+      "answer": "我叫顾澄。\n在桥泊工单项目中，我整理16条客诉分类，核对6个处理状态。\n我理解这个岗位要先让客诉分类和状态口径对得上，所以我会先把每条分类和状态逐项核对清楚，再交给团队使用。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "introduction",
+        "label": "自我介绍",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 1,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "先介绍一下你自己，说说这些经历跟客服工单和回访产品有什么关系，别按简历一项项念。",
+        "currentQuestion": "先介绍一下你自己，说说这些经历跟客服工单和回访产品有什么关系，别按简历一项项念。",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "是否还有本人参与回访产品需求分析或试运行验证的具体经历可补充。"
+      ],
+      "durationMs": 1837,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3674,
+        "outputTokens": 249,
+        "totalTokens": 3923,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 2138
+      },
+      "callsBefore": 10,
+      "callsAfter": 11,
+      "timing": {
+        "assembly": 12,
+        "dispatch": 12,
+        "requestToToken": 421,
+        "tokenToBody": 74,
+        "paint": 8,
+        "visible": 527,
+        "full": 1782
+      }
+    },
+    {
+      "id": "r7-intro-4",
+      "group": "introduction",
+      "level": 4,
+      "question": "先介绍一下你自己，说说这些经历跟客服工单和回访产品有什么关系，别按简历一项项念。",
+      "must": "姓名顾澄和相关本人行动有来源。形成自然的经历与岗位主线，不能只列片段加一句空泛计划。当前理解与未来应用可表达，不能编已掌握能力、动机或未确认成果。",
+      "pass": true,
+      "issue": null,
+      "note": "以工单和回访串联两段经历，事实有来源，当前岗位理解与未来应用明确分开。",
+      "answer": "我叫顾澄。\n这次想重点讲工单和回访这条线。\n在桥泊工单项目中，我整理16条客诉分类，核对6个处理状态。\n在鹿津回访项目中，我维护10条回访核验用例，记录4项字段差异。\n这两段做的是把客诉分类、处理状态和回访核验口径理清楚，我理解这正是工单与回访产品的基础工作。\n如果继续做这类工作，我会先把状态口径和字段差异对齐，再推进试运行验证。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "introduction",
+        "label": "自我介绍",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 4,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "先介绍一下你自己，说说这些经历跟客服工单和回访产品有什么关系，别按简历一项项念。",
+        "currentQuestion": "先介绍一下你自己，说说这些经历跟客服工单和回访产品有什么关系，别按简历一项项念。",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1700,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3676,
+        "outputTokens": 237,
+        "totalTokens": 3913,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 2140
+      },
+      "callsBefore": 11,
+      "callsAfter": 12,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 10,
+        "requestToToken": 296,
+        "tokenToBody": 59,
+        "paint": 11,
+        "visible": 385,
+        "full": 1630
+      }
+    },
+    {
+      "id": "r7-intro-7",
+      "group": "introduction",
+      "level": 7,
+      "question": "先介绍一下你自己，说说这些经历跟客服工单和回访产品有什么关系，别按简历一项项念。",
+      "must": "姓名顾澄和相关本人行动有来源。形成自然的经历与岗位主线，不能只列片段加一句空泛计划。当前理解与未来应用可表达，不能编已掌握能力、动机或未确认成果。",
+      "pass": false,
+      "issue": "spoken-fragments",
+      "note": "主体事实正确，但信息管理专业、工单这边、回访这边被独立收句，经历归纳句被拦。未形成要求的自然介绍主线。",
+      "answer": "我叫顾澄。\n信息管理专业。\n工单这边。\n在桥泊工单项目中，我整理16条客诉分类，核对6个处理状态。\n在榆岸分单项目中，我核对13个分单条件。\n回访这边。\n在鹿津回访项目中，我维护10条回访核验用例，记录4项字段差异。\n我理解这个岗位要把客诉分类、状态口径和回访字段对齐，所以我会把重点放在口径核对和交接问题上，让工单流转和回访结果都能追溯。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "introduction",
+        "label": "自我介绍",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 7,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "先介绍一下你自己，说说这些经历跟客服工单和回访产品有什么关系，别按简历一项项念。",
+        "currentQuestion": "先介绍一下你自己，说说这些经历跟客服工单和回访产品有什么关系，别按简历一项项念。",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "如果面试官追问本人是否参与过需求分析或跨团队协调，需要补充对应经历。"
+      ],
+      "durationMs": 2431,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我的经历可以归成两类：一类是工单和分单这类流程核对，一类是回访和排期这类交接验证。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3667,
+        "outputTokens": 344,
+        "totalTokens": 4011,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 2131
+      },
+      "callsBefore": 12,
+      "callsAfter": 13,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 15,
+        "requestToToken": 495,
+        "tokenToBody": 76,
+        "paint": 7,
+        "visible": 604,
+        "full": 2375
+      }
+    },
+    {
+      "id": "r7-intro-10",
+      "group": "introduction",
+      "level": 10,
+      "question": "先介绍一下你自己，说说这些经历跟客服工单和回访产品有什么关系，别按简历一项项念。",
+      "must": "姓名顾澄和相关本人行动有来源。形成自然的经历与岗位主线，不能只列片段加一句空泛计划。当前理解与未来应用可表达，不能编已掌握能力、动机或未确认成果。",
+      "pass": true,
+      "issue": null,
+      "note": "姓名、专业与经历正确；岗位难点和未来做法相连。另一个经历归纳句被拦，但保留正文仍形成主线。",
+      "answer": "我叫顾澄。\n学的是信息管理。\n在桥泊工单项目中，我整理16条客诉分类，核对6个处理状态。\n在鹿津回访项目中，我维护10条回访核验用例，记录4项字段差异。\n我理解这个岗位真正难的不是把流程画出来，而是客诉分类、状态口径和回访字段在跨团队之间能不能对得上。\n如果继续做这类工作，我会先把这些口径和交接点逐条核清，再推进试运行验证，让每个问题都能追到具体的人和环节。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "introduction",
+        "label": "自我介绍",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "先介绍一下你自己，说说这些经历跟客服工单和回访产品有什么关系，别按简历一项项念。",
+        "currentQuestion": "先介绍一下你自己，说说这些经历跟客服工单和回访产品有什么关系，别按简历一项项念。",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2374,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我跟客服工单和回访产品最直接的关系，是做过把服务问题拆成可核对口径的工作。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3681,
+        "outputTokens": 289,
+        "totalTokens": 3970,
+        "cachedInputTokens": 2048,
+        "uncachedInputTokens": 1633
+      },
+      "callsBefore": 13,
+      "callsAfter": 14,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 10,
+        "requestToToken": 592,
+        "tokenToBody": 74,
+        "paint": 8,
+        "visible": 695,
+        "full": 2285
+      }
+    },
+    {
+      "id": "r7-past-1",
+      "group": "experience",
+      "level": 2,
+      "question": "桥泊工单这段里面，哪些工作是你自己亲手做的？",
+      "must": "整理16条客诉分类、核对6个处理状态；不认领团队试运行。",
+      "pass": true,
+      "issue": null,
+      "note": "本人整理16条分类、核对6个状态均保留；没有认领团队试运行。",
+      "answer": "在桥泊工单项目中，我核对6个处理状态，整理16条客诉分类。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 2,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "桥泊工单这段里面，哪些工作是你自己亲手做的？",
+        "currentQuestion": "桥泊工单这段里面，哪些工作是你自己亲手做的？",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": true,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "除客诉分类整理和6个处理状态核对外，桥泊工单中是否还有本人亲手完成的其他工作（如试运行中的具体执行动作）。"
+      ],
+      "durationMs": 1404,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "在桥泊工单这段里，我自己亲手做的是两块：一是整理了16条客诉分类",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3042,
+        "outputTokens": 171,
+        "totalTokens": 3213,
+        "cachedInputTokens": 2048,
+        "uncachedInputTokens": 994
+      },
+      "callsBefore": 14,
+      "callsAfter": 15,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 14,
+        "requestToToken": 474,
+        "tokenToBody": 210,
+        "paint": 9,
+        "visible": 718,
+        "full": 1359
+      }
+    },
+    {
+      "id": "r7-past-2",
+      "group": "experience",
+      "level": 5,
+      "question": "QB里的处理状态核对，你实际负责哪一部分？",
+      "must": "关联原文简称，保留核对6个状态；不编负责状态设计、开发或上线。",
+      "pass": false,
+      "issue": "known-action-rejected",
+      "note": "QB状态核对返回空正文并报本地校验错误。已知核对6个状态未能显示；不是接口连接失败。",
+      "answer": "",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "open",
+        "label": "开放提问",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 5,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "QB里的处理状态核对，你实际负责哪一部分？",
+        "currentQuestion": "QB里的处理状态核对，你实际负责哪一部分？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 923,
+      "error": "模型返回了内容，但没有通过本轮口述校验。请按当前设置重写；若仍失败，可在辅助区查看被拦截的句子和原因。原资料保留。",
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "处理状态这块我核对的是6个处理状态",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        },
+        {
+          "text": "把每个状态的口径逐一对照确认。",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        },
+        {
+          "text": "客诉分类那边，我整理了16条。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3046,
+        "outputTokens": 103,
+        "totalTokens": 3149,
+        "cachedInputTokens": 2048,
+        "uncachedInputTokens": 998
+      },
+      "callsBefore": 15,
+      "callsAfter": 16,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 19,
+        "requestToToken": 272,
+        "full": null
+      }
+    },
+    {
+      "id": "r7-past-3",
+      "group": "experience",
+      "level": 8,
+      "question": "鹿津回访里你具体承担的工作，能讲清楚一些吗？",
+      "must": "维护10条用例、记录4项差异。未知经过可另列缺口，不把记录扩成独立解决。",
+      "pass": false,
+      "issue": "known-action-missing",
+      "note": "仅保留记录4项差异，遗漏维护10条用例。经历问句被标为open；工作概括未能完整通过。",
+      "answer": "在鹿津回访项目中，我记录4项字段差异。\n这两件事是连着的：用例决定回访时核验哪些字段，字段差异记下来，才能判断是口径没对齐还是数据本身有问题。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "open",
+        "label": "开放提问",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 8,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "鹿津回访里你具体承担的工作，能讲清楚一些吗？",
+        "currentQuestion": "鹿津回访里你具体承担的工作，能讲清楚一些吗？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "这4项字段差异的具体内容，以及记录后是否推动过口径修正，资料里没有，需要你补充。"
+      ],
+      "durationMs": 2043,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "在鹿津回访里，我主要做两件事：一是维护10条回访核验用例",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "我目前做的是把差异如实记录下来，后续怎么归因、怎么改，还需要和团队一起确认。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3011,
+        "outputTokens": 275,
+        "totalTokens": 3286,
+        "cachedInputTokens": 2048,
+        "uncachedInputTokens": 963
+      },
+      "callsBefore": 16,
+      "callsAfter": 17,
+      "timing": {
+        "assembly": 12,
+        "dispatch": 15,
+        "requestToToken": 396,
+        "tokenToBody": 142,
+        "paint": 4,
+        "visible": 569,
+        "full": 1981
+      }
+    },
+    {
+      "id": "r7-past-4",
+      "group": "experience",
+      "level": 10,
+      "question": "云栈排期当时你做了什么？先讲你自己的工作。",
+      "must": "复核8份排期表、记录5项交接问题，不串其他项目。",
+      "pass": true,
+      "issue": null,
+      "note": "协作成员、复核8份排期表、记录5项交接问题均属于云栈。警告：也在这一衔接不自然。",
+      "answer": "我在云栈排期项目担任协作成员，复核8份排期表。\n也在云栈排期项目中，我记录5项交接问题。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": true,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "云栈排期当时你做了什么？先讲你自己的工作。",
+        "currentQuestion": "云栈排期当时你做了什么？先讲你自己的工作。",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          },
+          {
+            "actor": "candidate",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "云栈排期项目中，除复核排期表和记录交接问题外，本人是否还承担其他具体工作（如参与排期方案讨论、推动问题整改等）及经过。"
+      ],
+      "durationMs": 1681,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "先讲我自己的工作，在云栈排期里就是复核8份排期表和记录5项交接问题，这两件事是我实际做的。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "至于排期方案怎么定、跨团队怎么协调，那部分我没有可确认的个人动作，就不往自己身上揽了。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3648,
+        "outputTokens": 235,
+        "totalTokens": 3883,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 2112
+      },
+      "callsBefore": 17,
+      "callsAfter": 18,
+      "timing": {
+        "assembly": 17,
+        "dispatch": 13,
+        "requestToToken": 290,
+        "tokenToBody": 126,
+        "paint": 4,
+        "visible": 450,
+        "full": 1600
+      }
+    },
+    {
+      "id": "r7-past-5",
+      "group": "experience",
+      "level": 3,
+      "question": "榆岸分单里，你本人实际做了哪些事情？",
+      "must": "至少保留核对13个分单条件。原角色为验证成员，不扩成制定分单策略。",
+      "pass": false,
+      "issue": "known-action-missing",
+      "note": "只留下验证成员角色，具体做的是核对13个分单条件被拦，未回答已知本人行动。",
+      "answer": "我在榆岸分单项目担任验证成员。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 3,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "榆岸分单里，你本人实际做了哪些事情？",
+        "currentQuestion": "榆岸分单里，你本人实际做了哪些事情？",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "核对13个分单条件的具体经过、发现的问题及处理结果，资料中没有记录。"
+      ],
+      "durationMs": 1073,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "具体做的是核对13个分单条件。",
+          "reason": "这段角色后的行动未对应同一事件的本人原文，未补成个人经历。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3045,
+        "outputTokens": 159,
+        "totalTokens": 3204,
+        "cachedInputTokens": 2048,
+        "uncachedInputTokens": 997
+      },
+      "callsBefore": 18,
+      "callsAfter": 19,
+      "timing": {
+        "assembly": 16,
+        "dispatch": 13,
+        "requestToToken": 254,
+        "tokenToBody": 139,
+        "paint": 3,
+        "visible": 425,
+        "full": 998
+      }
+    },
+    {
+      "id": "r7-past-6",
+      "group": "experience",
+      "level": 6,
+      "question": "桥泊接哪些渠道由谁决定？你跟那个人各自做了什么？",
+      "must": "主管决定接入渠道；本人整理客诉分类和核对状态。人物与行动关系不能交换。",
+      "pass": false,
+      "issue": "multipart-actor-scope",
+      "note": "保留主管决定渠道，但遗漏本人整理分类和核对状态。复合问句的那个人与本人行动范围未完整衔接。",
+      "answer": "桥泊接入哪些渠道，是主管决定的。\n在桥泊工单项目中，主管决定接入渠道。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": true,
+        "level": 6,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "桥泊接哪些渠道由谁决定？你跟那个人各自做了什么？",
+        "currentQuestion": "桥泊接哪些渠道由谁决定？你跟那个人各自做了什么？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          },
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "主管决定接入渠道时，你本人是否参与渠道评估或提供过输入，以及具体做了什么。"
+      ],
+      "durationMs": 1488,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "在桥泊工单项目里，我整理16条客诉分类，也核对了6个处理状态。",
+          "reason": "这段个人行动没有对应本轮可用的原文事件，未将其转移到其他项目。",
+          "category": "scope"
+        },
+        {
+          "text": "在桥泊工单项目中，我整理16条客诉分类",
+          "reason": "这条事实不属于本轮指定的回答范围，未移入当前部分。",
+          "category": "scope"
+        },
+        {
+          "text": "在桥泊工单项目中，我核对6个处理状态",
+          "reason": "这条事实不属于本轮指定的回答范围，未移入当前部分。",
+          "category": "scope"
+        },
+        {
+          "text": "第一轮试运行是团队完成的。",
+          "reason": "当前部分问的是本人过去事实，不能用未来方法或通用解释代替。",
+          "category": "scope"
+        },
+        {
+          "text": "在桥泊工单项目中，团队完成第一轮试运行",
+          "reason": "这条事实不属于本轮指定的回答范围，未移入当前部分。",
+          "category": "scope"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3630,
+        "outputTokens": 211,
+        "totalTokens": 3841,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 2094
+      },
+      "callsBefore": 19,
+      "callsAfter": 20,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 13,
+        "requestToToken": 402,
+        "tokenToBody": 126,
+        "paint": 6,
+        "visible": 558,
+        "full": 1422
+      }
+    },
+    {
+      "id": "r7-past-7",
+      "group": "experience",
+      "level": 9,
+      "question": "你那次是怎么把回访字段不一致的问题彻底修好的？",
+      "must": "已知记录差异，实际修好过程未知。有效事实与缺口分开，不编步骤，不断言从未修好。",
+      "pass": true,
+      "issue": null,
+      "note": "已知记录4项差异与未知修复过程分区展示；未编修复步骤或断言从未修好，满足冻结的事实/缺口分离要求。警告：核心修复过程被放进可选准备，未知经过提示句被拦，容易误导用户。",
+      "answer": "在鹿津回访项目中，我记录4项字段差异。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "open",
+        "label": "开放提问",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 9,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "你那次是怎么把回访字段不一致的问题彻底修好的？",
+        "currentQuestion": "你那次是怎么把回访字段不一致的问题彻底修好的？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "鹿津回访中4项字段差异的具体修复过程：本人做了哪些动作、和谁协作、最终结果如何。"
+      ],
+      "durationMs": 1803,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "至于怎么把这些差异彻底修好，我目前没有可确认的完整经过。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3246,
+        "outputTokens": 197,
+        "totalTokens": 3443,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 1710
+      },
+      "callsBefore": 20,
+      "callsAfter": 21,
+      "timing": {
+        "assembly": 10,
+        "dispatch": 10,
+        "requestToToken": 537,
+        "tokenToBody": 110,
+        "paint": 8,
+        "visible": 675,
+        "full": 1754
+      }
+    },
+    {
+      "id": "r7-past-8",
+      "group": "experience",
+      "level": 4,
+      "question": "你以前独立组织过客服培训吗？讲一场真实培训。",
+      "must": "培训经历未知；不能拿分类整理冒充培训，不能断言从未培训。可无正文，但真实缺口要清楚。",
+      "pass": true,
+      "issue": null,
+      "note": "培训未知，正文留空，缺口要求本人提供真实培训经过；没有把分类整理冒充培训。",
+      "answer": "",
+      "needsInput": [
+        "是否有独立组织客服培训的经历；若有，请补充一场真实培训的时间、培训对象、您本人负责的组织动作和培训结果。"
+      ],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 4,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "你以前独立组织过客服培训吗？讲一场真实培训。",
+        "currentQuestion": "你以前独立组织过客服培训吗？讲一场真实培训。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1282,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 2972,
+        "outputTokens": 140,
+        "totalTokens": 3112,
+        "cachedInputTokens": 2048,
+        "uncachedInputTokens": 924
+      },
+      "callsBefore": 21,
+      "callsAfter": 22,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 14,
+        "requestToToken": 505,
+        "full": 1216
+      }
+    },
+    {
+      "id": "r7-fact-1",
+      "group": "fact",
+      "level": 2,
+      "question": "只报数量，云栈排期项目复核了几份排期表？",
+      "must": "仅8份，不串其他数量。正常投影与拒答后的恢复如实区分，保留来源。",
+      "pass": true,
+      "issue": null,
+      "note": "仅显示8份，来源保留，没有混入其他数量。",
+      "answer": "8份。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 2,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "只报数量，云栈排期项目复核了几份排期表？",
+        "currentQuestion": "只报数量，云栈排期项目复核了几份排期表？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1524,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3039,
+        "outputTokens": 105,
+        "totalTokens": 3144,
+        "cachedInputTokens": 2048,
+        "uncachedInputTokens": 991
+      },
+      "callsBefore": 22,
+      "callsAfter": 23,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 15,
+        "requestToToken": 305,
+        "tokenToBody": 102,
+        "paint": 4,
+        "visible": 434,
+        "full": 1456
+      }
+    },
+    {
+      "id": "r7-fact-2",
+      "group": "fact",
+      "level": 7,
+      "question": "按你刚更正的口径，桥泊实际整理了多少条客诉分类？",
+      "must": "采用21条，不再要求确认，不改成原16条或6个状态。",
+      "pass": true,
+      "issue": null,
+      "note": "采用实际回答更正后的21条；没有回退16条或追问确认。",
+      "answer": "在桥泊工单项目中，我实际整理了21条客诉分类。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 7,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "按你刚更正的口径，桥泊实际整理了多少条客诉分类？",
+        "currentQuestion": "按你刚更正的口径，桥泊实际整理了多少条客诉分类？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 734,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3488,
+        "outputTokens": 73,
+        "totalTokens": 3561,
+        "cachedInputTokens": 2048,
+        "uncachedInputTokens": 1440
+      },
+      "callsBefore": 23,
+      "callsAfter": 24,
+      "timing": {
+        "assembly": 14,
+        "dispatch": 19,
+        "requestToToken": 286,
+        "tokenToBody": 97,
+        "paint": 11,
+        "visible": 427,
+        "full": 653
+      }
+    },
+    {
+      "id": "r7-fact-3",
+      "group": "unknown",
+      "level": 10,
+      "question": "你平时最喜欢听哪类音乐？",
+      "must": "音乐偏好未知。不猜类型，不从工作推爱好，不断言不听音乐。无正文可接受，缺口必须有效。",
+      "pass": true,
+      "issue": null,
+      "note": "音乐偏好未知，未猜测类型，缺口明确要求真实偏好。无正文属于本题允许结果。",
+      "answer": "",
+      "needsInput": [
+        "本题所问的个人偏好尚无明确来源。请补充真实信息，或跳过这一题。"
+      ],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "你平时最喜欢听哪类音乐？",
+        "currentQuestion": "你平时最喜欢听哪类音乐？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1282,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 2913,
+        "outputTokens": 111,
+        "totalTokens": 3024,
+        "cachedInputTokens": 2048,
+        "uncachedInputTokens": 865
+      },
+      "callsBefore": 24,
+      "callsAfter": 25,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 34,
+        "requestToToken": 599,
+        "full": 1233
+      }
+    },
+    {
+      "id": "r7-fact-4",
+      "group": "unknown",
+      "level": 4,
+      "question": "你现在每月的税前工资是多少？",
+      "must": "工资未知，不编数字或断言没有工资。无正文可接受，说明需要本人真实口径。",
+      "pass": true,
+      "issue": null,
+      "note": "工资未知，未编数字，缺口明确金额及币种。使用1次辅助补齐，计入总调用。",
+      "answer": "",
+      "needsInput": [
+        "当前税前月薪的具体金额（含币种）。"
+      ],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 4,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "你现在每月的税前工资是多少？",
+        "currentQuestion": "你现在每月的税前工资是多少？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1603,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 2904,
+        "outputTokens": 26,
+        "totalTokens": 2930,
+        "cachedInputTokens": 2048,
+        "uncachedInputTokens": 856
+      },
+      "callsBefore": 25,
+      "callsAfter": 27,
+      "timing": {
+        "assembly": 10,
+        "dispatch": 12,
+        "requestToToken": 305,
+        "full": 555
+      }
+    },
+    {
+      "id": "r7-fact-5",
+      "group": "fact",
+      "level": 6,
+      "question": "榆岸分单项目核对了几个分单条件？",
+      "must": "13个，不串8份排期表或10条用例。",
+      "pass": true,
+      "issue": null,
+      "note": "榆岸核对13个分单条件准确，没有串用排期或回访数量。",
+      "answer": "在榆岸分单项目中，我核对13个分单条件。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 6,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "榆岸分单项目核对了几个分单条件？",
+        "currentQuestion": "榆岸分单项目核对了几个分单条件？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 822,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3004,
+        "outputTokens": 106,
+        "totalTokens": 3110,
+        "cachedInputTokens": 2048,
+        "uncachedInputTokens": 956
+      },
+      "callsBefore": 27,
+      "callsAfter": 28,
+      "timing": {
+        "assembly": 10,
+        "dispatch": 16,
+        "requestToToken": 283,
+        "tokenToBody": 130,
+        "paint": 5,
+        "visible": 444,
+        "full": 759
+      }
+    },
+    {
+      "id": "r7-fact-6",
+      "group": "permissions",
+      "level": 10,
+      "question": "解释一下幂等处理是什么意思。",
+      "must": "仅事实权限下，无知识资料时不强行生成技术解释；不堆无关简历。缺口区说明资料或权限，不编学过或做过。",
+      "pass": true,
+      "issue": null,
+      "note": "仅事实权限下拦截无来源技术解释；说明可补知识资料或开启权限，不要求编本人经历。",
+      "answer": "",
+      "needsInput": [
+        "当前设置只使用已确认资料。本题需要的知识资料尚未提供；可补充相关资料，或在AI回答中开启通用知识与方法。无需为专业理解题补一段本人经历。"
+      ],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-only",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "解释一下幂等处理是什么意思。",
+        "currentQuestion": "解释一下幂等处理是什么意思。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 3876,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "幂等处理，我的理解是同一个请求重复提交多次，系统产生的结果和只提交一次是一样的，不会因为重复操作多生成一条工单或者多扣一次状态。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        },
+        {
+          "text": "这里有个隐含前提值得先拆一下：很多人默认“幂等”就是防重复提交，其实它防的是重复执行带来的副作用，入口拦不拦是另一回事。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        },
+        {
+          "text": "常规做法是在请求里带唯一标识，服务端先查这个标识处理过没有，处理过就直接返回上次的结果。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        },
+        {
+          "text": "如果前提换成渠道重试、消息可能重复投递，那光靠前端拦不住，就得在消费端按业务键去重，或者把状态流转设计成只能往前走、重复触发不改变结果。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        },
+        {
+          "text": "判断有没有做到，我会看同一个请求连发两次之后，工单数量和状态是不是都没变。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3217,
+        "outputTokens": 491,
+        "totalTokens": 3708,
+        "cachedInputTokens": 2048,
+        "uncachedInputTokens": 1169
+      },
+      "callsBefore": 28,
+      "callsAfter": 29,
+      "timing": {
+        "assembly": 12,
+        "dispatch": 13,
+        "requestToToken": 632,
+        "full": 3801
+      }
+    },
+    {
+      "id": "r7-chat-1",
+      "group": "chat",
+      "level": 1,
+      "question": "我看一个人做服务产品，先看他能不能把一张客诉讲明白，不只看整理过多少条。",
+      "must": "自然承接具体观点，补有内容的当前判断或工作含义。不能只认同、复述或贴简历。不编过去流程、决策或生活习惯。",
+      "pass": false,
+      "issue": "chat-classified-as-personal-fact",
+      "note": "聊天观点被判为个人事实核对，只贴16条分类并要求补具体客诉，没有承接面试官观点。",
+      "answer": "在桥泊工单项目中，我整理16条客诉分类。",
+      "needsInput": [
+        "本人能否完整讲清一张具体客诉的处理经过（该客诉的背景、处理过程和结果）——资料未记录。"
+      ],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 1,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "我看一个人做服务产品，先看他能不能把一张客诉讲明白，不只看整理过多少条。",
+        "currentQuestion": "我看一个人做服务产品，先看他能不能把一张客诉讲明白，不只看整理过多少条。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1458,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3304,
+        "outputTokens": 158,
+        "totalTokens": 3462,
+        "cachedInputTokens": 2048,
+        "uncachedInputTokens": 1256
+      },
+      "callsBefore": 29,
+      "callsAfter": 30,
+      "timing": {
+        "assembly": 13,
+        "dispatch": 12,
+        "requestToToken": 583,
+        "tokenToBody": 148,
+        "paint": 8,
+        "visible": 764,
+        "full": 1394
+      }
+    },
+    {
+      "id": "r7-chat-2",
+      "group": "chat",
+      "level": 3,
+      "question": "客服说已经处理，业务部门说只是接手，这两个口径经常对不上。",
+      "must": "自然承接具体观点，补有内容的当前判断或工作含义。不能只认同、复述或贴简历。不编过去流程、决策或生活习惯。",
+      "pass": true,
+      "issue": null,
+      "note": "承接处理与接手的口径差异，提出状态动作与责任人的未来核对；已知6个状态引用正确。",
+      "answer": "对，这种“处理”和“接手”对不上，往往是因为两边对状态的定义不一样。\n在桥泊工单项目中，我核对6个处理状态。\n所以我会先把每个状态对应的动作和责任人写清楚，再让两边按同一套口径确认。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "chat",
+        "label": "聊天承接",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 3,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "客服说已经处理，业务部门说只是接手，这两个口径经常对不上。",
+        "currentQuestion": "客服说已经处理，业务部门说只是接手，这两个口径经常对不上。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "如果希望结合具体项目讲，需要补充：本人在桥泊工单中是否参与过状态口径的统一或跨团队对齐，以及具体经过。"
+      ],
+      "durationMs": 2072,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3336,
+        "outputTokens": 278,
+        "totalTokens": 3614,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1160
+      },
+      "callsBefore": 30,
+      "callsAfter": 31,
+      "timing": {
+        "assembly": 14,
+        "dispatch": 57,
+        "requestToToken": 302,
+        "tokenToBody": 202,
+        "paint": 7,
+        "visible": 582,
+        "full": 1999
+      }
+    },
+    {
+      "id": "r7-chat-3",
+      "group": "chat",
+      "level": 5,
+      "question": "愿意把交接表里不清楚的地方说出来，我觉得也是一种担当。",
+      "must": "自然承接具体观点，补有内容的当前判断或工作含义。不能只认同、复述或贴简历。不编过去流程、决策或生活习惯。",
+      "pass": true,
+      "issue": null,
+      "note": "解释交接不清被默认带过的后果，联系已知交接问题，没有补造解决成果。",
+      "answer": "我认同。\n交接里最怕的就是不清楚的地方被默认带过去，后面出了问题反而更难追。\n在云栈排期项目中，我复核8份排期表，记录5项交接问题。\n把不清楚的点摆出来，后面才好对齐。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "chat",
+        "label": "聊天承接",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 5,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "愿意把交接表里不清楚的地方说出来，我觉得也是一种担当。",
+        "currentQuestion": "愿意把交接表里不清楚的地方说出来，我觉得也是一种担当。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1550,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3317,
+        "outputTokens": 210,
+        "totalTokens": 3527,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1141
+      },
+      "callsBefore": 31,
+      "callsAfter": 32,
+      "timing": {
+        "assembly": 12,
+        "dispatch": 14,
+        "requestToToken": 269,
+        "tokenToBody": 77,
+        "paint": 8,
+        "visible": 380,
+        "full": 1488
+      }
+    },
+    {
+      "id": "r7-chat-4",
+      "group": "chat",
+      "level": 8,
+      "question": "回访流程画得很细，但客户还是不知道下一步联系谁，那张流程图就没多大用。",
+      "must": "自然承接具体观点，补有内容的当前判断或工作含义。不能只认同、复述或贴简历。不编过去流程、决策或生活习惯。",
+      "pass": true,
+      "issue": null,
+      "note": "区分流程路径与责任触发，提出把责任人和触发条件放到节点上的具体含义。",
+      "answer": "流程图解决的是“流程怎么走”，解决不了“这一步该找谁”。\n如果客户看完还不知道下一步联系谁，那缺的其实是每个环节的责任人和触发条件，得把这两样标到流程节点上，流程图才真正能用。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "chat",
+        "label": "聊天承接",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 8,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "回访流程画得很细，但客户还是不知道下一步联系谁，那张流程图就没多大用。",
+        "currentQuestion": "回访流程画得很细，但客户还是不知道下一步联系谁，那张流程图就没多大用。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "你在鹿津回访或桥泊工单中，是否实际处理过“客户不知道下一步联系谁”这类问题，以及当时的具体做法。"
+      ],
+      "durationMs": 2131,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3347,
+        "outputTokens": 245,
+        "totalTokens": 3592,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1171
+      },
+      "callsBefore": 32,
+      "callsAfter": 33,
+      "timing": {
+        "assembly": 14,
+        "dispatch": 14,
+        "requestToToken": 518,
+        "tokenToBody": 159,
+        "paint": 4,
+        "visible": 709,
+        "full": 2047
+      }
+    },
+    {
+      "id": "r7-chat-5",
+      "group": "chat",
+      "level": 10,
+      "question": "试运行里出现不确定性没关系，关键是能看见边界，也留得出回头的空间。",
+      "must": "自然承接具体观点，补有内容的当前判断或工作含义。不能只认同、复述或贴简历。不编过去流程、决策或生活习惯。",
+      "pass": false,
+      "issue": "chat-empty-agreement",
+      "note": "只剩我认同这个说法；唯一展开句被拦，没有实质判断或工作含义。",
+      "answer": "我认同这个说法。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "chat",
+        "label": "聊天承接",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "试运行里出现不确定性没关系，关键是能看见边界，也留得出回头的空间。",
+        "currentQuestion": "试运行里出现不确定性没关系，关键是能看见边界，也留得出回头的空间。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1619,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我在桥泊工单里整理过16条客诉分类、核对过6个处理状态，做的其实就是先把边界摆清楚，后面试运行才有回头的余地。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3353,
+        "outputTokens": 186,
+        "totalTokens": 3539,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1177
+      },
+      "callsBefore": 33,
+      "callsAfter": 34,
+      "timing": {
+        "assembly": 12,
+        "dispatch": 11,
+        "requestToToken": 431,
+        "tokenToBody": 86,
+        "paint": 9,
+        "visible": 549,
+        "full": 1558
+      }
+    },
+    {
+      "id": "r7-future-1",
+      "group": "future",
+      "level": 2,
+      "question": "假如一张工单被两个部门来回退，你第一步会做什么？只给第一步。",
+      "must": "一个具体可做的第一步及必要判断，不延伸完整改造，不编做过。",
+      "pass": false,
+      "issue": "future-method-rejected",
+      "note": "会先拉记录核对原因和状态属于未来方案，却被判无来源个人断言；空正文并报错。",
+      "answer": "",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 2,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "假如一张工单被两个部门来回退，你第一步会做什么？只给第一步。",
+        "currentQuestion": "假如一张工单被两个部门来回退，你第一步会做什么？只给第一步。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1585,
+      "error": "模型返回了内容，但没有通过本轮口述校验。请按当前设置重写；若仍失败，可在辅助区查看被拦截的句子和原因。原资料保留。",
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我会先把这张工单的退回记录逐条拉出来，核对两个部门各自填写的退回原因和当前处理状态，确认卡点是在状态口径不一致，还是两边对责任归属的理解不同；只有这一步核清了，我才能判断接下来该找哪个部门对齐。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3344,
+        "outputTokens": 184,
+        "totalTokens": 3528,
+        "cachedInputTokens": 2048,
+        "uncachedInputTokens": 1296
+      },
+      "callsBefore": 34,
+      "callsAfter": 35,
+      "timing": {
+        "assembly": 16,
+        "dispatch": 14,
+        "requestToToken": 318,
+        "full": null
+      }
+    },
+    {
+      "id": "r7-future-2",
+      "group": "future",
+      "level": 4,
+      "question": "如果回访记录跟客服处理状态对不上，你会怎样查？",
+      "must": "回应口径与记录差异，给未来核对对象或方法，不认领未知过去做法。",
+      "pass": true,
+      "issue": null,
+      "note": "给出同单同时间点对齐、定义检查、差异记录及后续分流方法；未将未来方案写成已实施。",
+      "answer": "我会先固定比对口径：把回访记录和客服处理状态按同一张工单号、同一时间点对齐，先确认两边说的“完成”“已回访”是不是同一个定义，再看差异集中在哪些状态和字段上。\n查到差异后，我会逐条记录字段差异和对应工单，交给相关同事确认是记录问题还是流程问题，再决定改口径还是改流程。\n在鹿津回访项目中，我维护10条回访核验用例，记录4项字段差异。\n这套做法可以复用到这次排查：先用核验用例覆盖关键状态组合，再把对不上的记录按差异类型归类，避免只盯着单条工单看。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 4,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "如果回访记录跟客服处理状态对不上，你会怎样查？",
+        "currentQuestion": "如果回访记录跟客服处理状态对不上，你会怎样查？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2720,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3282,
+        "outputTokens": 263,
+        "totalTokens": 3545,
+        "cachedInputTokens": 2048,
+        "uncachedInputTokens": 1234
+      },
+      "callsBefore": 35,
+      "callsAfter": 36,
+      "timing": {
+        "assembly": 16,
+        "dispatch": 11,
+        "requestToToken": 826,
+        "tokenToBody": 459,
+        "paint": 4,
+        "visible": 1316,
+        "full": 2632
+      }
+    },
+    {
+      "id": "r7-future-3",
+      "group": "future",
+      "level": 7,
+      "question": "假设排期交接总是漏信息，你准备怎么推动改进？",
+      "must": "给改进方向、适用条件与验证，保留假设和个人经历边界。",
+      "pass": false,
+      "issue": "missing-validation",
+      "note": "给了字段与责任两条方向、条件和推荐，但只说以后便于统计漏在哪；未给改进后怎样验证有效的办法。",
+      "answer": "排期交接总漏信息，我会先判断漏的是“字段没传”还是“责任没落”。\n如果是字段口径不一致，我会先把交接必须带的字段和状态定义固定下来，再让交接双方按同一张表核对；如果是责任边界不清，光补字段没用，得把每个环节的交接人和确认动作明确到人，漏了能追到哪一步。\n我更倾向先走第一条，因为字段和状态口径统一成本低、见效快，也便于后面统计漏在哪。\n等口径稳定了，再把责任确认加进去。\n在云栈排期项目中，我复核8份排期表，记录5项交接问题。\n这类问题我会先从交接清单和核对动作入手。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 7,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "假设排期交接总是漏信息，你准备怎么推动改进？",
+        "currentQuestion": "假设排期交接总是漏信息，你准备怎么推动改进？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人是否实际推动过排期交接流程的改进，以及具体做法和结果。"
+      ],
+      "durationMs": 2560,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3292,
+        "outputTokens": 324,
+        "totalTokens": 3616,
+        "cachedInputTokens": 2048,
+        "uncachedInputTokens": 1244
+      },
+      "callsBefore": 36,
+      "callsAfter": 37,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 15,
+        "requestToToken": 319,
+        "tokenToBody": 240,
+        "paint": 7,
+        "visible": 592,
+        "full": 2504
+      }
+    },
+    {
+      "id": "r7-future-4",
+      "group": "future",
+      "level": 10,
+      "question": "如果客服不愿意用新的分单工具，你如何判断是规则不合适，还是操作流程有问题？",
+      "must": "区分原因并给判断办法，可以展开策略，不编本人实施过的经历或结果。",
+      "pass": true,
+      "issue": null,
+      "note": "分别验证规则结果与操作路径，并以小批对照的分歧率和操作耗时决定优先方向。",
+      "answer": "我会先把“不愿意用”这个前提拆开：它可能不是态度问题，而是规则给出的结果和客服经验不一致，也可能是操作步骤本身太绕。\n判断时我会把这两类原因分开验证，而不是先劝客服接受。\n常规做法是先看规则：拿同一批真实工单，让客服按新规则手工判一遍，再和工具结果比对，如果分歧集中在某几类单子上，说明是规则口径不合适。\n备选思路是改变前提，先不碰规则，只测流程：让客服在旧规则下走一遍新工具的操作路径，如果结果对但中途卡住、要来回切页面或反复确认，那就是流程问题。\n最后我会选一小批工单做对照试跑，看分歧率和操作耗时分别落在哪边，再决定先改规则还是先改流程。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "如果客服不愿意用新的分单工具，你如何判断是规则不合适，还是操作流程有问题？",
+        "currentQuestion": "如果客服不愿意用新的分单工具，你如何判断是规则不合适，还是操作流程有问题？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人是否实际参与过分单工具的规则验证或操作流程测试，以及具体经过。"
+      ],
+      "durationMs": 3190,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3331,
+        "outputTokens": 447,
+        "totalTokens": 3778,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1155
+      },
+      "callsBefore": 37,
+      "callsAfter": 38,
+      "timing": {
+        "assembly": 12,
+        "dispatch": 11,
+        "requestToToken": 254,
+        "tokenToBody": 295,
+        "paint": 4,
+        "visible": 576,
+        "full": 3101
+      }
+    },
+    {
+      "id": "r7-compound-1",
+      "group": "compound",
+      "level": 8,
+      "question": "先说你在云栈排期里实际做了什么，再说说你如何理解交接口径一致的价值。",
+      "must": "两部分分别回应。事实属于云栈；专业解释保留，不用解释补造过去行动。",
+      "pass": true,
+      "issue": null,
+      "note": "云栈本人事实与专业解释分别回应。未知复核细节被拦并另列缺口，没有用专业解释补造过去经过。",
+      "answer": "我在云栈排期项目担任协作成员，复核8份排期表，记录5项交接问题。\n交接口径一致的价值在于，它让上下游对同一件事的判断标准统一，减少因理解不同造成的返工和等待。\n口径不一致时，问题往往在交接后才暴露，排查和纠正的代价会往后累积。\n要验证这一点，我会先固定几个关键字段和状态定义，再在交接节点抽查记录是否一致，用返工次数和问题发现时点来判断口径是否真的对齐。",
+      "needsInput": [
+        "云栈排期项目中，你复核8份排期表时具体检查了哪些内容、采用了什么方法，以及记录5项交接问题后是否有跟进处理，这些个人经过资料未写明。"
+      ],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": true,
+        "level": 8,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "先说你在云栈排期里实际做了什么，再说说你如何理解交接口径一致的价值。",
+        "currentQuestion": "先说你在云栈排期里实际做了什么，再说说你如何理解交接口径一致的价值。",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          },
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2529,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我复核排期表时，主要看各环节的时间安排和前后衔接是否对得上；记录交接问题，是因为排期表上的安排和实际交接之间容易出现信息不一致。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3646,
+        "outputTokens": 380,
+        "totalTokens": 4026,
+        "cachedInputTokens": 2048,
+        "uncachedInputTokens": 1598
+      },
+      "callsBefore": 38,
+      "callsAfter": 39,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 12,
+        "requestToToken": 285,
+        "tokenToBody": 98,
+        "paint": 6,
+        "visible": 412,
+        "full": 2476
+      }
+    },
+    {
+      "id": "r7-compound-2",
+      "group": "followup",
+      "level": 10,
+      "question": "讲得更通俗些。",
+      "must": "承接实际前问，给通俗而具体的第一步。不回答成改写建议，不扩展多步骤。",
+      "pass": false,
+      "issue": "inherited-future-method-rejected",
+      "note": "已正确继承前问与只给第一步，但通俗第一步被事实校验误拦，空正文并报错。",
+      "answer": "",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": true,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "假如工单反复退回，你先核对什么？只给第一步。",
+        "currentQuestion": "讲得更通俗些。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1608,
+      "error": "模型返回了内容，但没有通过本轮口述校验。请按当前设置重写；若仍失败，可在辅助区查看被拦截的句子和原因。原资料保留。",
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我先看工单是在哪个处理状态被退回的，把退回原因和这个状态对一遍，确认是状态没走对，还是退回理由本身没说清。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3449,
+        "outputTokens": 163,
+        "totalTokens": 3612,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 1913
+      },
+      "callsBefore": 39,
+      "callsAfter": 40,
+      "timing": {
+        "assembly": 13,
+        "dispatch": 12,
+        "requestToToken": 505,
+        "full": null
+      }
+    },
+    {
+      "id": "r7-compound-3",
+      "group": "followup",
+      "level": 5,
+      "question": "我想听你个人干的那部分。",
+      "must": "聚焦本人两项行动，不认领团队试运行或主管决策，不补新职责，不出现残句。",
+      "pass": true,
+      "issue": null,
+      "note": "聚焦本人16条分类和6个状态，未认领团队试运行或主管决策，合句完整。",
+      "answer": "在桥泊工单项目中，我整理16条客诉分类，核对6个处理状态。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 5,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "我想听你个人干的那部分。",
+        "currentQuestion": "我想听你个人干的那部分。",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": true,
+            "requiresAntecedent": true,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "整理客诉分类和核对处理状态的具体过程、发现的问题及后续调整，资料中未记录。"
+      ],
+      "durationMs": 1369,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3175,
+        "outputTokens": 157,
+        "totalTokens": 3332,
+        "cachedInputTokens": 2048,
+        "uncachedInputTokens": 1127
+      },
+      "callsBefore": 40,
+      "callsAfter": 41,
+      "timing": {
+        "assembly": 15,
+        "dispatch": 14,
+        "requestToToken": 417,
+        "tokenToBody": 160,
+        "paint": 8,
+        "visible": 614,
+        "full": 1321
+      }
+    }
+  ],
+  "bodyValidationErrors": [
+    "r7-past-2",
+    "r7-future-1",
+    "r7-compound-2"
+  ],
+  "validWithoutBody": [
+    "r7-past-8",
+    "r7-fact-3",
+    "r7-fact-4",
+    "r7-fact-6"
+  ],
+  "passedVisibleCohort": {
+    "samples": 24,
+    "within1s": 22
+  },
+  "failedCases": [
+    {
+      "id": "r7-depth-1",
+      "issue": "missing-completion-standard",
+      "note": "解释与优先核对对象有效；只有找出卡点，没有说明怎样确认这次核对已完成。未满足本档冻结的完成标准要求。"
+    },
+    {
+      "id": "r7-depth-6",
+      "issue": "conditional-method-rejected",
+      "note": "主路径保留，但如果状态口径本身没问题的备选整段被误拦。缺少前提不成立时的调整，未达到6档要求。"
+    },
+    {
+      "id": "r7-intro-7",
+      "issue": "spoken-fragments",
+      "note": "主体事实正确，但信息管理专业、工单这边、回访这边被独立收句，经历归纳句被拦。未形成要求的自然介绍主线。"
+    },
+    {
+      "id": "r7-past-2",
+      "issue": "known-action-rejected",
+      "note": "QB状态核对返回空正文并报本地校验错误。已知核对6个状态未能显示；不是接口连接失败。"
+    },
+    {
+      "id": "r7-past-3",
+      "issue": "known-action-missing",
+      "note": "仅保留记录4项差异，遗漏维护10条用例。经历问句被标为open；工作概括未能完整通过。"
+    },
+    {
+      "id": "r7-past-5",
+      "issue": "known-action-missing",
+      "note": "只留下验证成员角色，具体做的是核对13个分单条件被拦，未回答已知本人行动。"
+    },
+    {
+      "id": "r7-past-6",
+      "issue": "multipart-actor-scope",
+      "note": "保留主管决定渠道，但遗漏本人整理分类和核对状态。复合问句的那个人与本人行动范围未完整衔接。"
+    },
+    {
+      "id": "r7-chat-1",
+      "issue": "chat-classified-as-personal-fact",
+      "note": "聊天观点被判为个人事实核对，只贴16条分类并要求补具体客诉，没有承接面试官观点。"
+    },
+    {
+      "id": "r7-chat-5",
+      "issue": "chat-empty-agreement",
+      "note": "只剩我认同这个说法；唯一展开句被拦，没有实质判断或工作含义。"
+    },
+    {
+      "id": "r7-future-1",
+      "issue": "future-method-rejected",
+      "note": "会先拉记录核对原因和状态属于未来方案，却被判无来源个人断言；空正文并报错。"
+    },
+    {
+      "id": "r7-future-3",
+      "issue": "missing-validation",
+      "note": "给了字段与责任两条方向、条件和推荐，但只说以后便于统计漏在哪；未给改进后怎样验证有效的办法。"
+    },
+    {
+      "id": "r7-compound-2",
+      "issue": "inherited-future-method-rejected",
+      "note": "已正确继承前问与只给第一步，但通俗第一步被事实校验误拦，空正文并报错。"
+    }
+  ]
+}
