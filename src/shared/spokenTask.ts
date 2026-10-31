@@ -4,6 +4,7 @@ import type { SourceQuoteUnit } from './sourceQuote'
 import type { GenerateAnswerRequest, NaturalAnswerConfiguration } from './types'
 import { sourceQuotePolicy } from './sourceQuoteProtocol'
 import { spokenIntroductionPlan, spokenIntroductionText, type SpokenIntroductionPlan } from './spokenIntroduction'
+import { namesSpokenEvent, type SpokenEventScope } from './spokenEvents'
 
 type Request = AnswerPolicyInput & Partial<Pick<GenerateAnswerRequest, 'candidateContext' | 'evidence' | 'stage'>>
 export interface SpokenTaskPart {
@@ -17,6 +18,7 @@ export interface SpokenTaskPart {
   planSlots: string[]
   /** IDs refer to the one registry actually sent, never a renumbered subset. */
   factIds: string[]
+  inheritedEvent?: { id: string; title: string }
 }
 export interface SpokenTaskContract {
   revision: 1
@@ -40,14 +42,22 @@ export function buildSpokenTaskContract(request: Request, policy: NaturalAnswerC
   const context = { ...request, question: effective.question, evidence: request.evidence ?? [] }
   const units = registry ?? spokenFactUnits(context).units
   const questions = explicitAnswerParts(effective.question)
+  const events = [...new Map(units.flatMap(unit => unit.eventScope ? [[unit.eventScope.id, unit.eventScope] as const] : [])).values()]
+  let precedingEvents: SpokenEventScope[] = []
   const parts = questions.map((question, index): SpokenTaskPart => {
     const task = effectiveAnswerPolicy({ ...request, question, actualDialogue: undefined }, policy)
     const firstStepOnly = task.allowMethods && requestsOnlyFirstStep(question)
-    const selected = questions.length > 1 ? new Set(spokenFactUnits({ ...context, question }).units.map(key)) : undefined
+    const named = events.filter(event => namesSpokenEvent(question, event))
+    // Carry only a unique, explicitly named event from an earlier part of
+    // this same question. Do not resolve unrelated or ambiguous dialogue.
+    const inherited = !named.length && precedingEvents.length === 1 && /那个人|那位|(?<!其|别)他(?!人|们)|她(?!们)|(?:这|那|该)(?:个项目|段经历|件事)/u.test(question) ? precedingEvents[0] : undefined
+    if (named.length) precedingEvents = named
+    const selected = questions.length > 1 ? new Set((inherited ? units.filter(unit => unit.eventScope?.id === inherited.id) : spokenFactUnits({ ...context, question }).units).map(key)) : undefined
     return { id: `q${index + 1}`, question, kind: task.kind, label: firstStepOnly ? '第一步' : task.label,
       allowGeneral: task.allowKnowledge || task.allowMethods, deliveryRule: answerDeliveryRule(task),
       firstStepOnly, planSlots: sourceQuotePolicy({ question, groundingLevel: request.groundingLevel ?? 5, interactionMode: request.interactionMode }, policy).slots,
-      factIds: firstStepOnly ? [] : units.filter(unit => !selected || selected.has(key(unit))).map(unit => unit.id) }
+      factIds: firstStepOnly ? [] : units.filter(unit => !selected || selected.has(key(unit))).map(unit => unit.id),
+      ...(inherited ? { inheritedEvent: { id: inherited.id, title: inherited.title } } : {}) }
   })
   const introduction = parts.length === 1 && request.stage !== 'outline' ? spokenIntroductionPlan(effective, units) : undefined
   if (introduction?.onlyIdentity) { parts[0].factIds = introduction.identityFactIds; parts[0].allowGeneral = false }

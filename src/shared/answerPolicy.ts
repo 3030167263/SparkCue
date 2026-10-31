@@ -57,11 +57,14 @@ export function resolveAnswerQuestion(input: AnswerPolicyInput): { question: str
 }
 
 export function classifyAnswerTask(input: AnswerPolicyInput): { kind: AnswerTaskKind; question: string; current: string; inherited: boolean; mixed: boolean } {
-  const resolved = resolveAnswerQuestion(input), question = resolved.question
+  const resolved = resolveAnswerQuestion(input)
+  // Keep the full text for the model and history. Classification alone omits
+  // a quoted quantity comparison that is not asking for a candidate fact.
+  const question = input.interactionMode === 'chat' ? resolved.question.split(/[，,。；;！？!?]/u).filter(clause => !/(?:不只|不仅|不光|不单|而不是|不是只?)(?:看|比|在于|取决于).{0,30}(?:多少|多久|几(?:个|条|份|天|周))/u.test(clause)).join('，') : resolved.question
   const introduction = INTRODUCTION.test(question)
   const hypothetical = /^(?:那|你)?(?:如果|假设|假如)/u.test(question)
   const actions = explicitAnswerParts(question).map(analyzeActionRequest)
-  const past = actions.some(action => action.time === 'past') || !hypothetical && !actions.every(action => action.time === 'future') && /当时|以前|过去|做过|负责过|参与过|后来.{0,16}(?:怎么|怎样|如何|重新安排|处理)|怎么做的|如何推动|怎么定的|为什么停|(?:最近|之前|那段).{0,10}(?:实习|经历|项目)|(?:你|本人).{0,8}(?:做了什么|做了哪些|负责什么|负责哪些|承担什么)|具体.{0,6}经历/u.test(question)
+  const past = actions.some(action => action.time === 'past') || !hypothetical && !actions.every(action => action.time === 'future') && /当时|以前|过去|做过|负责过|参与过|(?:后来|那次).{0,16}(?:怎么|怎样|如何|重新安排|处理)|怎么做的|如何推动|怎么定的|为什么停|(?:最近|之前|那段).{0,10}(?:实习|经历|项目)|(?:你|本人).{0,8}(?:做了什么|做了哪些|负责什么|负责哪些|承担什么)|具体.{0,6}经历/u.test(question)
   const concept = /如何理解|怎么理解|怎样理解|什么是|是什么意思|解释(?:一下|下)?|(?:原理|机制|概念|区别|为什么会)|谈谈.{0,10}(?:认识|理解)/u.test(question)
   const opinion = /怎么看|怎么看待|你觉得|你认为|你的看法|你认同|你赞同|如何看待/u.test(question)
   const scenario = !past && (actions.some(action => action.time === 'future') || /如果|假设|假如|你会|会怎样|你打算|如何设计|怎么设计|你建议|应当如何|(?:怎么|如何|怎样)(?:处理|解决|验证|优化|治理|判断|安排)/u.test(question))
