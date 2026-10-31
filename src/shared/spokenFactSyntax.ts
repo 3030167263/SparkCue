@@ -1,7 +1,7 @@
 import type { SourceQuoteUnit } from './sourceQuote'
 import { contextualSpokenFact } from './spokenEvents'
 
-const OWN_ACTION = /^我(?:(?:没有|从未|未|不曾|曾经|主要|实际|独立|亲自))*(?:协助|参与|负责|整理|校验|核对|记录|维护|复核|提交|访谈|完成|调研|统计|处理|累计|设计|开发|测试|汇总|梳理|收集|跟进|对接|编写|推动)(?![了过]?的)/u
+const OWN_ACTION = /^我(?:(?:没有|从未|未|不曾|曾经|主要|实际|独立|亲自))*(?:协助|参与|负责|整理|校验|核验|核对|对照|检查|记录|维护|复核|提交|访谈|完成|调研|统计|处理|累计|设计|开发|测试|汇总|梳理|收集|跟进|对接|编写|推动)(?![了过]?的)/u
 export function hasSimpleOwnAction(unit: SourceQuoteUnit): boolean {
   const base = unit.baseText ?? unit.text
   return OWN_ACTION.test(base) && !base.includes('的')
@@ -50,7 +50,7 @@ export function spokenFactSurfaceForms(unit: SourceQuoteUnit): string[] {
   if (syntax.kind === 'own-action' && scope) {
     // These are presentations of this exact predicate, not inferred work.
     // A bare continuation is accepted separately only after a verified role.
-    const forms = [`我具体做的是${syntax.predicate}`, `我做的是${syntax.predicate}`]
+    const forms = ['我具体做的是', '我主要做的是', '我实际做的是', '我亲手做的是', '我亲自做的是', '我做的是'].map(prefix => prefix + syntax.predicate)
     const counted = syntax.predicate.match(/^([^\d]+)(\d+(?:\.\d+)?(?:条|个|份|项|位|名|次|人))(.+)$/u)
     if (counted && !/没有|从未|不曾|未|不/u.test(counted[1])) {
       const [, action, quantity, object] = counted

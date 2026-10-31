@@ -59,6 +59,7 @@ const server = http.createServer(async (req, res) => {
   if (quantityFixture) response = '<<<SPARKCUE_NEEDS_INPUT_V1>>>请再确认维护数量。'
   if (perspectiveFixture) response = '我同意这个说法。\n我首先会怀疑交接信息没有对齐。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'chat', focus: '当前观点', questionQuote: '边界讲清楚' } })
   if (syntaxFixture) response = (syntaxFixture === 'role' ? '我在槐溪项目是测试成员，核对16个阈值。' : '在槐溪项目中，我核对16个阈值。') + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '原文角色与行动', questionQuote: '槐溪项目' } })
+  if (syntaxFixture === 'actions') response = '我亲手做的是两块：一是维护了8条用例，二是核对了6份反馈。<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '本人两项原文行动', questionQuote: '星舟项目' } })
   if (taskFixture === 'first-step' && currentInput(body) === '说得更直白一点。') response = taskBody + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'follow-up', focus: '第一步的直白表达', questionQuote: '说得更直白一点' } })
   if (introductionFixture) {
     const selection = [units.find(item => item.text.startsWith('我叫')), ...units.filter(item => item.text.startsWith('在星舟项目中，')).slice(0, 2)].filter(Boolean)
@@ -447,6 +448,25 @@ try {
     await page.getByText('按本题要求只显示数量：16个', { exact: true }).locator('..').screenshot({ path: path.join(artifacts, '0521-quantity-projection-detail.png') })
     syntaxFixture = ''
     report.checks.push('role-and-own-action-are-composed-with-both-source-spans-retained', 'quantity-only-normal-stream-keeps-source-and-projection-without-false-recovery-notice')
+  }
+  if (process.argv.includes('--action-presentations')) {
+    syntaxFixture = 'actions'
+    const actionQuestion = '星舟项目中，你本人做了哪些工作？'
+    await page.getByPlaceholder('输入测试问题…').fill(actionQuestion)
+    await page.getByTitle('提交测试问题', { exact: true }).click()
+    await waitForCondition(() => page.evaluate(async question => (await window.interviewApi.state.load()).sessions[0]?.answers.some(item => item.question === question && item.speechSupport?.intent), actionQuestion))
+    const actionAnswer = await page.evaluate(async question => (await window.interviewApi.state.load()).sessions[0].answers.find(item => item.question === question && item.speechSupport?.intent), actionQuestion)
+    assert.equal(actionAnswer.answer.trim(), '在星舟项目中，我维护8条用例，核对6份反馈。')
+    assert.deepEqual(actionAnswer.speechSupport.sourceCheck.rejected, [])
+    assert.equal(actionAnswer.speechSupport.sourceCheck.used.length, 2)
+    await page.locator('.final-answer .answer-text').scrollIntoViewIfNeeded()
+    await captureMain('0521-action-presentations-main.png')
+    await page.getByRole('button', { name: /极简面板/ }).first().click()
+    await waitForCondition(async () => (await panel.evaluate(() => window.interviewApi.transparent.current())).answer.includes('维护8条用例，核对6份反馈'))
+    await panel.screenshot({ path: path.join(artifacts, '0521-action-presentations-panel.png') })
+    await panel.keyboard.press('Control+Shift+M')
+    syntaxFixture = ''
+    report.checks.push('source-derived-action-presentation-reaches-main-panel-and-saved-history')
   }
   if (process.argv.includes('--introduction')) {
     introductionFixture = 'complete'

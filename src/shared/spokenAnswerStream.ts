@@ -177,7 +177,9 @@ export class SpokenAnswerStream {
     if (part && this.clarifiedParts.has(part.id) && this.mode !== 'C') { this.reject(text, '当前部分已请求澄清，未继续猜测对象或经过。', 'scope'); return '' }
     if (part?.firstStepOnly && this.mode !== 'C' && (this.mode !== 'P' || this.slot !== 'action' || this.closedFirstParts.has(part.id) || explicitLaterStep(text, Boolean(this.receipts.get(part.id)?.statements)))) { this.reject(text, '当前部分只要求第一步；这段超出指定范围或未关联第一步，未进入正文。', 'scope'); return '' }
     const exacts = this.units.filter(unit => matchesSpokenFact(text, unit))
-    const exact = exacts.find(unit => this.allowsFact(part, unit)) ?? exacts[0]
+    const eligibleExacts = exacts.filter(unit => this.allowsFact(part, unit))
+    if (new Set(eligibleExacts.map(unit => unit.text)).size > 1) { this.reject(text, '这段行动对应多段来源事件，未默认选择其中一段。请明确事件或使用本轮事实编号。', 'scope'); return '' }
+    const exact = eligibleExacts[0] ?? exacts[0]
     if (exact) return this.fact(exact)
     if (this.quantity && text.replace(/[。！？!?\s]+$/gu, '') === this.quantity.text) return this.fact(this.quantity.unit)
     // A verified role establishes this sentence's actor and event. Its omitted
