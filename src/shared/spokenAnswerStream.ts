@@ -190,7 +190,7 @@ export class SpokenAnswerStream {
       flush(); return output
     }
     if (/^(?:当时|那时|以前|过去|曾经|平时|一直|每次|经常)[，,\s]*(?:的)?我(?:更|比较)?(?:关注|关心|看重|在意|倾向)/u.test(text)) { this.reject(text, '过去的偏好或习惯没有对应本人来源，未当作当前观点放行。'); return '' }
-    const perspective = inspectSpokenPerspective(text)
+    const perspective = inspectSpokenPerspective(text, this.mode === 'P' || part?.kind === 'scenario' ? 'prospective' : 'current')
     if (requiresEventOutcomeSource(text, this.units.flatMap(unit => unit.eventScope ? [unit.eventScope] : []), Boolean(this.contract.introduction || part?.kind === 'experience'))) { this.reject(text, '这段项目或人物结果没有对应原文；省略本人主语也不能补写经历或成果。'); return '' }
     const candidate = this.units.find(unit => unit.sourceId === 'candidate-name')?.quote
     const embeddedPersonal = /我(?:对|把)(?:自己|本人).{0,50}(?:负责|参与|主导|带领|完成|做过|管理|提供)/u.test(text)
