@@ -6,7 +6,7 @@ import path from 'node:path'
 import { cleanupFailedWindowsE2e } from './lib/windows-e2e-cleanup.mjs'
 const root = path.resolve(import.meta.dirname, '..'), directory = path.resolve(process.env.SPARKCUE_E2E_ARTIFACT_DIR || path.join(root, 'work/0.5.21/regression'))
 const executable = path.resolve(process.env.E2E_EXECUTABLE || path.join(root, 'dist/win-unpacked/windows.software.exe')), archive = path.join(path.dirname(executable), 'resources/app.asar')
-const r7 = process.argv.includes('--r7')
+const r7 = process.argv.includes('--r7') || process.argv.includes('--r8')
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex'), packageSha256 = hash(await readFile(archive))
 const checks = [
   ['opaque-panel', 'e2e-0521-opaque-panel'], ['continuous-reading', 'e2e-continuous-reading'],

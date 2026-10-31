@@ -1,0 +1,45 @@
+{
+  "candidate": "R8",
+  "status": "local-candidate-awaiting-independent-real-acceptance",
+  "accepted": false,
+  "realAcceptance": "not-run",
+  "sourceCommit": "34ca3d9789c61a5f60f011dd9dde8130bb318eb8",
+  "actualAsarSha256": "4b8d42bb313d61f3168627dab221314d293f64a8d1b3da278acbd89be39d1e71",
+  "exeSha256": "40e654d40a6774faec313f6f98e68aef817771159e6bae967e6181a81f809a00",
+  "paidCalls": 0,
+  "searchCalls": 0,
+  "unitPassed": 1469,
+  "skipped": 2,
+  "desktop": {
+    "passed": true,
+    "groups": 21,
+    "intentChecks": 27
+  },
+  "shortcuts": {
+    "passed": true,
+    "recorded": 17,
+    "readingRoutes": 8,
+    "businessRoutes": 9,
+    "scope": "isolated local command recording and IPC routing; not model/ASR business quality"
+  },
+  "previousRealResult": {
+    "candidate": "R7",
+    "passed": 28,
+    "cases": 40,
+    "required": 38,
+    "calls": 41,
+    "ledgerSha256": "1a4324a1493e2e9e3e6205f05546dc84a6148e8ea807ed22b60729d7df37932a",
+    "unchanged": true
+  },
+  "realFirstCharacter": {
+    "candidate": "R8",
+    "measured": false,
+    "asrIncluded": false
+  },
+  "limitations": [
+    "No independent R8 model quality score yet",
+    "Local protocol and structural checks do not prove semantic completeness",
+    "Ambiguous context01 remains deferred",
+    "No real first-character or ASR timing claim for R8"
+  ]
+}

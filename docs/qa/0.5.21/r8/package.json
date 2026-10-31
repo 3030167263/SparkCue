@@ -1,0 +1,38 @@
+{
+  "candidate": "R8",
+  "accepted": false,
+  "zip": "C:\\Users\\ccq\\Documents\\Codex\\2026-08-29\\github\\outputs\\0.5.21-任务接线与自然承接-候选版-r8-20261031\\SparkCue-Windows-x64-0.5.21-r8-候选版.zip",
+  "zipSha256": "cd6079192a563d895b8d58f38ce09ddb6230b645b14430db3437e129511961f1",
+  "exeSha256": "40e654d40a6774faec313f6f98e68aef817771159e6bae967e6181a81f809a00",
+  "asarSha256": "4b8d42bb313d61f3168627dab221314d293f64a8d1b3da278acbd89be39d1e71",
+  "runtime": {
+    "version": "0.5.21",
+    "arch": "x64",
+    "visible": true,
+    "title": "SparkCue · 为面试来点灵感"
+  },
+  "verifiedFiles": 142,
+  "verifiedDocuments": [
+    {
+      "name": "使用说明.md",
+      "sha256": "3da94f20257b9d96163cc442bf52ea938d0fd012f85d4966e441949319a276b1"
+    },
+    {
+      "name": "本地验收与剩余问题.md",
+      "sha256": "c04d1d0d822a077fdfe1f0eea2c475ec7a1c4800c40d0ec5e4b597b698413338"
+    },
+    {
+      "name": "源码修复与Review.md",
+      "sha256": "ab808b3760af4733946b8ff0215bdca9fa2e7dbad2763579a13a5e650bf75bfa"
+    },
+    {
+      "name": "本地验收记录.json",
+      "sha256": "09569b3129bb20ebc5dce873119c75fb728692b7b6bb6344a133398db123c3eb"
+    },
+    {
+      "name": "R7真实验收与耗时.md",
+      "sha256": "1dae663d37c9fd55240f7e2cd1c2dbb40aeea5913fc5bba3dcc60e1e762e2b92"
+    }
+  ],
+  "paidCalls": 0
+}

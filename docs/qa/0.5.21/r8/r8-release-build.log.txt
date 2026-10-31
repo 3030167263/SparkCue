@@ -1,0 +1,13 @@
+Windows identity ready: windows.software.exe / windows.software.exe
+  • electron-builder  version=26.15.3 os=10.0.26200
+  • loaded configuration  file=C:\Users\ccq\Documents\Codex\2026-08-29\github\work\interview-copilot-mvp\electron-builder.config.cjs
+  • executing @electron/rebuild  electronVersion=44.0.0 arch=x64 buildFromSource=false workspaceRoot=C:\Users\ccq\Documents\Codex\2026-08-29\github\work\interview-copilot-mvp projectDir=./ appDir=./
+  • installing native dependencies  arch=x64
+  • completed installing native dependencies
+  • packaging       platform=win32 arch=x64 electron=44.0.0 appOutDir=dist\r8-candidate\win-unpacked
+  • using custom unpacked Electron distribution  electronDist=node_modules\electron\dist
+  • copying unpacked Electron  source=C:\Users\ccq\Documents\Codex\2026-08-29\github\work\interview-copilot-mvp\node_modules\electron\dist destination=C:\Users\ccq\Documents\Codex\2026-08-29\github\work\interview-copilot-mvp\dist\r8-candidate\win-unpacked
+  • searching for node modules  pm=npm searchDir=C:\Users\ccq\Documents\Codex\2026-08-29\github\work\interview-copilot-mvp
+  • duplicate dependency references  dependencies=["react@18.3.1","react@18.3.1","loose-envify@1.4.0","loose-envify@1.4.0","react@18.3.1"]
+  • updating asar integrity executable resource  executablePath=dist\r8-candidate\win-unpacked\windows.software.exe
+  • executable resource editing and code signing skipped — signAndEditExecutable is false. To skip only code signing while keeping icon and metadata applied, use signExecutable: false instead.  exe=dist\r8-candidate\win-unpacked\windows.software.exe
