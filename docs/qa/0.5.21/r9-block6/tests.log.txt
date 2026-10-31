@@ -1,0 +1,156 @@
+
+> interview-copilot-mvp@0.5.21 test
+> vitest run --maxWorkers=4
+
+
+ RUN  v4.1.11 C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp
+
+ ❯ tests/answerPolicy0521.test.ts (23 tests | 4 failed) 151ms
+     × permits grammar-level fact phrasing and keeps sources available separately 5ms
+     × checks a combined personal sentence clause by clause without losing known facts 2ms
+     × buffers a connector until a verified sentence and separates hypothetical future gaps 1ms
+     × streams a complete sourced clause without waiting for the long sentence to finish 1ms
+ ❯ tests/spokenWordOrder0521.test.ts (6 tests | 3 failed) 103ms
+     × keeps conditions with the following main clause after a verified action 17ms
+     × does not lose an unsupported personal action in an otherwise valid continuation 3ms
+     × never renders a bare connector when it has no following sentence 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/answerPolicy0521.test.ts > 0.5.21 task, spoken sources and stream regressions > permits grammar-level fact phrasing and keeps sources available separately
+AssertionError: expected '' to be '在甲公司中，我协助产品设计' // Object.is equality
+
+- Expected
++ Received
+
+- 在甲公司中，我协助产品设计
+
+ ❯ tests/answerPolicy0521.test.ts:108:19
+    106|     const decoder = new SpeechStreamDecoder(request, 'facts-first-infe…
+    107|     const first = decoder.push('我主要协助产品设计。')
+    108|     expect(first).toBe('在甲公司中，我协助产品设计')
+       |                   ^
+    109|     const finished = decoder.finish()
+    110|     expect(first + finished.text).toBe('在甲公司中，我协助产品设计。\n')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  tests/answerPolicy0521.test.ts > 0.5.21 task, spoken sources and stream regressions > checks a combined personal sentence clause by clause without losing known facts
+AssertionError: expected '' to contain '我叫林舟'
+
+- Expected
++ Received
+
+- 我叫林舟
+
+ ❯ tests/answerPolicy0521.test.ts:118:20
+    116|     const decoder = new SpeechStreamDecoder(request, 'facts-first-infe…
+    117|     const output = decoder.push('我叫林舟，在甲公司做过产品实习生，我调研了30位用户，我主导了预算谈判。')
+    118|     expect(output).toContain('我叫林舟')
+       |                    ^
+    119|     expect(output).toContain('我在甲公司担任产品实习生')
+    120|     expect(output).toContain('我在甲公司担任产品实习生，调研30位用户')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  tests/answerPolicy0521.test.ts > 0.5.21 task, spoken sources and stream regressions > buffers a connector until a verified sentence and separates hypothetical future gaps
+AssertionError: expected '' to be '另外，在甲公司中，我协助产品设计' // Object.is equality
+
+- Expected
++ Received
+
+- 另外，在甲公司中，我协助产品设计
+
+ ❯ tests/answerPolicy0521.test.ts:130:39
+    128|     const decoder = new SpeechStreamDecoder(request, 'facts-first-infe…
+    129|     expect(decoder.push('另外\n')).toBe('')
+    130|     expect(decoder.push('我也协助产品设计。')).toBe('另外，在甲公司中，我协助产品设计')
+       |                                       ^
+    131|     expect(decoder.push('<<<SPARKCUE_NEEDS_INPUT_V1>>>如果面试官继续追问，可补充真实评…
+    132|     const support = decoder.finish().support
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  tests/answerPolicy0521.test.ts > 0.5.21 task, spoken sources and stream regressions > streams a complete sourced clause without waiting for the long sentence to finish
+AssertionError: expected '' to be '我叫林舟。\n' // Object.is equality
+
+- Expected
++ Received
+
+- 我叫林舟。
+-
+
+ ❯ tests/answerPolicy0521.test.ts:142:35
+    140|   it('streams a complete sourced clause without waiting for the long s…
+    141|     const decoder = new SpeechStreamDecoder(request, 'facts-first-infe…
+    142|     expect(decoder.push('我叫林舟，')).toBe('我叫林舟。\n')
+       |                                   ^
+    143|     expect(decoder.push('我主导了整个项目。')).toBe('')
+    144|     expect(decoder.finish().support.sourceCheck?.rejected).toHaveLengt…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  tests/spokenWordOrder0521.test.ts > bounded event word order and complete comma continuations > keeps conditions with the following main clause after a verified action
+AssertionError: expected '能看出规则一多，执行成本就可能增加。\n' to be '在星港项目中，我校验12条分类规则。\n能看出规则一多，执行成本就可能增加…' // Object.is equality
+
+- Expected
++ Received
+
+- 在星港项目中，我校验12条分类规则。
+  能看出规则一多，执行成本就可能增加。
+
+
+ ❯ tests/spokenWordOrder0521.test.ts:17:18
+     15|  it('keeps conditions with the following main clause after a verified …
+     16|   const answer=decode('我在星港项目里校验过12条分类规则，能看出规则一多，执行成本就可能增加。')
+     17|   expect(answer).toBe('在星港项目中，我校验12条分类规则。\n能看出规则一多，执行成本就可能增加。\n')
+       |                  ^
+     18|   expect(answer).not.toContain('规则一多。')
+     19|  })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  tests/spokenWordOrder0521.test.ts > bounded event word order and complete comma continuations > does not lose an unsupported personal action in an otherwise valid continuation
+AssertionError: expected '' to be '在星港项目中，我校验12条分类规则。\n' // Object.is equality
+
+- Expected
++ Received
+
+- 在星港项目中，我校验12条分类规则。
+-
+
+ ❯ tests/spokenWordOrder0521.test.ts:22:18
+     20|  it('does not lose an unsupported personal action in an otherwise vali…
+     21|   const answer=decode('我在星港项目里校验12条分类规则，我以前独立开发规则引擎，因此积累了丰富经验。')
+     22|   expect(answer).toBe('在星港项目中，我校验12条分类规则。\n')
+       |                  ^
+     23|  })
+     24|  it('never renders a bare connector when it has no following sentence'…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  tests/spokenWordOrder0521.test.ts > bounded event word order and complete comma continuations > never renders a bare connector when it has no following sentence
+AssertionError: expected '' to be '也在星港项目中，我校验12条分类规则。\n' // Object.is equality
+
+- Expected
++ Received
+
+- 也在星港项目中，我校验12条分类规则。
+-
+
+ ❯ tests/spokenWordOrder0521.test.ts:26:43
+     24|  it('never renders a bare connector when it has no following sentence'…
+     25|   expect(decode('也。')).toBe('')
+     26|   expect(decode('也。\n我在星港项目里校验12条分类规则。')).toBe('也在星港项目中，我校验12条分类规则。\n')
+       |                                           ^
+     27|  })
+     28|  it('preserves the result at every packet boundary',()=>{
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  2 failed | 169 passed | 1 skipped (172)
+      Tests  7 failed | 1613 passed | 2 skipped (1622)
+   Start at  20:02:32
+   Duration  28.57s (transform 4.43s, setup 0ms, import 19.97s, tests 54.69s, environment 17ms)
+

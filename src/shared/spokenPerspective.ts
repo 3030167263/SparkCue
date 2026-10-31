@@ -7,6 +7,9 @@ const ACTION = '(?:负责|参与|主导|带领|推动|整理|提交|提供|协�
 const PAST_ACTION = new RegExp(`^(?:(?:当时|那时|以前|过去|曾经|去年|前年|之前|此前)[，,\\s]*(?:主要|独立|亲自)?${ACTION}|(?:主要|独立|亲自)?${ACTION}(?:了|过))`, 'u')
 const HEAD = /我((?:(?:也|更|很|比较|首先|先|可能|暂时|目前|现在|就|仍然|仍))*?(?:不(?:太|完全|一定)?|并不|未必)?)(同意|认同|赞同|理解|认为|觉得|建议|倾向(?:于)?|愿意|希望|会|可以|打算|计划|准备先|想先)/gu
 const CAPABILITY = /^(?:说)?(?:Python|JavaScript|Java|SQL|C\+\+|英语|日语|法语|德语|(?:\d+|[一二三四五六七八九十两几]+)(?:种|门|项))/iu
+// A job preference is personal information, even in future tense. Ordinary
+// technical proposals and cooperation in this conversation remain viewpoints.
+const CAREER_INTENT = /我(?:也|更|很|比较|首先|先|可能|暂时|目前|现在|就|仍然|仍|非常|特别|一直|确实|真心)*(?:不(?:太|完全|一定)?|并不|未必)?(?:希望|想|愿意|期待)(?:能|能够|有机会)?(?:加入|进入|入职|留在|(?:在|来|到)(?:贵司|贵公司|这家公司|贵团队|贵部门))/u
 
 /** A completed project/team outcome is still personal history when I is
  * omitted. Only explicit outcome syntax is recognized, not semantic overlap.
@@ -39,7 +42,7 @@ export function requiresEventOutcomeSource(text: string, events: SpokenEventScop
  * personal assertion and omitted-subject past clause is still checked. This
  * does not make an entire sentence safe merely because it begins 我认为. */
 export function inspectSpokenPerspective(text: string, frame: 'current' | 'prospective' = 'current'): { checkedText: string; requiresPersonalSource: boolean } {
-  let historical = false, historicalClaim = false
+  let historical = false, historicalClaim = CAREER_INTENT.test(text)
   let checkedText = text.split(/([，,；;])/u).map(clause => {
     if (/^[，,；;]$/u.test(clause)) return clause
     const current = clause.trim()

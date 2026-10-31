@@ -62,11 +62,15 @@ export function buildSpokenTaskContract(request: Request, policy: NaturalAnswerC
     const personalOnly = task.actionRequests?.some(action => action.personalOnly) ?? false
     const inheritedUnits = inherited ? units.filter(unit => unit.eventScope?.id === inherited.id && (!personalOnly || /^我(?!们)/u.test(unit.baseText ?? unit.text) && !/^我(?:在.+(?:担任|学习)|叫)/u.test(unit.baseText ?? unit.text))) : undefined
     const selected = questions.length > 1 ? new Set((inheritedUnits ?? (decisionReferencePartId ? units : spokenFactUnits({ ...context, question }).units)).map(key)) : undefined
+    // With knowledge disabled, do not replace a missing explanation with an
+    // arbitrary personal fact. Explicit factual examples remain available.
+    const conceptOnly = task.kind === 'concept' && !task.allowKnowledge && !task.allowMethods && !named.length
+      && !/结合.{0,16}(?:简历|资料|经历|项目)|(?:拿|用).{0,16}(?:经历|项目).{0,10}(?:举例|说明|解释)|(?:你|本人).{0,12}(?:经历|项目).{0,8}(?:举例|说明)/u.test(question)
     return { id: `q${index + 1}`, question, kind: task.kind, label: firstStepOnly ? '第一步' : task.label,
       allowGeneral: task.allowKnowledge || task.allowMethods, deliveryRule: answerDeliveryRule(task),
       firstStepOnly, planSlots: explanation ? explanation.map(([id]) => id) : sourceQuotePolicy({ question, groundingLevel: request.groundingLevel ?? 5, interactionMode: request.interactionMode }, policy).slots,
       ...(explanation ? { planDescriptions: Object.fromEntries(explanation) } : {}),
-      factIds: firstStepOnly ? [] : units.filter(unit => !selected || selected.has(key(unit))).map(unit => unit.id),
+      factIds: firstStepOnly || conceptOnly ? [] : units.filter(unit => !selected || selected.has(key(unit))).map(unit => unit.id),
       ...(inherited ? { inheritedEvent: { id: inherited.id, title: inherited.title } } : {}),
       ...(decisionReferencePartId ? { decisionReferencePartId } : {}) }
   })
