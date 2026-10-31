@@ -1,0 +1,27 @@
+
+ RUN  v4.1.11 C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp
+
+ ❯ tests/evaluationBudget.test.ts (7 tests | 1 failed) 8057ms
+     × appends the explicitly approved sixty calls without resetting or rewriting the original ledger 5030ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/evaluationBudget.test.ts > release QA durable hard budget > appends the explicitly approved sixty calls without resetting or rewriting the original ledger
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/evaluationBudget.test.ts:76:3
+     74|   })
+     75|
+     76|   it('appends the explicitly approved sixty calls without resetting or…
+       |   ^
+     77|     await expect(authorizeOctober24Extension(ledger)).rejects.toThrow(…
+     78|     for (let i = 0; i < 96; i++) await reserveEvaluationCall(ledger)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 158 passed | 1 skipped (160)
+      Tests  1 failed | 1363 passed | 2 skipped (1366)
+   Start at  09:26:36
+   Duration  25.27s (transform 26.19s, setup 0ms, import 56.58s, tests 85.97s, environment 32ms)
+
