@@ -27,7 +27,9 @@ export function spokenFactSyntax(unit: SourceQuoteUnit): SpokenFactSyntax | unde
   if (scope) {
     const role = base.match(/^我在([^，,。；;]+)担任([^，,。；;]+)$/u)
     const names = [scope.title, ...scope.aliases].flatMap(name => scope.kind === 'project' && !name.endsWith('项目') ? [name, `${name}项目`] : [name])
-    if (role && names.includes(role[1]) && !/没有|并非|不是|不曾|未曾|假设|如果/u.test(role[2])) return { kind: 'candidate-role', actor: '我', role: role[2], location: role[1], eventId: scope.id }
+    const location = role?.[1].replace(/\s*[（(](?:简称|又称|英文名).*$/u, '').trim()
+    const declaredLocation = role && location && names.includes(location) && (names.includes(role[1]) || scope.aliases.length > 0 && scope.anchorQuote.includes(role[1]))
+    if (role && declaredLocation && !/没有|并非|不是|不曾|未曾|假设|如果/u.test(role[2])) return { kind: 'candidate-role', actor: '我', role: role[2], location, eventId: scope.id }
     // Relative/possessive clauses can change the subject. Preserve them whole.
     if (hasSimpleOwnAction(unit) && unit.text === contextualSpokenFact(base, scope)) return { kind: 'own-action', actor: '我', predicate: base.slice(1), eventId: scope.id }
   }

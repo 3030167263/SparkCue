@@ -1,0 +1,47 @@
+
+ RUN  v4.1.11 C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp
+
+ ❯ tests/candidateContentR10.test.ts (20 tests | 2 failed) 63ms
+     × verifies a role prefix as context without forcing it into an action-only answer 17ms
+     × sends the same action-only contract as the decoder instead of keeping it local 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/candidateContentR10.test.ts > R10 personal content follows the same explicit actor and requested facet > verifies a role prefix as context without forcing it into an action-only answer
+AssertionError: expected '在沄桥设备返修项目中，我记录8项交付差异。\n' to contain '核验31份派工单，记录8项交付差异'
+
+- Expected
++ Received
+
+- 核验31份派工单，记录8项交付差异
++ 在沄桥设备返修项目中，我记录8项交付差异。
++
+
+ ❯ tests/candidateContentR10.test.ts:69:18
+     67|     const stream = new SpeechStreamDecoder(request, 'facts-first-infer…
+     68|     const text = stream.push('我在沄桥设备返修项目担任流程助理，主要做的是核验31份派工单，并记录8项交付差异…
+     69|     expect(text).toContain('核验31份派工单，记录8项交付差异')
+       |                  ^
+     70|     expect(text).not.toContain('担任')
+     71|     expect(stream.finish().support.sourceCheck?.used).toHaveLength(2)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/candidateContentR10.test.ts > R10 personal content follows the same explicit actor and requested facet > sends the same action-only contract as the decoder instead of keeping it local
+TypeError: Cannot read properties of undefined (reading 'spokenTaskContract')
+ ❯ tests/candidateContentR10.test.ts:79:27
+     77|     const request = { ...input, question: 'YQ中你本人做了哪些工作？' }, units = s…
+     78|     const assembly = assemblePrompt(workspace, request), contract = bu…
+     79|     expect(assembly.trace.spokenTaskContract).toEqual(contract)
+       |                           ^
+     80|     const module = assembly.modules.find(module => module.id === 'runt…
+     81|     expect(module.included).toBe(true)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 3 passed (4)
+      Tests  2 failed | 78 passed (80)
+   Start at  22:33:45
+   Duration  1.39s (transform 1.07s, setup 0ms, import 3.16s, tests 235ms, environment 0ms)
+

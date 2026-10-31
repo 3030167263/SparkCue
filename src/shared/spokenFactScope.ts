@@ -2,11 +2,10 @@ import { classifyAnswerTask, explicitAnswerParts, requestsPersonalContribution }
 import type { GenerateAnswerRequest } from './types'
 import type { SourceQuoteUnit } from './sourceQuote'
 import { spokenSourceText, namesSpokenEvent, type SpokenEventScope } from './spokenEvents'
-import { analyzeActionRequest } from './actionRequest'
+import { analyzeActionRequest, matchesCandidateActor } from './actionRequest'
 import { hasOwnActionHead } from './spokenFactSyntax'
 
 type Context = Pick<GenerateAnswerRequest, 'question' | 'candidateContext' | 'evidence' | 'actualDialogue'>
-const isOwnAction = (unit: SourceQuoteUnit): boolean => /^我(?!们)/u.test(unit.baseText ?? unit.text) && !/^我(?:在.+(?:担任|学习)|叫)/u.test(unit.baseText ?? unit.text)
 const words = new Intl.Segmenter('zh', { granularity: 'word' })
 const taskWords = new Set('当时 以前 过去 后来 之前 最近 目前 现在 本人 个人 亲手 亲自 部分 那部分 贡献 动作 团队 整个 你们 负责 承担 参与 主导 支持 工作 经历 具体 主要 说明 介绍 讲清楚 清楚 重点 数量 时间 原因 做法 方法 如何 怎样 怎么 什么 哪些 多少 为什么 分别 只有 只说 只要 说说 相关 实际 一共 最终 结果 以及 还有 其他 什么样'.split(' '))
 const taskOnly = (text: string) => taskWords.has(text) || text === '自己' || /^(?:(?:亲手|亲自|个人|本人|具体|主要)?(?:做|干|负责|承担)(?:了|过)?(?:的|部分)?)$/u.test(text)
@@ -38,6 +37,10 @@ export function selectSpokenFactScope(context: Context, units: SourceQuoteUnit[]
   // allow-list in the task contract, using stable original source positions.
   if (explicitAnswerParts(task.question).length > 1) return { units, excluded: 0 }
   const personalFollowup = requestsPersonalContribution(context.question)
+  const action = analyzeActionRequest(context.question)
+  // Retain the actor's verified role as parsing context. Output eligibility is
+  // selected separately by the task contract, not by deleting source context.
+  const requestedContent = (unit: SourceQuoteUnit) => matchesCandidateActor(unit.baseText ?? unit.text, action)
   // Scalar personal fields already use sourceQuoteUnits' facet filtering.
   // Event selection must not reinterpret a salary synonym or remove a name.
   const namedEvent = ['open', 'personal-fact'].includes(task.kind) && units.some(unit => unit.eventScope && namesSpokenEvent(task.question, unit.eventScope))
@@ -65,7 +68,6 @@ export function selectSpokenFactScope(context: Context, units: SourceQuoteUnit[]
   // personal answers. An event anchor is context, not the candidate's action.
   const namesKnownEvent = (query: string) => [...groups.values()].some(group => group.event ? namesSpokenEvent(query, group.event) : namesLegacyEvent(query, group.text))
   const explicitCurrent = personalFollowup && (/项目|经历/u.test(context.question) || namesKnownEvent(context.question))
-  const action = analyzeActionRequest(context.question)
   const requiresAntecedent = personalFollowup && action.requiresAntecedent
   const preceding = personalFollowup && (requiresAntecedent || action.contextualContribution) ? [...(context.actualDialogue?.turns ?? [])].reverse().find(turn => turn.speaker === 'interviewer' && turn.text !== context.question && (!requestsPersonalContribution(turn.text) || /项目|经历/u.test(turn.text) || namesKnownEvent(turn.text)))?.text : undefined
   const previous = preceding && classifyAnswerTask({ question: preceding }).kind !== 'scenario' ? preceding : undefined
@@ -75,7 +77,7 @@ export function selectSpokenFactScope(context: Context, units: SourceQuoteUnit[]
   const queries = question.split(/和|与|以及|分别|再说说/u).map(text => ({ text, terms: terms(text) })).filter(query => query.terms.length)
   if (!queries.length) {
     if (missingReference) return { units: [], excluded: units.length, reason: '当前实际对话没有明确所问事件，未从简历或AI建议猜测项目。请先确认是哪段经历。' }
-    const direct = personalFollowup ? units.filter(isOwnAction) : units
+    const direct = personalFollowup ? units.filter(requestedContent) : units
     return { units: direct, excluded: units.length - direct.length }
   }
   const linked = [...groups.values()].filter(group => !group.event && namesLegacyEvent(question, group.text))
@@ -97,7 +99,7 @@ export function selectSpokenFactScope(context: Context, units: SourceQuoteUnit[]
     const best = Math.max(0, ...scored.map(row => row.score))
     if (best) for (const { group, score } of scored) if (score === best) for (const unit of group.units) selected.add(unit)
   }
-  const scoped = units.filter(unit => selected.has(unit) && (!personalFollowup || isOwnAction(unit)))
+  const scoped = units.filter(unit => selected.has(unit) && (!personalFollowup || requestedContent(unit)))
   // If no literal event matched, a direct narrowing can still quote the
   // immediately preceding real answer. Keep it on that turn; do not invent a
   // project relationship. Existing explicitly scoped facts stay preferred.

@@ -185,10 +185,11 @@ export class SpokenAnswerStream {
     // A verified role establishes this sentence's actor and event. Its omitted
     // first-person action can be resolved only against that same source event.
     const roleClauses = text.split(/[，,；;]/u).map(clause => clause.trim()).filter(Boolean)
-    const roleCount = [1, 2].find(count => roleClauses.length > count && this.units.some(unit => spokenFactSyntax(unit)?.kind === 'candidate-role' && matchesSpokenFact(roleClauses.slice(0, count).join('，'), unit) && (this.allowsFact(part, unit))))
-    const role = roleCount ? this.units.find(unit => spokenFactSyntax(unit)?.kind === 'candidate-role' && matchesSpokenFact(roleClauses.slice(0, roleCount).join('，'), unit) && (this.allowsFact(part, unit))) : undefined
+    const roleContext = (unit: SourceQuoteUnit) => this.allowsFact(part, unit) || Boolean(unit.eventScope && this.units.some(action => action.eventScope?.id === unit.eventScope!.id && this.allowsFact(part, action) && spokenFactSyntax(action)?.kind === 'own-action'))
+    const roleCount = [1, 2].find(count => roleClauses.length > count && this.units.some(unit => spokenFactSyntax(unit)?.kind === 'candidate-role' && matchesSpokenFact(roleClauses.slice(0, count).join('，'), unit) && roleContext(unit)))
+    const role = roleCount ? this.units.find(unit => spokenFactSyntax(unit)?.kind === 'candidate-role' && matchesSpokenFact(roleClauses.slice(0, roleCount).join('，'), unit) && roleContext(unit)) : undefined
     if (role) {
-      let output = this.fact(role), pending: string[] = []
+      let output = this.allowsFact(part, role) ? this.fact(role) : '', pending: string[] = []
       const flush = () => {
         if (!pending.length) return
         const remaining = pending.join('，'); pending = []

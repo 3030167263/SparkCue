@@ -29,11 +29,12 @@ describe('R9 source-derived action presentations', () => {
     expect(result.support.sourceCheck?.used).toHaveLength(2)
     expect(result.support.sourceCheck?.rejected).toEqual([])
   })
-  it('uses source-derived grammar after a verified role and keeps the same event', () => {
+  it('uses a verified role as context for requested actions without repeating the unasked role', () => {
     const input = { ...request, candidateContext: { sourceDocumentIds: ['cv'], facts: ['项目经历  苔港项目 · 协作成员 2025.02 – 2025.06 • 我对照11张调拨单。 • 我检查8条拣货规则。'] } }
     const result = decode('我在苔港项目担任协作成员，主要做的是对照11张调拨单，并检查8条拣货规则。', input)
     expect(result.text).toContain('对照11张调拨单，检查8条拣货规则')
-    expect(result.support.sourceCheck?.used).toHaveLength(3)
+    expect(result.text).not.toContain('担任协作成员')
+    expect(result.support.sourceCheck?.used).toHaveLength(2)
     expect(result.support.sourceCheck?.rejected).toEqual([])
   })
   it.each(['我主要做的是对照12张调拨单。', '我实际做的是设计11张调拨单。', '我亲手做的是独立对照11张调拨单。', '我主要做的是没有对照11张调拨单。', '我实际做的是团队完成试运行。'])('rejects a changed relation: %s', raw => {

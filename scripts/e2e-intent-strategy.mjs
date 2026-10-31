@@ -61,6 +61,7 @@ const server = http.createServer(async (req, res) => {
   if (syntaxFixture) response = (syntaxFixture === 'role' ? '我在槐溪项目是测试成员，核对16个阈值。' : '在槐溪项目中，我核对16个阈值。') + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '原文角色与行动', questionQuote: '槐溪项目' } })
   if (syntaxFixture === 'actions') response = '我亲手做的是两块：一是维护了8条用例，二是核对了6份反馈。<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '本人两项原文行动', questionQuote: '星舟项目' } })
   if (syntaxFixture === 'sheets') response = '在槐溪项目中，我对照18张记录表。<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '原文记录表数量', questionQuote: '几张记录表' } })
+  if (syntaxFixture === 'role-context') response = '我在槐溪项目担任测试成员，主要做的是核对16个阈值。<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '本人行动', questionQuote: '你本人做了什么' } })
   if (taskFixture === 'first-step' && currentInput(body) === '说得更直白一点。') response = taskBody + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'follow-up', focus: '第一步的直白表达', questionQuote: '说得更直白一点' } })
   if (introductionFixture) {
     const selection = [units.find(item => item.text.startsWith('我叫')), ...units.filter(item => item.text.startsWith('在星舟项目中，')).slice(0, 2)].filter(Boolean)
@@ -508,6 +509,24 @@ try {
     report.checks.push('literal-count-normal-stream-keeps-exact-measure-and-provenance', 'negated-quantity-only-keeps-full-source-sentence')
   }
   if (process.argv.includes('--introduction')) {
+    if (process.argv.includes('--candidate-content')) {
+      syntaxFixture = 'role-context'
+      const question = '槐溪项目你本人做了什么？'
+      await page.getByPlaceholder('输入测试问题…').fill(question)
+      await page.getByTitle('提交测试问题', { exact: true }).click()
+      await waitForCondition(() => page.evaluate(async q => (await window.interviewApi.state.load()).sessions[0]?.answers.some(answer => answer.question === q && answer.speechSupport?.intent), question))
+      const answer = await page.evaluate(async q => (await window.interviewApi.state.load()).sessions[0].answers.find(answer => answer.question === q && answer.speechSupport?.intent), question)
+      assert.equal(answer.answer.trim(), '在槐溪项目中，我核对16个阈值。')
+      assert.equal(answer.speechSupport.sourceCheck.used.length, 1)
+      assert.deepEqual(answer.speechSupport.sourceCheck.rejected, [])
+      assert.ok(answer.promptTrace.spokenTaskContract)
+      assert.ok(answer.promptTrace.modules.some(module => module.id === 'runtime-spoken-task-contract' && module.included))
+      assert.deepEqual(answer.promptTrace.providerRequest.body, requests.findLast(body => currentInput(body) === question))
+      await page.locator('.final-answer .answer-text').scrollIntoViewIfNeeded()
+      await captureMain('0521-candidate-content-context-main.png')
+      syntaxFixture = ''
+      report.checks.push('factual-request-shares-output-contract-and-keeps-verified-role-as-nonspoken-context')
+    }
     introductionFixture = 'complete'
     const introQuestion = '请做个自我介绍，让我知道你为什么适合这个岗位。'
     await page.getByPlaceholder('输入测试问题…').fill(introQuestion)

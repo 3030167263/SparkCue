@@ -71,6 +71,27 @@ function windowFor(chunks: StreamChunk[], tap?: (chunk: StreamChunk) => void): B
   return { isDestroyed: () => false, webContents: { send: (_channel: string, chunk: StreamChunk) => { chunks.push(chunk); tap?.(chunk) } } } as unknown as BrowserWindow
 }
 describe('natural prose over real local HTTP/SSE transport', () => {
+  it('sends the factual task contract and verifies an unspoken role prefix using the same source event', async () => {
+    runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
+    const input: GenerateAnswerRequest = { ...request('candidate-content-r10-http'), question: 'YQ中你本人做了哪些工作？', evidence: [],
+      candidateContext: { sourceDocumentIds: ['cv'], facts: ['项目经历 沄桥设备返修项目（简称 YQ） · 流程助理 2025.02 – 2025.06 • 我核验31份派工单。 • 我记录8项交付差异。 • 团队完成试运行。'] } }
+    const units = spokenFactUnits(input).units, role = units.find(unit => unit.text.includes('担任流程助理'))!
+    const preview = await previewPrompt({ source: 'published', request: input })
+    expect(preview.spokenTaskContract?.parts[0].factIds).not.toContain(role.id)
+    expect(preview.spokenTaskContract?.parts[0].factIds).toHaveLength(2)
+    expect(preview.modules.find(module => module.id === 'runtime-spoken-task-contract')).toMatchObject({ included: true })
+    responseOverride = '我在沄桥设备返修项目担任流程助理，主要做的是核验31份派工单，并记录8项交付差异。' + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ intent: { act: 'question', focus: '本人行动', questionQuote: '你本人做了哪些工作' } })
+    const chunks: StreamChunk[] = []
+    await generateAnswer(windowFor(chunks), input)
+    const done = chunks.find(chunk => chunk.done)!
+    expect(done.error).toBeUndefined()
+    expect(chunks.map(chunk => chunk.text).join('')).toBe('在沄桥设备返修项目中，我核验31份派工单，记录8项交付差异。\n')
+    expect(done.speechSupport?.sourceCheck?.used).toHaveLength(2)
+    expect(done.speechSupport?.sourceCheck?.rejected).toEqual([])
+    expect(done.promptTrace?.spokenTaskContract).toEqual(preview.spokenTaskContract)
+    expect(captured).toEqual(preview.providerRequest.body)
+  })
+
   it('carries the candidate actual answer through the frozen registry and HTTP request without inventing an event', async () => {
     runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
     const input: GenerateAnswerRequest = { ...request('actual-answer-carry-http'), question: '先把你自己干的部分单独说清楚。', evidence: [],

@@ -1,0 +1,21 @@
+{
+  "paidCalls": 0,
+  "searchCalls": 0,
+  "frozenEvidence": [
+    {
+      "file": "work/0.5.21/r9-holdout40/calls.jsonl",
+      "sha256": "1d65fb953ddee1ee31137181ede7ac8e14671a6285b870f5ddfc172d0c7cb0f8",
+      "unchanged": true
+    },
+    {
+      "file": "work/0.5.21/r8-holdout40/calls.jsonl",
+      "sha256": "011e130cbba169e15b3c9904f7e2acb929bc537b133cfbd2137945cafb6a4f4f",
+      "unchanged": true
+    },
+    {
+      "file": "dist/r9-candidate/win-unpacked/resources/app.asar",
+      "sha256": "2533a44e4a1d227da037789dacd438176db03c4e4dd43f6da62b08359b440def",
+      "unchanged": true
+    }
+  ]
+}

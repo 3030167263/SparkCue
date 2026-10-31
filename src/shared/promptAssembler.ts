@@ -308,10 +308,8 @@ export function assemblePrompt(
   if ((resolved.snapshot.naturalAnswer?.intentPolicyVersion ?? 0) >= 6 && modules.some(item => item.id === SOURCE_QUOTE_MODULE_ID && item.included)) {
     modules.find(item => item.id === 'runtime-output')!.content += '\n本次软件显示协议：个人事实必须输出<<<F:S编号>>>，不能重写成无编号的个人经历句。软件会把编号转换成已核验的自然口述句，用户不会看到标记。通用解释、观点和未来方案直接写自然短句。自我介绍也遵守此协议：姓名已知且本题未要求省略时选姓名，再选相关角色与本人行动；不是要求用户朗读编号。专业理解、观点和方案题的第一句用15～25字先给核心判断，不复述题干，不用空泛寒暄填首句，之后再展开。'
     const task = buildSpokenTaskContract(request, resolved.snapshot.naturalAnswer!.supplementPolicy)
-    if (task.firstStepOnly || task.parts.length > 1 || task.introduction || task.parts.some(part => part.planSlots.length > 0 || part.kind === 'chat')) {
-      spokenTaskContract = task
-      modules.push(runtimeModule('runtime-spoken-task-contract', '本轮需要回应的部分', '说明本题的范围、各部分可用事实和输出关联方式。软件与模型使用同一份要求，控制标记不显示在正文。问题原文作为本轮数据发送。', spokenTaskText(task), 129))
-    }
+    spokenTaskContract = task
+    modules.push(runtimeModule('runtime-spoken-task-contract', '本轮需要回应的部分', '说明本题的范围、各部分可用事实和输出关联方式。软件与模型使用同一份要求，控制标记不显示在正文。问题原文作为本轮数据发送。', spokenTaskText(task), 129))
   }
   modules.push(runtimeModule('runtime-role', '目标岗位', '帮助模型理解本场岗位方向。', request.role.trim() || '未填写', 100))
   modules.push(runtimeModule('runtime-intent-corrections', '本人确认的同岗位意图纠正', '仅使用相同 JD 原文范围内、本人明确确认的复盘记录；不迁移到其他公司，不代替本轮语义判断。可在历史复盘撤回。', request.resolvedIntentCorrections?.content ?? '', 122, Boolean(request.resolvedIntentCorrections?.content)))

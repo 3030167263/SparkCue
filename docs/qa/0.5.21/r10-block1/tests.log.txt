@@ -1,0 +1,62 @@
+
+> interview-copilot-mvp@0.5.21 test
+> vitest run --maxWorkers=4
+
+
+ RUN  v4.1.11 C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp
+
+ ❯ tests/spokenActionPresentationR9.test.ts (17 tests | 1 failed) 66ms
+     × uses source-derived grammar after a verified role and keeps the same event 11ms
+ ❯ tests/spokenEvents0521.test.ts (22 tests | 1 failed) 61ms
+     × recognizes dated PDF headers without requiring physical newlines 25ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/spokenActionPresentationR9.test.ts > R9 source-derived action presentations > uses source-derived grammar after a verified role and keeps the same event
+AssertionError: expected '在苔港项目中，我检查8条拣货规则。\n' to contain '对照11张调拨单，检查8条拣货规则'
+
+- Expected
++ Received
+
+- 对照11张调拨单，检查8条拣货规则
++ 在苔港项目中，我检查8条拣货规则。
++
+
+ ❯ tests/spokenActionPresentationR9.test.ts:35:25
+     33|     const input = { ...request, candidateContext: { sourceDocumentIds:…
+     34|     const result = decode('我在苔港项目担任协作成员，主要做的是对照11张调拨单，并检查8条拣货规则。', inp…
+     35|     expect(result.text).toContain('对照11张调拨单，检查8条拣货规则')
+       |                         ^
+     36|     expect(result.support.sourceCheck?.used).toHaveLength(3)
+     37|     expect(result.support.sourceCheck?.rejected).toEqual([])
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/spokenEvents0521.test.ts > explicit source event boundaries > recognizes dated PDF headers without requiring physical newlines
+AssertionError: expected [ '我维护8条用例', '我核对6份反馈' ] to deeply equal [ '我在星舟智能计划担任测试成员', '我维护8条用例', …(1) ]
+
+- Expected
++ Received
+
+  [
+-   "我在星舟智能计划担任测试成员",
+    "我维护8条用例",
+    "我核对6份反馈",
+  ]
+
+ ❯ tests/spokenEvents0521.test.ts:20:94
+     18|     expect(scopes.map(scope => scope.title)).toEqual(['星舟智能计划', '星海检索项…
+     19|     for (const scope of scopes) expect(flat.slice(scope.anchorStart, s…
+     20|     expect(spokenFactUnits(build(flat, '星舟智能计划中你本人做了什么？')).units.map(u…
+       |                                                                                              ^
+     21|     expect(spokenFactUnits(build(flat, '星海检索项目中你本人做了什么？')).units.map(u…
+     22|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed | 170 passed | 1 skipped (173)
+      Tests  2 failed | 1646 passed | 2 skipped (1650)
+   Start at  22:22:35
+   Duration  29.45s (transform 4.37s, setup 0ms, import 20.77s, tests 56.82s, environment 17ms)
+

@@ -6,6 +6,7 @@ import { sourceQuotePolicy } from './sourceQuoteProtocol'
 import { spokenIntroductionPlan, spokenIntroductionText, type SpokenIntroductionPlan } from './spokenIntroduction'
 import { namesSpokenEvent, type SpokenEventScope } from './spokenEvents'
 import { explanationSlots } from './spokenExplanation'
+import { matchesRequestedCandidateContent } from './actionRequest'
 
 type Request = AnswerPolicyInput & Partial<Pick<GenerateAnswerRequest, 'candidateContext' | 'evidence' | 'stage'>>
 export interface SpokenTaskPart {
@@ -59,8 +60,8 @@ export function buildSpokenTaskContract(request: Request, policy: NaturalAnswerC
     // preceding part. This does not create an alias from a partial title.
     const decisionReferencePartId = !inherited && !named.length && !precedingEvents.length && index > 0 && /由谁决定|谁(?:来)?决定/u.test(questions[index - 1]) && /你(?:和|跟|与)(?:那个人|他|她).{0,8}(?:各自|分别)/u.test(question) ? `q${index}` : undefined
     if (named.length) precedingEvents = named
-    const personalOnly = task.actionRequests?.some(action => action.personalOnly) ?? false
-    const inheritedUnits = inherited ? units.filter(unit => unit.eventScope?.id === inherited.id && (!personalOnly || /^我(?!们)/u.test(unit.baseText ?? unit.text) && !/^我(?:在.+(?:担任|学习)|叫)/u.test(unit.baseText ?? unit.text))) : undefined
+    const requestedAction = task.actionRequests?.find(action => action.personalOnly)
+    const inheritedUnits = inherited ? units.filter(unit => unit.eventScope?.id === inherited.id && (!requestedAction || matchesRequestedCandidateContent(unit.baseText ?? unit.text, requestedAction))) : undefined
     const selected = questions.length > 1 ? new Set((inheritedUnits ?? (decisionReferencePartId ? units : spokenFactUnits({ ...context, question }).units)).map(key)) : undefined
     // With knowledge disabled, do not replace a missing explanation with an
     // arbitrary personal fact. Explicit factual examples remain available.
@@ -70,7 +71,7 @@ export function buildSpokenTaskContract(request: Request, policy: NaturalAnswerC
       allowGeneral: task.allowKnowledge || task.allowMethods, deliveryRule: answerDeliveryRule(task),
       firstStepOnly, planSlots: explanation ? explanation.map(([id]) => id) : sourceQuotePolicy({ question, groundingLevel: request.groundingLevel ?? 5, interactionMode: request.interactionMode }, policy).slots,
       ...(explanation ? { planDescriptions: Object.fromEntries(explanation) } : {}),
-      factIds: firstStepOnly || conceptOnly ? [] : units.filter(unit => !selected || selected.has(key(unit))).map(unit => unit.id),
+      factIds: firstStepOnly || conceptOnly ? [] : units.filter(unit => (!selected || selected.has(key(unit))) && (!requestedAction || matchesRequestedCandidateContent(unit.baseText ?? unit.text, requestedAction))).map(unit => unit.id),
       ...(inherited ? { inheritedEvent: { id: inherited.id, title: inherited.title } } : {}),
       ...(decisionReferencePartId ? { decisionReferencePartId } : {}) }
   })
