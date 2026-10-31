@@ -1,0 +1,52 @@
+{
+  "status": "prepared-not-executed",
+  "paidCalls": 0,
+  "searchCalls": 0,
+  "cases": 40,
+  "requiredPasses": 38,
+  "candidate": "R8",
+  "model": "deepseek-flash",
+  "proposedLimit": 60,
+  "primaryLimit": 40,
+  "proposedAuxiliaryLimit": 20,
+  "authorization": "pending-new-explicit-R8-approval; this file is not authorization",
+  "fixtureSha256": "8725afb196fcef90c33ceec7d860839674e5acdf7ceb18bd837f0a51ff1e606a",
+  "runnerSha256": "4c03763a0e773b84fdf37f6e2e591947759cfa485f852d38f843cb880db3227c",
+  "integrity": [
+    {
+      "file": "dist/r8-candidate/win-unpacked/resources/app.asar",
+      "sha256": "4b8d42bb313d61f3168627dab221314d293f64a8d1b3da278acbd89be39d1e71",
+      "unchanged": true
+    },
+    {
+      "file": "dist/r8-candidate/win-unpacked/windows.software.exe",
+      "sha256": "40e654d40a6774faec313f6f98e68aef817771159e6bae967e6181a81f809a00",
+      "unchanged": true
+    },
+    {
+      "file": "../../outputs/0.5.21-任务接线与自然承接-候选版-r8-20261031/SparkCue-Windows-x64-0.5.21-r8-候选版.zip",
+      "sha256": "cd6079192a563d895b8d58f38ce09ddb6230b645b14430db3437e129511961f1",
+      "unchanged": true
+    },
+    {
+      "file": "work/0.5.21/r7-holdout40/calls.jsonl",
+      "sha256": "1a4324a1493e2e9e3e6205f05546dc84a6148e8ea807ed22b60729d7df37932a",
+      "unchanged": true
+    },
+    {
+      "file": "work/0.5.21/r6-holdout40/calls.jsonl",
+      "sha256": "1340e6ffec8eff1a1527f32e4350ebd6d8e915f1c4ab84b83de22e12b4e6609f",
+      "unchanged": true
+    }
+  ],
+  "realQualityJudgments": "all pending",
+  "timingScope": "Text question finalized to first actually painted body character; ASR excluded; unknown/permission no-body cases reported separately",
+  "freezeRules": [
+    "No product edits during campaign",
+    "No primary retries",
+    "No replacing questions or criteria",
+    "All sent, failed, cancelled and auxiliary requests count",
+    "No search",
+    "No transfer of R6/R7 reserves"
+  ]
+}

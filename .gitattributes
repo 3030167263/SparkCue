@@ -19,3 +19,6 @@ docs/qa/0.5.21/r8-block6/*.log.txt -text whitespace=-trailing-space,-blank-at-eo
 docs/qa/0.5.21/r8-block7/*.log.txt -text whitespace=-trailing-space,-blank-at-eof
 docs/qa/0.5.21/r8-block8/*.log.txt -text whitespace=-trailing-space,-blank-at-eof
 docs/qa/0.5.21/r8/*.log.txt -text whitespace=-trailing-space,-blank-at-eof
+# The next fixed campaign is byte-stable; preparation is not paid-call approval.
+scripts/real-0521-r8-holdout40.mjs -text
+scripts/fixtures/answer-0521-r8-holdout40.mjs -text

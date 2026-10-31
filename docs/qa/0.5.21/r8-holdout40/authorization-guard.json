@@ -1,0 +1,35 @@
+{
+  "scope": "offline negative checks; no R8 approval exists and no paid path was run",
+  "runnerSha256": "4c03763a0e773b84fdf37f6e2e591947759cfa485f852d38f843cb880db3227c",
+  "paidCalls": 0,
+  "credentialPreparation": false,
+  "results": [
+    {
+      "args": [],
+      "exitCode": 1,
+      "rejectedBeforeProfile": true
+    },
+    {
+      "args": [
+        "--user-approved-60"
+      ],
+      "exitCode": 1,
+      "rejectedBeforeProfile": true
+    },
+    {
+      "args": [
+        "--user-approved-40"
+      ],
+      "exitCode": 1,
+      "rejectedBeforeProfile": true
+    },
+    {
+      "args": [
+        "--user-approved-r8-40",
+        "--user-approved-r8-60"
+      ],
+      "exitCode": 1,
+      "rejectedBeforeProfile": true
+    }
+  ]
+}
