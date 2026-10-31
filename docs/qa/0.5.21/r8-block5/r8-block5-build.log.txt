@@ -1,0 +1,9 @@
+
+> interview-copilot-mvp@0.5.21 build
+> npm run typecheck && electron-vite build
+
+
+> interview-copilot-mvp@0.5.21 typecheck
+> tsc --noEmit -p tsconfig.json
+
+src/shared/spokenTask.ts(59,103): error TS18048: 'task.actionRequests' is possibly 'undefined'.

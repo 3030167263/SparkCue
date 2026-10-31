@@ -1,0 +1,11 @@
+{
+  "paidCalls": 0,
+  "searchCalls": 0,
+  "desktopChecks": 25,
+  "unitPassed": 1399,
+  "ocrSkipped": 2,
+  "finalOptionalFieldRefinement": "covered by final build and targeted51, no additional full suite",
+  "R7LedgerSha256": "1a4324a1493e2e9e3e6205f05546dc84a6148e8ea807ed22b60729d7df37932a",
+  "R7BusinessPass": 28,
+  "R7BusinessRequired": 38
+}

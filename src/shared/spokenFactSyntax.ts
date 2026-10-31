@@ -7,6 +7,12 @@ export function hasSimpleOwnAction(unit: SourceQuoteUnit): boolean {
   return OWN_ACTION.test(base) && !base.includes('的')
 }
 
+/** Check a literal source actor, without transferring its action to 我. */
+export function hasSimpleActorAction(unit: SourceQuoteUnit, actor: string): boolean {
+  const base = unit.baseText ?? unit.text
+  return Boolean(actor && base.startsWith(actor) && hasSimpleOwnAction({ ...unit, baseText: `我${base.slice(actor.length)}` }))
+}
+
 /** Syntax derived from a source atom, never from a model assertion. Unknown
  * syntax has no representation here and continues through exact matching. */
 export type SpokenFactSyntax =

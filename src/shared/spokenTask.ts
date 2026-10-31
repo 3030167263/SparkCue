@@ -19,6 +19,7 @@ export interface SpokenTaskPart {
   /** IDs refer to the one registry actually sent, never a renumbered subset. */
   factIds: string[]
   inheritedEvent?: { id: string; title: string }
+  decisionReferencePartId?: string
 }
 export interface SpokenTaskContract {
   revision: 1
@@ -28,7 +29,7 @@ export interface SpokenTaskContract {
 }
 export interface SpokenTaskCoverage {
   contract: SpokenTaskContract
-  parts: Array<{ id: string; status: 'received' | 'empty' | 'unassigned' | 'clarification'; facts: number; statements: number }>
+  parts: Array<{ id: string; status: 'received' | 'empty' | 'unassigned' | 'clarification'; facts: number; statements: number; decisionReference?: { eventId: string; actor: string } }>
   unassignedStatements: number
 }
 export function incompleteSpokenTask(coverage?: SpokenTaskCoverage): boolean {
@@ -51,13 +52,19 @@ export function buildSpokenTaskContract(request: Request, policy: NaturalAnswerC
     // Carry only a unique, explicitly named event from an earlier part of
     // this same question. Do not resolve unrelated or ambiguous dialogue.
     const inherited = !named.length && precedingEvents.length === 1 && /那个人|那位|(?<!其|别)他(?!人|们)|她(?!们)|(?:这|那|该)(?:个项目|段经历|件事)/u.test(question) ? precedingEvents[0] : undefined
+    // The actor can instead be established by a verified decision in the
+    // preceding part. This does not create an alias from a partial title.
+    const decisionReferencePartId = !inherited && !named.length && !precedingEvents.length && index > 0 && /由谁决定|谁(?:来)?决定/u.test(questions[index - 1]) && /你(?:和|跟|与)(?:那个人|他|她).{0,8}(?:各自|分别)/u.test(question) ? `q${index}` : undefined
     if (named.length) precedingEvents = named
-    const selected = questions.length > 1 ? new Set((inherited ? units.filter(unit => unit.eventScope?.id === inherited.id) : spokenFactUnits({ ...context, question }).units).map(key)) : undefined
+    const personalOnly = task.actionRequests?.some(action => action.personalOnly) ?? false
+    const inheritedUnits = inherited ? units.filter(unit => unit.eventScope?.id === inherited.id && (!personalOnly || /^我(?!们)/u.test(unit.baseText ?? unit.text) && !/^我(?:在.+(?:担任|学习)|叫)/u.test(unit.baseText ?? unit.text))) : undefined
+    const selected = questions.length > 1 ? new Set((inheritedUnits ?? (decisionReferencePartId ? units : spokenFactUnits({ ...context, question }).units)).map(key)) : undefined
     return { id: `q${index + 1}`, question, kind: task.kind, label: firstStepOnly ? '第一步' : task.label,
       allowGeneral: task.allowKnowledge || task.allowMethods, deliveryRule: answerDeliveryRule(task),
       firstStepOnly, planSlots: sourceQuotePolicy({ question, groundingLevel: request.groundingLevel ?? 5, interactionMode: request.interactionMode }, policy).slots,
       factIds: firstStepOnly ? [] : units.filter(unit => !selected || selected.has(key(unit))).map(unit => unit.id),
-      ...(inherited ? { inheritedEvent: { id: inherited.id, title: inherited.title } } : {}) }
+      ...(inherited ? { inheritedEvent: { id: inherited.id, title: inherited.title } } : {}),
+      ...(decisionReferencePartId ? { decisionReferencePartId } : {}) }
   })
   const introduction = parts.length === 1 && request.stage !== 'outline' ? spokenIntroductionPlan(effective, units) : undefined
   if (introduction?.onlyIdentity) { parts[0].factIds = introduction.identityFactIds; parts[0].allowGeneral = false }
@@ -69,7 +76,7 @@ export function spokenTaskText(contract: SpokenTaskContract): string {
   if (contract.firstStepOnly) return '当前只要求第一步。它优先于表达档位与详尽度。只输出一个<<<P:action>>>段落并换行，说明第一个动作及必要的判断。不要输出第二步、后续执行方案、无关经历或G扩展段。最后照常输出独立辅助信息。'
   return ['本轮有多个明确要求。按顺序回应，不能用其中一部分代替其他部分。',
     '每部分先写<<<T:q编号>>>，再用已允许的F事实片段或自然口述回答。T标记只用于关联，不显示给用户。每部分只用下列允许的事实编号；不能把其他事件的职责移入本题。个人经过缺少依据时，用独立补充区说明，不改成假设方案。',
-    ...contract.parts.map(part => `${part.id}｜${part.label}：${part.question}\n${part.firstStepOnly ? '这一部分只输出一个P:action段落，给第一步及必要判断，不扩展后续动作。' : `本档表达方式：${part.deliveryRule}`}\n可用F编号：${part.factIds.join('、') || '无'}。${part.firstStepOnly ? '不要在这部分重复经历或用G扩展。' : part.allowGeneral ? `可使用当前观点、专业知识或明确的未来方法。${part.planSlots.length ? `可用P段落：${part.planSlots.join('、')}。` : ''}` : ['experience', 'personal-fact'].includes(part.kind) ? '本人过去事实只用以上F；不以通用方法代替过去经过。' : '当前未开启通用知识与方法，仅使用以上资料；知识资料缺少时另列资料与权限提示，不索取本人经历。'}`),
+    ...contract.parts.map(part => `${part.id}｜${part.label}：${part.question}\n${part.firstStepOnly ? '这一部分只输出一个P:action段落，给第一步及必要判断，不扩展后续动作。' : `本档表达方式：${part.deliveryRule}`}\n${part.decisionReferencePartId ? `本部分只承接${part.decisionReferencePartId}已核验的唯一项目与决策者；先输出前一部分的决定F，再用同项目的本人行动和该决策者F。无唯一依据时用C澄清，不选择其他项目或团队成果。\n` : ''}可用F编号：${part.factIds.join('、') || '无'}。${part.firstStepOnly ? '不要在这部分重复经历或用G扩展。' : part.allowGeneral ? `可使用当前观点、专业知识或明确的未来方法。${part.planSlots.length ? `可用P段落：${part.planSlots.join('、')}。` : ''}` : ['experience', 'personal-fact'].includes(part.kind) ? '本人过去事实只用以上F；不以通用方法代替过去经过。' : '当前未开启通用知识与方法，仅使用以上资料；知识资料缺少时另列资料与权限提示，不索取本人经历。'}`),
     '一个部分写完再进入下一个部分。不重复整份简历。最后照常输出独立辅助信息。'].join('\n')
 }
 

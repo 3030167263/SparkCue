@@ -8,7 +8,7 @@ import { namesSpokenEvent } from './spokenEvents'
 import { knownQuantityFact, requestsQuantityOnly } from './knownQuantity'
 import { SpokenFactComposer, spokenPresentationLead, type SpokenPresentationLead } from './spokenFactComposition'
 import { inspectSpokenPerspective, requiresEventOutcomeSource } from './spokenPerspective'
-import { spokenFactSyntax } from './spokenFactSyntax'
+import { hasSimpleActorAction, spokenFactSyntax } from './spokenFactSyntax'
 import { spokenIntroductionCoverage } from './spokenIntroduction'
 import { CHAT_ACKNOWLEDGEMENT_MESSAGE, CHAT_FACTS_ONLY_MESSAGE, isBareAgreement, type SpokenDeliveryIssue } from './spokenDelivery'
 
@@ -35,6 +35,9 @@ export class SpokenAnswerStream {
   private invalidPart = false
   private selectedParts = new Set<string>()
   private receipts = new Map<string, { facts: number; statements: number }>()
+  private partFacts = new Map<string, Set<string>>()
+  private decisionReferences = new Map<string, { eventId: string; actor: string } | null>()
+  private lockedReferenceParts = new Set<string>()
   private unassigned = 0
   private factOccurrences = new Set<string>()
   private slot?: string
@@ -66,7 +69,8 @@ export class SpokenAnswerStream {
       const receipt = this.receipts.get(part.id) ?? { facts: 0, statements: 0 }
       const expectsExplanation = ['concept', 'opinion', 'scenario', 'chat'].includes(part.kind)
       const received = expectsExplanation ? receipt.statements > 0 : receipt.facts + receipt.statements > 0
-      return { id: part.id, status: this.clarifiedParts.has(part.id) ? 'clarification' as const : received ? 'received' as const : this.selectedParts.has(part.id) ? 'empty' as const : 'unassigned' as const, ...receipt }
+      const decisionReference = this.decisionReferences.get(part.id)
+      return { id: part.id, status: this.clarifiedParts.has(part.id) ? 'clarification' as const : received ? 'received' as const : this.selectedParts.has(part.id) ? 'empty' as const : 'unassigned' as const, ...receipt, ...(decisionReference ? { decisionReference } : {}) }
     })
     const factCompositions = this.composer.composed()
     const deliveryIssues: SpokenDeliveryIssue[] = []
@@ -84,6 +88,25 @@ export class SpokenAnswerStream {
   }
   private reject(text: string, reason: string, category?: 'scope'): void { if (this.rejected.length < 12) this.rejected.push({ text: text.slice(0, 240), reason, ...(category ? { category } : {}) }) }
   private currentPart(): SpokenTaskPart | undefined { return this.contract.parts.find(part => part.id === (this.partId ?? (this.contract.parts.length === 1 ? this.contract.parts[0].id : undefined))) }
+  private allowsFact(part: SpokenTaskPart | undefined, unit: SourceQuoteUnit): boolean {
+    if (!part) return true
+    if (!part.factIds.includes(unit.id) || this.lockedReferenceParts.has(part.id)) return false
+    if (!part.decisionReferencePartId) return true
+    const reference = this.decisionReferences.get(part.id)
+    if (!reference || unit.eventScope?.id !== reference.eventId) return false
+    const syntax = spokenFactSyntax(unit)
+    return syntax?.kind === 'own-action' || syntax?.kind === 'decision' && syntax.actor === reference.actor || hasSimpleActorAction(unit, reference.actor)
+  }
+  private bindDecision(part: SpokenTaskPart): void {
+    if (!part.decisionReferencePartId || this.decisionReferences.has(part.id)) return
+    this.lockedReferenceParts.add(part.decisionReferencePartId)
+    const decisions = this.units.flatMap(unit => {
+      const syntax = spokenFactSyntax(unit)
+      return this.partFacts.get(part.decisionReferencePartId!)?.has(unit.id) && unit.eventScope && syntax?.kind === 'decision' ? [{ eventId: unit.eventScope.id, actor: syntax.actor }] : []
+    })
+    const unique = new Map(decisions.map(item => [JSON.stringify(item), item]))
+    this.decisionReferences.set(part.id, unique.size === 1 ? [...unique.values()][0] : null)
+  }
   private record(kind: 'facts' | 'statements'): void {
     const part = this.currentPart()
     if (!part) { this.unassigned++; return }
@@ -98,7 +121,7 @@ export class SpokenAnswerStream {
   }
   private fact(unit: SourceQuoteUnit, displayText = unit.text): string {
     const part = this.currentPart()
-    if (this.invalidPart || part?.firstStepOnly || (part && (this.clarifiedParts.has(part.id) || !part.factIds.includes(unit.id)))) { this.reject(unit.text, '这条事实不属于本轮指定的回答范围，未移入当前部分。', 'scope'); return '' }
+    if (this.invalidPart || part?.firstStepOnly || (part && (this.clarifiedParts.has(part.id) || !this.allowsFact(part, unit)))) { this.reject(unit.text, '这条事实不属于本轮指定的回答范围，未移入当前部分。', 'scope'); return '' }
     if (this.quantity) {
       if (unit.id !== this.quantity.unit.id) { this.reject(unit.text, '本轮只问唯一的原文数量，未追加其他事实。', 'scope'); return '' }
       displayText = this.quantity.text
@@ -108,6 +131,7 @@ export class SpokenAnswerStream {
     if (!this.used.has(unit.id) && this.used.size >= (this.policy.maxFacts ?? 64)) { this.suppressed.push(unit); return '' }
     this.factOccurrences.add(occurrence)
     this.used.set(unit.id, unit)
+    if (part) { const facts = this.partFacts.get(part.id) ?? new Set<string>(); facts.add(unit.id); this.partFacts.set(part.id, facts) }
     if (displayText !== unit.text) this.projections.push({ kind: 'literal-quantity', factId: unit.id, sourceId: unit.sourceId, text: displayText })
     this.afterFact = true
     this.record('facts')
@@ -139,14 +163,14 @@ export class SpokenAnswerStream {
     if (part && this.clarifiedParts.has(part.id) && this.mode !== 'C') { this.reject(text, '当前部分已请求澄清，未继续猜测对象或经过。', 'scope'); return '' }
     if (part?.firstStepOnly && this.mode !== 'C' && (this.mode !== 'P' || this.slot !== 'action' || this.closedFirstParts.has(part.id) || explicitLaterStep(text, Boolean(this.receipts.get(part.id)?.statements)))) { this.reject(text, '当前部分只要求第一步；这段超出指定范围或未关联第一步，未进入正文。', 'scope'); return '' }
     const exacts = this.units.filter(unit => matchesSpokenFact(text, unit))
-    const exact = exacts.find(unit => !part || part.factIds.includes(unit.id)) ?? exacts[0]
+    const exact = exacts.find(unit => this.allowsFact(part, unit)) ?? exacts[0]
     if (exact) return this.fact(exact)
     if (this.quantity && text.replace(/[。！？!?\s]+$/gu, '') === this.quantity.text) return this.fact(this.quantity.unit)
     // A verified role establishes this sentence's actor and event. Its omitted
     // first-person action can be resolved only against that same source event.
     const roleClauses = text.split(/[，,；;]/u).map(clause => clause.trim()).filter(Boolean)
-    const roleCount = [1, 2].find(count => roleClauses.length > count && this.units.some(unit => spokenFactSyntax(unit)?.kind === 'candidate-role' && matchesSpokenFact(roleClauses.slice(0, count).join('，'), unit) && (!part || part.factIds.includes(unit.id))))
-    const role = roleCount ? this.units.find(unit => spokenFactSyntax(unit)?.kind === 'candidate-role' && matchesSpokenFact(roleClauses.slice(0, roleCount).join('，'), unit) && (!part || part.factIds.includes(unit.id))) : undefined
+    const roleCount = [1, 2].find(count => roleClauses.length > count && this.units.some(unit => spokenFactSyntax(unit)?.kind === 'candidate-role' && matchesSpokenFact(roleClauses.slice(0, count).join('，'), unit) && (this.allowsFact(part, unit))))
+    const role = roleCount ? this.units.find(unit => spokenFactSyntax(unit)?.kind === 'candidate-role' && matchesSpokenFact(roleClauses.slice(0, roleCount).join('，'), unit) && (this.allowsFact(part, unit))) : undefined
     if (role) {
       let output = this.fact(role), pending: string[] = []
       const flush = () => {
@@ -158,7 +182,7 @@ export class SpokenAnswerStream {
         else this.reject(remaining, '这段角色后的行动未对应同一事件的本人原文，未补成个人经历。')
       }
       for (const clause of roleClauses.slice(roleCount)) {
-        const eligible = this.units.filter(unit => unit.eventScope?.id === role.eventScope?.id && (!part || part.factIds.includes(unit.id)))
+        const eligible = this.units.filter(unit => unit.eventScope?.id === role.eventScope?.id && (this.allowsFact(part, unit)))
         const fact = eligible.find(unit => matchesSpokenFact(clause, unit) || spokenFactSyntax(unit)?.kind === 'own-action' && !/^(?:我|我们|本人|团队|经理|主管|他|她)/u.test(clause) && matchesSpokenFact(`我${clause}`, unit))
         if (fact) { flush(); output += this.fact(fact) }
         else pending.push(clause)
@@ -171,7 +195,7 @@ export class SpokenAnswerStream {
     const event = text.match(/^(?:我|本人)?在([^，,。；;]{1,80}项目)(?:中|里|上)?[，,](.+)$/u)
     const eventClauses = event?.[2].split(/[，,；;]/u).map(clause => clause.trim()).filter(Boolean)
     if (event && eventClauses && (hasUnsourcedPersonalClaim(text) || eventClauses.some(clause => this.units.some(unit => matchesSpokenFact(clause, unit))))) {
-      const eligible = this.units.filter(unit => unit.eventScope && namesSpokenEvent(event[1], unit.eventScope) && (!part || part.factIds.includes(unit.id)))
+      const eligible = this.units.filter(unit => unit.eventScope && namesSpokenEvent(event[1], unit.eventScope) && (this.allowsFact(part, unit)))
       if (!eligible.length) { this.reject(text, '这段个人行动没有对应本轮可用的原文事件，未将其转移到其他项目。', 'scope'); return '' }
       return eventClauses.map(clause => {
         const unit = eligible.find(item => matchesSpokenFact(clause, item))
@@ -233,7 +257,7 @@ export class SpokenAnswerStream {
           this.discardPresentationLead(); output += this.composer.close()
           this.invalidPart = !this.contract.parts.some(part => part.id === task[1])
           if (this.invalidPart) this.reject(token, '这个问题编号不在本轮要求中。', 'scope')
-          else { this.partId = task[1]; this.selectedParts.add(task[1]) }
+          else { this.partId = task[1]; this.selectedParts.add(task[1]); this.bindDecision(this.currentPart()!) }
           this.mode = 'plain'; this.slot = undefined; this.transition = ''; this.afterFact = false; continue
         }
         const fact = token.match(/^<<<F:(S\d+)>>>$/u)
