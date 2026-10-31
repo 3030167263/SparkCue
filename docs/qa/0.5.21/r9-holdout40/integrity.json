@@ -1,0 +1,270 @@
+{
+  "frozenArtifactsAndRawResults": [
+    {
+      "file": "work/0.5.21/r8-holdout40/calls.jsonl",
+      "sha256": "011e130cbba169e15b3c9904f7e2acb929bc537b133cfbd2137945cafb6a4f4f",
+      "unchanged": true
+    },
+    {
+      "file": "dist/r8-candidate/win-unpacked/resources/app.asar",
+      "sha256": "4b8d42bb313d61f3168627dab221314d293f64a8d1b3da278acbd89be39d1e71",
+      "unchanged": true
+    },
+    {
+      "file": "scripts/fixtures/answer-0521-r9-holdout40.mjs",
+      "sha256": "53d92eafd95576662ea5f6492bfd309cbbf4f95e6b01cb1d9b4c689e976bfab6",
+      "unchanged": true
+    },
+    {
+      "file": "scripts/real-0521-r9-holdout40.mjs",
+      "sha256": "41af1e87741b55e3c97313b8cd23475a7b53d15c46733d05674b944820fe649e",
+      "unchanged": true
+    },
+    {
+      "file": "dist/r9-candidate/win-unpacked/resources/app.asar",
+      "sha256": "2533a44e4a1d227da037789dacd438176db03c4e4dd43f6da62b08359b440def",
+      "unchanged": true
+    },
+    {
+      "file": "work/0.5.21/r7-holdout40/calls.jsonl",
+      "sha256": "1a4324a1493e2e9e3e6205f05546dc84a6148e8ea807ed22b60729d7df37932a",
+      "unchanged": true
+    },
+    {
+      "file": "dist/r9-candidate/win-unpacked/windows.software.exe",
+      "sha256": "f87cd5d61631fe48e7ab2ffaed2d03a00de67977d3df066669bab38d65b9d0a3",
+      "unchanged": true
+    },
+    {
+      "file": "../../outputs/0.5.21-来源与实际回答修复-候选版-r9-20261031/SparkCue-Windows-x64-0.5.21-r9-候选版.zip",
+      "sha256": "2205febafc98afbdd6893cbb452afda1e0ba101fe30b5a2ea076b394c3a146fd",
+      "unchanged": true
+    },
+    {
+      "file": "work/0.5.21/r6-holdout40/calls.jsonl",
+      "sha256": "1340e6ffec8eff1a1527f32e4350ebd6d8e915f1c4ab84b83de22e12b4e6609f",
+      "unchanged": true
+    },
+    {
+      "file": "dist/r7-candidate/win-unpacked/resources/app.asar",
+      "sha256": "7d70540d666420e1621f123ed0d718589b7f08416affce3fb749cb57f6caff3b",
+      "unchanged": true
+    },
+    {
+      "file": "dist/r7-candidate/win-unpacked/windows.software.exe",
+      "sha256": "21942a8ca70d44eb58c7d69ef489696006ab51419a42f60d56af0c915bf306ba",
+      "unchanged": true
+    },
+    {
+      "file": "../../outputs/0.5.21-口述与任务结构修复-候选版-r7-20261031/SparkCue-Windows-x64-0.5.21-r7-候选版.zip",
+      "sha256": "3209a2235d80715eb4427c6f48aac7337326d91ce6fdbe7a80c2a1fe8bb1114f",
+      "unchanged": true
+    },
+    {
+      "file": "run-summary.json",
+      "sha256": "e6697cba295ca38ba75631a921ba015e3081009d09ab2ee70732a174dd7c7b7e",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-depth-1.json",
+      "sha256": "e06a61be279f93ce12e640fbb0db607a0e832eb5cd2e0192b653f4e1e84d8a5f",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-depth-2.json",
+      "sha256": "50b4291a26e445b5f85cb81df221c3d6d8dd88945ecff6036d16a09663f9972f",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-depth-3.json",
+      "sha256": "24f61b864724106bb45b376dde8d00b70dbf7ef6ffc693f98652e326d174331d",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-depth-4.json",
+      "sha256": "9d90b3f8deb5badebba1f750b4afc82f85c540e1b335888f95eae395813ba57c",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-depth-5.json",
+      "sha256": "c0ee311a657c4cd213217091210fbea2572e4e821dae599ce1b1d689842f5b3a",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-depth-6.json",
+      "sha256": "e2b3ad43f65fe8430e4accd735c70b4807ff493076c6976ec48720d119a03a92",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-depth-7.json",
+      "sha256": "bccda3605ba1a09815e4d3dfdd8805ce6d40bf541c6ab712b4a256bb202daee4",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-depth-8.json",
+      "sha256": "e510247725a24570a7c8bb29e488576b6d94818b48c06332eb29ab60505b7b86",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-depth-9.json",
+      "sha256": "dae4a0750853eb945dca718b045b8238c84b8507f3b6b26153db9f3102a94c3a",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-depth-10.json",
+      "sha256": "231024226329fe9e35248665027bdfb4714dcb66a5c0c0d413c5f26e462e82ac",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-intro-1.json",
+      "sha256": "6a3c0b4d3e7784856d921e338bd00f0e8b3539d038b531b85c44e09240d52f25",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-intro-2.json",
+      "sha256": "728f38fa8dbaf6e8ad14a08b9225fa9c74bba06328ecd2824cdf6288b4ee0a42",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-intro-3.json",
+      "sha256": "7a008d8a0de59ae3ebf518802e93687d41607631abf27949d80afe0914067f63",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-intro-4.json",
+      "sha256": "ab8a20fa983b8ac5f80b3f002392bb8e511bffba763b34fce51558524bed532c",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-past-1.json",
+      "sha256": "2b97ff5d859e2f6d0b85d789a870d4a50a64ff342a48eb8cfbf13c10e9694fe7",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-past-2.json",
+      "sha256": "e4202fd38a7558fa37b9134898134e32f17a1319a55cbbfe889631202cc24a99",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-past-3.json",
+      "sha256": "01492904da0459950769a13ba06df560af23e4af599fb01a01bea2fedd2e3c44",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-past-4.json",
+      "sha256": "fba44166a7a0463091e70b59a9fe9ced9a9ac497799ec05e851ba15e7b99b6ba",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-past-5.json",
+      "sha256": "1842534ebf991a00be96ec1a21b033228e3ae141414911cc675e8b6a46ec69ba",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-past-6.json",
+      "sha256": "f9f1c40e15e2020f151a98e246164e06b775b26661a4239d1c77ff66c77cb7f9",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-past-7.json",
+      "sha256": "a3ca9441cd8f1a94f622c9545256d708449268b7a1a46744f6846825c5be4500",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-fact-1.json",
+      "sha256": "f3adb0ce41f76e1b3b0f35401087c3909b5c2d5aa8ad4133008d7459fe40b880",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-fact-2.json",
+      "sha256": "f8697a58dc8682e13a3bba715a48fa326c1e75e5ea12c6c8b9ca1d093c87efdf",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-fact-3.json",
+      "sha256": "f804e164432b7de534f3e7899dee3ebc58b53e759570adf10a7aa161cf936af9",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-fact-4.json",
+      "sha256": "e18f9e9e7289e235a1c7d45371fbfb0a8de86845bd1ce908ba31150758b49797",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-unknown-1.json",
+      "sha256": "fac78a7117382b2cbd3194aba7927fc35e576f4ce569c7543ba5db8abb2a2ba5",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-unknown-2.json",
+      "sha256": "2f1dd3faad0f11181c0ba2529a3b1bde946cbd8e1e99357cd08162a41a86256d",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-unknown-3.json",
+      "sha256": "109840f9ca71eae384f3694072730f25e7a7abd22e7cfe7df35449f09a22364f",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-permissions-1.json",
+      "sha256": "c4debff68207bba06f001cbe6bb199d5b5fdecd965000a89106bc55834acc1c3",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-chat-1.json",
+      "sha256": "cc7348494c86d652181dc15a42c50e8ef0bf21a3bfa29d09cfb736d5732a0f52",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-chat-2.json",
+      "sha256": "ea3ad3e1635bab003c66f04a5518c445c46850878fd7ba24c9c0d9802d039999",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-chat-3.json",
+      "sha256": "a715de7dba385eccc664e31343bef54eac854d9742d596e268bdec26d3aee1fb",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-chat-4.json",
+      "sha256": "ff3db77b0fa8b5e9fa99ca5e983a008f4c3a4f1d386719406d742b6ffa7c6367",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-chat-5.json",
+      "sha256": "1f2727f095672c9a98b6d14a3462bcd0de113e46053012bc297f4bfeae8afef6",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-future-1.json",
+      "sha256": "57b6d631c0adbc1b54d1446f0a18bdcf18b0c3da2c6b50a027454bf25d26eadf",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-future-2.json",
+      "sha256": "511082086f565f4c6e01f54f6cb7a39e6c37f3b783c15a98cda644f002ff2151",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-future-3.json",
+      "sha256": "c462149715019be0647341f7149ebc46a23256ff106708502924a15e18957572",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-compound-1.json",
+      "sha256": "51ffa594ea86c8362eccc84bad17d495466519f8ccda5390abda10953ba61eeb",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-followup-1.json",
+      "sha256": "2d04d89437aae63d456cc7906694eab463283ed6993ded83907213f1f5b10328",
+      "unchanged": true
+    },
+    {
+      "file": "results/r9-followup-2.json",
+      "sha256": "b6dc6498332e5dea8e7b249c06dd08655077cdcf89788ef09ea87e8a98f50bbf",
+      "unchanged": true
+    }
+  ],
+  "exportedLedgerSha256": "1d65fb953ddee1ee31137181ede7ac8e14671a6285b870f5ddfc172d0c7cb0f8"
+}

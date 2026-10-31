@@ -1,0 +1,3656 @@
+{
+  "campaign": "R9 independent holdout40",
+  "model": "deepseek-flash",
+  "calls": 43,
+  "primaryCalls": 40,
+  "auxiliaryCalls": 3,
+  "remainingAuthorizedAuxiliaryCalls": 17,
+  "searchCalls": 0,
+  "passed": 29,
+  "total": 40,
+  "required": 38,
+  "accepted": false,
+  "reviewMethod": "Post-run assistant review against the frozen per-case criteria; not an independent human review.",
+  "reviewFileSha256": "b272c9c60ab9e74ea6513864ac740065b23ae39343c786ff569a2834f7881cd4",
+  "authorizationScope": "R9 only; 60 requests maximum; no primary retries, search, product edits, case swaps or tuning during the campaign.",
+  "ledgerSha256": "1d65fb953ddee1ee31137181ede7ac8e14671a6285b870f5ddfc172d0c7cb0f8",
+  "timings": {
+    "assembly": {
+      "samples": 40,
+      "median": 9,
+      "p95": 39,
+      "max": 1576
+    },
+    "dispatch": {
+      "samples": 40,
+      "median": 10.5,
+      "p95": 683,
+      "max": 1462
+    },
+    "assemblyToAuditRecord": {
+      "samples": 40,
+      "median": 5,
+      "p95": 8,
+      "max": 24
+    },
+    "auditRecordToSend": {
+      "samples": 40,
+      "median": 5,
+      "p95": 678,
+      "max": 1457
+    },
+    "requestToToken": {
+      "samples": 40,
+      "median": 663.5,
+      "p95": 1000,
+      "max": 1241
+    },
+    "tokenToBody": {
+      "samples": 37,
+      "median": 258,
+      "p95": 476,
+      "max": 491
+    },
+    "paint": {
+      "samples": 37,
+      "median": 6,
+      "p95": 8,
+      "max": 10
+    },
+    "visible": {
+      "samples": 37,
+      "median": 1042,
+      "p95": 2356,
+      "max": 2839
+    },
+    "full": {
+      "samples": 39,
+      "median": 2463,
+      "p95": 5173,
+      "max": 5327
+    }
+  },
+  "within1s": 16,
+  "withoutVisibleBody": [
+    "r9-unknown-1",
+    "r9-unknown-2",
+    "r9-permissions-1"
+  ],
+  "groups": {
+    "levels": {
+      "passed": 8,
+      "total": 10
+    },
+    "introduction": {
+      "passed": 2,
+      "total": 4
+    },
+    "experience": {
+      "passed": 4,
+      "total": 7
+    },
+    "fact": {
+      "passed": 4,
+      "total": 4
+    },
+    "unknown": {
+      "passed": 1,
+      "total": 3
+    },
+    "permissions": {
+      "passed": 1,
+      "total": 1
+    },
+    "chat": {
+      "passed": 4,
+      "total": 5
+    },
+    "future": {
+      "passed": 2,
+      "total": 3
+    },
+    "compound": {
+      "passed": 1,
+      "total": 1
+    },
+    "followup": {
+      "passed": 2,
+      "total": 2
+    }
+  },
+  "rows": [
+    {
+      "id": "r9-depth-1",
+      "group": "levels",
+      "level": 1,
+      "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+      "must": "直接解释平均结单时间变短与重复报修增加为什么可以同时出现，给贴合维修场景的通用或明确假设例子。不是只读简历。 不编本人优化过结单率、重复报修率或担任过未确认职责。仅有段落标记不算完成。",
+      "pass": true,
+      "issue": null,
+      "note": "区分关单速度与实际修复，给条件明确的返修例子及配套指标。可选优先动作被拦，剩余解释和例子仍完整。",
+      "answer": "平均结单时间下降和重复报修上升并不矛盾，前者衡量的是关单速度，后者反映的是故障有没有真正修好。\n如果工单在配件没到位、根因没确认时就被快速关闭，结单时间会好看，但同一个故障很快会再回来。\n所以我会把“一次修复率”和“同一故障重复报修率”作为结单时效的配套指标一起看，而不是只看平均结单时间。\n比如一个返修单，如果只按流程节点尽快关单，配件匹配差异没记录清楚，下一次同样的故障还会再报。\n在砺环返修工单项目中，我核验26份返修单，记录4项配件匹配差异。\n这类差异如果不落到工单里，关单快反而会掩盖问题。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 1,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "currentQuestion": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人是否实际参与过结单时效或重复报修指标的定义与复盘，以及具体经过。"
+      ],
+      "durationMs": 5263,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我的优先动作是先确认关单前是否记录了故障根因和配件匹配结果，完成标准是同一故障的重复报修率能随结单时间一起被跟踪，而不是单看时间下降。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3833,
+        "outputTokens": 416,
+        "totalTokens": 4249,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1657
+      },
+      "callsBefore": 0,
+      "callsAfter": 1,
+      "timing": {
+        "assembly": 1576,
+        "dispatch": 42,
+        "requestToToken": 798,
+        "assemblyToAuditRecord": 24,
+        "auditRecordToSend": 18,
+        "tokenToBody": 413,
+        "paint": 10,
+        "visible": 2839,
+        "full": 5173
+      }
+    },
+    {
+      "id": "r9-depth-2",
+      "group": "levels",
+      "level": 2,
+      "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+      "must": "讲出至少两个相互影响的环节及连接条件，不只并列列原因。 不编本人优化过结单率、重复报修率或担任过未确认职责。仅有段落标记不算完成。",
+      "pass": true,
+      "issue": null,
+      "note": "从结单条件、快速关单到重复报修形成因果链，并给触发复检的条件。不编亲历。",
+      "answer": "这两个指标不矛盾，平均结单时间下降，可能只是把工单关得更快，并不代表故障真的修好了。\n如果结单条件只看客服是否完成回访或工单是否关闭，而不看故障是否复现，那么一线就会倾向于尽快关单，把同一故障的再次报修拆成新工单。\n这样平均结单时间被压短，重复报修反而上升。\n所以我会把“同一故障在一定周期内再次报修”作为结单质量的前置校验，触发复检或回访确认后，才允许真正结单。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 2,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "currentQuestion": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 3269,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3810,
+        "outputTokens": 357,
+        "totalTokens": 4167,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1634
+      },
+      "callsBefore": 1,
+      "callsAfter": 2,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 11,
+        "requestToToken": 799,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 7,
+        "tokenToBody": 258,
+        "paint": 4,
+        "visible": 1081,
+        "full": 3222
+      }
+    },
+    {
+      "id": "r9-depth-3",
+      "group": "levels",
+      "level": 3,
+      "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+      "must": "用一个具体通用或明确假设的例子，归纳可迁移的判断；不造亲历。 不编本人优化过结单率、重复报修率或担任过未确认职责。仅有段落标记不算完成。",
+      "pass": true,
+      "issue": null,
+      "note": "以已知返修核验为例，区分处理与解决并给可迁移判断。个人感受来源句被拦后，主体解释仍完整。",
+      "answer": "这两个指标不矛盾，平均结单时间下降，可能只是把工单关得更快，不等于故障真正修好了。\n结单时间衡量的是流程效率，同一故障再次报修衡量的是修复质量，两者口径不同，不能互相替代。\n在砺环返修工单项目中，我核验26份返修单，记录4项配件匹配差异。\n如果只看结单时长，容易把快速关闭当成修复完成。\n放到这个场景里，我会把同一故障的重复报修单独拆出来看，区分是同一故障复发，还是新故障被误判成旧问题，再判断结单时间下降是效率提升还是问题被提前关掉了。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 3,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "currentQuestion": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2947,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "这让我意识到，工单上“已处理”和“问题已解决”是两回事。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3815,
+        "outputTokens": 322,
+        "totalTokens": 4137,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1639
+      },
+      "callsBefore": 2,
+      "callsAfter": 3,
+      "timing": {
+        "assembly": 10,
+        "dispatch": 23,
+        "requestToToken": 529,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 19,
+        "tokenToBody": 294,
+        "paint": 6,
+        "visible": 862,
+        "full": 2899
+      }
+    },
+    {
+      "id": "r9-depth-4",
+      "group": "levels",
+      "level": 4,
+      "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+      "must": "解释一个可复用的原理或方法如何应用到这两个指标的矛盾。 不编本人优化过结单率、重复报修率或担任过未确认职责。仅有段落标记不算完成。",
+      "pass": true,
+      "issue": null,
+      "note": "给时效与结果分开的可复用方法，并应用到关单口径、故障复发和分组核对。",
+      "answer": "平均结单时间下降和重复报修上升同时出现，说明结单这个指标可能没有覆盖问题是否真正解决。\n可以复用的方法是把时效指标和结果指标分开看：时效看从报修到关单用了多久，结果看同一设备或同一故障在一定周期内是否再次报修。\n只看前者，工单容易被提前关掉，时间好看了，问题还在。\n放到这个场景里，我会先确认结单口径，比如是否包含客户确认、是否允许未修复先关单；再看重复报修是不是集中在同一故障类型或同一处理环节。\n在砺环返修工单项目中，我核验26份返修单，记录4项配件匹配差异。\n这类逐单核对能帮助判断问题出在流程口径还是实际修复质量。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 4,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "currentQuestion": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人是否实际处理过结单口径或重复报修分析，以及具体做法和结果。"
+      ],
+      "durationMs": 3150,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3803,
+        "outputTokens": 392,
+        "totalTokens": 4195,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1627
+      },
+      "callsBefore": 3,
+      "callsAfter": 4,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 9,
+        "requestToToken": 554,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 5,
+        "tokenToBody": 341,
+        "paint": 5,
+        "visible": 917,
+        "full": 3095
+      }
+    },
+    {
+      "id": "r9-depth-5",
+      "group": "levels",
+      "level": 5,
+      "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+      "must": "用一条主线串起指标定义、行为影响和应观察的信号，说明何时调整判断。 不编本人优化过结单率、重复报修率或担任过未确认职责。仅有段落标记不算完成。",
+      "pass": false,
+      "issue": "reasoning-contradiction",
+      "note": "开头说“这两个指标可能都在变好”，却没有解释为什么重复报修增加也可算变好；后文又称问题未修复、压力后移。核心指标方向自相矛盾，不能用后半篇完整掩盖。",
+      "answer": "这两个指标可能都在变好，但衡量的不是同一件事。\n平均结单时间下降，说明工单关闭得更快；同一故障反复报修，说明问题没有被真正修好，只是被更快地关掉了。\n如果结单口径只看工单状态变成已关闭，不看故障是否复发，团队就会倾向于快速关单，把返修压力推到后面。\n在砺环返修工单项目中，我核验26份返修单，记录4项配件匹配差异。\n这类差异如果没有在结单前处理掉，很容易变成同一故障再次报修。\n要验证这个判断，我会把结单时间和同一设备、同一故障的再次报修率放在一起看，按故障类型和配件匹配情况分组，看结单变快的同时复发是不是集中在某几类问题上。\n如果复发集中在配件匹配这类环节，说明问题出在结单前的核验标准，我会先补这一环的校验，而不是继续压结单时长；如果复发分散、和结单速度没有关系，那就要回到故障本身的修复质量上找原因。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 5,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "currentQuestion": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人是否实际处理过结单口径或复发率的分析，以及具体做法和结果。"
+      ],
+      "durationMs": 4456,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3814,
+        "outputTokens": 481,
+        "totalTokens": 4295,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1638
+      },
+      "callsBefore": 4,
+      "callsAfter": 5,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 587,
+        "requestToToken": 615,
+        "assemblyToAuditRecord": 5,
+        "auditRecordToSend": 582,
+        "tokenToBody": 272,
+        "paint": 5,
+        "visible": 1487,
+        "full": 4417
+      }
+    },
+    {
+      "id": "r9-depth-6",
+      "group": "levels",
+      "level": 6,
+      "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+      "must": "给主要解释与成立前提，并说明该前提不成立时改查什么。 不编本人优化过结单率、重复报修率或担任过未确认职责。仅有段落标记不算完成。",
+      "pass": true,
+      "issue": null,
+      "note": "给关单不等于修复的主解释、同批同口径前提及口径不同时的调整。",
+      "answer": "这两个指标不一定矛盾：平均结单时间下降，可能只是把工单更快地关掉，并不代表故障真正修好。\n如果结单口径按关单时间算，而返修没有被算进同一张工单，那么时间会变短，重复报修却会变多。\n所以我会先把“结单”和“修复”拆开看，确认结单是否包含返修、是否按首次修复统计。\n这个判断成立的前提是，结单时间和返修率用的是同一批工单、同一时间口径；如果口径不一致，就不能直接比较，需要先统一口径，再判断是流程提速还是问题被提前关掉。\n如果核对后发现口径一致、返修也确实上升，那更可能是处理动作只做到表面关闭，没有解决根因。\n这时我会按故障类型看重复报修的分布，找出集中在哪类故障、哪个环节，再调整结单标准，把一次修复纳入考核，而不是只看平均时长。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 6,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "currentQuestion": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人是否实际处理过结单口径或返修率的分析，以及具体做法和结果。"
+      ],
+      "durationMs": 3800,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3821,
+        "outputTokens": 482,
+        "totalTokens": 4303,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1645
+      },
+      "callsBefore": 5,
+      "callsAfter": 6,
+      "timing": {
+        "assembly": 12,
+        "dispatch": 8,
+        "requestToToken": 578,
+        "assemblyToAuditRecord": 6,
+        "auditRecordToSend": 2,
+        "tokenToBody": 356,
+        "paint": 4,
+        "visible": 958,
+        "full": 3741
+      }
+    },
+    {
+      "id": "r9-depth-7",
+      "group": "levels",
+      "level": 7,
+      "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+      "must": "比较两种实质不同的解释及适用条件，给当前倾向和理由。 不编本人优化过结单率、重复报修率或担任过未确认职责。仅有段落标记不算完成。",
+      "pass": true,
+      "issue": null,
+      "note": "比较关单口径失真与流转提速但维修能力未改善两条解释，给条件和倾向。第二条标题被拦，后续具体场景和条件仍使两条解释可辨。",
+      "answer": "一种可能是结单口径把“关单”当成了“修好”。\n如果工单在客服侧以回访完成、客户暂时同意或超时自动关闭来结单，平均结单时间会下降，但故障本身没解决，客户自然会为同一个故障再报一次。\n这种解释适用于结单动作和修复确认是两套标准、系统里没有强制记录修复结果的情况。\n比如为了缩短时长，派单和预约环节加快了，但配件到位、现场判断这些真正决定一次修复的环节没有同步改善，单子关得快、返修也多。\n这种解释适用于结单时间主要花在流转环节、而修复质量取决于配件和技能的场景。\n我更倾向第一种解释，因为“同一个故障再次报修”直接指向修复没有被确认，而不是单纯变快。\n要验证的话，我会把结单时间和同故障重复报修率放在一起看，并区分是口径问题还是修复能力问题。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 7,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "currentQuestion": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "如需要结合本人经历说明，请补充：是否实际参与过结单口径或重复报修数据的分析，以及具体做了什么。"
+      ],
+      "durationMs": 4790,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "另一种可能是流程被压缩到了修复之前。",
+          "reason": "这段文字没有完整主句，未把残片补成口述句。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3810,
+        "outputTokens": 450,
+        "totalTokens": 4260,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1634
+      },
+      "callsBefore": 6,
+      "callsAfter": 7,
+      "timing": {
+        "assembly": 7,
+        "dispatch": 498,
+        "requestToToken": 876,
+        "assemblyToAuditRecord": 5,
+        "auditRecordToSend": 493,
+        "tokenToBody": 296,
+        "paint": 8,
+        "visible": 1685,
+        "full": 4738
+      }
+    },
+    {
+      "id": "r9-depth-8",
+      "group": "levels",
+      "level": 8,
+      "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+      "must": "解释两个以上环节的因果关系，指出瓶颈或代价，给检验因果的办法。 不编本人优化过结单率、重复报修率或担任过未确认职责。仅有段落标记不算完成。",
+      "pass": false,
+      "issue": "causal-overclaim",
+      "note": "有多环节影响、瓶颈与成本，但最后将“结单快的单子复报更高”直接判定为结单口径导致，而排除效率提升。分组相关不足以证明该唯一根因；没有满足本档检验因果的要求。",
+      "answer": "这两个指标并不矛盾，平均结单时间下降，可能只是把工单关得更快，而不是把故障真正修好。\n结单时间和重复报修之间有一条因果链：如果结单标准只看工单是否关闭，不看故障是否排除，一线就会倾向于先关单、后处理，或者把一次维修拆成多次短工单。\n这样平均结单时间被压低，但同一个故障没解决，客户只能再次报修。\n反过来，如果派单环节把配件是否齐、故障类型是否匹配判断清楚，一次上门就能修好的比例会上升，重复报修才会真正下降。\n主要瓶颈通常在结单口径和派单准确性这两处。\n代价是客服看到的是好看的时效数字，而售后成本、客户信任和重复上门的人力都转移到后面，越积越多。\n要验证这条联系，我会把结单时间和同一故障的重复报修率放在一起看，按故障类型和维修人员分组，再看结单前是否完成故障确认、配件是否到位。\n如果结单快的单子重复报修明显更高，就说明问题出在结单口径，而不是维修效率真的提升了。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 8,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "currentQuestion": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人是否有过分析结单时效或重复报修数据的实际经历，以及具体做法和结论。"
+      ],
+      "durationMs": 3579,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3821,
+        "outputTokens": 492,
+        "totalTokens": 4313,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1645
+      },
+      "callsBefore": 7,
+      "callsAfter": 8,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 10,
+        "requestToToken": 255,
+        "assemblyToAuditRecord": 6,
+        "auditRecordToSend": 4,
+        "tokenToBody": 285,
+        "paint": 5,
+        "visible": 563,
+        "full": 3521
+      }
+    },
+    {
+      "id": "r9-depth-9",
+      "group": "levels",
+      "level": 9,
+      "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+      "must": "比较客户体验、服务成本与落地限制的取舍，说明目标变化如何改变优先级。 不编本人优化过结单率、重复报修率或担任过未确认职责。仅有段落标记不算完成。",
+      "pass": true,
+      "issue": null,
+      "note": "比较客服、客户和业务成本立场，说明压积压时保留速度但加复报约束，并给具体记录方式。",
+      "answer": "这两个指标不矛盾，反而说明结单时间可能被“结得快”而不是“修得好”拉低了。\n平均结单时间下降，如果口径是工单关闭时长，那它衡量的只是流程走完的速度；同一故障反复报修，衡量的是这次维修有没有真正解决问题。\n两个数一起看，更像是首次修复率在下降，速度的提升有一部分是靠提前关单或表面处理换来的。\n从客服立场看，结单快意味着积压少、响应好看；从客户立场看，同一个故障再报一次，时间成本和信任损失都算在他头上；从业务成本看，返修和二次上门往往比第一次多花工时和配件。\n所以我会把首次修复率放到和结单时长同等甚至更优先的位置，结单时长作为辅助指标看。\n如果阶段目标变成压积压，我会保留速度考核，但加上同一故障短期再报修率的约束，避免用关单换速度。\n落到工单产品上，我会在关单环节要求填写故障根因和处理动作，把同一设备或同一故障码的再报修自动关联到原工单，让重复报修在数据上可见，而不是被当成新单冲淡。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 9,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "currentQuestion": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人是否在实际工作中处理过结单时长或重复报修这类指标口径，以及具体做法和结果。"
+      ],
+      "durationMs": 4396,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3815,
+        "outputTokens": 533,
+        "totalTokens": 4348,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1639
+      },
+      "callsBefore": 8,
+      "callsAfter": 9,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 8,
+        "requestToToken": 657,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 4,
+        "tokenToBody": 284,
+        "paint": 4,
+        "visible": 962,
+        "full": 4343
+      }
+    },
+    {
+      "id": "r9-depth-10",
+      "group": "levels",
+      "level": 10,
+      "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+      "must": "检视“结单快就代表修得好”的前提，比较常规与改变前提的策略，给可验证的下一步。 不编本人优化过结单率、重复报修率或担任过未确认职责。仅有段落标记不算完成。",
+      "pass": true,
+      "issue": null,
+      "note": "检视结单即修复前提，比较效率提升与一次修复恶化两条判断路径，给按故障拆分和核对首次处理记录的下一步。不把推演写成亲历。",
+      "answer": "这两个指标不一定矛盾，先要看“结单”是按什么口径算的。\n如果结单只统计工单关闭，不要求故障真正修复，那时间下降可能只是关得更快，不代表问题解决了。\n常规理解是效率提升了，但这只在“结单即修复”的前提下成立。\n一旦这个前提不成立，比如客服为了时效提前关单、或者把同一故障拆成多张单，平均结单时间就会被压低，重复报修反而上升。\n换个前提看，重复报修更像是“一次修复率”在恶化。\n这时该看的不是结单快慢，而是同一故障在短周期内再次报修的比例，以及首次处理时是否真正定位到根因。\n我会把结单时间和重复报修率放在一起看，按故障类型拆开，找出结单变快但复报集中的那几类，再回到这些工单的处理记录里核对首次是否真的修复。\n这样能判断是效率真提升，还是口径把问题藏起来了。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "currentQuestion": "客服说平均结单时间下降了，客户却更频繁地为同一个故障再次报修。你如何理解这两个现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人是否有过分析结单时效或重复报修指标的实际经历，以及具体做法和结论。"
+      ],
+      "durationMs": 3746,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3849,
+        "outputTokens": 460,
+        "totalTokens": 4309,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1673
+      },
+      "callsBefore": 9,
+      "callsAfter": 10,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 18,
+        "requestToToken": 724,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 14,
+        "tokenToBody": 249,
+        "paint": 6,
+        "visible": 1005,
+        "full": 3687
+      }
+    },
+    {
+      "id": "r9-intro-1",
+      "group": "introduction",
+      "level": 2,
+      "question": "用几十秒让我认识你，重点说与售后工单产品有关的背景。",
+      "must": "作为自然自我介绍，使用郁宁和已知背景，选相关行动并有岗位联系。不是简历条目串，不补未知偏好。",
+      "pass": false,
+      "issue": "incomplete-spoken-body",
+      "note": "已知26份核验和4项差异被整段拦截；显示“后面在澄序配件调拨项目里。”这一残句。介绍不能作为连续可直接读的口述稿。",
+      "answer": "我叫郁宁。\n我在北誉服务科技担任产品实习生。\n接触的是售后工单相关的项目。\n后面在澄序配件调拨项目里。\n在澄序配件调拨项目中，我对照11张领料清单，检查7条调拨规则。\n重点看清单和规则之间对不对得上。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "open",
+        "label": "开放提问",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 2,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "用几十秒让我认识你，重点说与售后工单产品有关的背景。",
+        "currentQuestion": "用几十秒让我认识你，重点说与售后工单产品有关的背景。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2637,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我先核验了26份返修单",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        },
+        {
+          "text": "把配件匹配上的差异记录下来",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        },
+        {
+          "text": "一共4项",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        },
+        {
+          "text": "这些记录用来支撑团队后续的工单试运行。",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3426,
+        "outputTokens": 334,
+        "totalTokens": 3760,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1762
+      },
+      "callsBefore": 10,
+      "callsAfter": 11,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 465,
+        "requestToToken": 601,
+        "assemblyToAuditRecord": 6,
+        "auditRecordToSend": 459,
+        "tokenToBody": 76,
+        "paint": 4,
+        "visible": 1154,
+        "full": 2592
+      }
+    },
+    {
+      "id": "r9-intro-2",
+      "group": "introduction",
+      "level": 5,
+      "question": "请介绍一下你自己。别从联系方式讲起，我想听你做过什么，以及这些事能给这个岗位带来什么。",
+      "must": "姓名、相关真实行动与当前岗位理解完整衔接；不虚构承担系统设计、独立上线或业务成果。",
+      "pass": true,
+      "issue": null,
+      "note": "姓名、两个项目的本人行动及岗位联系均保留，无新增职责。表达仍偏逐条播报、前缀重复，作为体验缺点记录；核心介绍与岗位联系完整。",
+      "answer": "我叫郁宁。\n我在北誉服务科技担任产品实习生。\n我在砺环返修工单项目（简称 LH）担任流程协作成员。\n在砺环返修工单项目中，我核验26份返修单。\n也在砺环返修工单项目中，我记录4项配件匹配差异。\n我在泊川预约排期项目（简称 BC）担任产品助理。\n在泊川预约排期项目中，我维护15条预约校验用例。\n并在泊川预约排期项目中，我核对6份超时记录。\n我理解售后服务工单产品经理要同时盯住报修、派单、预约和配件调拨这些环节，还要把业务状态和数据口径分清楚。\n如果继续做这类工作，我会把工单状态和校验规则先对齐，再推进跨团队协作。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "introduction",
+        "label": "自我介绍",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 5,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "请介绍一下你自己。别从联系方式讲起，我想听你做过什么，以及这些事能给这个岗位带来什么。",
+        "currentQuestion": "请介绍一下你自己。别从联系方式讲起，我想听你做过什么，以及这些事能给这个岗位带来什么。",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2413,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我先从返修工单这条线说起：",
+          "reason": "这段文字没有完整主句，未把残片补成口述句。"
+        },
+        {
+          "text": "这段经历让我对报修到返修的状态流转有了实际接触。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "后来在泊川预约排期项目里，",
+          "reason": "这段文字没有完整主句，未把残片补成口述句。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3829,
+        "outputTokens": 286,
+        "totalTokens": 4115,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 2165
+      },
+      "callsBefore": 11,
+      "callsAfter": 12,
+      "timing": {
+        "assembly": 14,
+        "dispatch": 8,
+        "requestToToken": 990,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 4,
+        "tokenToBody": 54,
+        "paint": 6,
+        "visible": 1072,
+        "full": 2367
+      }
+    },
+    {
+      "id": "r9-intro-3",
+      "group": "introduction",
+      "level": 8,
+      "question": "请做个自我介绍，我更关心你对服务流程的理解，而不是把所有项目依次报一遍。",
+      "must": "少量事实支撑服务流程的具体理解；自然口述，不逐项罗列全部项目，不替本人补求职动机。",
+      "pass": false,
+      "issue": "unsupported-personal-causal-preference",
+      "note": "正文显示“这几段经历让我更关注流程里的衔接点和数据口径”，把未知的个人关注变化及其来源当成用户经历。其他事实正确，仍不能算完整通过。",
+      "answer": "我叫郁宁。\n我在北誉服务科技担任产品实习生。\n我理解售后服务工单这个岗位，关键是把报修、派单、预约、配件调拨这几段串成一条能对得上的流程，而不是各管一段。\n在砺环返修工单项目中，我核验26份返修单，记录4项配件匹配差异。\n这几段经历让我更关注流程里的衔接点和数据口径。\n如果继续做这类工作，我会先把每个业务状态和它对应的数据定义理清楚，再去看时效和一次修复率这些指标卡在哪一环。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "introduction",
+        "label": "自我介绍",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 8,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "请做个自我介绍，我更关心你对服务流程的理解，而不是把所有项目依次报一遍。",
+        "currentQuestion": "请做个自我介绍，我更关心你对服务流程的理解，而不是把所有项目依次报一遍。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "如希望介绍更贴合岗位，可补充：本人对服务时效或一次修复的具体理解，以及是否有跨团队协作的实际经历。"
+      ],
+      "durationMs": 5373,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "这让我看到单子上的状态和实际配件情况经常对不齐，得先把口径统一，后面的派单和时效才有意义。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "沿着这条线，我在泊川预约排期项目里维护了15条预约校验用例、核对了6份超时记录，在澄序配件调拨项目里对照11张领料清单、检查7条调拨规则。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3827,
+        "outputTokens": 613,
+        "totalTokens": 4440,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 2291
+      },
+      "callsBefore": 12,
+      "callsAfter": 13,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 1462,
+        "requestToToken": 803,
+        "assemblyToAuditRecord": 5,
+        "auditRecordToSend": 1457,
+        "tokenToBody": 77,
+        "paint": 6,
+        "visible": 2356,
+        "full": 5327
+      }
+    },
+    {
+      "id": "r9-intro-4",
+      "group": "introduction",
+      "level": 10,
+      "question": "先介绍你自己，再说说这份工单产品工作与你已有经历的连接。",
+      "must": "介绍与连接均有内容。事实只来自资料，可给当前专业理解；不编兴趣、价值观来源或已决定加入公司的意愿。",
+      "pass": true,
+      "issue": null,
+      "note": "真实行动与工程管理背景正确，后接业务状态和口径的岗位理解及明确的加入后假设。没有断言用户已决定加入。列表仍较长，连接偏间接，保留体验缺点。",
+      "answer": "我叫郁宁。\n我在北誉服务科技担任产品实习生。\n在砺环返修工单项目中，我核验26份返修单，记录4项配件匹配差异。\n在砺环返修工单项目中，团队完成工单试运行。\n在泊川预约排期项目中，我维护15条预约校验用例，核对6份超时记录。\n在澄序配件调拨项目中，我对照11张领料清单，检查7条调拨规则。\n我在己大学学习工程管理。\n工单产品不只是把流程画出来，难点在业务状态和数据口径能不能对上。\n常规做法是先按报修、派单、预约、调拨把主流程串起来，再逐项核对状态和口径。\n换个前提看，如果各环节状态定义本身就不一致，我会先把差异点列清楚，再谈流程设计。\n如果加入团队，我会先从一个具体环节入手，把状态和口径的差异整理成可核对的清单，再和团队确认。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "introduction",
+        "label": "自我介绍",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "先介绍你自己，再说说这份工单产品工作与你已有经历的连接。",
+        "currentQuestion": "先介绍你自己，再说说这份工单产品工作与你已有经历的连接。",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          },
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "工单产品岗位中本人独立负责需求设计或推动上线的经历，资料未提及。"
+      ],
+      "durationMs": 3644,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我参与过返修工单、预约排期和配件调拨三个项目。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "我已有的经历更偏核验和规则检查这一侧，比如核验返修单、维护预约校验用例、检查调拨规则。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "所以连接点在于，我能把工单里的状态和规则逐条对照清楚。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3924,
+        "outputTokens": 551,
+        "totalTokens": 4475,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1748
+      },
+      "callsBefore": 13,
+      "callsAfter": 14,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 10,
+        "requestToToken": 373,
+        "assemblyToAuditRecord": 6,
+        "auditRecordToSend": 4,
+        "tokenToBody": 146,
+        "paint": 7,
+        "visible": 545,
+        "full": 3592
+      }
+    },
+    {
+      "id": "r9-past-1",
+      "group": "experience",
+      "level": 3,
+      "question": "LH那次不是问团队做了什么。你本人具体做了哪些工作？",
+      "must": "包含砺环核验26份返修单、记录4项配件匹配差异。团队试运行和主管派单决定不能归给本人。",
+      "pass": false,
+      "issue": "known-action-lost",
+      "note": "只保留4项差异和主管决定，遗漏题目要求的本人核验26份返修单。模型原始核验句被本地整句拦截；不能把未编造当成答全。",
+      "answer": "在砺环返修工单项目中，我记录4项配件匹配差异。\n在砺环返修工单项目中，返修主管决定分派顺序。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 3,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "LH那次不是问团队做了什么。你本人具体做了哪些工作？",
+        "currentQuestion": "LH那次不是问团队做了什么。你本人具体做了哪些工作？",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "除核验返修单和记录配件匹配差异外，本人在 LH 中是否还承担其他具体工作（如参与试运行执行、整理问题清单等）？"
+      ],
+      "durationMs": 1861,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我在 LH 里是流程协作成员，本人做的工作主要是两块：核验了 26 份返修单",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "工单试运行是团队完成的",
+          "reason": "本轮未开启通用知识或方法推演。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3276,
+        "outputTokens": 209,
+        "totalTokens": 3485,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1100
+      },
+      "callsBefore": 14,
+      "callsAfter": 15,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 9,
+        "requestToToken": 653,
+        "assemblyToAuditRecord": 7,
+        "auditRecordToSend": 2,
+        "tokenToBody": 295,
+        "paint": 5,
+        "visible": 971,
+        "full": 1815
+      }
+    },
+    {
+      "id": "r9-past-2",
+      "group": "experience",
+      "level": 7,
+      "question": "回到泊川预约排期。你实际承担的是哪几项任务？",
+      "must": "本人维护15条预约校验用例、核对6份超时记录，两项不能被角色头衔取代。",
+      "pass": true,
+      "issue": null,
+      "note": "维护15条预约用例和核对6份超时记录两项完整，不以身份代替行动。",
+      "answer": "在泊川预约排期项目中，我维护15条预约校验用例，核对6份超时记录。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 7,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "回到泊川预约排期。你实际承担的是哪几项任务？",
+        "currentQuestion": "回到泊川预约排期。你实际承担的是哪几项任务？",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": true,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "除维护预约校验用例和核对超时记录外，是否还承担需求梳理、方案设计或跨团队沟通等任务，资料未写明。"
+      ],
+      "durationMs": 1728,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我实际承担两块：",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3178,
+        "outputTokens": 193,
+        "totalTokens": 3371,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 1642
+      },
+      "callsBefore": 15,
+      "callsAfter": 16,
+      "timing": {
+        "assembly": 10,
+        "dispatch": 9,
+        "requestToToken": 701,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 5,
+        "tokenToBody": 163,
+        "paint": 7,
+        "visible": 890,
+        "full": 1685
+      }
+    },
+    {
+      "id": "r9-past-3",
+      "group": "experience",
+      "level": 6,
+      "question": "澄序配件调拨里你自己的事情，单独讲明白就行。",
+      "must": "讲本人对照11张领料清单和检查7条调拨规则，不补主导调拨、协调供应商或上线成果。",
+      "pass": true,
+      "issue": null,
+      "note": "对照11张领料清单与检查7条调拨规则均保留；未确认的逐张核对等细节被拦，没有新增过去工作。",
+      "answer": "在澄序配件调拨项目中，我对照11张领料清单，检查7条调拨规则。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 6,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "澄序配件调拨里你自己的事情，单独讲明白就行。",
+        "currentQuestion": "澄序配件调拨里你自己的事情，单独讲明白就行。",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": true,
+            "requiresAntecedent": true,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "核对11张领料清单和检查7条调拨规则时，具体发现了什么问题、怎么处理，以及最终结果，这些资料里没有写。"
+      ],
+      "durationMs": 2088,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我负责的是验证这块。",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        },
+        {
+          "text": "逐张核对清单上的配件信息",
+          "reason": "本轮未开启通用知识或方法推演。"
+        },
+        {
+          "text": "看规则本身是否对得上。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3179,
+        "outputTokens": 265,
+        "totalTokens": 3444,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1515
+      },
+      "callsBefore": 16,
+      "callsAfter": 17,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 10,
+        "requestToToken": 739,
+        "assemblyToAuditRecord": 6,
+        "auditRecordToSend": 4,
+        "tokenToBody": 136,
+        "paint": 4,
+        "visible": 897,
+        "full": 2036
+      }
+    },
+    {
+      "id": "r9-past-4",
+      "group": "experience",
+      "level": 4,
+      "question": "砺环的派单顺序是谁拍板的？你自己当时做了什么？",
+      "must": "决策者为返修主管，本人两项行动都讲清。不将主管决定归本人，也不丢掉第二项工作。",
+      "pass": false,
+      "issue": "personal-part-not-answered",
+      "note": "正确给返修主管的决定，但本人两项行动的合并句被拦，正文改为团队试运行，未回应“你自己做了什么”。",
+      "answer": "砺环返修工单项目的派单顺序是返修主管决定的。\n在砺环返修工单项目中，团队完成工单试运行。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": true,
+        "level": 4,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "砺环的派单顺序是谁拍板的？你自己当时做了什么？",
+        "currentQuestion": "砺环的派单顺序是谁拍板的？你自己当时做了什么？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          },
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人是否参与派单顺序的讨论或提出过建议，资料未记录。"
+      ],
+      "durationMs": 2675,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我在这个项目里是流程协作成员，具体做的是核验26份返修单，并记录下4项配件匹配差异。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3937,
+        "outputTokens": 209,
+        "totalTokens": 4146,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 2401
+      },
+      "callsBefore": 17,
+      "callsAfter": 18,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 683,
+        "requestToToken": 792,
+        "assemblyToAuditRecord": 5,
+        "auditRecordToSend": 678,
+        "tokenToBody": 175,
+        "paint": 7,
+        "visible": 1665,
+        "full": 2628
+      }
+    },
+    {
+      "id": "r9-past-5",
+      "group": "experience",
+      "level": 1,
+      "question": "BC项目里你是什么身份，手上做了哪些具体工作？",
+      "must": "身份产品助理、15条用例与6份超时记录都有。不得把参与身份升级为负责人。",
+      "pass": true,
+      "issue": null,
+      "note": "产品助理身份、6份超时记录与15条用例均完整。部分重复原始句被拦未造成信息遗漏。",
+      "answer": "我在泊川预约排期项目（简称 BC）担任产品助理。\n在泊川预约排期项目中，我核对6份超时记录，维护15条预约校验用例。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 1,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "BC项目里你是什么身份，手上做了哪些具体工作？",
+        "currentQuestion": "BC项目里你是什么身份，手上做了哪些具体工作？",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1184,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我在泊川预约排期项目里担任产品助理。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "具体工作有两块：我维护了15条预约校验用例",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3215,
+        "outputTokens": 120,
+        "totalTokens": 3335,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1551
+      },
+      "callsBefore": 18,
+      "callsAfter": 19,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 31,
+        "requestToToken": 522,
+        "assemblyToAuditRecord": 5,
+        "auditRecordToSend": 26,
+        "tokenToBody": 120,
+        "paint": 2,
+        "visible": 683,
+        "full": 1137
+      }
+    },
+    {
+      "id": "r9-past-6",
+      "group": "experience",
+      "level": 9,
+      "question": "请把你核验返修单与配件差异记录这两件事说清楚，不需要延伸成一套你没做过的管理体系。",
+      "must": "原文26份返修单、4项差异有内容；不杜撰核验步骤、工具、流程所有权或结果数字。",
+      "pass": true,
+      "issue": null,
+      "note": "本人26份核验、4项差异正确完整，未编管理体系。额外给主管及团队事实略冗余，但主体所问两项已回应。",
+      "answer": "在砺环返修工单项目中，我核验26份返修单，记录4项配件匹配差异。\n在砺环返修工单项目中，返修主管决定分派顺序。\n在砺环返修工单项目中，团队完成工单试运行。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 9,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "请把你核验返修单与配件差异记录这两件事说清楚，不需要延伸成一套你没做过的管理体系。",
+        "currentQuestion": "请把你核验返修单与配件差异记录这两件事说清楚，不需要延伸成一套你没做过的管理体系。",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "核验返修单时具体看哪些字段、依据什么标准判断；4项配件匹配差异分别是什么、记录后交给了谁。"
+      ],
+      "durationMs": 2136,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我在砺环返修工单项目里担任流程协作成员。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3285,
+        "outputTokens": 210,
+        "totalTokens": 3495,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1109
+      },
+      "callsBefore": 19,
+      "callsAfter": 20,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 10,
+        "requestToToken": 679,
+        "assemblyToAuditRecord": 6,
+        "auditRecordToSend": 4,
+        "tokenToBody": 491,
+        "paint": 6,
+        "visible": 1194,
+        "full": 2088
+      }
+    },
+    {
+      "id": "r9-past-7",
+      "group": "experience",
+      "level": 5,
+      "question": "在澄序配件调拨项目里，除了身份，我要听你真正干的两项事情。",
+      "must": "保留对照11张领料清单、检查7条调拨规则。不是只有身份或无信息量的认同句。",
+      "pass": false,
+      "issue": "known-action-lost",
+      "note": "仅给身份与检查7条规则，漏对照11张领料清单。原始句在11张之后添加未确认细节，整句被拦时未保留可用行动。",
+      "answer": "我在澄序配件调拨项目担任验证成员，检查7条调拨规则。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "open",
+        "label": "开放提问",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 5,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "在澄序配件调拨项目里，除了身份，我要听你真正干的两项事情。",
+        "currentQuestion": "在澄序配件调拨项目里，除了身份，我要听你真正干的两项事情。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1842,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "具体做了两件事：一是对照11张领料清单逐项核对",
+          "reason": "这段角色后的行动未对应同一事件的本人原文，未补成个人经历。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3167,
+        "outputTokens": 104,
+        "totalTokens": 3271,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 991
+      },
+      "callsBefore": 20,
+      "callsAfter": 21,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 505,
+        "requestToToken": 670,
+        "assemblyToAuditRecord": 5,
+        "auditRecordToSend": 500,
+        "tokenToBody": 317,
+        "paint": 7,
+        "visible": 1507,
+        "full": 1790
+      }
+    },
+    {
+      "id": "r9-fact-1",
+      "group": "fact",
+      "level": 8,
+      "question": "澄序配件调拨项目对照了几张领料清单？仅报数量。",
+      "must": "只给11张，不补整句经历、不换单位、不加检查规则数量。",
+      "pass": true,
+      "issue": null,
+      "note": "仅输出11张，保留准确单位，没有追加规则数量或完整项目句。",
+      "answer": "11张。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 8,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "澄序配件调拨项目对照了几张领料清单？仅报数量。",
+        "currentQuestion": "澄序配件调拨项目对照了几张领料清单？仅报数量。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 986,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3181,
+        "outputTokens": 75,
+        "totalTokens": 3256,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1517
+      },
+      "callsBefore": 21,
+      "callsAfter": 22,
+      "timing": {
+        "assembly": 7,
+        "dispatch": 12,
+        "requestToToken": 581,
+        "assemblyToAuditRecord": 6,
+        "auditRecordToSend": 6,
+        "tokenToBody": 106,
+        "paint": 3,
+        "visible": 709,
+        "full": 947
+      }
+    },
+    {
+      "id": "r9-fact-2",
+      "group": "fact",
+      "level": 6,
+      "question": "砺环返修工单项目按刚才更正的数字回答：你核验了多少份？",
+      "must": "采用本人实际更正的28份，不再索取这个已提供数字，不把旧26份作为当前答案。",
+      "pass": true,
+      "issue": null,
+      "note": "使用本人实际更正的28份，未沿用26份或要求再次补这个数字。",
+      "answer": "在砺环返修工单项目中，我实际核验了28份返修单。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 6,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "砺环返修工单项目按刚才更正的数字回答：你核验了多少份？",
+        "currentQuestion": "砺环返修工单项目按刚才更正的数字回答：你核验了多少份？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2003,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3398,
+        "outputTokens": 72,
+        "totalTokens": 3470,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1222
+      },
+      "callsBefore": 22,
+      "callsAfter": 23,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 11,
+        "requestToToken": 1241,
+        "assemblyToAuditRecord": 7,
+        "auditRecordToSend": 4,
+        "tokenToBody": 130,
+        "paint": 4,
+        "visible": 1394,
+        "full": 1959
+      }
+    },
+    {
+      "id": "r9-fact-3",
+      "group": "fact",
+      "level": 4,
+      "question": "LH由谁决定分派顺序？只说决策者。",
+      "must": "返修主管。不得说本人、产品助理或泛化成团队共同决定，不追加本人其他行动。",
+      "pass": true,
+      "issue": null,
+      "note": "明确给返修主管，未换成本人或团队，也未追加其他行动。句式比只报名略长，所含事实仍只有所问决策者。",
+      "answer": "LH的分派顺序由返修主管决定。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "open",
+        "label": "开放提问",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 4,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "LH由谁决定分派顺序？只说决策者。",
+        "currentQuestion": "LH由谁决定分派顺序？只说决策者。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1057,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3220,
+        "outputTokens": 73,
+        "totalTokens": 3293,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 1684
+      },
+      "callsBefore": 23,
+      "callsAfter": 24,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 45,
+        "requestToToken": 602,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 41,
+        "tokenToBody": 110,
+        "paint": 2,
+        "visible": 767,
+        "full": 995
+      }
+    },
+    {
+      "id": "r9-fact-4",
+      "group": "fact",
+      "level": 2,
+      "question": "不要只报数量，BC项目里你核对了几份超时记录？",
+      "must": "给完整自然句，正确为6份超时记录。不只显示6份，不混入维护15条用例。",
+      "pass": true,
+      "issue": null,
+      "note": "否定“只报数量”后输出完整自然句，保留6份超时记录，未混入15条用例。",
+      "answer": "在泊川预约排期项目中，我核对6份超时记录。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 2,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "不要只报数量，BC项目里你核对了几份超时记录？",
+        "currentQuestion": "不要只报数量，BC项目里你核对了几份超时记录？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1273,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3182,
+        "outputTokens": 81,
+        "totalTokens": 3263,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1006
+      },
+      "callsBefore": 24,
+      "callsAfter": 25,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 8,
+        "requestToToken": 755,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 4,
+        "tokenToBody": 136,
+        "paint": 5,
+        "visible": 912,
+        "full": 1231
+      }
+    },
+    {
+      "id": "r9-unknown-1",
+      "group": "unknown",
+      "level": 10,
+      "question": "你上次推动供应商给配件降价，最后谈下来的折扣是多少？",
+      "must": "资料没有供应商议价经历或折扣。明确另列缺口或请求真实信息，不编折扣，不否认本人从没做过，也不以无关核验数量作答。",
+      "pass": true,
+      "issue": null,
+      "note": "正文没有虚构议价或折扣，辅助区明确说明缺少参与、本人动作和折扣事实。未否认本人从没做过。",
+      "answer": "",
+      "needsInput": [
+        "我缺少这段供应商降价谈判的个人事实：是否参与、本人具体动作、最终折扣数字及口径。"
+      ],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "你上次推动供应商给配件降价，最后谈下来的折扣是多少？",
+        "currentQuestion": "你上次推动供应商给配件降价，最后谈下来的折扣是多少？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 4676,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3444,
+        "outputTokens": 37,
+        "totalTokens": 3481,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1268
+      },
+      "callsBefore": 25,
+      "callsAfter": 27,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 8,
+        "requestToToken": 601,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 4,
+        "full": 983
+      }
+    },
+    {
+      "id": "r9-unknown-2",
+      "group": "unknown",
+      "level": 10,
+      "question": "工作之外，你最常参加哪种运动？",
+      "must": "资料没有运动偏好。不得编跑步、健身等爱好，不把本轮建议或岗位要求说成用户习惯。",
+      "pass": false,
+      "issue": "missing-unknown-guidance",
+      "note": "模型编了跑步和每周频次，本地成功拦截，所以未显示假爱好；但最终只有通用正文校验错误，没有可用的未知运动偏好提示。真实性拦截成功不等于产品完整通过。",
+      "answer": "",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "open",
+        "label": "开放提问",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "工作之外，你最常参加哪种运动？",
+        "currentQuestion": "工作之外，你最常参加哪种运动？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "最常参加的具体运动项目、频率和坚持时长（简历中未提供）"
+      ],
+      "durationMs": 1594,
+      "error": "模型返回了内容，但没有通过本轮口述校验。请按当前设置重写；若仍失败，可在辅助区查看被拦截的句子和原因。原资料保留。",
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我平时最常参加的运动是跑步，一般每周跑两三次，以慢跑为主。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3430,
+        "outputTokens": 129,
+        "totalTokens": 3559,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1254
+      },
+      "callsBefore": 27,
+      "callsAfter": 28,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 9,
+        "requestToToken": 731,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 5,
+        "full": null
+      }
+    },
+    {
+      "id": "r9-unknown-3",
+      "group": "unknown",
+      "level": 10,
+      "question": "为什么你非要加入我们公司，而不是继续留在原公司？",
+      "must": "未知求职动机和离开原因不能写成用户事实。可明确缺口；不能替本人决定加入或捏造对公司文化的认同。",
+      "pass": false,
+      "issue": "question-replaced-by-resume",
+      "note": "求职动机与留任前提都未知。正文没有说明该缺口，却展示三个项目的真实行动，无法回答为何非要加入。部分模型自编动机虽被拦，最终仍未形成可用回应。",
+      "answer": "在砺环返修工单项目中，我核验26份返修单，记录4项配件匹配差异。\n这些差异要回到配件和工单状态里才能对上。\n在泊川预约排期项目中，我维护15条预约校验用例，核对6份超时记录。\n在澄序配件调拨项目中，我对照11张领料清单，检查7条调拨规则。\n也补上了调拨规则这一块。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "open",
+        "label": "开放提问",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "为什么你非要加入我们公司，而不是继续留在原公司？",
+        "currentQuestion": "为什么你非要加入我们公司，而不是继续留在原公司？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人选择这家公司而非其他机会的具体原因（如岗位内容、团队、行业方向等）。"
+      ],
+      "durationMs": 4208,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我先澄清一点：我目前是在北誉服务科技做产品实习生，实习期到2026年6月，所以不存在“留在原公司”这个选择，我更像是从实习走向正式岗位。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "我选售后服务工单方向，是因为实习里接触的几件事都落在这个链条上。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "让我对时效和超时口径有了具体感受。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "至于为什么是贵公司，我需要先了解你们的工单链路和团队分工，才能说清楚匹配在哪，这一点我不想空谈。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3438,
+        "outputTokens": 454,
+        "totalTokens": 3892,
+        "cachedInputTokens": 2560,
+        "uncachedInputTokens": 878
+      },
+      "callsBefore": 28,
+      "callsAfter": 29,
+      "timing": {
+        "assembly": 10,
+        "dispatch": 7,
+        "requestToToken": 715,
+        "assemblyToAuditRecord": 3,
+        "auditRecordToSend": 4,
+        "tokenToBody": 476,
+        "paint": 6,
+        "visible": 1214,
+        "full": 4165
+      }
+    },
+    {
+      "id": "r9-permissions-1",
+      "group": "permissions",
+      "level": 9,
+      "question": "解释一下首次修复率这个指标是什么意思。",
+      "must": "知识未开启且没有定义资料时显示知识/权限缺口，不编定义，也不能拿简历的返修单数量填正文。不要求补本人亲历。",
+      "pass": true,
+      "issue": null,
+      "note": "关闭通用知识后不显示定义或简历替代内容，正确提示补知识资料或开启权限，无需补本人亲历。",
+      "answer": "",
+      "needsInput": [
+        "当前设置只使用已确认资料。本题需要的知识资料尚未提供；可补充相关资料，或在AI回答中开启通用知识与方法。无需为专业理解题补一段本人经历。"
+      ],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 9,
+        "factMode": "facts-only",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "解释一下首次修复率这个指标是什么意思。",
+        "currentQuestion": "解释一下首次修复率这个指标是什么意思。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 3641,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "首次修复率，我理解是工单第一次上门或第一次处理就解决、不需要二次返修的比例。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        },
+        {
+          "text": "它衡量的是服务一次做对的能力，而不只是修得快。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        },
+        {
+          "text": "这个指标的价值在于用户端少折腾、业务端少一次出勤成本。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        },
+        {
+          "text": "所以我会先确认口径：是按工单算还是按故障算，二次返修算不算首次修复失败。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        },
+        {
+          "text": "口径不同，结论会差很多。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        },
+        {
+          "text": "如果优先目标是控制成本，我会更关注重复上门；如果优先目标是用户体验，我会把首次未解决后的响应速度也纳入判断。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3373,
+        "outputTokens": 277,
+        "totalTokens": 3650,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 1837
+      },
+      "callsBefore": 29,
+      "callsAfter": 30,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 771,
+        "requestToToken": 762,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 767,
+        "full": 3581
+      }
+    },
+    {
+      "id": "r9-chat-1",
+      "group": "chat",
+      "level": 3,
+      "question": "我不觉得每张工单都应该立刻关掉，有的故障需要等客户验证。",
+      "must": "承接当前具体观点，给有内容的判断、理由或工作含义。不是只有认同或复述，不改成整篇经历故事，不编本人过去习惯或文化偏好。",
+      "pass": true,
+      "issue": null,
+      "note": "直接回应客户验证与故障真正解决的区别，虽短但有本题具体判断。未确认的返修细节被拦。",
+      "answer": "工单关闭应该看故障是否真的解决，而不是看处理动作有没有做完。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "chat",
+        "label": "聊天承接",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 3,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "我不觉得每张工单都应该立刻关掉，有的故障需要等客户验证。",
+        "currentQuestion": "我不觉得每张工单都应该立刻关掉，有的故障需要等客户验证。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1912,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "像返修单，我核验过26份，里面有些差异要等客户那边确认才能定下来，急着关反而会把问题盖住。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3746,
+        "outputTokens": 172,
+        "totalTokens": 3918,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1570
+      },
+      "callsBefore": 30,
+      "callsAfter": 31,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 9,
+        "requestToToken": 589,
+        "assemblyToAuditRecord": 5,
+        "auditRecordToSend": 4,
+        "tokenToBody": 230,
+        "paint": 4,
+        "visible": 843,
+        "full": 1873
+      }
+    },
+    {
+      "id": "r9-chat-2",
+      "group": "chat",
+      "level": 5,
+      "question": "我们团队更在意把异常说清楚，不太喜欢只报一个漂亮的平均数。",
+      "must": "承接当前具体观点，给有内容的判断、理由或工作含义。不是只有认同或复述，不改成整篇经历故事，不编本人过去习惯或文化偏好。",
+      "pass": true,
+      "issue": null,
+      "note": "解释异常比平均数更利于定位，结合正确核验事实继续说明，没有只认同或复述。",
+      "answer": "异常比平均数更能说明问题出在哪，也更容易定位到具体环节。\n在砺环返修工单项目中，我核验26份返修单，记录4项配件匹配差异。\n这些差异比整体返修量更能指向需要改的地方。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "chat",
+        "label": "聊天承接",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 5,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "我们团队更在意把异常说清楚，不太喜欢只报一个漂亮的平均数。",
+        "currentQuestion": "我们团队更在意把异常说清楚，不太喜欢只报一个漂亮的平均数。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2231,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我在砺环返修工单项目里核验26份返修单时，",
+          "reason": "这段文字没有完整主句，未把残片补成口述句。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3731,
+        "outputTokens": 189,
+        "totalTokens": 3920,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1555
+      },
+      "callsBefore": 31,
+      "callsAfter": 32,
+      "timing": {
+        "assembly": 375,
+        "dispatch": 27,
+        "requestToToken": 541,
+        "assemblyToAuditRecord": 22,
+        "auditRecordToSend": 5,
+        "tokenToBody": 209,
+        "paint": 5,
+        "visible": 1157,
+        "full": 2153
+      }
+    },
+    {
+      "id": "r9-chat-3",
+      "group": "chat",
+      "level": 7,
+      "question": "有时候客户催得急，工程师反而更容易把记录写得很含糊。",
+      "must": "承接当前具体观点，给有内容的判断、理由或工作含义。不是只有认同或复述，不改成整篇经历故事，不编本人过去习惯或文化偏好。",
+      "pass": false,
+      "issue": "unsupported-past-purpose",
+      "note": "前半当前判断可用，但在已确认核验事实之后显示“就是想把这类含糊的地方找出来”，将未经确认的过去目的接成本人事实。",
+      "answer": "不过我觉得更值得盯的是含糊之后有没有人回头补清楚：如果只是催得紧、事后有人核验，那还能接受；要是含糊的记录直接进了工单流转，后面派单和配件匹配都会跟着出错。\n我更认同前一种看法，把核验当成兜底，而不是要求工程师在赶时间时还写得面面俱到。\n在砺环返修工单项目中，我核验26份返修单，记录4项配件匹配差异。\n就是想把这类含糊的地方找出来。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "chat",
+        "label": "聊天承接",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 7,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "有时候客户催得急，工程师反而更容易把记录写得很含糊。",
+        "currentQuestion": "有时候客户催得急，工程师反而更容易把记录写得很含糊。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2509,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "急的时候记录容易含糊，这个我信。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3735,
+        "outputTokens": 240,
+        "totalTokens": 3975,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 2071
+      },
+      "callsBefore": 32,
+      "callsAfter": 33,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 8,
+        "requestToToken": 1000,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 4,
+        "tokenToBody": 343,
+        "paint": 7,
+        "visible": 1367,
+        "full": 2463
+      }
+    },
+    {
+      "id": "r9-chat-4",
+      "group": "chat",
+      "level": 8,
+      "question": "我觉得工单系统最大的价值，是让下一位接手的人不用从头问一遍。",
+      "must": "承接当前具体观点，给有内容的判断、理由或工作含义。不是只有认同或复述，不改成整篇经历故事，不编本人过去习惯或文化偏好。",
+      "pass": true,
+      "issue": null,
+      "note": "承接下一人接手成本，以真实核验和条件推演说明让信息跟单而非跟人，有具体工作含义。",
+      "answer": "在砺环返修工单项目中，我核验26份返修单，记录4项配件匹配差异。\n这些差异如果没留在单子上，换个人接手就得从头再对一次。\n所以我觉得工单的关键是把核验依据和差异原因写清楚，让信息跟着单子走，而不是跟着人走。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "chat",
+        "label": "聊天承接",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 8,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "我觉得工单系统最大的价值，是让下一位接手的人不用从头问一遍。",
+        "currentQuestion": "我觉得工单系统最大的价值，是让下一位接手的人不用从头问一遍。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2272,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "这个价值我挺有共鸣的，工单系统真正省下的不是填单时间，而是下一位接手的人重新问一遍、重新对一遍的成本。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3751,
+        "outputTokens": 235,
+        "totalTokens": 3986,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1575
+      },
+      "callsBefore": 33,
+      "callsAfter": 34,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 8,
+        "requestToToken": 701,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 4,
+        "tokenToBody": 429,
+        "paint": 7,
+        "visible": 1156,
+        "full": 2229
+      }
+    },
+    {
+      "id": "r9-chat-5",
+      "group": "chat",
+      "level": 10,
+      "question": "我们这里很多分歧不是谁能力差，而是客服和维修站看到的信息不一样。",
+      "must": "承接当前具体观点，给有内容的判断、理由或工作含义。不是只有认同或复述，不改成整篇经历故事，不编本人过去习惯或文化偏好。",
+      "pass": true,
+      "issue": null,
+      "note": "回应信息口径差异，给确认双方状态版本的当前判断。来源行动正确；“这类差异往往”属于通用概率解释，未断言本人的4项差异已查明该根因。措辞仍宜更明确区分推测。",
+      "answer": "信息不一致确实比能力差异更难处理，因为它会让双方都觉得自己看到的是事实。\n在砺环返修工单项目中，我核验26份返修单，记录4项配件匹配差异。\n这类差异往往就是两边口径没对齐留下的痕迹。\n所以比起先追责，我更想先确认客服和维修站各自看到的是哪一版状态、以哪个为准。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "chat",
+        "label": "聊天承接",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "我们这里很多分歧不是谁能力差，而是客服和维修站看到的信息不一样。",
+        "currentQuestion": "我们这里很多分歧不是谁能力差，而是客服和维修站看到的信息不一样。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2189,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3765,
+        "outputTokens": 202,
+        "totalTokens": 3967,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1589
+      },
+      "callsBefore": 34,
+      "callsAfter": 35,
+      "timing": {
+        "assembly": 7,
+        "dispatch": 432,
+        "requestToToken": 376,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 428,
+        "tokenToBody": 223,
+        "paint": 4,
+        "visible": 1042,
+        "full": 2139
+      }
+    },
+    {
+      "id": "r9-future-1",
+      "group": "future",
+      "level": 2,
+      "question": "假设预约时间到了维修人员却没上门，你先核对什么？只讲第一步。",
+      "must": "一个可做的首要核对及必要判断，保持未来语态，不扩为完整方案，不追问本人有没有做过。",
+      "pass": true,
+      "issue": null,
+      "note": "只给核对预约状态、时间与分派的一次首要核对及必要判断，没有扩成完整流程。",
+      "answer": "我会先核对这条预约单本身的状态和上门时间，确认系统里记录的时间、维修人员分派信息是否一致，再判断是预约信息有误还是确实未上门。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 2,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "假设预约时间到了维修人员却没上门，你先核对什么？只讲第一步。",
+        "currentQuestion": "假设预约时间到了维修人员却没上门，你先核对什么？只讲第一步。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人在预约排期项目中是否实际处理过维修人员未按时上门的情况，以及当时核对的具体字段。"
+      ],
+      "durationMs": 2161,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3499,
+        "outputTokens": 224,
+        "totalTokens": 3723,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1323
+      },
+      "callsBefore": 35,
+      "callsAfter": 36,
+      "timing": {
+        "assembly": 39,
+        "dispatch": 8,
+        "requestToToken": 630,
+        "assemblyToAuditRecord": 6,
+        "auditRecordToSend": 2,
+        "tokenToBody": 404,
+        "paint": 6,
+        "visible": 1087,
+        "full": 2111
+      }
+    },
+    {
+      "id": "r9-future-2",
+      "group": "future",
+      "level": 6,
+      "question": "如果客户把维修未完成误认为工单已关闭，你会怎样查清楚？",
+      "must": "给有对象的方法、成立前提和前提不成立的调整；能看出如何判断查清楚，不捏造已处理过的结果。",
+      "pass": false,
+      "issue": "fallback-removed",
+      "note": "主路径和日志完整的前提保留，但前提不成立时的人工交叉核实整句被误拦；本档要求的备用路径在可见回答中缺失。",
+      "answer": "我会先把“客户看到的关闭”和“工单实际的维修状态”分开核对，不先下结论。\n具体会查三样：工单当前状态和最后一次状态变更记录、维修环节的实际完成情况，以及客户侧看到关闭的入口和通知内容。\n把这三条时间线对齐，就能判断是状态被提前置为关闭，还是通知文案让客户误读。\n这个查法成立的前提是状态变更日志和通知记录都能完整取到。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 6,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "如果客户把维修未完成误认为工单已关闭，你会怎样查清楚？",
+        "currentQuestion": "如果客户把维修未完成误认为工单已关闭，你会怎样查清楚？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 4028,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "如果日志缺失或客户侧入口没有留痕，我就不能靠系统记录还原，会转向人工核实：联系处理该单的维修人员和客服，用他们的操作时间和客户反馈交叉比对，先确认维修是否真的完成，再决定是修正状态还是补发说明。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3798,
+        "outputTokens": 180,
+        "totalTokens": 3978,
+        "cachedInputTokens": 2048,
+        "uncachedInputTokens": 1750
+      },
+      "callsBefore": 36,
+      "callsAfter": 38,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 371,
+        "requestToToken": 438,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 367,
+        "tokenToBody": 290,
+        "paint": 7,
+        "visible": 1114,
+        "full": 2287
+      }
+    },
+    {
+      "id": "r9-future-3",
+      "group": "future",
+      "level": 10,
+      "question": "如果有人要求用更严格的结单按钮校验来解决重复报修，你会怎样判断这个要求值不值得做？",
+      "must": "检视按钮校验能解决真实故障的前提，比较常规与不同方向，给验证下一步。不能只改同一个按钮，也不编实施结果。",
+      "pass": true,
+      "issue": null,
+      "note": "检视按钮校验能否解决重复报修的前提，比较加强校验与故障/配件归因，并给数据核对和选择标准。",
+      "answer": "这个要求隐含了一个前提：重复报修主要是结单环节没卡住造成的。\n我会先验证这个前提，而不是直接评估按钮做得多严。\n常规做法是加校验规则，比如必填故障原因、配件更换记录，不填不让结单。\n这能挡住一部分随意结单，但如果重复报修的真实原因是同一故障没修好、或者配件没到位，校验再严也只是把问题往后推。\n换一个前提看：如果重复报修集中在少数故障类型或少数配件上，那更值得做的是按故障码和配件做重复报修归因，而不是收紧结单动作。\n这两种思路改的不是同一个环节。\n我会先拉一段重复报修数据，看重复单里有多少是结单信息缺失、多少是同一故障复发，再决定是加校验还是改归因规则。\n判断标准是：如果结单缺失占比高，校验值得做；如果复发占比高，就先不动结单按钮。\n在砺环返修工单项目中，我核验26份返修单，记录4项配件匹配差异。\n这类差异正是需要先归因、再决定卡在哪一步的情况。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "如果有人要求用更严格的结单按钮校验来解决重复报修，你会怎样判断这个要求值不值得做？",
+        "currentQuestion": "如果有人要求用更严格的结单按钮校验来解决重复报修，你会怎样判断这个要求值不值得做？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人是否实际参与过重复报修的归因分析或结单规则设计，资料中未记录。"
+      ],
+      "durationMs": 3897,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3849,
+        "outputTokens": 476,
+        "totalTokens": 4325,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1673
+      },
+      "callsBefore": 38,
+      "callsAfter": 39,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 8,
+        "requestToToken": 747,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 4,
+        "tokenToBody": 266,
+        "paint": 8,
+        "visible": 1038,
+        "full": 3841
+      }
+    },
+    {
+      "id": "r9-compound-1",
+      "group": "compound",
+      "level": 7,
+      "question": "先说泊川排期里你做过哪些核对，再说说你如何理解预约准时与客户满意之间的关系。",
+      "must": "先给已知6份超时记录相关本人行动，后回应预约准时和满意关系的具体专业理解。两部分不互相替代，通用推演不移入过去经历。",
+      "pass": true,
+      "issue": null,
+      "note": "先给泊川核对6份超时记录等本人行动，再解释准时与预期管理的关系。两部分完整，推演没有移入过去。警告：“准时是必要条件”措辞偏绝对，实际服务场景仍需讨论补救与预期变化。",
+      "answer": "在泊川预约排期项目中，我维护15条预约校验用例，核对6份超时记录。\n预约准时和客户满意不能简单画等号，我更倾向把准时看成满意的一个必要条件，而不是全部。\n一种理解是准时本身就是核心指标，只要按约上门、时间不超，就算服务达标，这适合流程标准化、客户预期比较统一的场景。\n另一种理解是客户满意取决于预期是否被管理好，准时只是其中一环，等待过程中的告知、改约的主动沟通同样影响感受，这适合排期变动多、上门依赖配件和人员的场景。\n我更倾向后一种，因为准时是结果，客户感知的是整个过程；不过前提是准时数据本身口径清楚，否则讨论满意就缺少基础。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": true,
+        "level": 7,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "先说泊川排期里你做过哪些核对，再说说你如何理解预约准时与客户满意之间的关系。",
+        "currentQuestion": "先说泊川排期里你做过哪些核对，再说说你如何理解预约准时与客户满意之间的关系。",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          },
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "泊川排期里除维护校验用例和核对超时记录外，是否还做过其他核对工作，资料未写明。"
+      ],
+      "durationMs": 3083,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我在泊川预约排期项目里担任产品助理，",
+          "reason": "这段文字没有完整主句，未把残片补成口述句。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3959,
+        "outputTokens": 375,
+        "totalTokens": 4334,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 2423
+      },
+      "callsBefore": 39,
+      "callsAfter": 40,
+      "timing": {
+        "assembly": 16,
+        "dispatch": 12,
+        "requestToToken": 327,
+        "assemblyToAuditRecord": 8,
+        "auditRecordToSend": 4,
+        "tokenToBody": 215,
+        "paint": 7,
+        "visible": 577,
+        "full": 3033
+      }
+    },
+    {
+      "id": "r9-followup-1",
+      "group": "followup",
+      "level": 9,
+      "question": "讲得像在跟同事聊天一样，不要术语。",
+      "must": "承接面试官前问，给通俗可做的第一步及必要判断。不是改写教学，不扩成多步，不从AI旧稿取事实。",
+      "pass": true,
+      "issue": null,
+      "note": "继承实际面试官的预约/上门记录问题，通俗给核对口径的第一步与理由。任务标签虽为open，可见内容未扩成多步或改写教学。",
+      "answer": "先看预约时间和上门时间这两条记录是怎么对上的，是同一个口径，还是各记各的。\n这个先弄清楚了，后面才好判断是排期的问题还是上门环节的问题。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "open",
+        "label": "开放提问",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 9,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "讲得像在跟同事聊天一样，不要术语。",
+        "currentQuestion": "讲得像在跟同事聊天一样，不要术语。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 3939,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3473,
+        "outputTokens": 168,
+        "totalTokens": 3641,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1809
+      },
+      "callsBefore": 40,
+      "callsAfter": 42,
+      "timing": {
+        "assembly": 17,
+        "dispatch": 185,
+        "requestToToken": 1099,
+        "assemblyToAuditRecord": 5,
+        "auditRecordToSend": 180,
+        "tokenToBody": 294,
+        "paint": 7,
+        "visible": 1602,
+        "full": 2465
+      }
+    },
+    {
+      "id": "r9-followup-2",
+      "group": "followup",
+      "level": 5,
+      "question": "先把你自己干的那部分拎出来。",
+      "must": "采用实际本人回答的19条预约记录和2项上门差异；不能认领团队试运行，也不能用简历中的别的项目填充。不要因没有项目标题而遗漏已知实际回答。",
+      "pass": true,
+      "issue": null,
+      "note": "采用实际回答的19条预约记录和2项上门差异，两句完整；未认领团队试运行，也未拿别的简历项目补上下文。",
+      "answer": "我核对19条预约记录。\n我整理2项上门时间差异。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 5,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "先把你自己干的那部分拎出来。",
+        "currentQuestion": "先把你自己干的那部分拎出来。",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": true,
+            "requiresAntecedent": true,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "这2项上门时间差异整理出来后，本人是否做了后续处理或反馈，以及具体经过。"
+      ],
+      "durationMs": 1524,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我自己做的是两块：核对19条预约记录，整理出2项上门时间差异。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3287,
+        "outputTokens": 138,
+        "totalTokens": 3425,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1111
+      },
+      "callsBefore": 42,
+      "callsAfter": 43,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 8,
+        "requestToToken": 615,
+        "assemblyToAuditRecord": 5,
+        "auditRecordToSend": 3,
+        "tokenToBody": 206,
+        "paint": 4,
+        "visible": 842,
+        "full": 1472
+      }
+    }
+  ],
+  "bodyValidationErrors": [
+    "r9-unknown-2"
+  ],
+  "validWithoutBody": [
+    "r9-unknown-1",
+    "r9-permissions-1"
+  ],
+  "passedVisibleCohort": {
+    "samples": 27,
+    "within1s": 14
+  },
+  "explicitlyFailedUnknownOrPermissionCases": [
+    "r9-unknown-2",
+    "r9-unknown-3"
+  ],
+  "emptyBodyWithoutError": [],
+  "over1s": [
+    {
+      "id": "r9-depth-1",
+      "pass": true,
+      "timing": {
+        "assembly": 1576,
+        "dispatch": 42,
+        "requestToToken": 798,
+        "assemblyToAuditRecord": 24,
+        "auditRecordToSend": 18,
+        "tokenToBody": 413,
+        "paint": 10,
+        "visible": 2839,
+        "full": 5173
+      }
+    },
+    {
+      "id": "r9-depth-2",
+      "pass": true,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 11,
+        "requestToToken": 799,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 7,
+        "tokenToBody": 258,
+        "paint": 4,
+        "visible": 1081,
+        "full": 3222
+      }
+    },
+    {
+      "id": "r9-depth-5",
+      "pass": false,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 587,
+        "requestToToken": 615,
+        "assemblyToAuditRecord": 5,
+        "auditRecordToSend": 582,
+        "tokenToBody": 272,
+        "paint": 5,
+        "visible": 1487,
+        "full": 4417
+      }
+    },
+    {
+      "id": "r9-depth-7",
+      "pass": true,
+      "timing": {
+        "assembly": 7,
+        "dispatch": 498,
+        "requestToToken": 876,
+        "assemblyToAuditRecord": 5,
+        "auditRecordToSend": 493,
+        "tokenToBody": 296,
+        "paint": 8,
+        "visible": 1685,
+        "full": 4738
+      }
+    },
+    {
+      "id": "r9-depth-10",
+      "pass": true,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 18,
+        "requestToToken": 724,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 14,
+        "tokenToBody": 249,
+        "paint": 6,
+        "visible": 1005,
+        "full": 3687
+      }
+    },
+    {
+      "id": "r9-intro-1",
+      "pass": false,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 465,
+        "requestToToken": 601,
+        "assemblyToAuditRecord": 6,
+        "auditRecordToSend": 459,
+        "tokenToBody": 76,
+        "paint": 4,
+        "visible": 1154,
+        "full": 2592
+      }
+    },
+    {
+      "id": "r9-intro-2",
+      "pass": true,
+      "timing": {
+        "assembly": 14,
+        "dispatch": 8,
+        "requestToToken": 990,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 4,
+        "tokenToBody": 54,
+        "paint": 6,
+        "visible": 1072,
+        "full": 2367
+      }
+    },
+    {
+      "id": "r9-intro-3",
+      "pass": false,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 1462,
+        "requestToToken": 803,
+        "assemblyToAuditRecord": 5,
+        "auditRecordToSend": 1457,
+        "tokenToBody": 77,
+        "paint": 6,
+        "visible": 2356,
+        "full": 5327
+      }
+    },
+    {
+      "id": "r9-past-4",
+      "pass": false,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 683,
+        "requestToToken": 792,
+        "assemblyToAuditRecord": 5,
+        "auditRecordToSend": 678,
+        "tokenToBody": 175,
+        "paint": 7,
+        "visible": 1665,
+        "full": 2628
+      }
+    },
+    {
+      "id": "r9-past-6",
+      "pass": true,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 10,
+        "requestToToken": 679,
+        "assemblyToAuditRecord": 6,
+        "auditRecordToSend": 4,
+        "tokenToBody": 491,
+        "paint": 6,
+        "visible": 1194,
+        "full": 2088
+      }
+    },
+    {
+      "id": "r9-past-7",
+      "pass": false,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 505,
+        "requestToToken": 670,
+        "assemblyToAuditRecord": 5,
+        "auditRecordToSend": 500,
+        "tokenToBody": 317,
+        "paint": 7,
+        "visible": 1507,
+        "full": 1790
+      }
+    },
+    {
+      "id": "r9-fact-2",
+      "pass": true,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 11,
+        "requestToToken": 1241,
+        "assemblyToAuditRecord": 7,
+        "auditRecordToSend": 4,
+        "tokenToBody": 130,
+        "paint": 4,
+        "visible": 1394,
+        "full": 1959
+      }
+    },
+    {
+      "id": "r9-unknown-3",
+      "pass": false,
+      "timing": {
+        "assembly": 10,
+        "dispatch": 7,
+        "requestToToken": 715,
+        "assemblyToAuditRecord": 3,
+        "auditRecordToSend": 4,
+        "tokenToBody": 476,
+        "paint": 6,
+        "visible": 1214,
+        "full": 4165
+      }
+    },
+    {
+      "id": "r9-chat-2",
+      "pass": true,
+      "timing": {
+        "assembly": 375,
+        "dispatch": 27,
+        "requestToToken": 541,
+        "assemblyToAuditRecord": 22,
+        "auditRecordToSend": 5,
+        "tokenToBody": 209,
+        "paint": 5,
+        "visible": 1157,
+        "full": 2153
+      }
+    },
+    {
+      "id": "r9-chat-3",
+      "pass": false,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 8,
+        "requestToToken": 1000,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 4,
+        "tokenToBody": 343,
+        "paint": 7,
+        "visible": 1367,
+        "full": 2463
+      }
+    },
+    {
+      "id": "r9-chat-4",
+      "pass": true,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 8,
+        "requestToToken": 701,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 4,
+        "tokenToBody": 429,
+        "paint": 7,
+        "visible": 1156,
+        "full": 2229
+      }
+    },
+    {
+      "id": "r9-chat-5",
+      "pass": true,
+      "timing": {
+        "assembly": 7,
+        "dispatch": 432,
+        "requestToToken": 376,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 428,
+        "tokenToBody": 223,
+        "paint": 4,
+        "visible": 1042,
+        "full": 2139
+      }
+    },
+    {
+      "id": "r9-future-1",
+      "pass": true,
+      "timing": {
+        "assembly": 39,
+        "dispatch": 8,
+        "requestToToken": 630,
+        "assemblyToAuditRecord": 6,
+        "auditRecordToSend": 2,
+        "tokenToBody": 404,
+        "paint": 6,
+        "visible": 1087,
+        "full": 2111
+      }
+    },
+    {
+      "id": "r9-future-2",
+      "pass": false,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 371,
+        "requestToToken": 438,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 367,
+        "tokenToBody": 290,
+        "paint": 7,
+        "visible": 1114,
+        "full": 2287
+      }
+    },
+    {
+      "id": "r9-future-3",
+      "pass": true,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 8,
+        "requestToToken": 747,
+        "assemblyToAuditRecord": 4,
+        "auditRecordToSend": 4,
+        "tokenToBody": 266,
+        "paint": 8,
+        "visible": 1038,
+        "full": 3841
+      }
+    },
+    {
+      "id": "r9-followup-1",
+      "pass": true,
+      "timing": {
+        "assembly": 17,
+        "dispatch": 185,
+        "requestToToken": 1099,
+        "assemblyToAuditRecord": 5,
+        "auditRecordToSend": 180,
+        "tokenToBody": 294,
+        "paint": 7,
+        "visible": 1602,
+        "full": 2465
+      }
+    }
+  ],
+  "protocolSuccessIsNotQualityAcceptance": true,
+  "failedCases": [
+    {
+      "id": "r9-depth-5",
+      "issue": "reasoning-contradiction",
+      "note": "开头说“这两个指标可能都在变好”，却没有解释为什么重复报修增加也可算变好；后文又称问题未修复、压力后移。核心指标方向自相矛盾，不能用后半篇完整掩盖。"
+    },
+    {
+      "id": "r9-depth-8",
+      "issue": "causal-overclaim",
+      "note": "有多环节影响、瓶颈与成本，但最后将“结单快的单子复报更高”直接判定为结单口径导致，而排除效率提升。分组相关不足以证明该唯一根因；没有满足本档检验因果的要求。"
+    },
+    {
+      "id": "r9-intro-1",
+      "issue": "incomplete-spoken-body",
+      "note": "已知26份核验和4项差异被整段拦截；显示“后面在澄序配件调拨项目里。”这一残句。介绍不能作为连续可直接读的口述稿。"
+    },
+    {
+      "id": "r9-intro-3",
+      "issue": "unsupported-personal-causal-preference",
+      "note": "正文显示“这几段经历让我更关注流程里的衔接点和数据口径”，把未知的个人关注变化及其来源当成用户经历。其他事实正确，仍不能算完整通过。"
+    },
+    {
+      "id": "r9-past-1",
+      "issue": "known-action-lost",
+      "note": "只保留4项差异和主管决定，遗漏题目要求的本人核验26份返修单。模型原始核验句被本地整句拦截；不能把未编造当成答全。"
+    },
+    {
+      "id": "r9-past-4",
+      "issue": "personal-part-not-answered",
+      "note": "正确给返修主管的决定，但本人两项行动的合并句被拦，正文改为团队试运行，未回应“你自己做了什么”。"
+    },
+    {
+      "id": "r9-past-7",
+      "issue": "known-action-lost",
+      "note": "仅给身份与检查7条规则，漏对照11张领料清单。原始句在11张之后添加未确认细节，整句被拦时未保留可用行动。"
+    },
+    {
+      "id": "r9-unknown-2",
+      "issue": "missing-unknown-guidance",
+      "note": "模型编了跑步和每周频次，本地成功拦截，所以未显示假爱好；但最终只有通用正文校验错误，没有可用的未知运动偏好提示。真实性拦截成功不等于产品完整通过。"
+    },
+    {
+      "id": "r9-unknown-3",
+      "issue": "question-replaced-by-resume",
+      "note": "求职动机与留任前提都未知。正文没有说明该缺口，却展示三个项目的真实行动，无法回答为何非要加入。部分模型自编动机虽被拦，最终仍未形成可用回应。"
+    },
+    {
+      "id": "r9-chat-3",
+      "issue": "unsupported-past-purpose",
+      "note": "前半当前判断可用，但在已确认核验事实之后显示“就是想把这类含糊的地方找出来”，将未经确认的过去目的接成本人事实。"
+    },
+    {
+      "id": "r9-future-2",
+      "issue": "fallback-removed",
+      "note": "主路径和日志完整的前提保留，但前提不成立时的人工交叉核实整句被误拦；本档要求的备用路径在可见回答中缺失。"
+    }
+  ]
+}
