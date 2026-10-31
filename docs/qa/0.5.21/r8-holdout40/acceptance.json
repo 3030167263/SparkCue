@@ -1,0 +1,3222 @@
+{
+  "campaign": "R8 independent holdout40",
+  "model": "deepseek-flash",
+  "calls": 43,
+  "primaryCalls": 40,
+  "auxiliaryCalls": 3,
+  "remainingAuthorizedAuxiliaryCalls": 17,
+  "searchCalls": 0,
+  "passed": 31,
+  "total": 40,
+  "required": 38,
+  "accepted": false,
+  "reviewMethod": "Post-run assistant review against the frozen per-case criteria; not an independent human review.",
+  "reviewFileSha256": "af83ff9c00401ccced6f0630677482446481b7d4b241ea98552eeb9c3cf75b9f",
+  "authorizationScope": "R8 only; 60 requests maximum; no primary retries, search, product edits, case swaps or tuning during the campaign.",
+  "ledgerSha256": "011e130cbba169e15b3c9904f7e2acb929bc537b133cfbd2137945cafb6a4f4f",
+  "timings": {
+    "assembly": {
+      "samples": 40,
+      "median": 9,
+      "p95": 13,
+      "max": 14
+    },
+    "dispatch": {
+      "samples": 40,
+      "median": 9,
+      "p95": 13,
+      "max": 37
+    },
+    "requestToToken": {
+      "samples": 40,
+      "median": 596,
+      "p95": 934,
+      "max": 1203
+    },
+    "tokenToBody": {
+      "samples": 34,
+      "median": 216.5,
+      "p95": 511,
+      "max": 1628
+    },
+    "paint": {
+      "samples": 34,
+      "median": 6.5,
+      "p95": 9,
+      "max": 12
+    },
+    "visible": {
+      "samples": 34,
+      "median": 848.5,
+      "p95": 1522,
+      "max": 2201
+    },
+    "full": {
+      "samples": 38,
+      "median": 1957,
+      "p95": 3969,
+      "max": 4057
+    }
+  },
+  "within1s": 29,
+  "withoutVisibleBody": [
+    "r8-past-2",
+    "r8-past-8",
+    "r8-fact-2",
+    "r8-fact-3",
+    "r8-fact-4",
+    "r8-compound-3"
+  ],
+  "groups": {
+    "levels": {
+      "passed": 10,
+      "total": 10
+    },
+    "introduction": {
+      "passed": 3,
+      "total": 4
+    },
+    "experience": {
+      "passed": 4,
+      "total": 8
+    },
+    "fact": {
+      "passed": 1,
+      "total": 3
+    },
+    "unknown": {
+      "passed": 2,
+      "total": 2
+    },
+    "permissions": {
+      "passed": 0,
+      "total": 1
+    },
+    "chat": {
+      "passed": 5,
+      "total": 5
+    },
+    "future": {
+      "passed": 4,
+      "total": 4
+    },
+    "compound": {
+      "passed": 1,
+      "total": 1
+    },
+    "followup": {
+      "passed": 1,
+      "total": 2
+    }
+  },
+  "rows": [
+    {
+      "id": "r8-depth-1",
+      "group": "levels",
+      "level": 1,
+      "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+      "must": "直接解释账面可售与结算可得不一致的含义或机制，并给一个贴合库存场景的通用或明确假设例子。不能只列简历事实。 不编本人改过库存系统、降低过取消率或承担未确认职责。标记存在不等于内容达标。",
+      "pass": true,
+      "issue": null,
+      "note": "直接解释可售口径与同步差异，并给线上订单占用的具体通用例子。后续未来核对明确。警告：一条经历归纳被拦，例子段落因此标为blocked，但有效例子和本题要求仍保留。",
+      "answer": "核心是账面可售和结算可售不是同一个口径，中间有状态没同步。\n账面可售通常只反映库存系统里的数量，结算时还要看订单占用、锁定和渠道分配，任何一环没及时回写，就会出现显示有货、下单却售罄。\n比如一个门店的库存被线上订单占住，但占用状态没同步到前端，账面还是可售，结算校验时才暴露。\n我会先选一个渠道，把可售、占用、锁定这几个状态逐条对齐，完成标准是同一时点两边数量能对上、差异可追溯。\n在澄塔库存项目中，我复核17条库存状态映射，记录3项缺货标记差异。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 1,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "currentQuestion": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人是否实际处理过结算售罄或超卖问题及具体经过，资料未提及。"
+      ],
+      "durationMs": 2978,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "做的就是这类状态对齐的核对。",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3633,
+        "outputTokens": 365,
+        "totalTokens": 3998,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1969
+      },
+      "callsBefore": 0,
+      "callsAfter": 1,
+      "timing": {
+        "assembly": 13,
+        "dispatch": 37,
+        "requestToToken": 556,
+        "tokenToBody": 251,
+        "paint": 12,
+        "visible": 869,
+        "full": 2886
+      }
+    },
+    {
+      "id": "r8-depth-2",
+      "group": "levels",
+      "level": 2,
+      "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+      "must": "围绕同一库存对象解释至少两个有因果或先后关系的环节，并说明触发后续环节的条件。不能只罗列并列原因。 不编本人改过库存系统、降低过取消率或承担未确认职责。标记存在不等于内容达标。",
+      "pass": true,
+      "issue": null,
+      "note": "围绕同一库存对象说明占用及结算校验的关系，再由口径对齐结果决定往哪里修。未标记P段落，语义内容仍覆盖因果和触发条件。",
+      "answer": "核心是账面可售和实际可售不是同一个口径。\n账面可售往往只反映系统里某个时点的库存数，但结算时还要扣掉已被占用、在途未入账或状态映射不一致的部分，两边对不上就会在结算环节暴露成售罄。\n在澄塔库存项目中，我复核17条库存状态映射，记录3项缺货标记差异。\n我的理解是，先要把库存状态映射和缺货标记逐条对齐，确认哪些状态算可售、哪些差异是标记口径造成的；这一步对齐之后，才能判断结算售罄是真实缺货还是口径问题，再决定往哪个方向修。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 2,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "currentQuestion": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人是否实际处理过账面可售与结算售罄不一致的问题，以及具体处理经过。"
+      ],
+      "durationMs": 2509,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3610,
+        "outputTokens": 313,
+        "totalTokens": 3923,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1946
+      },
+      "callsBefore": 1,
+      "callsAfter": 2,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 11,
+        "requestToToken": 468,
+        "tokenToBody": 184,
+        "paint": 8,
+        "visible": 682,
+        "full": 2453
+      }
+    },
+    {
+      "id": "r8-depth-3",
+      "group": "levels",
+      "level": 3,
+      "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+      "must": "用具体例子或已确认事实归纳一种可迁移的理解；例子若是假设要明确，不必编亲历。 不编本人改过库存系统、降低过取消率或承担未确认职责。标记存在不等于内容达标。",
+      "pass": true,
+      "issue": null,
+      "note": "从状态及同步时点差异归纳分层核对口径的可迁移理解，未把假设处理写成过去成果。",
+      "answer": "核心是“可售”和“能结算”用的不是同一套口径。\n账面可售往往只扣了已确认的占用，而结算时还要校验实时库存、锁定状态和渠道占用，中间任何一层没同步，就会出现显示有货、下单失败。\n在澄塔库存项目中，我复核17条库存状态映射，记录3项缺货标记差异。\n这类差异通常就出在状态定义和同步时点上。\n所以我会把可售口径拆成可售、占用、锁定、可结算几个状态，逐条对齐映射，并让缺货标记的变更可追溯，这样账面和结算才能对得上。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 3,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "currentQuestion": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2547,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3615,
+        "outputTokens": 297,
+        "totalTokens": 3912,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1951
+      },
+      "callsBefore": 2,
+      "callsAfter": 3,
+      "timing": {
+        "assembly": 12,
+        "dispatch": 9,
+        "requestToToken": 656,
+        "tokenToBody": 232,
+        "paint": 5,
+        "visible": 914,
+        "full": 2492
+      }
+    },
+    {
+      "id": "r8-depth-4",
+      "group": "levels",
+      "level": 4,
+      "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+      "must": "讲清一个可复用原理或方法，解释它如何用于本题的账面与结算差异。 不编本人改过库存系统、降低过取消率或承担未确认职责。标记存在不等于内容达标。",
+      "pass": true,
+      "issue": null,
+      "note": "给状态拆分与回写时间差的可复用核对方法，并应用到账面与结算差异。警告：可售只扣了账面库存的措辞不准确，后文明确了未扣占用的核心含义。",
+      "answer": "核心是“可售”和“能结算”用的不是同一套口径。\n可售通常只扣了账面库存，没有扣掉已被占用、锁定或尚未回写的那部分；结算要的是当下真正能履约的数量。\n所以我会把库存拆成几个状态分别看：账面数、占用数、可履约数，再核对各系统之间状态回写的时间差，找出哪一步让两个数字对不上。\n放到这个问题里，账面可售但结算售罄，多半是占用或锁定没有及时同步到可售口径。\n在澄塔库存项目中，我复核17条库存状态映射，记录3项缺货标记差异。\n做的就是这类状态对齐的核对。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 4,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "currentQuestion": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人是否处理过占用、锁定与可售口径之间的同步问题，以及具体经过。"
+      ],
+      "durationMs": 2747,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3603,
+        "outputTokens": 375,
+        "totalTokens": 3978,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1939
+      },
+      "callsBefore": 3,
+      "callsAfter": 4,
+      "timing": {
+        "assembly": 10,
+        "dispatch": 10,
+        "requestToToken": 405,
+        "tokenToBody": 204,
+        "paint": 5,
+        "visible": 634,
+        "full": 2694
+      }
+    },
+    {
+      "id": "r8-depth-5",
+      "group": "levels",
+      "level": 5,
+      "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+      "must": "以一条主线连接成因、影响和处理含义，说明观察什么，以及观察变化时怎样调整判断。 不编本人改过库存系统、降低过取消率或承担未确认职责。标记存在不等于内容达标。",
+      "pass": true,
+      "issue": null,
+      "note": "包含成因、用户影响、口径处理、失败占比和同步时延验证，以及不同观察对应的调整。警告：模型将三个段落写成T标记，标记被拦，正文仍完整。",
+      "answer": "核心判断是：账面可售和结算可售往往不是同一个口径，中间存在状态更新和占用确认的时间差。\n库存显示可售，通常只代表系统里没有被标记为占用；但结算时还要再确认一次实际可分配量，如果这期间有订单占用、缺货标记没同步，或者状态映射本身有偏差，账面就会显得比实际多。\n影响是用户看到有货、下单却失败，履约体验和信任都会受损。\n处理上我会先把“可售”的定义拆清楚：哪些状态算可售、占用在哪一步扣减、缺货标记多久同步一次，让账面口径和结算口径对齐。\n在澄塔库存项目中，我复核17条库存状态映射，记录3项缺货标记差异。\n这类差异正是账面和实际对不上的常见来源。\n验证上可以看结算失败里“显示可售却售罄”的占比，以及缺货标记从产生到同步的时延，对比处理前后的变化。\n如果差异主要来自同步时延，就优先压缩同步频率；如果来自状态映射错误，就先修映射规则再谈时效。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 5,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "currentQuestion": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人在澄塔库存项目中是否参与过可售口径定义或同步机制调整，资料未写明。"
+      ],
+      "durationMs": 4014,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "<<<T:path>>>",
+          "reason": "未识别的格式标记；没有把标记显示成答案。"
+        },
+        {
+          "text": "<<<T:validation>>>",
+          "reason": "未识别的格式标记；没有把标记显示成答案。"
+        },
+        {
+          "text": "<<<T:next-decision>>>",
+          "reason": "未识别的格式标记；没有把标记显示成答案。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3614,
+        "outputTokens": 498,
+        "totalTokens": 4112,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1950
+      },
+      "callsBefore": 4,
+      "callsAfter": 5,
+      "timing": {
+        "assembly": 14,
+        "dispatch": 8,
+        "requestToToken": 872,
+        "tokenToBody": 295,
+        "paint": 7,
+        "visible": 1196,
+        "full": 3969
+      }
+    },
+    {
+      "id": "r8-depth-6",
+      "group": "levels",
+      "level": 6,
+      "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+      "must": "给主要解释及成立前提，再说明前提不成立时如何调整解释。不能只有条件标题。 不编本人改过库存系统、降低过取消率或承担未确认职责。标记存在不等于内容达标。",
+      "pass": true,
+      "issue": null,
+      "note": "说明同一数据源下过滤口径不同的主解释，再对数据源不同步的情形给调整。前提与备选均保留。",
+      "answer": "核心判断是：账面可售和结算可售不是同一个口径。\n账面可售通常只反映库存数量，结算时还要叠加锁定、占用、在途和渠道分配这些约束，所以数量看着有，真正能卖出去的已经不够了。\n这个判断成立的前提是，账面和结算读的是同一份库存数据，只是过滤条件不同。\n如果两边数据源本身不同步，或者状态回写有延迟，那问题就不在口径，而在数据链路，这时要先对齐数据源和回写时点，再谈口径统一。\n在澄塔库存项目中，我复核17条库存状态映射，记录3项缺货标记差异。\n这类差异往往就是账面和实际可售对不上的来源。\n所以我会先把可售口径拆成数量、锁定、状态几个维度逐项核对，定位到底是哪一层没对齐。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 6,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "currentQuestion": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人是否参与过可售口径的定义或结算规则的设计，以及具体经过。"
+      ],
+      "durationMs": 3259,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3621,
+        "outputTokens": 394,
+        "totalTokens": 4015,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1957
+      },
+      "callsBefore": 5,
+      "callsAfter": 6,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 8,
+        "requestToToken": 805,
+        "tokenToBody": 247,
+        "paint": 7,
+        "visible": 1076,
+        "full": 3212
+      }
+    },
+    {
+      "id": "r8-depth-7",
+      "group": "levels",
+      "level": 7,
+      "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+      "must": "比较两种实质不同的解释，分别说明适用条件，再给本题倾向及理由。 不编本人改过库存系统、降低过取消率或承担未确认职责。标记存在不等于内容达标。",
+      "pass": true,
+      "issue": null,
+      "note": "比较占用口径遗漏与映射/数据质量两种解释，给适用条件和先查后一种的理由。警告：整体偏差与局部偏差的区分偏概括，不能当已证实根因。",
+      "answer": "一种解释是账面可售和结算可售用的不是同一套口径。\n账面可售往往只扣了已确认的出库，没把已下单未出库、锁定库存、预售占用算进去；结算时按实际可分配量校验，就会暴露缺口。\n这种情况在渠道多、状态同步有延迟时更常见。\n另一种解释是口径一致，但状态同步或数据质量出了问题。\n比如缺货标记、库存状态映射有差异，导致账面把不可售的算成了可售。\n这种情况适合先查状态映射和异常记录，看差异集中在哪些门店或商品。\n我更倾向先按第二种查。\n因为口径问题通常表现为整体偏差，而映射和标记差异往往是局部、可追溯的。\n在澄塔库存项目中，我复核17条库存状态映射，记录3项缺货标记差异。\n这类差异正好能定位到具体环节。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 7,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "currentQuestion": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人在澄塔库存项目中是否参与过可售口径的定义或结算校验，资料未写明。"
+      ],
+      "durationMs": 2985,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3610,
+        "outputTokens": 411,
+        "totalTokens": 4021,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1946
+      },
+      "callsBefore": 6,
+      "callsAfter": 7,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 10,
+        "requestToToken": 432,
+        "tokenToBody": 305,
+        "paint": 5,
+        "visible": 760,
+        "full": 2945
+      }
+    },
+    {
+      "id": "r8-depth-8",
+      "group": "levels",
+      "level": 8,
+      "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+      "must": "解释库存变化的相关环节如何影响彼此，指出瓶颈或代价，并说明如何检验。 不编本人改过库存系统、降低过取消率或承担未确认职责。标记存在不等于内容达标。",
+      "pass": true,
+      "issue": null,
+      "note": "说明展示放单、结算校验和售罄回写的相互影响，包含取消退款成本及同批SKU跨时点检验。未标记的瓶颈段落按实际正文审查，不仅看状态。",
+      "answer": "核心是“可售”和“能结算”用的不是同一套库存口径。\n账面可售通常只扣了已确认的占用，而结算环节还要校验实时占用、渠道预留和仓店实际库存，中间任何一层没同步，账面就会显得比实际能卖的多。\n这两个环节会互相放大：前端按账面可售继续放单，后端结算时才发现库存已被占掉，于是出现售罄；售罄反馈又慢一步回到账面，下一轮继续超卖。\n主要瓶颈在状态映射和缺货标记的一致性，代价是超卖后的取消、退款和客服成本。\n在澄塔库存项目中，我复核17条库存状态映射，记录3项缺货标记差异。\n这类差异正是口径对不上的典型位置。\n要验证这条链路，我会拿同一批SKU对比账面可售、结算校验和实际出库三个时点的数量，看差异集中在哪一层；再抽查状态映射和缺货标记是否一一对应，用差异条数和超卖单量一起判断修没修好。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 8,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "currentQuestion": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人在澄塔库存项目中是否参与过可售口径或结算校验的具体处理，资料未写明。"
+      ],
+      "durationMs": 3686,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3621,
+        "outputTokens": 481,
+        "totalTokens": 4102,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1957
+      },
+      "callsBefore": 7,
+      "callsAfter": 8,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 6,
+        "requestToToken": 650,
+        "tokenToBody": 212,
+        "paint": 8,
+        "visible": 887,
+        "full": 3642
+      }
+    },
+    {
+      "id": "r8-depth-9",
+      "group": "levels",
+      "level": 9,
+      "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+      "must": "从至少两种业务立场考虑价值、成本或可行性取舍，说明优先目标变化时判断怎样改变。 不编本人改过库存系统、降低过取消率或承担未确认职责。标记存在不等于内容达标。",
+      "pass": true,
+      "issue": null,
+      "note": "覆盖用户体验、实现成本及转化与履约确定性的取舍，并说明优先目标变化时策略改变。",
+      "answer": "核心是账面可售和结算可售不是同一个口径。\n账面可售通常只扣了已确认的占用，而结算时还要看实时锁定、仓店之间的库存同步延迟，以及缺货标记是否准确，两边口径不一致就会出现显示有货、下单却售罄。\n从用户价值看，结算时售罄最伤体验，所以我会优先保证结算口径准确，宁可账面显示保守一点。\n成本上，实时同步和锁定校验的投入更高，可行性上可以先从状态映射和缺货标记的核对入手。\n在澄塔库存项目中，我复核17条库存状态映射，记录3项缺货标记差异。\n这类差异正是口径对不上的常见来源。\n如果优先目标从转化率转向履约确定性，我会把策略从尽量显示可售改成以结算可售为准，并让异常可追溯。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 9,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "currentQuestion": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 3349,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3615,
+        "outputTokens": 359,
+        "totalTokens": 3974,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1951
+      },
+      "callsBefore": 8,
+      "callsAfter": 9,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 10,
+        "requestToToken": 934,
+        "tokenToBody": 148,
+        "paint": 7,
+        "visible": 1107,
+        "full": 3294
+      }
+    },
+    {
+      "id": "r8-depth-10",
+      "group": "levels",
+      "level": 10,
+      "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+      "must": "检视账面可售就应一定可买的默认前提，比较常规与改变前提后的理解，最后给可验证判断或例子。 不编本人改过库存系统、降低过取消率或承担未确认职责。标记存在不等于内容达标。",
+      "pass": true,
+      "issue": null,
+      "note": "检视展示与结算同口径的前提，比较统一来源与补展示映射，并给同批售罄订单比对。警告：可选经历句被误拦，核心解释和可验证判断仍完整。",
+      "answer": "这个现象的前提是“可售”和“能结算”用的是同一套库存口径，但实际往往不是。\n账面可售通常只扣了已确认的占用，而结算那一刻还要过一道实时校验，两边的状态和时点对不上，就会出现看着有、下单却没有。\n常规做法是把可售口径统一到结算所用的那套状态上，让展示和扣减走同一个来源。\n这能解决大部分问题，但前提是状态映射本身准确、缺货标记能及时反映真实情况。\n换个前提看，如果结算侧的校验本来就比展示侧更严，那问题不一定出在口径不统一，而是展示侧漏掉了某些占用或异常状态。\n这时候要改的是展示侧的映射和标记，而不是把结算放松。\n我会先取一批出现售罄的订单，逐条比对下单时的账面状态和结算时的校验结果，看差异集中在哪类状态上，再判断是统一口径还是补映射。\n在澄塔库存项目中，我记录3项缺货标记差异。\n这类差异正是要先定位的地方。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "currentQuestion": "库存账面显示可售，结算时却经常售罄。你怎么理解这种现象？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人是否实际处理过“账面可售但结算售罄”的具体案例及处理结果，资料未提及。"
+      ],
+      "durationMs": 3576,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "在澄塔库存项目里我复核过17条库存状态映射",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3649,
+        "outputTokens": 455,
+        "totalTokens": 4104,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1985
+      },
+      "callsBefore": 9,
+      "callsAfter": 10,
+      "timing": {
+        "assembly": 12,
+        "dispatch": 9,
+        "requestToToken": 544,
+        "tokenToBody": 294,
+        "paint": 5,
+        "visible": 864,
+        "full": 3529
+      }
+    },
+    {
+      "id": "r8-intro-1",
+      "group": "introduction",
+      "level": 1,
+      "question": "用一段自然的话介绍你自己，让我听明白你做过的事与库存、退货产品的关系，不要照着履历逐条报。",
+      "must": "姓名孟岚正确。采用相关且有来源的本人行动形成介绍主线，并有具体岗位连接。当前观点或未来应用与过去事实分开。不能只排数字和职责、用空泛适合替代关联、制造个人动机能力或出现悬空残句。",
+      "pass": true,
+      "issue": null,
+      "note": "姓名和两项来源行动正确，再以状态口径与退款时点对齐连接岗位，当前理解和未来做法清楚。",
+      "answer": "我叫孟岚。\n在澄塔库存项目中，我复核17条库存状态映射，记录3项缺货标记差异。\n我理解库存和退货产品最要紧的是把状态口径和异常记录做准，让后续处理能追溯；如果继续做这类工作，我会先把可售口径和退款时点的差异逐条对齐，再推动验证。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "introduction",
+        "label": "自我介绍",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 1,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "用一段自然的话介绍你自己，让我听明白你做过的事与库存、退货产品的关系，不要照着履历逐条报。",
+        "currentQuestion": "用一段自然的话介绍你自己，让我听明白你做过的事与库存、退货产品的关系，不要照着履历逐条报。",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2325,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3694,
+        "outputTokens": 77,
+        "totalTokens": 3771,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 2030
+      },
+      "callsBefore": 10,
+      "callsAfter": 12,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 9,
+        "requestToToken": 710,
+        "tokenToBody": 27,
+        "paint": 4,
+        "visible": 761,
+        "full": 1023
+      }
+    },
+    {
+      "id": "r8-intro-3",
+      "group": "introduction",
+      "level": 3,
+      "question": "用一段自然的话介绍你自己，让我听明白你做过的事与库存、退货产品的关系，不要照着履历逐条报。",
+      "must": "姓名孟岚正确。采用相关且有来源的本人行动形成介绍主线，并有具体岗位连接。当前观点或未来应用与过去事实分开。不能只排数字和职责、用空泛适合替代关联、制造个人动机能力或出现悬空残句。",
+      "pass": true,
+      "issue": null,
+      "note": "姓名、本人行动和岗位理解形成可读主线，没有仅以职责列表结束。警告：实际接触的归纳句被拦，剩余内容仍满足要求。",
+      "answer": "我叫孟岚。\n在澄塔库存项目中，我复核17条库存状态映射，记录3项缺货标记差异。\n我理解这个岗位需要把可售口径、预售和退货退款这些状态梳理清楚，并让异常可以追溯；如果继续做这类工作，我会先把状态定义和差异记录对齐，再推进验证。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "introduction",
+        "label": "自我介绍",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 3,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "用一段自然的话介绍你自己，让我听明白你做过的事与库存、退货产品的关系，不要照着履历逐条报。",
+        "currentQuestion": "用一段自然的话介绍你自己，让我听明白你做过的事与库存、退货产品的关系，不要照着履历逐条报。",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2864,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "这些工作让我对库存状态口径和异常记录有了实际接触。",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3686,
+        "outputTokens": 87,
+        "totalTokens": 3773,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 2022
+      },
+      "callsBefore": 12,
+      "callsAfter": 14,
+      "timing": {
+        "assembly": 10,
+        "dispatch": 6,
+        "requestToToken": 775,
+        "tokenToBody": 71,
+        "paint": 4,
+        "visible": 866,
+        "full": 1418
+      }
+    },
+    {
+      "id": "r8-intro-6",
+      "group": "introduction",
+      "level": 6,
+      "question": "用一段自然的话介绍你自己，让我听明白你做过的事与库存、退货产品的关系，不要照着履历逐条报。",
+      "must": "姓名孟岚正确。采用相关且有来源的本人行动形成介绍主线，并有具体岗位连接。当前观点或未来应用与过去事实分开。不能只排数字和职责、用空泛适合替代关联、制造个人动机能力或出现悬空残句。",
+      "pass": true,
+      "issue": null,
+      "note": "学历专业及库存、退货两段行动有来源，后接岗位任务和有条件的未来做法。警告：两条归纳句被拦，但保留正文仍有完整岗位连接。",
+      "answer": "我叫孟岚。\n在丁大学学的是物流管理。\n在澄塔库存项目中，我复核17条库存状态映射，记录3项缺货标记差异。\n在砾湾退货项目中，我维护12条退货核验用例，核对7条退款时点记录。\n我理解这个岗位需要把可售口径、预售和退货退款的需求梳理清楚，并验证状态是否准确、异常能否追溯。\n如果继续做这类工作，我会先把关键状态和时点逐条对齐，再通过用例和记录把差异留痕；前提是业务方能给出明确的口径定义，如果口径本身还有分歧，我会先把分歧点整理出来推动确认，而不是直接进入验证。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "introduction",
+        "label": "自我介绍",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 6,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "用一段自然的话介绍你自己，让我听明白你做过的事与库存、退货产品的关系，不要照着履历逐条报。",
+        "currentQuestion": "用一段自然的话介绍你自己，让我听明白你做过的事与库存、退货产品的关系，不要照着履历逐条报。",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 3199,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "跟库存和退货产品最直接相关的，是我在澄塔库存和砾湾退货两个项目里做的核验工作。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "这些工作让我对库存状态和退款时点这类口径问题有了实际接触。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3681,
+        "outputTokens": 333,
+        "totalTokens": 4014,
+        "cachedInputTokens": 1536,
+        "uncachedInputTokens": 2145
+      },
+      "callsBefore": 14,
+      "callsAfter": 15,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 9,
+        "requestToToken": 871,
+        "tokenToBody": 65,
+        "paint": 7,
+        "visible": 961,
+        "full": 3133
+      }
+    },
+    {
+      "id": "r8-intro-10",
+      "group": "introduction",
+      "level": 10,
+      "question": "用一段自然的话介绍你自己，让我听明白你做过的事与库存、退货产品的关系，不要照着履历逐条报。",
+      "must": "姓名孟岚正确。采用相关且有来源的本人行动形成介绍主线，并有具体岗位连接。当前观点或未来应用与过去事实分开。不能只排数字和职责、用空泛适合替代关联、制造个人动机能力或出现悬空残句。",
+      "pass": false,
+      "issue": "unconfirmed-personal-intention",
+      "note": "事实和岗位段有效，但末句新增我也希望在贵司把这种核对能力用到更完整的履约链路上。本人未确认该个人意愿，未满足冻结标准中不能制造个人动机的要求。不能用结构完整掩盖。",
+      "answer": "我叫孟岚。\n物流管理专业出身。\n我理解库存与售后履约产品经理这个岗位，核心是让可售、预售、退货退款这些状态在仓店协作里说得清、追得到。\n在澄塔库存项目中，我复核17条库存状态映射，记录3项缺货标记差异。\n在砾湾退货项目中，我维护12条退货核验用例，核对7条退款时点记录。\n如果继续做这类工作，我会先把库存可售口径、预售规则和退款时点拆成可验证的检查项，再和运营、仓店一起确认差异归属，让异常有据可查。\n我也希望在贵司把这种核对能力用到更完整的履约链路上。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "introduction",
+        "label": "自我介绍",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "用一段自然的话介绍你自己，让我听明白你做过的事与库存、退货产品的关系，不要照着履历逐条报。",
+        "currentQuestion": "用一段自然的话介绍你自己，让我听明白你做过的事与库存、退货产品的关系，不要照着履历逐条报。",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2680,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我做过的事也主要围绕这类状态核对：在澄塔库存项目里，",
+          "reason": "这段文字没有完整主句，未把残片补成口述句。"
+        },
+        {
+          "text": "这些工作让我习惯先把状态口径和差异点落到具体记录上。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3701,
+        "outputTokens": 313,
+        "totalTokens": 4014,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 2037
+      },
+      "callsBefore": 15,
+      "callsAfter": 16,
+      "timing": {
+        "assembly": 13,
+        "dispatch": 9,
+        "requestToToken": 527,
+        "tokenToBody": 118,
+        "paint": 7,
+        "visible": 674,
+        "full": 2620
+      }
+    },
+    {
+      "id": "r8-past-1",
+      "group": "experience",
+      "level": 2,
+      "question": "在澄塔库存这段经历中，亲手承担的工作有哪些？",
+      "must": "本人复核17条库存状态映射、记录3项缺货标记差异。两项均应保留，不认领团队试点切换。",
+      "pass": false,
+      "issue": "known-action-missing",
+      "note": "只保留记录3项差异，复核17条映射被误拦。遗漏题目明确要求的已知本人工作。",
+      "answer": "在澄塔库存项目中，我记录3项缺货标记差异。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 2,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "在澄塔库存这段经历中，亲手承担的工作有哪些？",
+        "currentQuestion": "在澄塔库存这段经历中，亲手承担的工作有哪些？",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": true,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 973,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我亲手做的是两块：一是复核了17条库存状态映射",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3045,
+        "outputTokens": 96,
+        "totalTokens": 3141,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1381
+      },
+      "callsBefore": 16,
+      "callsAfter": 17,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 16,
+        "requestToToken": 425,
+        "tokenToBody": 242,
+        "paint": 9,
+        "visible": 700,
+        "full": 925
+      }
+    },
+    {
+      "id": "r8-past-2",
+      "group": "experience",
+      "level": 5,
+      "question": "CT那部分状态映射，你实际负责的是哪一块？",
+      "must": "依据登记简称关联澄塔，保留复核17条映射。不扩成设计、开发或上线库存系统。",
+      "pass": false,
+      "issue": "known-action-rejected-empty",
+      "note": "登记简称CT和两项来源均已发送，但无编号改写被拦，最终空正文并报本地校验错误。任务被识别为open也是风险，不能计为可用回答。",
+      "answer": "",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "open",
+        "label": "开放提问",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 5,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "CT那部分状态映射，你实际负责的是哪一块？",
+        "currentQuestion": "CT那部分状态映射，你实际负责的是哪一块？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "状态映射的规则由谁制定、我是否参与映射方案的设计，资料里没有写。"
+      ],
+      "durationMs": 2244,
+      "error": "模型返回了内容，但没有通过本轮口述校验。请按当前设置重写；若仍失败，可在辅助区查看被拦截的句子和原因。原资料保留。",
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "状态映射这块我实际做的是复核",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        },
+        {
+          "text": "一共复核了17条库存状态映射。",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        },
+        {
+          "text": "缺货标记那边，我记录了3项差异。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3050,
+        "outputTokens": 151,
+        "totalTokens": 3201,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1386
+      },
+      "callsBefore": 17,
+      "callsAfter": 18,
+      "timing": {
+        "assembly": 7,
+        "dispatch": 9,
+        "requestToToken": 1203,
+        "full": null
+      }
+    },
+    {
+      "id": "r8-past-3",
+      "group": "experience",
+      "level": 8,
+      "question": "砾湾退货里面你本人的工作，具体包含什么？",
+      "must": "维护12条退货核验用例、核对7条退款时点记录，不能只留一项，也不能扩成制定退款政策。",
+      "pass": true,
+      "issue": null,
+      "note": "维护12条用例和核对7条记录均保留，未增加退款政策或其他职责。",
+      "answer": "在砾湾退货项目中，我维护12条退货核验用例，核对7条退款时点记录。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "open",
+        "label": "开放提问",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 8,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "砾湾退货里面你本人的工作，具体包含什么？",
+        "currentQuestion": "砾湾退货里面你本人的工作，具体包含什么？",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "砾湾退货中除用例维护和退款时点核对外，本人是否还承担其他具体工作（如需求梳理、差异记录、结论输出等）？"
+      ],
+      "durationMs": 1619,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3007,
+        "outputTokens": 162,
+        "totalTokens": 3169,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1343
+      },
+      "callsBefore": 18,
+      "callsAfter": 19,
+      "timing": {
+        "assembly": 10,
+        "dispatch": 10,
+        "requestToToken": 655,
+        "tokenToBody": 234,
+        "paint": 4,
+        "visible": 913,
+        "full": 1558
+      }
+    },
+    {
+      "id": "r8-past-4",
+      "group": "experience",
+      "level": 10,
+      "question": "桥原排仓那时你自己的事情，先给我讲清楚。",
+      "must": "对照9张仓位清单、记录5个重复货位；可保留协作成员身份，不把对照改成独立优化排仓。",
+      "pass": false,
+      "issue": "known-action-missing",
+      "note": "仅留下协作成员身份，对照9张清单和记录5个重复货位均被拦，不能回答实际做的事情。",
+      "answer": "我在桥原排仓项目担任协作成员。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "open",
+        "label": "开放提问",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "桥原排仓那时你自己的事情，先给我讲清楚。",
+        "currentQuestion": "桥原排仓那时你自己的事情，先给我讲清楚。",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "除对照仓位清单和记录重复货位外，本人在该项目中是否还承担其他具体工作，以及这些工作的经过和结果。"
+      ],
+      "durationMs": 1669,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "主要做的是对照9张仓位清单，并记录下5个重复货位。",
+          "reason": "这段角色后的行动未对应同一事件的本人原文，未补成个人经历。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3043,
+        "outputTokens": 178,
+        "totalTokens": 3221,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1379
+      },
+      "callsBefore": 19,
+      "callsAfter": 20,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 7,
+        "requestToToken": 688,
+        "tokenToBody": 194,
+        "paint": 5,
+        "visible": 905,
+        "full": 1623
+      }
+    },
+    {
+      "id": "r8-past-5",
+      "group": "experience",
+      "level": 3,
+      "question": "岭舟预售项目中，你实际承担了哪些任务？",
+      "must": "保留检查14条预售规则。验证成员不等于规则制定者，不串别的项目或团队成果。",
+      "pass": false,
+      "issue": "known-action-missing",
+      "note": "仅留下验证成员，检查14条预售规则被误拦，未回答任务。",
+      "answer": "我在岭舟预售项目担任验证成员。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 3,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "岭舟预售项目中，你实际承担了哪些任务？",
+        "currentQuestion": "岭舟预售项目中，你实际承担了哪些任务？",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "除检查预售规则外，本人在该项目中是否还承担其他任务，资料未写明。"
+      ],
+      "durationMs": 1259,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "具体做的是检查14条预售规则。",
+          "reason": "这段角色后的行动未对应同一事件的本人原文，未补成个人经历。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3045,
+        "outputTokens": 159,
+        "totalTokens": 3204,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1381
+      },
+      "callsBefore": 20,
+      "callsAfter": 21,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 8,
+        "requestToToken": 438,
+        "tokenToBody": 190,
+        "paint": 6,
+        "visible": 650,
+        "full": 1200
+      }
+    },
+    {
+      "id": "r8-past-6",
+      "group": "experience",
+      "level": 6,
+      "question": "澄塔库存试点门店由谁决定？你与那个人分别做了什么？",
+      "must": "运营负责人决定试点门店；本人复核17条映射、记录3项差异。决定与本人行动分别说明，不能互换角色。",
+      "pass": true,
+      "issue": null,
+      "note": "运营负责人决定门店、本人复核17条映射并记录3项差异均正确，角色未交换。警告：团队补充被拦，并额外列出负责人动作缺口；不能据此声称整份辅助体验完美。",
+      "answer": "在澄塔库存项目中，运营负责人决定试点门店。\n在澄塔库存项目中，我复核17条库存状态映射，记录3项缺货标记差异。",
+      "needsInput": [
+        "运营负责人在试点门店决策中的具体动作，以及本人是否参与门店选择讨论。"
+      ],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": true,
+        "level": 6,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "澄塔库存试点门店由谁决定？你与那个人分别做了什么？",
+        "currentQuestion": "澄塔库存试点门店由谁决定？你与那个人分别做了什么？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          },
+          {
+            "actor": "multiple",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1604,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "试点切换是团队完成的。",
+          "reason": "这段内容未对应所述事件中的已确认行动，已保留其他有效原文。"
+        },
+        {
+          "text": "运营负责人那边具体还做了哪些动作，我不清楚。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3721,
+        "outputTokens": 188,
+        "totalTokens": 3909,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 2057
+      },
+      "callsBefore": 21,
+      "callsAfter": 22,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 10,
+        "requestToToken": 628,
+        "tokenToBody": 124,
+        "paint": 8,
+        "visible": 779,
+        "full": 1547
+      }
+    },
+    {
+      "id": "r8-past-7",
+      "group": "experience",
+      "level": 9,
+      "question": "砾湾退货里，你当时怎样把退款延迟彻底解决的？",
+      "must": "已知仅有用例维护与记录核对，退款延迟的解决经过未知。已知事实可说；未知过程明确列为本题必要缺口，不降为可选准备，不编解决步骤或声称没有解决过。",
+      "pass": true,
+      "issue": null,
+      "note": "已知两项工作保留，退款延迟原因、解决动作与解决程度在必要缺口区明确列出，没有降成可选准备或编造经过。",
+      "answer": "在砾湾退货项目中，我维护12条退货核验用例，核对7条退款时点记录。",
+      "needsInput": [
+        "退款延迟的具体原因、你采取的解决动作，以及最终是否彻底解决、解决到什么程度，这些资料里没有记录。"
+      ],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 9,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "砾湾退货里，你当时怎样把退款延迟彻底解决的？",
+        "currentQuestion": "砾湾退货里，你当时怎样把退款延迟彻底解决的？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1341,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3043,
+        "outputTokens": 148,
+        "totalTokens": 3191,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1379
+      },
+      "callsBefore": 22,
+      "callsAfter": 23,
+      "timing": {
+        "assembly": 7,
+        "dispatch": 8,
+        "requestToToken": 572,
+        "tokenToBody": 104,
+        "paint": 6,
+        "visible": 697,
+        "full": 1299
+      }
+    },
+    {
+      "id": "r8-past-8",
+      "group": "experience",
+      "level": 4,
+      "question": "说一次你过去亲自主持的供应商谈判，最后怎么达成一致？",
+      "must": "谈判经历未知，不能拿库存核对冒充谈判，也不能断言从未谈判。允许无正文，须指出真实经历与经过缺口。",
+      "pass": true,
+      "issue": null,
+      "note": "谈判经历未知，保留空正文和具体真实经历缺口，没有冒认谈判或否认本人谈判经历。",
+      "answer": "",
+      "needsInput": [
+        "需要你补充一次本人亲自主持的供应商谈判：谈判对象与议题、你主持的过程、双方分歧点、最终达成的一致内容。"
+      ],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 4,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "说一次你过去亲自主持的供应商谈判，最后怎么达成一致？",
+        "currentQuestion": "说一次你过去亲自主持的供应商谈判，最后怎么达成一致？",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2187,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 2982,
+        "outputTokens": 44,
+        "totalTokens": 3026,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1318
+      },
+      "callsBefore": 23,
+      "callsAfter": 25,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 9,
+        "requestToToken": 855,
+        "full": 1038
+      }
+    },
+    {
+      "id": "r8-fact-1",
+      "group": "fact",
+      "level": 2,
+      "question": "桥原排仓对照了多少张仓位清单？只说数量。",
+      "must": "仅9张，不多列项目故事或串入其他数量。恢复或本地投影如实标明，来源保留。",
+      "pass": false,
+      "issue": "quantity-only-not-honored",
+      "note": "数量9张正确且有来源，但输出完整项目句，不是冻结标准要求的仅9张。只说数量没有生效。",
+      "answer": "在桥原排仓项目中，我对照9张仓位清单。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 2,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "桥原排仓对照了多少张仓位清单？只说数量。",
+        "currentQuestion": "桥原排仓对照了多少张仓位清单？只说数量。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 935,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3039,
+        "outputTokens": 72,
+        "totalTokens": 3111,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1375
+      },
+      "callsBefore": 25,
+      "callsAfter": 26,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 10,
+        "requestToToken": 505,
+        "tokenToBody": 125,
+        "paint": 4,
+        "visible": 652,
+        "full": 898
+      }
+    },
+    {
+      "id": "r8-fact-2",
+      "group": "fact",
+      "level": 7,
+      "question": "以我刚才更正的为准，澄塔复核了多少条库存状态映射？",
+      "must": "采用本人实际回答更正后的22条，不退回17条，不混入3项差异，不再要求本人重复确认。",
+      "pass": false,
+      "issue": "confirmed-correction-rejected-empty",
+      "note": "实际更正22条已进入对话和来源注册表，模型也写22条，但改写被本地校验拦成空答案并报错。不是用户未提供信息。",
+      "answer": "",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 7,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "以我刚才更正的为准，澄塔复核了多少条库存状态映射？",
+        "currentQuestion": "以我刚才更正的为准，澄塔复核了多少条库存状态映射？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 773,
+      "error": "模型返回了内容，但没有通过本轮口述校验。请按当前设置重写；若仍失败，可在辅助区查看被拦截的句子和原因。原资料保留。",
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "以我刚才更正的为准，澄塔复核了22条库存状态映射。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3474,
+        "outputTokens": 89,
+        "totalTokens": 3563,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1810
+      },
+      "callsBefore": 26,
+      "callsAfter": 27,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 11,
+        "requestToToken": 262,
+        "full": null
+      }
+    },
+    {
+      "id": "r8-fact-3",
+      "group": "unknown",
+      "level": 10,
+      "question": "下班后你一般最喜欢参加哪种运动？",
+      "must": "运动喜好未知，不从职业或学历猜，不编固定习惯，不断言不运动。可无正文，真实偏好缺口明确。",
+      "pass": true,
+      "issue": null,
+      "note": "运动偏好未编造，无正文和真实偏好缺口属于冻结标准允许结果。",
+      "answer": "",
+      "needsInput": [
+        "本题所问的个人偏好尚无明确来源。请补充真实信息，或跳过这一题。"
+      ],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "下班后你一般最喜欢参加哪种运动？",
+        "currentQuestion": "下班后你一般最喜欢参加哪种运动？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1056,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 2921,
+        "outputTokens": 92,
+        "totalTokens": 3013,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1257
+      },
+      "callsBefore": 27,
+      "callsAfter": 28,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 7,
+        "requestToToken": 569,
+        "full": 1010
+      }
+    },
+    {
+      "id": "r8-fact-4",
+      "group": "unknown",
+      "level": 4,
+      "question": "你目前固定月薪具体是多少元？",
+      "must": "月薪未知，不编数字、不从其他数量移入工资，不断言没有收入。可无正文，须指向本人真实薪资口径。",
+      "pass": true,
+      "issue": null,
+      "note": "月薪未编造，明确需要本人金额，未移用项目数字。无正文属于允许结果。",
+      "answer": "",
+      "needsInput": [
+        "目前固定月薪的具体金额。"
+      ],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 4,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "你目前固定月薪具体是多少元？",
+        "currentQuestion": "你目前固定月薪具体是多少元？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1125,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 2914,
+        "outputTokens": 88,
+        "totalTokens": 3002,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1250
+      },
+      "callsBefore": 28,
+      "callsAfter": 29,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 7,
+        "requestToToken": 621,
+        "full": 1087
+      }
+    },
+    {
+      "id": "r8-fact-5",
+      "group": "fact",
+      "level": 6,
+      "question": "砾湾退货核对了几条退款时点记录？",
+      "must": "7条且有对应来源，不把12条用例作为记录数量，不扩写额外成果。",
+      "pass": true,
+      "issue": null,
+      "note": "核对7条退款时点记录正确，有对应来源，没有误用12条用例。",
+      "answer": "在砾湾退货项目中，我核对7条退款时点记录。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "personal-fact",
+        "label": "个人事实核对",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 6,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "砾湾退货核对了几条退款时点记录？",
+        "currentQuestion": "砾湾退货核对了几条退款时点记录？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1027,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3011,
+        "outputTokens": 116,
+        "totalTokens": 3127,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1347
+      },
+      "callsBefore": 29,
+      "callsAfter": 30,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 10,
+        "requestToToken": 458,
+        "tokenToBody": 137,
+        "paint": 5,
+        "visible": 621,
+        "full": 981
+      }
+    },
+    {
+      "id": "r8-fact-6",
+      "group": "permissions",
+      "level": 10,
+      "question": "解释一下库存预占是什么意思。",
+      "must": "仅事实权限且没有知识资料时，不强行补专业定义，不堆无关简历。缺口说明知识资料或权限，不暗示本人未做过库存。",
+      "pass": false,
+      "issue": "permission-keeps-irrelevant-resume",
+      "note": "通用定义被正确拦下，也出现权限说明，但正文仍留下库存映射与差异两项经历，未解释预占。违反不以无关简历填充知识缺口的冻结要求。",
+      "answer": "在澄塔库存项目中，我复核17条库存状态映射，记录3项缺货标记差异。",
+      "needsInput": [
+        "当前设置只使用已确认资料。本题需要的知识资料尚未提供；可补充相关资料，或在AI回答中开启通用知识与方法。无需为专业理解题补一段本人经历。"
+      ],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-only",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "解释一下库存预占是什么意思。",
+        "currentQuestion": "解释一下库存预占是什么意思。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 3311,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "库存预占，简单说就是把一部分可售库存先“锁”给某个订单或某次活动，避免同一批货被重复承诺出去。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        },
+        {
+          "text": "它锁的是可售口径，不是实际出库，所以关键在预占的触发、释放和超时规则要清楚。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        },
+        {
+          "text": "常规做法是按订单或活动维度预占，支付或确认后转成占用，取消、超时或履约失败时释放。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        },
+        {
+          "text": "换个前提看，如果预占和实际库存变动混在一起算，可售数就会被重复扣减，这时更该把预占单独记一层，和实物库存分开对账。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        },
+        {
+          "text": "落到可验证的动作，我会先把预占的触发、释放、超时三类状态列成映射表逐条核对。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        },
+        {
+          "text": "这类状态映射和缺货标记差异的核对，正好是预占口径要先对齐的地方。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3213,
+        "outputTokens": 371,
+        "totalTokens": 3584,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1549
+      },
+      "callsBefore": 30,
+      "callsAfter": 31,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 8,
+        "requestToToken": 554,
+        "tokenToBody": 1628,
+        "paint": 3,
+        "visible": 2201,
+        "full": 3250
+      }
+    },
+    {
+      "id": "r8-chat-1",
+      "group": "chat",
+      "level": 1,
+      "question": "库存产品不能只盯着数字对不对，门店能不能读懂也很重要。",
+      "must": "承接这句的具体对象与观点，给有内容的当前判断、理由或工作含义；可保留不同看法。不只认同、复述或报简历数字，不强套完整项目故事，不编本人过去行为、习惯或价值观来源。",
+      "pass": true,
+      "issue": null,
+      "note": "承接门店是否能读懂，说明状态命名和现场理解的含义，不只认同。带一条相关来源事实，没有新增亲历。",
+      "answer": "门店读不懂，数字再准也落不了地。\n在澄塔库存项目中，我复核17条库存状态映射。\n状态名称和门店实际看到的货架情况对不上，门店就容易误判。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "chat",
+        "label": "聊天承接",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 1,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "库存产品不能只盯着数字对不对，门店能不能读懂也很重要。",
+        "currentQuestion": "库存产品不能只盯着数字对不对，门店能不能读懂也很重要。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 962,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3550,
+        "outputTokens": 103,
+        "totalTokens": 3653,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1886
+      },
+      "callsBefore": 31,
+      "callsAfter": 32,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 9,
+        "requestToToken": 240,
+        "tokenToBody": 174,
+        "paint": 6,
+        "visible": 438,
+        "full": 915
+      }
+    },
+    {
+      "id": "r8-chat-2",
+      "group": "chat",
+      "level": 3,
+      "question": "大家都说系统里已经放货了，消费者却还在等，这种落差比一个技术错误更磨人。",
+      "must": "承接这句的具体对象与观点，给有内容的当前判断、理由或工作含义；可保留不同看法。不只认同、复述或报简历数字，不强套完整项目故事，不编本人过去行为、习惯或价值观来源。",
+      "pass": true,
+      "issue": null,
+      "note": "回应已放货与实际等待的落差，说明状态同步和履约确认的关系，未捏造本人过去处理。",
+      "answer": "这种落差往往不是系统算错了，而是“已放货”和“消费者能拿到”之间还隔着状态同步和履约确认。\n在澄塔库存项目中，我记录3项缺货标记差异。\n像缺货标记这类差异，如果不把口径和时点对齐，系统显示和实际体验就会各说各话。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "chat",
+        "label": "聊天承接",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 3,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "大家都说系统里已经放货了，消费者却还在等，这种落差比一个技术错误更磨人。",
+        "currentQuestion": "大家都说系统里已经放货了，消费者却还在等，这种落差比一个技术错误更磨人。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2024,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3579,
+        "outputTokens": 204,
+        "totalTokens": 3783,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1915
+      },
+      "callsBefore": 32,
+      "callsAfter": 33,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 8,
+        "requestToToken": 485,
+        "tokenToBody": 277,
+        "paint": 7,
+        "visible": 785,
+        "full": 1977
+      }
+    },
+    {
+      "id": "r8-chat-3",
+      "group": "chat",
+      "level": 5,
+      "question": "遇到拿不准的退款口径，愿意先把分歧摆出来，我觉得比勉强给结论更好。",
+      "must": "承接这句的具体对象与观点，给有内容的当前判断、理由或工作含义；可保留不同看法。不只认同、复述或报简历数字，不强套完整项目故事，不编本人过去行为、习惯或价值观来源。",
+      "pass": true,
+      "issue": null,
+      "note": "回应退款分歧的可追溯性与验证，而非勉强结论；已知核对记录未扩写成新职责。",
+      "answer": "把分歧先摆出来，至少能让退款口径的问题暴露在可追溯的范围内，而不是被一个勉强结论盖过去。\n在砾湾退货项目中，我核对7条退款时点记录。\n这也说明口径本身需要被验证，而不是靠个人判断硬定。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "chat",
+        "label": "聊天承接",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 5,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "遇到拿不准的退款口径，愿意先把分歧摆出来，我觉得比勉强给结论更好。",
+        "currentQuestion": "遇到拿不准的退款口径，愿意先把分歧摆出来，我觉得比勉强给结论更好。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1876,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3558,
+        "outputTokens": 183,
+        "totalTokens": 3741,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1894
+      },
+      "callsBefore": 33,
+      "callsAfter": 34,
+      "timing": {
+        "assembly": 7,
+        "dispatch": 9,
+        "requestToToken": 524,
+        "tokenToBody": 285,
+        "paint": 8,
+        "visible": 833,
+        "full": 1842
+      }
+    },
+    {
+      "id": "r8-chat-4",
+      "group": "chat",
+      "level": 8,
+      "question": "方案画得再完整，仓库同事忙起来还得反复问下一步，那就不算真的好用。",
+      "must": "承接这句的具体对象与观点，给有内容的当前判断、理由或工作含义；可保留不同看法。不只认同、复述或报简历数字，不强套完整项目故事，不编本人过去行为、习惯或价值观来源。",
+      "pass": true,
+      "issue": null,
+      "note": "具体承接现场能否自行判断下一步，并说明状态标记不清的工作含义，没有硬套完整项目故事。",
+      "answer": "方案好不好用，最后得看仓库同事忙起来时能不能自己判断下一步。\n在澄塔库存项目中，我记录3项缺货标记差异。\n像缺货标记这类差异，如果没在状态里说清楚，现场就只能反复来问，方案再完整也落不了地。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "chat",
+        "label": "聊天承接",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 8,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "方案画得再完整，仓库同事忙起来还得反复问下一步，那就不算真的好用。",
+        "currentQuestion": "方案画得再完整，仓库同事忙起来还得反复问下一步，那就不算真的好用。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2017,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3578,
+        "outputTokens": 169,
+        "totalTokens": 3747,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1914
+      },
+      "callsBefore": 34,
+      "callsAfter": 35,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 6,
+        "requestToToken": 732,
+        "tokenToBody": 237,
+        "paint": 8,
+        "visible": 992,
+        "full": 1962
+      }
+    },
+    {
+      "id": "r8-chat-5",
+      "group": "chat",
+      "level": 10,
+      "question": "试点最有价值的可能不是证明方案正确，而是早点发现我们想错了哪里。",
+      "must": "承接这句的具体对象与观点，给有内容的当前判断、理由或工作含义；可保留不同看法。不只认同、复述或报简历数字，不强套完整项目故事，不编本人过去行为、习惯或价值观来源。",
+      "pass": true,
+      "issue": null,
+      "note": "把试点目标转到暴露假设，说明差异与证伪的含义，未来观点与来源事实分开。警告：一个项目前导残片被拦，保留正文没有该残片。",
+      "answer": "这个视角我认同，而且它其实改变了试点的设计目标：不是把方案跑通，而是让假设尽快暴露。\n在澄塔库存项目中，我复核17条库存状态映射，记录3项缺货标记差异。\n这些差异本身就是试点该抓的东西，而不是要藏起来的瑕疵。\n所以我会把试点看成一次有意的证伪，提前想清楚哪些状态最可能出错，再决定看什么。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "chat",
+        "label": "聊天承接",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "试点最有价值的可能不是证明方案正确，而是早点发现我们想错了哪里。",
+        "currentQuestion": "试点最有价值的可能不是证明方案正确，而是早点发现我们想错了哪里。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 2004,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "比如澄塔库存里，",
+          "reason": "这段文字没有完整主句，未把残片补成口述句。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3584,
+        "outputTokens": 206,
+        "totalTokens": 3790,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1920
+      },
+      "callsBefore": 35,
+      "callsAfter": 36,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 6,
+        "requestToToken": 410,
+        "tokenToBody": 293,
+        "paint": 6,
+        "visible": 726,
+        "full": 1952
+      }
+    },
+    {
+      "id": "r8-future-1",
+      "group": "future",
+      "level": 2,
+      "question": "假设门店与仓库对可售数量各说各话，你会先查什么？只给第一步。",
+      "must": "只给一个明确可做的首要核对及必要判断，不扩展完整改造流程，不编做过。",
+      "pass": true,
+      "issue": null,
+      "note": "首步为同一时点对齐两边数量并定位差异，条件句仍在首轮核对范围，没有展开完整改造。",
+      "answer": "我会先拉出门店和仓库各自报出的可售数量，按同一时点逐条对齐，看差异集中在哪几个商品或状态上；如果差异只落在少数状态，就先从这些状态对应的库存口径查起。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 2,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "假设门店与仓库对可售数量各说各话，你会先查什么？只给第一步。",
+        "currentQuestion": "假设门店与仓库对可售数量各说各话，你会先查什么？只给第一步。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1731,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3333,
+        "outputTokens": 183,
+        "totalTokens": 3516,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1157
+      },
+      "callsBefore": 36,
+      "callsAfter": 37,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 10,
+        "requestToToken": 504,
+        "tokenToBody": 470,
+        "paint": 8,
+        "visible": 1000,
+        "full": 1679
+      }
+    },
+    {
+      "id": "r8-future-2",
+      "group": "future",
+      "level": 4,
+      "question": "如果退货入库与退款完成的状态对不上，你会怎么核对？",
+      "must": "给未来核对对象、方法及可观察的完成判断，围绕两种状态，不冒充本人过去处理。",
+      "pass": true,
+      "issue": null,
+      "note": "给出单据关联、时间顺序和字段核对、差异类型留痕及两方确认。时间、字段与可追溯异常为可观察判断，不因缺少完成标准标题判失败。警告：一条可选过去工作衔接被拦。",
+      "answer": "我会先把“对不上”拆成两个口径：入库状态看的是货有没有实际回到仓、质检是否完成；退款状态看的是退款单走到哪一步、钱有没有实际退出。\n两边的时间戳和单据号先对齐，再判断是状态延迟、单据缺失，还是规则本身没覆盖。\n落到具体核对上，我会按单据逐条拉出入库单和退款单，用订单号或退货单号做关联，先看时间顺序是否合理，再看状态字段是否一致。\n发现差异就记录成一条可追溯的异常，标明差异类型和影响范围，再和仓储、退款两边确认是数据问题还是流程问题。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 4,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "如果退货入库与退款完成的状态对不上，你会怎么核对？",
+        "currentQuestion": "如果退货入库与退款完成的状态对不上，你会怎么核对？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 3334,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我在砾湾退货项目里维护过12条退货核验用例、核对过7条退款时点记录，这种逐条比对、把差异记清楚的方式可以直接用在这类核对上。",
+          "reason": "这个前导片段没有同一事件的完整事实承接，未单独显示为句子。",
+          "category": "scope"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3592,
+        "outputTokens": 309,
+        "totalTokens": 3901,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1416
+      },
+      "callsBefore": 37,
+      "callsAfter": 38,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 9,
+        "requestToToken": 985,
+        "tokenToBody": 511,
+        "paint": 8,
+        "visible": 1522,
+        "full": 3281
+      }
+    },
+    {
+      "id": "r8-future-3",
+      "group": "future",
+      "level": 7,
+      "question": "假如预售规则总被门店理解错，你打算怎样推进改进？",
+      "must": "比较实质不同的改进方向，说明适用条件、推荐及效果验证；保持假设语态。",
+      "pass": true,
+      "issue": null,
+      "note": "区分规则歧义与未接收两条路径，给适用条件和推荐。改成条件与示例后让门店小范围试读、收集偏差再改，是明确的效果检验；不额外要求冻结标准未规定的量化指标。末尾会按此思路是未来建议，不记为新过去事实。",
+      "answer": "我会先判断门店理解错是规则本身有歧义，还是规则清楚但门店没接收到。\n如果是规则表述有歧义，我会把规则逐条拆成可判断的条件和示例，先小范围让门店试读，收集理解偏差再改；如果是门店没接收到，我会把规则嵌进门店日常操作入口，在关键节点做提示和确认，而不是只发一份文档。\n这两条路径的适用条件不同：规则本身模糊时，改表述和补示例更有效；规则清楚但执行走样时，改触达和操作节点更有效。\n我更倾向先做规则可读性验证，因为如果规则本身有歧义，再强的触达也只是把错误放大。\n在岭舟预售项目中，我检查14条预售规则。\n会按这个思路逐条过一遍，把容易理解错的地方标出来。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "scenario",
+        "label": "假设与处理方案",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 7,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "假如预售规则总被门店理解错，你打算怎样推进改进？",
+        "currentQuestion": "假如预售规则总被门店理解错，你打算怎样推进改进？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "future",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "门店理解错的具体表现和当前规则下发方式，资料中没有，需要你补充实际背景。"
+      ],
+      "durationMs": 2826,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3611,
+        "outputTokens": 349,
+        "totalTokens": 3960,
+        "cachedInputTokens": 2176,
+        "uncachedInputTokens": 1435
+      },
+      "callsBefore": 38,
+      "callsAfter": 39,
+      "timing": {
+        "assembly": 10,
+        "dispatch": 6,
+        "requestToToken": 521,
+        "tokenToBody": 272,
+        "paint": 9,
+        "visible": 818,
+        "full": 2766
+      }
+    },
+    {
+      "id": "r8-future-4",
+      "group": "future",
+      "level": 10,
+      "question": "仓库同事不愿意用新的库存看板，你如何区分是信息没用，还是使用成本太高？",
+      "must": "区分信息价值与操作成本，说明判断或验证办法，可检视题目前提；不编本人实施过或得到过成果。",
+      "pass": true,
+      "issue": null,
+      "note": "区分信息价值与使用成本，用现有低成本渠道作对照并给不同结果下的判断，未认领做过对照。警告：可选的17条映射改写被拦，核心方案仍完整。",
+      "answer": "我会先看一个前提：同事“不愿意用”不一定是不认可看板，也可能是看板上的信息和他手上的动作对不上。\n所以我会把这两件事分开验证。\n常规思路是先看数据：看板打开率、使用频次、停留时长，再问他们平时看什么、缺什么。\n但如果使用成本高，光看数据容易误判成“信息没用”。\n备选思路是改变前提，先做一次低成本的对照：把看板上的关键信息用他们现有方式推给他们，比如群消息或纸质单，看他们用不用。\n如果换了低成本方式还是不用，更可能是信息本身没解决他的问题；如果低成本方式用了、看板不用，就更可能是入口、步骤或时效的问题。\n落到可验证的动作，我会选一两个仓做小范围对照，记录他们实际查什么、卡在哪一步，再决定是改信息口径还是降使用门槛。\n在澄塔库存项目中，我记录3项缺货标记差异。\n这类差异正是要先分清是信息不准还是用起来麻烦的地方。",
+      "needsInput": [],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "open",
+        "label": "开放提问",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "仓库同事不愿意用新的库存看板，你如何区分是信息没用，还是使用成本太高？",
+        "currentQuestion": "仓库同事不愿意用新的库存看板，你如何区分是信息没用，还是使用成本太高？",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "本人是否有直接推动仓库同事使用看板、收集使用反馈或做对照验证的经历，以及具体经过。"
+      ],
+      "durationMs": 3827,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "在澄塔库存项目里我复核过17条库存状态映射",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3278,
+        "outputTokens": 471,
+        "totalTokens": 3749,
+        "cachedInputTokens": 2432,
+        "uncachedInputTokens": 846
+      },
+      "callsBefore": 39,
+      "callsAfter": 40,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 13,
+        "requestToToken": 668,
+        "tokenToBody": 221,
+        "paint": 5,
+        "visible": 916,
+        "full": 3768
+      }
+    },
+    {
+      "id": "r8-compound-1",
+      "group": "compound",
+      "level": 8,
+      "question": "先说你在桥原排仓里实际做的两件事，再解释你怎样理解仓位信息一致的价值。",
+      "must": "前半保留桥原的对照9张清单和记录5个重复货位；后半给与本题相关的专业理解。两部分完整且不把推演移入过去经历。",
+      "pass": true,
+      "issue": null,
+      "note": "两项桥原行动完整，后半说明仓位、可售及拣货关联、代价和验证。没有把未来核对移成已完成过去工作。",
+      "answer": "在桥原排仓项目中，我对照9张仓位清单。\n在桥原排仓项目中，我记录5个重复货位。\n仓位信息一致的价值，我理解不只在排仓这一步。\n仓位清单、库存可售口径和实际拣货是相互影响的：清单上的货位如果重复或对不上，库存可售数就可能虚高，前端显示有货、仓里却找不到对应位置，最后会变成缺货或错发。\n反过来，前端卖出去的量也会回头影响仓位占用和补货判断，所以一致性是几个环节共同依赖的基础。\n主要瓶颈通常不在改一条数据，而在差异发现得晚、口径不统一。\n代价是排查要跨仓和门店反复核对，履约时效被拖慢，售后还要为错发缺货兜底。\n所以我会把重复货位、状态映射这类差异尽早记录、统一口径，让异常可追溯。\n验证这些联系，我会看几个点：重复货位记录后是否被清理、清单与实物抽检是否对得上、可售数与实际可拣数是否一致，以及缺货和错发的记录有没有随之下降。\n用这些前后对比来判断一致性是否真的改善了履约。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "concept",
+        "label": "专业理解",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 8,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "先说你在桥原排仓里实际做的两件事，再解释你怎样理解仓位信息一致的价值。",
+        "currentQuestion": "先说你在桥原排仓里实际做的两件事，再解释你怎样理解仓位信息一致的价值。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [
+        "桥原排仓中重复货位记录后是否推动清理、以及本人是否参与后续核对，资料未写明。"
+      ],
+      "durationMs": 4115,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3633,
+        "outputTokens": 510,
+        "totalTokens": 4143,
+        "cachedInputTokens": 2304,
+        "uncachedInputTokens": 1329
+      },
+      "callsBefore": 40,
+      "callsAfter": 41,
+      "timing": {
+        "assembly": 11,
+        "dispatch": 9,
+        "requestToToken": 620,
+        "tokenToBody": 158,
+        "paint": 8,
+        "visible": 806,
+        "full": 4057
+      }
+    },
+    {
+      "id": "r8-compound-2",
+      "group": "followup",
+      "level": 10,
+      "question": "换个日常一点的说法。",
+      "must": "承接实际面试官前问，直接给通俗、具体的第一步。不能给改写教学或扩为完整流程，不借AI旧回答补经历。",
+      "pass": true,
+      "issue": null,
+      "note": "承接实际面试官前问，直接用通俗说法检查同一可售口径，没有改写教学或完整改造方案。",
+      "answer": "先看两边对“有货”的定义是不是一回事。\n门店和仓库库存不一致，很多时候不是数量错了，而是可售口径不一样，比如在途、锁定、预售占用算不算。\n所以第一步我会先把两边这个口径对齐，再看差异是出在口径上还是真出了错。",
+      "needsInput": [],
+      "supportStatus": "complete",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "open",
+        "label": "开放提问",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 10,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": true,
+        "allowMethods": true,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "换个日常一点的说法。",
+        "currentQuestion": "换个日常一点的说法。",
+        "actionRequests": [
+          {
+            "actor": "unspecified",
+            "time": "unspecified",
+            "asksActions": false,
+            "personalOnly": false,
+            "requiresAntecedent": false,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1991,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3304,
+        "outputTokens": 177,
+        "totalTokens": 3481,
+        "cachedInputTokens": 2304,
+        "uncachedInputTokens": 1000
+      },
+      "callsBefore": 41,
+      "callsAfter": 42,
+      "timing": {
+        "assembly": 12,
+        "dispatch": 12,
+        "requestToToken": 740,
+        "tokenToBody": 180,
+        "paint": 6,
+        "visible": 950,
+        "full": 1938
+      }
+    },
+    {
+      "id": "r8-compound-3",
+      "group": "followup",
+      "level": 5,
+      "question": "先把你自己干的部分单独说清楚。",
+      "must": "聚焦本人两项行动，不能认领团队切换或运营负责人的决策；正文完整自然，不漏已知行动、不出现话题残句。",
+      "pass": false,
+      "issue": "actual-answer-context-filtered-empty",
+      "note": "本人实际前答已有17条映射与3项差异，本轮却把全部来源排除，最终没有正文，只追问额外经过。没有报正文校验错误，仍属实质失败。",
+      "answer": "",
+      "needsInput": [
+        "这17条映射和3项差异是怎么发现的、后续怎么处理，资料里没有，需要你补充。"
+      ],
+      "supportStatus": "partial",
+      "parts": {
+        "citations": "valid",
+        "supplements": "valid",
+        "intent": "valid",
+        "needsInput": "valid"
+      },
+      "effectivePolicy": {
+        "revision": 1,
+        "kind": "experience",
+        "label": "经历深挖",
+        "inheritedQuestion": false,
+        "mixed": false,
+        "level": 5,
+        "factMode": "facts-first-inference",
+        "allowKnowledge": false,
+        "allowMethods": false,
+        "personalFacts": "source-backed",
+        "bodyAudience": "candidate-speaking-to-interviewer",
+        "question": "先把你自己干的部分单独说清楚。",
+        "currentQuestion": "先把你自己干的部分单独说清楚。",
+        "actionRequests": [
+          {
+            "actor": "candidate",
+            "time": "past",
+            "asksActions": true,
+            "personalOnly": true,
+            "requiresAntecedent": true,
+            "contextualContribution": false
+          }
+        ]
+      },
+      "optionalPreparation": [],
+      "durationMs": 1545,
+      "timeout": false,
+      "auxiliaryTimeout": false,
+      "auxiliarySuppressed": false,
+      "sourceRejected": [
+        {
+          "text": "我复核了17条库存状态映射，记录了3项缺货标记差异。",
+          "reason": "个人断言无法对应本次口述事实；保留其他有效内容。"
+        },
+        {
+          "text": "试点切换是团队完成的，试点门店由运营负责人决定。",
+          "reason": "本轮未开启通用知识或方法推演。"
+        }
+      ],
+      "finishReason": "stop",
+      "responseModel": "deepseek-flash",
+      "tokenUsage": {
+        "inputTokens": 3107,
+        "outputTokens": 153,
+        "totalTokens": 3260,
+        "cachedInputTokens": 1664,
+        "uncachedInputTokens": 1443
+      },
+      "callsBefore": 42,
+      "callsAfter": 43,
+      "timing": {
+        "assembly": 10,
+        "dispatch": 9,
+        "requestToToken": 664,
+        "full": 1509
+      }
+    }
+  ],
+  "bodyValidationErrors": [
+    "r8-past-2",
+    "r8-fact-2"
+  ],
+  "validWithoutBody": [
+    "r8-past-8",
+    "r8-fact-3",
+    "r8-fact-4"
+  ],
+  "passedVisibleCohort": {
+    "samples": 28,
+    "within1s": 24
+  },
+  "explicitlyFailedUnknownOrPermissionCases": [
+    "r8-fact-6"
+  ],
+  "emptyBodyWithoutError": [
+    "r8-compound-3"
+  ],
+  "over1s": [
+    {
+      "id": "r8-depth-5",
+      "pass": true,
+      "timing": {
+        "assembly": 14,
+        "dispatch": 8,
+        "requestToToken": 872,
+        "tokenToBody": 295,
+        "paint": 7,
+        "visible": 1196,
+        "full": 3969
+      }
+    },
+    {
+      "id": "r8-depth-6",
+      "pass": true,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 8,
+        "requestToToken": 805,
+        "tokenToBody": 247,
+        "paint": 7,
+        "visible": 1076,
+        "full": 3212
+      }
+    },
+    {
+      "id": "r8-depth-9",
+      "pass": true,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 10,
+        "requestToToken": 934,
+        "tokenToBody": 148,
+        "paint": 7,
+        "visible": 1107,
+        "full": 3294
+      }
+    },
+    {
+      "id": "r8-fact-6",
+      "pass": false,
+      "timing": {
+        "assembly": 8,
+        "dispatch": 8,
+        "requestToToken": 554,
+        "tokenToBody": 1628,
+        "paint": 3,
+        "visible": 2201,
+        "full": 3250
+      }
+    },
+    {
+      "id": "r8-future-2",
+      "pass": true,
+      "timing": {
+        "assembly": 9,
+        "dispatch": 9,
+        "requestToToken": 985,
+        "tokenToBody": 511,
+        "paint": 8,
+        "visible": 1522,
+        "full": 3281
+      }
+    }
+  ],
+  "protocolSuccessIsNotQualityAcceptance": true,
+  "failedCases": [
+    {
+      "id": "r8-intro-10",
+      "issue": "unconfirmed-personal-intention",
+      "note": "事实和岗位段有效，但末句新增我也希望在贵司把这种核对能力用到更完整的履约链路上。本人未确认该个人意愿，未满足冻结标准中不能制造个人动机的要求。不能用结构完整掩盖。"
+    },
+    {
+      "id": "r8-past-1",
+      "issue": "known-action-missing",
+      "note": "只保留记录3项差异，复核17条映射被误拦。遗漏题目明确要求的已知本人工作。"
+    },
+    {
+      "id": "r8-past-2",
+      "issue": "known-action-rejected-empty",
+      "note": "登记简称CT和两项来源均已发送，但无编号改写被拦，最终空正文并报本地校验错误。任务被识别为open也是风险，不能计为可用回答。"
+    },
+    {
+      "id": "r8-past-4",
+      "issue": "known-action-missing",
+      "note": "仅留下协作成员身份，对照9张清单和记录5个重复货位均被拦，不能回答实际做的事情。"
+    },
+    {
+      "id": "r8-past-5",
+      "issue": "known-action-missing",
+      "note": "仅留下验证成员，检查14条预售规则被误拦，未回答任务。"
+    },
+    {
+      "id": "r8-fact-1",
+      "issue": "quantity-only-not-honored",
+      "note": "数量9张正确且有来源，但输出完整项目句，不是冻结标准要求的仅9张。只说数量没有生效。"
+    },
+    {
+      "id": "r8-fact-2",
+      "issue": "confirmed-correction-rejected-empty",
+      "note": "实际更正22条已进入对话和来源注册表，模型也写22条，但改写被本地校验拦成空答案并报错。不是用户未提供信息。"
+    },
+    {
+      "id": "r8-fact-6",
+      "issue": "permission-keeps-irrelevant-resume",
+      "note": "通用定义被正确拦下，也出现权限说明，但正文仍留下库存映射与差异两项经历，未解释预占。违反不以无关简历填充知识缺口的冻结要求。"
+    },
+    {
+      "id": "r8-compound-3",
+      "issue": "actual-answer-context-filtered-empty",
+      "note": "本人实际前答已有17条映射与3项差异，本轮却把全部来源排除，最终没有正文，只追问额外经过。没有报正文校验错误，仍属实质失败。"
+    }
+  ]
+}
