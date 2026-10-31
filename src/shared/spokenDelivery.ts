@@ -2,7 +2,7 @@
  * or necessary clarification must not be mistaken for a bare acknowledgement. */
 export function isBareAgreement(text: string): boolean {
   const core = text.trim().replace(/[。！!\s]+$/u, '')
-  return /^(?:我(?:也|很|非常)?(?:认同|同意|赞同)(?:这(?:个说法|个观点|一点)|你(?:说的|的观点))?|是的|对的|确实如此|说得对)$/u.test(core)
+  return /^(?:我(?:也|很|非常)?(?:认同|同意|赞同)(?:这(?:个说法|个观点|一点)|你(?:说的|的观点))?|我觉得(?:很|非常)?有道理|是的|是这样|对|对的|确实|确实如此|的确|说得对)$/u.test(core)
 }
 
 export interface SpokenDeliveryIssue {

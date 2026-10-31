@@ -8,7 +8,7 @@ const request: GenerateAnswerRequest = { requestId: 'delivery-local', providerId
 const tail = '<<<SPARKCUE_SUPPORT_V1>>>' + JSON.stringify({ intent: { act: 'chat', focus: '交接边界', questionQuote: '留出回头的空间' } })
 const decode = (raw: string) => { const decoder = new SpeechStreamDecoder(request, 'facts-first-inference', 4); const answer = decoder.push(raw + tail) + decoder.finish().text; return { answer, support: decoder.finish().support } }
 describe('R8 distinguishes acknowledgement from a substantive chat reply', () => {
-  it.each(['我认同这个说法。', '我也同意。', '我赞同这一点。', '是的。', '确实如此。'])('recognizes only bare acknowledgement: %s', text => expect(isBareAgreement(text)).toBe(true))
+  it.each(['我认同这个说法。', '我也同意。', '我赞同这一点。', '是的。', '确实如此。', '对。', '确实。', '的确。', '我觉得很有道理。'])('recognizes only bare acknowledgement: %s', text => expect(isBareAgreement(text)).toBe(true))
   it.each(['我不认同直接上线。', '我认同先查交接口径。', '对，边界需要先统一。', '我同意这个说法，因为交接信息要能追溯。'])('retains meaningful positions: %s', text => expect(isBareAgreement(text)).toBe(false))
   it('preserves the visible acknowledgement but does not label it complete', () => {
     const result = decode('<<<G>>>我认同这个说法。\n')

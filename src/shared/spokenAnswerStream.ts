@@ -92,7 +92,7 @@ export class SpokenAnswerStream {
       ...(deliveryIssues.length ? { deliveryIssues } : {}),
       ...(factCompositions.length ? { factCompositions } : {}),
       ...(this.projections.length ? { factProjections: this.projections } : {}),
-      ...(this.contract.introduction ? { introduction: spokenIntroductionCoverage(this.contract.introduction, [...this.used.values()], this.methods.length) } : {}),
+      ...(this.contract.introduction ? { introduction: spokenIntroductionCoverage(this.contract.introduction, [...this.used.values()], this.methods.filter(item => !isBareAgreement(item.text)).length) } : {}),
       missingSlots: this.contract.parts.filter(part => part.firstStepOnly && !this.receipts.get(part.id)?.statements && !this.clarifiedParts.has(part.id) && (this.contract.firstStepOnly || this.selectedParts.has(part.id))).map(part => this.contract.parts.length === 1 ? 'action' : `${part.id}:action`),
       ...(this.contract.firstStepOnly || this.contract.parts.length > 1 ? { taskCoverage: { contract: this.contract, parts, unassignedStatements: this.unassigned } } : {}) }
   }

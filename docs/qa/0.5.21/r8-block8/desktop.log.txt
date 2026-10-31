@@ -1,0 +1,45 @@
+VISIBLE_FIXTURE {"initialVisible":false,"initialMinimized":false,"nowVisible":true}
+{
+  "passed": false,
+  "paidCalls": 0,
+  "realModelQualityValidated": false,
+  "checks": [
+    "startup-upgrades-current-rules-but-preserves-original-versions",
+    "policy-hot-switch-does-not-cancel-or-rewrite-current-stream",
+    "saved-intent-and-actual-request-trace-match-frozen-policy",
+    "next-request-uses-new-policy-and-historical-trace-unchanged",
+    "transparent-panel-policy-hot-switch-preserves-three-column-reader-and-answer",
+    "missing-support-fails-once-retries-with-frozen-context-and-recovers-after-navigation-without-rewriting-prose",
+    "unknown-personal-information-is-separate-in-main-panel-history-and-three-column-reader",
+    "manual-answer-fallback-in-both-panels-does-not-send-an-empty-or-stale-question",
+    "typed-confirmed-detail-is-used-on-explicit-rewrite-without-changing-transcript-or-original-answer"
+  ],
+  "errors": [],
+  "geometry": [
+    {
+      "width": 1366,
+      "height": 768,
+      "zoom": 1,
+      "overflow": false,
+      "fieldRight": 466,
+      "toolbarHeight": 159.3541717529297
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "zoom": 1,
+      "overflow": false,
+      "fieldRight": 1796.666748046875,
+      "toolbarHeight": 107.26042175292969
+    },
+    {
+      "width": 1093,
+      "height": 768,
+      "zoom": 1.25,
+      "overflow": false,
+      "fieldRight": 753.9583435058594,
+      "toolbarHeight": 157.23333740234375
+    }
+  ],
+  "error": "TypeError: Cannot read properties of undefined (reading 'contract')\n    at file:///C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/scripts/e2e-intent-strategy.mjs:269:119"
+}

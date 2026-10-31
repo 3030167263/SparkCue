@@ -40,7 +40,7 @@ export function spokenIntroductionText(plan: SpokenIntroductionPlan): string {
   return [
     '本轮是自我介绍。把已确认的本人行动与目标岗位连接成一条自然的介绍主线，不把简历原文逐项排队。',
     `姓名如需介绍只用${plan.identityFactIds.join('、') || '已确认的姓名；本次没有姓名片段则省略姓名，不猜名字'}。当前问题要求省略的部分必须省略。`,
-    plan.wantsExperience ? `最多选择${plan.maxEvents}个相关原文事件；每个事件只选少量角色或本人行动。先选完整F，不单独写“在某项目里”“二是”等残句，不为增加篇幅介绍全部项目。` : '本题限制了介绍范围，不强行补经历或岗位关联。',
+    plan.wantsExperience ? `最多选择${plan.maxEvents}个相关原文事件；上限不是必须凑足的数量。围绕目标岗位最相关的任务，优先选择少量能说明本人实际行动的F，不按资料顺序罗列全部数字和职责。先选完整F，不单独写“在某项目里”“二是”等残句，不为增加篇幅介绍全部项目。` : '本题限制了介绍范围，不强行补经历或岗位关联。',
     ...plan.events.map(event => `原文事件“${event.title}”可选F：${event.factIds.join('、')}。这些编号保持原人物和事件关系，不代表已完成岗位相关性排序。`),
     ...(plan.unscopedFactIds.length ? [`其他本人行动F：${plan.unscopedFactIds.join('、')}。原文未标注事件，不推断项目归属。`] : []),
     !plan.wantsExperience ? '不为补足介绍结构加入额外内容。' : plan.wantsConnection

@@ -44,6 +44,13 @@ describe('source-backed introduction organization', () => {
     expect(result.support.sourceCheck?.introduction?.missing).toEqual(['connection'])
     expect(result.support.needsInput).toEqual([])
   })
+  it.each(['对。', '确实。', '我觉得很有道理。'])('does not count a bare agreement as a job connection: %s', acknowledgement => {
+    const result = decode(facts + `<<<G>>>${acknowledgement}` + tail)
+    expect(result.text).toContain(acknowledgement)
+    expect(result.support.sourceCheck?.introduction?.connectingStatements).toBe(0)
+    expect(result.support.sourceCheck?.introduction?.missing).toEqual(['connection'])
+    expect(result.support.status).toBe('partial')
+  })
   it('does not replace personal experience with only a generic application statement', () => {
     const result = decode(`<<<G>>>${connection}` + tail)
     expect(result.support.sourceCheck?.introduction?.missing).toEqual(['experience'])

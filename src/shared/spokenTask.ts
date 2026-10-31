@@ -78,6 +78,18 @@ export function buildSpokenTaskContract(request: Request, policy: NaturalAnswerC
 export function spokenTaskText(contract: SpokenTaskContract): string {
   if (contract.introduction) return spokenIntroductionText(contract.introduction)
   if (contract.firstStepOnly) return '当前只要求第一步。它优先于表达档位与详尽度。只输出一个<<<P:action>>>段落并换行，说明第一个动作及必要的判断。不要输出第二步、后续执行方案、无关经历或G扩展段。最后照常输出独立辅助信息。'
+  if (contract.parts.length === 1 && contract.parts[0].kind === 'chat') {
+    const part = contract.parts[0]
+    return [
+      '本轮是聊天承接。直接回应对方本句的具体对象或观点，不把普通交流改成完整答辩。',
+      `本档表达方式：${part.deliveryRule}`,
+      part.allowGeneral
+        ? '用G写自然短句。第一句给具体判断，可以说明一个理由、影响或有内容的不同看法；不要单独用“对”“确实”“我认同”占据首句。不要求每次提出执行方案，也不硬贴岗位。'
+        : '本轮未开启通用知识与方法。只在已有资料能回应对方时使用事实，不新增观点、方案或个人经历。缺少可用资料时另列权限与资料提示，不用认同句冒充完整回应。',
+      `可用F编号：${part.factIds.join('、') || '无'}。仅在确有帮助时选少量事实，不用简历数字或项目列表代替观点。`,
+      '当前观点与未来建议不等于个人习惯或过去经历。未确认的喜好、动机、职责和成果不补写。每个完整短句尽快输出，最后照常输出独立辅助信息。'
+    ].join('\n')
+  }
   return [contract.parts.length === 1 ? '本轮只有一个问题，按本轮任务与档位组织自然回答。' : '本轮有多个明确要求。按顺序回应，不能用其中一部分代替其他部分。',
     '每部分先写<<<T:q编号>>>，再用已允许的F事实片段或自然口述回答。T标记只用于关联，不显示给用户。每部分只用下列允许的事实编号；不能把其他事件的职责移入本题。个人经过缺少依据时，用独立补充区说明，不改成假设方案。',
     ...contract.parts.map(part => `${part.id}｜${part.label}：${part.question}\n${part.firstStepOnly ? '这一部分只输出一个P:action段落，给第一步及必要判断，不扩展后续动作。' : `本档表达方式：${part.deliveryRule}`}\n${part.decisionReferencePartId ? `本部分只承接${part.decisionReferencePartId}已核验的唯一项目与决策者；先输出前一部分的决定F，再用同项目的本人行动和该决策者F。无唯一依据时用C澄清，不选择其他项目或团队成果。\n` : ''}可用F编号：${part.factIds.join('、') || '无'}。${part.firstStepOnly ? '不要在这部分重复经历或用G扩展。' : part.allowGeneral ? `可使用当前观点、专业知识或明确的未来方法。${part.planSlots.length ? `可用P段落：${part.planSlots.map(id => part.planDescriptions?.[id] ? `${id}：${part.planDescriptions[id]}` : id).join('；')}。` : ''}` : ['experience', 'personal-fact'].includes(part.kind) ? '本人过去事实只用以上F；不以通用方法代替过去经过。' : '当前未开启通用知识与方法，仅使用以上资料；知识资料缺少时另列资料与权限提示，不索取本人经历。'}`),
