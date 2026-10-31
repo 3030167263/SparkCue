@@ -302,6 +302,23 @@ describe('question detection', () => {
     expect(finals).toEqual(['Tell me about a time you resolved a difficult project conflict.'])
   })
 
+  it.each(['不要只说数量，槐溪项目对照了几张记录表？', '只说数量，槐溪项目对照了几张记录表？'])('accepts a deliberate new turn without the previous duplicate window: %s', next => {
+    vi.useFakeTimers()
+    const final = vi.fn()
+    const machine = new QuestionMachine('balanced', { onState: vi.fn(), onPrepare: vi.fn(), onOutline: vi.fn(), onFinal: final }, { mergeGapMs: 700 })
+    machine.start()
+    const first = '只说数量，槐溪项目对照了几张记录表？'
+    machine.push(first, true)
+    vi.advanceTimersByTime(700)
+    expect(final).toHaveBeenCalledTimes(1)
+    machine.beginNewTurn()
+    machine.push(next, true)
+    vi.advanceTimersByTime(700)
+    expect(final).toHaveBeenCalledTimes(2)
+    expect(final.mock.calls[1][0]).toBe(next)
+    machine.stop()
+  })
+
   it('does not treat an eight-second-late correction of the same decoder utterance as a new question', () => {
     vi.useFakeTimers()
     const finals: string[] = []

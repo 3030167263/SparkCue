@@ -27,3 +27,4 @@ docs/qa/0.5.21/r8-holdout40/results/*.json -text
 docs/qa/0.5.21/r9-block1/*.log.txt -text whitespace=-trailing-space,-blank-at-eof
 docs/qa/0.5.21/r9-block2/*.log.txt -text whitespace=-trailing-space,-blank-at-eof
 docs/qa/0.5.21/r9-block3/*.log.txt -text whitespace=-trailing-space,-blank-at-eof
+docs/qa/0.5.21/r9-block4/*.log.txt -text whitespace=-trailing-space,-blank-at-eof

@@ -1,0 +1,28 @@
+
+ RUN  v4.1.11 C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp
+
+ ❯ tests/questionMachine.test.ts (33 tests | 2 failed) 40ms
+     × accepts a deliberate new turn without the previous duplicate window: 不要只说数量，槐溪项目对照了几张记录表？ 4ms
+     × accepts a deliberate new turn without the previous duplicate window: 只说数量，槐溪项目对照了几张记录表？ 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/questionMachine.test.ts > question detection > accepts a deliberate new turn without the previous duplicate window: 不要只说数量，槐溪项目对照了几张记录表？
+ FAIL  tests/questionMachine.test.ts > question detection > accepts a deliberate new turn without the previous duplicate window: 只说数量，槐溪项目对照了几张记录表？
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+ ❯ tests/questionMachine.test.ts:313:19
+    311|     machine.push(first, true)
+    312|     vi.advanceTimersByTime(100)
+    313|     expect(final).toHaveBeenCalledTimes(1)
+       |                   ^
+    314|     machine.beginNewTurn()
+    315|     machine.push(next, true)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+ Test Files  1 failed | 3 passed (4)
+      Tests  2 failed | 117 passed (119)
+   Start at  19:12:35
+   Duration  13.75s (transform 1.47s, setup 0ms, import 4.21s, tests 11.62s, environment 0ms)
+

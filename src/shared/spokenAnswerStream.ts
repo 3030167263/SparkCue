@@ -5,7 +5,7 @@ import type { SourceQuoteCheck, SourceQuotePolicy } from './sourceQuoteStream'
 import { implicitPersonalContinuation, incompleteSpokenClause } from './spokenGrammar'
 import { explicitLaterStep, type SpokenTaskContract, type SpokenTaskPart } from './spokenTask'
 import { namesSpokenEvent } from './spokenEvents'
-import { knownQuantityFact, requestsQuantityOnly } from './knownQuantity'
+import { knownQuantityFact, requestsQuantityOnly, quantityOnlyDirective } from './knownQuantity'
 import { SpokenFactComposer, spokenPresentationLead, type SpokenPresentationLead } from './spokenFactComposition'
 import { inspectSpokenPerspective, requiresEventOutcomeSource } from './spokenPerspective'
 import { hasSimpleActorAction, spokenFactSyntax } from './spokenFactSyntax'
@@ -67,7 +67,7 @@ export class SpokenAnswerStream {
     const known = knownQuantityFact(this.effective.question, this.units)
     if (!known) return
     this.transition = ''
-    const text = this.fact(known.unit, known.text)
+    const text = this.fact(known.unit, quantityOnlyDirective(this.effective.question) === false ? known.unit.text : known.text) + this.composer.close()
     return text ? { text, factId: known.unit.id, sourceId: known.unit.sourceId } : undefined
   }
   check(): SourceQuoteCheck {

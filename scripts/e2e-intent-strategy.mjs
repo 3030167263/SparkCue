@@ -60,6 +60,7 @@ const server = http.createServer(async (req, res) => {
   if (perspectiveFixture) response = '我同意这个说法。\n我首先会怀疑交接信息没有对齐。\n<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'chat', focus: '当前观点', questionQuote: '边界讲清楚' } })
   if (syntaxFixture) response = (syntaxFixture === 'role' ? '我在槐溪项目是测试成员，核对16个阈值。' : '在槐溪项目中，我核对16个阈值。') + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '原文角色与行动', questionQuote: '槐溪项目' } })
   if (syntaxFixture === 'actions') response = '我亲手做的是两块：一是维护了8条用例，二是核对了6份反馈。<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '本人两项原文行动', questionQuote: '星舟项目' } })
+  if (syntaxFixture === 'sheets') response = '在槐溪项目中，我对照18张记录表。<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'question', focus: '原文记录表数量', questionQuote: '几张记录表' } })
   if (taskFixture === 'first-step' && currentInput(body) === '说得更直白一点。') response = taskBody + '<<<SPARKCUE_SUPPORT_V1>>>\n' + JSON.stringify({ intent: { act: 'follow-up', focus: '第一步的直白表达', questionQuote: '说得更直白一点' } })
   if (introductionFixture) {
     const selection = [units.find(item => item.text.startsWith('我叫')), ...units.filter(item => item.text.startsWith('在星舟项目中，')).slice(0, 2)].filter(Boolean)
@@ -82,7 +83,8 @@ state.documents = [
   { id: 'jd', shortId: 'JD-INTENT', version: 1, name: '合成岗位', type: 'job-description', createdAt: 1, content: '公司名称：合成科技\n岗位名称：产品经理\n岗位职责\n负责用户研究和跨团队协作。', metadata: { jobDescription: { companyName: '合成科技', jobTitle: '产品经理' } } }
 ]
 state.documents[0].content += '\n项目经历\n项目：星舟（简称 SC）\n我维护8条用例。\n我核对6份反馈。\n项目：星海\n我协调3次联调。\n项目：星湖\n我维护8条用例。'
-if (process.argv.includes('--source-syntax')) state.documents[0].content += '\n项目经历  槐溪项目 · 测试成员 2025.01 – 2025.03 • 我核对16个阈值。'
+if (process.argv.includes('--source-syntax') || process.argv.includes('--literal-counts')) state.documents[0].content += '\n项目经历  槐溪项目 · 测试成员 2025.01 – 2025.03 • 我核对16个阈值。'
+if (process.argv.includes('--literal-counts')) state.documents[0].content += ' • 我对照18张记录表。'
 const model = { providerId: 'local-intent', model: 'fixture-intent', temperature: 0, maxOutputTokens: 900 }
 const prep = { ...model, providerId: 'mock', model: 'demo-interview-model' }
 let old = api.installNaturalAnswerScheme(api.createPromptWorkspaceFromState(state, 1), model, prep, 2)
@@ -485,6 +487,24 @@ try {
     await captureMain('0521-responsibility-scope-main.png')
     eventFixture = false
     report.checks.push('responsibility-copula-and-alias-keep-only-personal-actions-in-actual-transport')
+  }
+  if (process.argv.includes('--literal-counts')) {
+    syntaxFixture = 'sheets'
+    for (const [question, expected] of [['只说数量，槐溪项目对照了几张记录表？', '18张。'], ['不要只说数量，槐溪项目对照了几张记录表？', '在槐溪项目中，我对照18张记录表。']]) {
+      await page.getByPlaceholder('输入测试问题…').fill(question)
+      await page.getByTitle('提交测试问题', { exact: true }).click()
+      await waitForCondition(() => page.evaluate(async q => (await window.interviewApi.state.load()).sessions[0]?.answers.some(item => item.question === q && item.speechSupport?.intent), question))
+      const result = await page.evaluate(async q => (await window.interviewApi.state.load()).sessions[0].answers.find(item => item.question === q && item.speechSupport?.intent), question)
+      assert.equal(result.answer.trim(), expected)
+      assert.equal(result.speechSupport.verifiedBody, undefined)
+      assert.equal(result.speechSupport.sourceCheck.used[0].quote, '我对照18张记录表')
+      assert.equal(result.promptTrace.effectiveAnswerPolicy.kind, 'personal-fact')
+      assert.deepEqual(result.promptTrace.providerRequest.body, requests.findLast(body => currentInput(body) === question))
+      await page.locator('.final-answer .answer-text').scrollIntoViewIfNeeded()
+      await captureMain(expected === '18张。' ? '0521-literal-count-main.png' : '0521-not-quantity-only-main.png')
+    }
+    syntaxFixture = ''
+    report.checks.push('literal-count-normal-stream-keeps-exact-measure-and-provenance', 'negated-quantity-only-keeps-full-source-sentence')
   }
   if (process.argv.includes('--introduction')) {
     introductionFixture = 'complete'

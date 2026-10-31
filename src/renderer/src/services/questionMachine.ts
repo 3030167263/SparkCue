@@ -265,6 +265,9 @@ export class QuestionMachine {
     this.current = ''
     this.resetFragments()
     this.preparedQuestion = ''
+    // An explicit new turn (manual submission or a new speaker turn) is not
+    // a repeat packet of the previous decoder. Even identical wording is valid.
+    this.lastTriggeredQuestion = ''
     this.lastInputAt = 0
     this.currentClassification = undefined
     this.endpoint = undefined
