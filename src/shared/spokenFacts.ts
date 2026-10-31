@@ -63,7 +63,7 @@ export function spokenFactUnits(context: Context): { units: SourceQuoteUnit[]; o
         const [, organization, position] = header
         text = /大学|学院|学校/u.test(organization) && !/实习|助理|经理|工程师/u.test(position)
           ? `我在${organization.trim()}学习${position.trim()}` : `我在${organization.trim()}担任${position.trim()}`
-      } else if (ACTION.test(text) || unit.sourceId.startsWith('turn:') && EXPLICIT_CORRECTION.test(spokenSourceText(context, unit.sourceId)) && text.startsWith('实际') && ACTION.test(text.slice(2))) text = `我${text}`
+      } else if (ACTION.test(text) && !(unit.sourceId.startsWith('turn:') && EXPLICIT_CORRECTION.test(spokenSourceText(context, unit.sourceId)))) text = `我${text}`
       // Unknown document titles, page furniture and contact blobs are never oral facts.
       if (/个人信息|\[第\s*\d+\s*页\]/u.test(text)) continue
       add(unit, quote, text, offset, Boolean(header))

@@ -1,0 +1,33 @@
+
+ RUN  v4.1.11 C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp
+
+ ❯ tests/candidateCorrectionR9.test.ts (17 tests | 1 failed) 44ms
+     × uses the newest valid correction and preserves both actual turns 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/candidateCorrectionR9.test.ts > R9 candidate correction actor and numeric field binding > uses the newest valid correction and preserves both actual turns
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/candidateCorrectionR9.test.ts:64:51
+     62|     const before = JSON.stringify(input)
+     63|     const units = spokenFactUnits(input).units
+     64|     expect(units.filter(unit => unit.correction)).toHaveLength(1)
+       |                                                   ^
+     65|     expect(units.find(unit => unit.correction)?.text).toContain('31条入库…
+     66|     expect(units.some(unit => unit.sourceId === 'turn:fix' && unit.quo…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 3 passed (4)
+      Tests  1 failed | 36 passed (37)
+   Start at  18:35:13
+   Duration  1.12s (transform 964ms, setup 0ms, import 2.65s, tests 128ms, environment 0ms)
+

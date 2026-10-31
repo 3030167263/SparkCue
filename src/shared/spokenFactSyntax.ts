@@ -4,8 +4,10 @@ import { contextualSpokenFact } from './spokenEvents'
 const OWN_ACTION = /^我(?:(?:没有|从未|未|不曾|曾经|主要|实际|独立|亲自))*(?:协助|参与|负责|整理|校验|核验|核对|对照|检查|记录|维护|复核|提交|访谈|完成|调研|统计|处理|累计|设计|开发|测试|汇总|梳理|收集|跟进|对接|编写|推动)(?![了过]?的)/u
 export function hasSimpleOwnAction(unit: SourceQuoteUnit): boolean {
   const base = unit.baseText ?? unit.text
-  return OWN_ACTION.test(base) && !base.includes('的')
+  return hasOwnActionHead(base) && !base.includes('的')
 }
+/** The source actor and action head, without treating a relative clause as an action. */
+export function hasOwnActionHead(text: string): boolean { return OWN_ACTION.test(text) }
 
 /** Check a literal source actor, without transferring its action to 我. */
 export function hasSimpleActorAction(unit: SourceQuoteUnit, actor: string): boolean {

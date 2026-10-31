@@ -190,9 +190,9 @@ describe('natural prose over real local HTTP/SSE transport', () => {
     expect(failed.map(chunk => chunk.text).join('')).toBe('')
     expect(failed.find(chunk => chunk.done)?.speechSupport?.verifiedBody).toBeUndefined()
   })
-  it('sends and decodes the same explicit corrected fact with original turn provenance', async () => {
+  it.each(['更正一下', '我要更正一下', '我想纠正一下'])('sends and decodes the same corrected fact after %s with original turn provenance', async introduction => {
     runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
-    const input: GenerateAnswerRequest = { ...request('corrected-number-http'), question: '锦帆项目按更正后的口径，实际整理了多少条记录？', evidence: [], candidateContext: { sourceDocumentIds: ['cv'], facts: ['项目：锦帆\n我整理17条记录。'] }, actualDialogue: { sessionId: 's', capturedAt: 3, turns: [{ id: 'fix', speaker: 'candidate', label: '我', text: '更正一下，实际整理了19条记录，不是17条。', timestamp: 2 }] } }
+    const input: GenerateAnswerRequest = { ...request('corrected-number-http'), question: '锦帆项目按更正后的口径，实际整理了多少条记录？', evidence: [], candidateContext: { sourceDocumentIds: ['cv'], facts: ['项目：锦帆\n我整理17条记录。'] }, actualDialogue: { sessionId: 's', capturedAt: 3, turns: [{ id: 'fix', speaker: 'candidate', label: '我', text: `${introduction}，实际整理了19条记录，不是17条。`, timestamp: 2 }] } }
     const unit = spokenFactUnits(input).units.find(unit => unit.correction)!
     const preview = await previewPrompt({ source: 'published', request: input })
     expect(preview.modules.find(item => item.id === 'runtime-verified-source-units')?.content).toContain('本场最新明确数字更正')

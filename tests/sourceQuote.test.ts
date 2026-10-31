@@ -23,7 +23,7 @@ describe('source-quoted personal statements', () => {
     ] } }).units
     expect(units[0].text).toBe('实际只有11次')
     expect(units.some((item) => item.text.includes('整个项目'))).toBe(false)
-    expect(sourceQuoteUnits({ ...context, question: '纠正一下，14是计划数，实际完成11次。请确认实际多少。' }).units[0].sourceId).toBe('current-explicit-correction')
+    expect(sourceQuoteUnits({ ...context, question: '纠正一下，14是计划数，实际完成11次。请确认实际多少。' }).units.some(unit => unit.sourceId === 'current-explicit-correction')).toBe(false)
   })
   it('keeps written confirmations separate and reports omissions without truncating source statements', () => {
     const text = '本场用户于2026-10-24T01:00:00.000Z书面确认（并非语音转写）：当前月薪8000元。'

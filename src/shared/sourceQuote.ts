@@ -2,6 +2,7 @@ import type { GenerateAnswerRequest } from './types'
 import { redactCredentialText } from './sourceQuality'
 import { explicitAnswerParts, requestsPersonalPreference } from './answerPolicy'
 import type { SpokenEventScope } from './spokenEvents'
+import { CORRECTION_INTRO_ONLY } from './spokenCorrectionGrammar'
 
 export interface SourceQuoteUnit {
   id: string
@@ -23,10 +24,8 @@ export function sourceQuoteUnits(context: Context, options?: { preserveOccurrenc
     ...(context.candidateContext?.facts ?? []).slice(0, 16).map((text, index) => ({ id: `fact:${index + 1}`, text })),
     ...context.evidence.flatMap((item, index) => item.documentType === 'resume' && context.candidateContext?.sourceDocumentIds.includes(item.documentId) ? [{ id: `evidence:${index + 1}`, text: item.quote }] : [])
   ]
-  // A question's presupposition is not evidence. Only an explicit correction is eligible.
-  if (/^(?:纠正一下|更正一下|我更正|刚才说错了)[，,:：\s]/u.test(context.question)) {
-    sources.unshift({ id: 'current-explicit-correction', text: context.question.split(/(?:请|再)(?:确认|回答)|[？?]/u)[0] })
-  }
+  // Questions remain task data even when an interviewer says "更正一下".
+  // Only candidate turns or separately confirmed personal material are evidence.
   const units: SourceQuoteUnit[] = [], seen = new Set<string>()
   let omitted = 0, characters = 0
   for (const source of sources) {
@@ -45,7 +44,7 @@ export function sourceQuoteUnits(context: Context, options?: { preserveOccurrenc
       for (const piece of pieces) {
         const raw = piece[0], quote = raw.trim()
         if (redactCredentialText(quote) !== quote) { omitted++; continue }
-        if (quote.length < 2 || /^(?:姓名|电话|邮箱|手机号|联系方式)[：:]/u.test(quote) || /^(?:纠正一下|更正一下|我更正|刚才说错了)$/u.test(quote) || /^(?:但|不过|而)?(?:(?:资料|简历|材料|记录|候选人).{0,12})?(?:未|没有|没)(?:提供|记录|说明|给出|确认)|^(?:没有|无).{0,10}数据$/u.test(quote)) continue
+        if (quote.length < 2 || /^(?:姓名|电话|邮箱|手机号|联系方式)[：:]/u.test(quote) || CORRECTION_INTRO_ONLY.test(quote) || /^(?:但|不过|而)?(?:(?:资料|简历|材料|记录|候选人).{0,12})?(?:未|没有|没)(?:提供|记录|说明|给出|确认)|^(?:没有|无).{0,10}数据$/u.test(quote)) continue
         const start = prefix + sentence.index! + piece.index! + raw.indexOf(quote)
         let text = quote
         const name = context.candidateContext?.name?.trim()
