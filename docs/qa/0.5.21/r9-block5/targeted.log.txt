@@ -1,0 +1,35 @@
+
+ RUN  v4.1.11 C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp
+
+ ❯ tests/actualAnswerCarryR9.test.ts (14 tests | 1 failed) 34ms
+     × carries only real personal actions, retaining raw quotes and no inferred event 23ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/actualAnswerCarryR9.test.ts > R9 actual-answer follow-up ownership > carries only real personal actions, retaining raw quotes and no inferred event
+AssertionError: expected '<<<F:S2>>>\n<<<F:S3>>>\n' to contain '我核验24条交接规则'
+
+- Expected
++ Received
+
+- 我核验24条交接规则
++ <<<F:S2>>>
++ <<<F:S3>>>
++
+
+ ❯ tests/actualAnswerCarryR9.test.ts:31:18
+     29|     const stream = new SpeechStreamDecoder(request, 'facts-first-infer…
+     30|     const body = result.units.map(unit => stream.push(`<<<F:${unit.id}…
+     31|     expect(body).toContain('我核验24条交接规则')
+       |                  ^
+     32|     expect(body).toContain('我记录5项盘点差异')
+     33|     expect(body).not.toContain('栖湾')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 52 passed (53)
+   Start at  19:27:58
+   Duration  1.48s (transform 1.08s, setup 0ms, import 2.98s, tests 111ms, environment 0ms)
+

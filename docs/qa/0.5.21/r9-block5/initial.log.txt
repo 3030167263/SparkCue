@@ -1,0 +1,25 @@
+
+ RUN  v4.1.11 C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp
+
+ ❯ tests/actualAnswerCarryR9.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/actualAnswerCarryR9.test.ts [ tests/actualAnswerCarryR9.test.ts ]
+Error: Cannot find module '../src/shared/speechStream' imported from C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/tests/actualAnswerCarryR9.test.ts
+ ❯ tests/actualAnswerCarryR9.test.ts:3:1
+      1| import { describe, expect, it } from 'vitest'
+      2| import { spokenFactUnits } from '../src/shared/spokenFacts'
+      3| import { SpeechStreamDecoder } from '../src/shared/speechStream'
+       | ^
+      4| import type { GenerateAnswerRequest } from '../src/shared/types'
+      5|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  39 passed (39)
+   Start at  19:27:37
+   Duration  1.19s (transform 835ms, setup 0ms, import 1.69s, tests 79ms, environment 0ms)
+

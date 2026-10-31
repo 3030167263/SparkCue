@@ -1,0 +1,35 @@
+
+ RUN  v4.1.11 C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp
+
+ ❯ tests/naturalAnswerStream.integration.test.ts (23 tests | 1 failed) 11863ms
+     × carries the candidate actual answer through the frozen registry and HTTP request without inventing an event 268ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/naturalAnswerStream.integration.test.ts > natural prose over real local HTTP/SSE transport > carries the candidate actual answer through the frozen registry and HTTP request without inventing an event
+AssertionError: expected '我核验24条交接规则。\n我记录5项盘点差异。\n' to be '我核验24条交接规则。我记录5项盘点差异。\n' // Object.is equality
+
+- Expected
++ Received
+
+- 我核验24条交接规则。我记录5项盘点差异。
++ 我核验24条交接规则。
++ 我记录5项盘点差异。
+
+
+ ❯ tests/naturalAnswerStream.integration.test.ts:90:54
+     88|     const done = chunks.find(chunk => chunk.done)!
+     89|     expect(done.error).toBeUndefined()
+     90|     expect(chunks.map(chunk => chunk.text).join('')).toBe('我核验24条交接规则。…
+       |                                                      ^
+     91|     expect(done.promptTrace?.providerRequest?.body).toEqual(captured)
+     92|     expect(preview.providerRequest?.body).toEqual(captured)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 44 passed (45)
+   Start at  19:41:40
+   Duration  14.04s (transform 1.54s, setup 0ms, import 3.90s, tests 11.94s, environment 0ms)
+

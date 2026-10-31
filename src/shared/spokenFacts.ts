@@ -5,12 +5,23 @@ import { spokenFactForm } from './spokenGrammar'
 import { selectSpokenFactScope } from './spokenFactScope'
 import { contextualSpokenFact, namesSpokenEvent, spokenEventScopes, spokenSourceText, type SpokenEventScope } from './spokenEvents'
 import { EXPLICIT_CORRECTION, preferExplicitNumericCorrections } from './spokenCorrections'
-import { spokenFactSurfaceForms } from './spokenFactSyntax'
+import { hasOwnActionHead, spokenFactSurfaceForms } from './spokenFactSyntax'
 
 type Context = Pick<GenerateAnswerRequest, 'question' | 'candidateContext' | 'evidence' | 'actualDialogue'>
 const CONTACT = /(?:电子)?邮箱|手机(?:号码)?|联系(?:方式|电话)|电话号码|https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]+/iu
 const LABELS = /^(?:个人信息|个人概况|工作经历|项目经历|教育背景|实习经历|技能专长|项目经验|工作经验|职业经历)[：:\s]*/u
 const ACTION = /^(?:调研|访谈|维护|协助|参与|负责|整理|搭建|建立|设计|输出|提供|累计|推动|通过|定期|熟悉|具备|完成|检验|验证|基于|围绕)/u
+
+/** In an actual answer, an omitted actor may continue only the same explicit
+ * first-person sentence. A new sentence or another actor ends that ownership. */
+function continuesCandidateAction(source: string, start: number, text: string): boolean {
+  if (!hasOwnActionHead(`我${text}`)) return false
+  const before = source.slice(0, start)
+  const sentence = before.slice(Math.max(...['。', '！', '!', '？', '?', '；', ';', '\n'].map(mark => before.lastIndexOf(mark))) + 1)
+  const clauses = sentence.split(/[，,]/u).map(clause => clause.trim()).filter(Boolean)
+  if (!clauses.length || !hasOwnActionHead(clauses[0])) return false
+  return clauses.every((clause, index) => index === 0 || hasOwnActionHead(clause) || hasOwnActionHead(`我${clause}`))
+}
 
 /** Deterministic oral views, with unchanged quotes and offsets for audit.
  * This compiler adds grammar only. It never derives a role, result or preference. */
@@ -63,7 +74,10 @@ export function spokenFactUnits(context: Context): { units: SourceQuoteUnit[]; o
         const [, organization, position] = header
         text = /大学|学院|学校/u.test(organization) && !/实习|助理|经理|工程师/u.test(position)
           ? `我在${organization.trim()}学习${position.trim()}` : `我在${organization.trim()}担任${position.trim()}`
-      } else if (ACTION.test(text) && !(unit.sourceId.startsWith('turn:') && EXPLICIT_CORRECTION.test(spokenSourceText(context, unit.sourceId)))) text = `我${text}`
+      } else if (unit.sourceId.startsWith('turn:')) {
+        const source = spokenSourceText(context, unit.sourceId)
+        if (!EXPLICIT_CORRECTION.test(source) && continuesCandidateAction(source, unit.start + offset, text)) text = `我${text}`
+      } else if (ACTION.test(text)) text = `我${text}`
       // Unknown document titles, page furniture and contact blobs are never oral facts.
       if (/个人信息|\[第\s*\d+\s*页\]/u.test(text)) continue
       add(unit, quote, text, offset, Boolean(header))

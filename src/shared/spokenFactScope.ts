@@ -3,6 +3,7 @@ import type { GenerateAnswerRequest } from './types'
 import type { SourceQuoteUnit } from './sourceQuote'
 import { spokenSourceText, namesSpokenEvent, type SpokenEventScope } from './spokenEvents'
 import { analyzeActionRequest } from './actionRequest'
+import { hasOwnActionHead } from './spokenFactSyntax'
 
 type Context = Pick<GenerateAnswerRequest, 'question' | 'candidateContext' | 'evidence' | 'actualDialogue'>
 const isOwnAction = (unit: SourceQuoteUnit): boolean => /^我(?!们)/u.test(unit.baseText ?? unit.text) && !/^我(?:在.+(?:担任|学习)|叫)/u.test(unit.baseText ?? unit.text)
@@ -97,6 +98,20 @@ export function selectSpokenFactScope(context: Context, units: SourceQuoteUnit[]
     if (best) for (const { group, score } of scored) if (score === best) for (const unit of group.units) selected.add(unit)
   }
   const scoped = units.filter(unit => selected.has(unit) && (!personalFollowup || isOwnAction(unit)))
+  // If no literal event matched, a direct narrowing can still quote the
+  // immediately preceding real answer. Keep it on that turn; do not invent a
+  // project relationship. Existing explicitly scoped facts stay preferred.
+  if (!scoped.length && requiresAntecedent && !explicitCurrent) {
+    const turns = [...(context.actualDialogue?.turns ?? [])]
+    if (turns.at(-1)?.speaker === 'interviewer' && turns.at(-1)?.text === context.question) turns.pop()
+    const last = turns.at(-1)
+    const asked = turns.slice(0, -1).reverse().find(turn => turn.speaker === 'interviewer')
+    if (last?.speaker === 'candidate' && asked && classifyAnswerTask({ question: asked.text }).kind === 'experience') {
+      const direct = units.filter(unit => unit.sourceId === `turn:${last.id}` && hasOwnActionHead(unit.baseText ?? unit.text))
+      if (direct.length) return { units: direct, excluded: units.length - direct.length,
+        reason: '已承接紧邻的本人实际回答，只保留本人明确行动；未据此补写项目归属或其他职责。' }
+    }
+  }
   return { units: scoped, excluded: units.length - scoped.length,
     reason: scoped.length ? '已按当前问题的明确事件保留原文片段。岗位层面的其他职责不自动归入该事件。' : '本次资料未明确关联所问事件或本人行动。没有用无关简历片段填充个人回答。' }
 }

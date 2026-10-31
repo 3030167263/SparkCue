@@ -71,6 +71,28 @@ function windowFor(chunks: StreamChunk[], tap?: (chunk: StreamChunk) => void): B
   return { isDestroyed: () => false, webContents: { send: (_channel: string, chunk: StreamChunk) => { chunks.push(chunk); tap?.(chunk) } } } as unknown as BrowserWindow
 }
 describe('natural prose over real local HTTP/SSE transport', () => {
+  it('carries the candidate actual answer through the frozen registry and HTTP request without inventing an event', async () => {
+    runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
+    const input: GenerateAnswerRequest = { ...request('actual-answer-carry-http'), question: '先把你自己干的部分单独说清楚。', evidence: [],
+      candidateContext: { sourceDocumentIds: ['cv'], facts: ['项目：槐溪\n我核对16个阈值。'] },
+      actualDialogue: { sessionId: 's', capturedAt: 3, turns: [
+        { id: 'q', speaker: 'interviewer', label: '面试官', text: '栖湾试点中团队和你各自做了什么？', timestamp: 1 },
+        { id: 'a', speaker: 'candidate', label: '我', text: '团队完成轮换。我核验24条交接规则，记录5项盘点差异。', timestamp: 2 }
+      ] } }
+    const units = spokenFactUnits(input).units
+    expect(units.map(unit => unit.text)).toEqual(['我核验24条交接规则', '我记录5项盘点差异'])
+    const preview = await previewPrompt({ source: 'published', request: input })
+    responseOverride = units.map(unit => `<<<F:${unit.id}>>>`).join('') + SPEECH_SUPPORT_DELIMITER + JSON.stringify({ intent: { act: 'question', focus: '本人行动', questionQuote: '自己干的部分' } })
+    const chunks: StreamChunk[] = []
+    await generateAnswer(windowFor(chunks), input)
+    const done = chunks.find(chunk => chunk.done)!
+    expect(done.error).toBeUndefined()
+    expect(chunks.map(chunk => chunk.text).join('')).toBe('我核验24条交接规则。\n我记录5项盘点差异。\n')
+    expect(done.promptTrace?.providerRequest?.body).toEqual(captured)
+    expect(preview.providerRequest?.body).toEqual(captured)
+    expect(done.speechSupport?.sourceCheck?.used.map(unit => unit.sourceId)).toEqual(['turn:a', 'turn:a'])
+  })
+
   it('sends the same introduction organization in preview and transport and preserves missing connections', async () => {
     runtime.workspace!.versions.find(item => item.schemeId === NATURAL_SCHEME_ID)!.snapshot.modules.find(item => item.id === 'verified-personal-statements')!.enabled = true
     const input: GenerateAnswerRequest = { ...request('introduction-organization-http'), question: '请做个自我介绍。', evidence: [], candidateContext: { name: '周禾', sourceDocumentIds: ['cv'], facts: ['项目：槐溪\n我核对16个阈值。'] } }

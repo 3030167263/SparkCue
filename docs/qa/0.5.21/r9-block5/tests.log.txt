@@ -1,0 +1,103 @@
+
+> interview-copilot-mvp@0.5.21 test
+> vitest run
+
+
+ RUN  v4.1.11 C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp
+
+ ❯ tests/personalContribution0521.test.ts (8 tests | 4 failed) 87ms
+     × recognizes a neutral follow-up as personal experience rather than open discussion 39ms
+     × skips repeated personal narrowing turns to find the actual event 7ms
+     × does not let the team or manager become the answer to a personal-only follow-up 23ms
+     × accepts a list of exact own actions without asserting its introductory count 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/personalContribution0521.test.ts > personal contribution follows actual event and owns only personal facts > recognizes a neutral follow-up as personal experience rather than open discussion
+AssertionError: expected [ '我核对14份记录' ] to deeply equal [ '我核对14份记录', '我整理6项问题' ]
+
+- Expected
++ Received
+
+  [
+    "我核对14份记录",
+-   "我整理6项问题",
+  ]
+
+ ❯ tests/personalContribution0521.test.ts:12:20
+     10|   const policy=effectiveAnswerPolicy(request)
+     11|   expect(policy.kind).toBe('experience');expect(policy.allowMethods).t…
+     12|   expect(bodies()).toEqual(['我核对14份记录','我整理6项问题'])
+       |                    ^
+     13|  })
+     14|  it('skips repeated personal narrowing turns to find the actual event'…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/personalContribution0521.test.ts > personal contribution follows actual event and owns only personal facts > skips repeated personal narrowing turns to find the actual event
+AssertionError: expected [ '我核对14份记录', '我整理6项问题' ] to deeply equal [ '我核对14份记录' ]
+
+- Expected
++ Received
+
+  [
+    "我核对14份记录",
++   "我整理6项问题",
+  ]
+
+ ❯ tests/personalContribution0521.test.ts:16:25
+     14|  it('skips repeated personal narrowing turns to find the actual event'…
+     15|   const input={...request,actualDialogue:{...request.actualDialogue!,t…
+     16|   expect(bodies(input)).toEqual(bodies())
+       |                         ^
+     17|  })
+     18|  it('uses a newly named event instead of keeping the previous one',()=…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/personalContribution0521.test.ts > personal contribution follows actual event and owns only personal facts > does not let the team or manager become the answer to a personal-only follow-up
+AssertionError: expected '我核对14份记录。\n' to be '在北辰项目中，我核对14份记录。\n' // Object.is equality
+
+- Expected
++ Received
+
+- 在北辰项目中，我核对14份记录。
++ 我核对14份记录。
+
+
+ ❯ tests/personalContribution0521.test.ts:28:18
+     26|   const stream=new SpeechStreamDecoder(request,'facts-first-inference'…
+     27|   const answer=stream.push('团队完成工具发布。主管决定范围。我核对14份记录。')+stream.finish(…
+     28|   expect(answer).toBe('在北辰项目中，我核对14份记录。\n')
+       |                  ^
+     29|  })
+     30|  it('keeps future contribution questions in the methods path',()=>{
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/personalContribution0521.test.ts > personal contribution follows actual event and owns only personal facts > accepts a list of exact own actions without asserting its introductory count
+AssertionError: expected '我核对14份记录。\n' to be '在北辰项目中，我核对14份记录，整理6项问题。\n' // Object.is equality
+
+- Expected
++ Received
+
+- 在北辰项目中，我核对14份记录，整理6项问题。
++ 我核对14份记录。
+
+
+ ❯ tests/personalContribution0521.test.ts:36:18
+     34|   const stream=new SpeechStreamDecoder(request,'facts-first-inference'…
+     35|   const answer=stream.push('我具体做的是两块：一是核对14份记录，二是整理6项问题。')+stream.fini…
+     36|   expect(answer).toBe('在北辰项目中，我核对14份记录，整理6项问题。\n')
+       |                  ^
+     37|  })
+     38|  it('does not let an enumerated unknown action or changed number pass'…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed | 169 passed | 1 skipped (171)
+      Tests  4 failed | 1599 passed | 2 skipped (1605)
+   Start at  19:30:12
+   Duration  25.42s (transform 21.64s, setup 0ms, import 53.98s, tests 78.21s, environment 33ms)
+
