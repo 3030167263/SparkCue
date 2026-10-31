@@ -1,0 +1,13 @@
+
+> interview-copilot-mvp@0.5.21 test
+> vitest run --maxWorkers=4
+
+
+ RUN  v4.1.11 C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp
+
+
+ Test Files  171 passed | 1 skipped (172)
+      Tests  1630 passed | 2 skipped (1632)
+   Start at  20:15:06
+   Duration  28.89s (transform 4.34s, setup 0ms, import 20.41s, tests 55.25s, environment 16ms)
+

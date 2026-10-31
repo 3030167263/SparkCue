@@ -472,7 +472,7 @@ try {
   }
   if (process.argv.includes('--responsibility-scope')) {
     eventFixture = true
-    const scopeQuestion = 'SC项目里，你实际负责的是哪一块？'
+    for (const scopeQuestion of ['SC项目里，你实际负责的是哪一块？', '星舟项目那时你自己的事情，先给我讲清楚。']) {
     await page.getByPlaceholder('输入测试问题…').fill(scopeQuestion)
     await page.getByTitle('提交测试问题', { exact: true }).click()
     await waitForCondition(() => page.evaluate(async question => (await window.interviewApi.state.load()).sessions[0]?.answers.some(item => item.question === question && item.speechSupport?.intent), scopeQuestion))
@@ -484,9 +484,10 @@ try {
     const transport = requests.findLast(body => currentInput(body) === scopeQuestion)
     assert.deepEqual(scoped.promptTrace.providerRequest.body, transport)
     await page.locator('.final-answer .answer-text').scrollIntoViewIfNeeded()
-    await captureMain('0521-responsibility-scope-main.png')
+    await captureMain(scopeQuestion.startsWith('SC') ? '0521-responsibility-scope-main.png' : '0521-own-work-main.png')
+    }
     eventFixture = false
-    report.checks.push('responsibility-copula-and-alias-keep-only-personal-actions-in-actual-transport')
+    report.checks.push('responsibility-copula-and-alias-keep-only-personal-actions-in-actual-transport', 'ordinary-personal-work-directive-uses-real-source-actions')
   }
   if (process.argv.includes('--literal-counts')) {
     syntaxFixture = 'sheets'

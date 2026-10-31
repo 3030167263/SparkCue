@@ -11,6 +11,20 @@ import type { GenerateAnswerRequest } from '../src/shared/types'
 const input: GenerateAnswerRequest = { requestId: 'r9-responsibility', providerId: 'mock', question: '', role: '履约产品经理', groundingLevel: 6, stage: 'final', answerLength: 'standard', language: 'zh', framework: 'direct', transcriptContext: '', customInstructions: '', evidence: [], candidateContext: { sourceDocumentIds: ['cv'], facts: ['项目：棠序服务（简称 TX）\n我核验23条盘点规则。\n我记录4项交接差异。\n团队完成灰度；主管决定范围。\n项目：荷汀\n我维护15条校验用例。'] } }
 
 describe('R9 direct responsibilities retain actor and task scope', () => {
+  it.each(['棠序服务那时你自己的事情，先给我讲清楚。', '棠序服务里您自己的工作，先讲清楚。', '棠序服务中你本人的任务。'])('treats an ordinary personal-work directive as sourced experience: %s', question => {
+    expect(analyzeActionRequest(question)).toMatchObject({ asksActions: true, personalOnly: true, time: 'past' })
+    expect(effectiveAnswerPolicy({ ...input, question }).allowKnowledge).toBe(false)
+    expect(spokenFactUnits({ ...input, question }).units.map(unit => unit.baseText)).toEqual(['我核验23条盘点规则', '我记录4项交接差异'])
+  })
+  it('does not infer which event when the personal-work directive has no context', () => {
+    expect(spokenFactUnits({ ...input, question: '你自己的事情，先给我讲清楚。' }).units).toEqual([])
+  })
+  it.each(['你自己的工作方法是什么？', '你自己的工作计划是什么？', '你自己的任务安排有什么建议？', '你如何理解你自己的工作？'])('does not convert a method or opinion into past experience: %s', question => {
+    expect(analyzeActionRequest(question).personalOnly).toBe(false)
+  })
+  it('keeps an explicit hypothetical personal assignment prospective', () => {
+    expect(analyzeActionRequest('假设你来负责，你自己的工作，怎么安排？')).toMatchObject({ time: 'future', personalOnly: false })
+  })
   it.each(['TX核验这块，你实际负责的是哪一块？', 'TX里你主要承担的是哪一部分？', '棠序服务你负责哪几项？', '你在棠序服务负责哪些工作？', '棠序服务里你具体承担的内容是什么？', '你实际负责的是哪些工作？'])('recognizes the candidate responsibility without requiring 了/过: %s', question => {
     const action = analyzeActionRequest(question)
     expect(action).toMatchObject({ actor: 'candidate', time: 'past', asksActions: true, personalOnly: true })
