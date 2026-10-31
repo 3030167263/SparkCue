@@ -100,6 +100,17 @@ describe('non-blocking auxiliary repair bound to an immutable answer', () => {
     expect(chunks.at(-1)?.speechSupport?.sourceCheck?.deliveryIssues).toEqual([issue])
     expect(chunks.at(-1)?.speechSupport?.warnings).toContain(issue.message)
   })
+  it('preserves a missing plan section when only intent metadata is repaired', async () => {
+    const planCoverage = [{ partId: 'q1', slots: [{ id: 'completion', description: '完成标准', status: 'missing' as const }] }]
+    const warning = '本轮部分方案段落没有保留有效正文，请展开档位段落核对；可按当前设置重写。'
+    const support = { ...incomplete, sourceCheck: { used: [], rejected: [], missingSlots: [], planCoverage }, warnings: [warning] }
+    await scheduleSpeechSupportRepair(window, request, env.provider, trace, answer, support)
+    await complete()
+    expect(chunks.at(-1)?.speechSupport?.status).toBe('partial')
+    expect(chunks.at(-1)?.speechSupport?.sourceCheck?.planCoverage).toEqual(planCoverage)
+    expect(chunks.at(-1)?.speechSupport?.warnings.filter(message => message === warning)).toHaveLength(1)
+    expect(chunks.at(-1)?.speechSupport?.warnings.some(message => message.includes('方案段落'))).toBe(true)
+  })
   it('does not schedule a new model call solely for a delivery issue', async () => {
     const support: SpeechAnswerSupport = { ...incomplete, status: 'partial', parts: { citations: 'valid', supplements: 'valid', needsInput: 'valid', intent: 'valid' },
       sourceCheck: { used: [], rejected: [], missingSlots: [], deliveryIssues: [{ code: 'chat-acknowledgement-only', message: '当前回答只有认同表达。' }] } }

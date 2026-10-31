@@ -11,6 +11,8 @@ import { inspectSpokenPerspective, requiresEventOutcomeSource } from './spokenPe
 import { hasSimpleActorAction, spokenFactSyntax } from './spokenFactSyntax'
 import { spokenIntroductionCoverage } from './spokenIntroduction'
 import { CHAT_ACKNOWLEDGEMENT_MESSAGE, CHAT_FACTS_ONLY_MESSAGE, isBareAgreement, type SpokenDeliveryIssue } from './spokenDelivery'
+import { SOURCE_PLAN_SLOTS } from './sourceQuoteProtocol'
+import type { SpokenPlanCoverage } from './spokenPlanCoverage'
 
 const NEEDS = '<<<SPARKCUE_NEEDS_INPUT_V1>>>'
 const SUPPORT = '<<<SPARKCUE_SUPPORT_V1>>>'
@@ -38,6 +40,10 @@ export class SpokenAnswerStream {
   private partFacts = new Map<string, Set<string>>()
   private decisionReferences = new Map<string, { eventId: string; actor: string } | null>()
   private lockedReferenceParts = new Set<string>()
+  private acceptedPlanSlots = new Map<string, Set<string>>()
+  private rejectedPlanSlots = new Map<string, Set<string>>()
+  private untaggedPlanParts = new Set<string>()
+  private seenPlanParts = new Set<string>()
   private unassigned = 0
   private factOccurrences = new Set<string>()
   private slot?: string
@@ -73,12 +79,16 @@ export class SpokenAnswerStream {
       return { id: part.id, status: this.clarifiedParts.has(part.id) ? 'clarification' as const : received ? 'received' as const : this.selectedParts.has(part.id) ? 'empty' as const : 'unassigned' as const, ...receipt, ...(decisionReference ? { decisionReference } : {}) }
     })
     const factCompositions = this.composer.composed()
+    const planCoverage: SpokenPlanCoverage[] = this.contract.parts.filter(part => part.kind === 'scenario' && !part.firstStepOnly && part.planSlots.length && !this.clarifiedParts.has(part.id)).map(part => ({ partId: part.id, slots: part.planSlots.map(id => ({ id,
+      description: SOURCE_PLAN_SLOTS[this.effective.level].find(([name]) => name === id)?.[1] ?? id,
+      status: this.rejectedPlanSlots.get(part.id)?.has(id) ? 'blocked' : this.acceptedPlanSlots.get(part.id)?.has(id) ? 'received' : this.untaggedPlanParts.has(part.id) || !this.seenPlanParts.has(part.id) ? 'unverified' : 'missing' })) }))
     const deliveryIssues: SpokenDeliveryIssue[] = []
     if (this.effective.kind === 'chat' && !this.clarifiedParts.size) {
       if (this.methods.length > 0 && this.methods.every(item => isBareAgreement(item.text))) deliveryIssues.push({ code: 'chat-acknowledgement-only', message: CHAT_ACKNOWLEDGEMENT_MESSAGE })
       else if (!this.methods.length && this.used.size > 0) deliveryIssues.push({ code: 'chat-facts-only', message: CHAT_FACTS_ONLY_MESSAGE })
     }
     return { used: [...this.used.values()], rejected: this.rejected, methods: this.methods, suppressed: this.suppressed,
+      ...(planCoverage.length ? { planCoverage } : {}),
       ...(deliveryIssues.length ? { deliveryIssues } : {}),
       ...(factCompositions.length ? { factCompositions } : {}),
       ...(this.projections.length ? { factProjections: this.projections } : {}),
@@ -86,7 +96,11 @@ export class SpokenAnswerStream {
       missingSlots: this.contract.parts.filter(part => part.firstStepOnly && !this.receipts.get(part.id)?.statements && !this.clarifiedParts.has(part.id) && (this.contract.firstStepOnly || this.selectedParts.has(part.id))).map(part => this.contract.parts.length === 1 ? 'action' : `${part.id}:action`),
       ...(this.contract.firstStepOnly || this.contract.parts.length > 1 ? { taskCoverage: { contract: this.contract, parts, unassignedStatements: this.unassigned } } : {}) }
   }
-  private reject(text: string, reason: string, category?: 'scope'): void { if (this.rejected.length < 12) this.rejected.push({ text: text.slice(0, 240), reason, ...(category ? { category } : {}) }) }
+  private reject(text: string, reason: string, category?: 'scope'): void {
+    const part = this.currentPart()
+    if (part && this.mode === 'P' && this.slot && part.planSlots.includes(this.slot)) { const slots = this.rejectedPlanSlots.get(part.id) ?? new Set<string>(); slots.add(this.slot); this.rejectedPlanSlots.set(part.id, slots) }
+    if (this.rejected.length < 12) this.rejected.push({ text: text.slice(0, 240), reason, ...(category ? { category } : {}) })
+  }
   private currentPart(): SpokenTaskPart | undefined { return this.contract.parts.find(part => part.id === (this.partId ?? (this.contract.parts.length === 1 ? this.contract.parts[0].id : undefined))) }
   private allowsFact(part: SpokenTaskPart | undefined, unit: SourceQuoteUnit): boolean {
     if (!part) return true
@@ -233,7 +247,13 @@ export class SpokenAnswerStream {
     if (transition) { this.transition = text; return '' }
     if (!clarification && !transition && !this.effective.allowKnowledge && !this.effective.allowMethods) { this.reject(text, '本轮未开启通用知识或方法推演。'); return '' }
     if (!clarification && this.currentPart() && !this.currentPart()!.allowGeneral) { this.reject(text, '当前部分问的是本人过去事实，不能用未来方法或通用解释代替。', 'scope'); return '' }
-    if (!transition && !clarification) { this.methods.push({ slot: this.slot ?? 'general', text }); this.record('statements') }
+    if (!transition && !clarification) {
+      this.methods.push({ slot: this.slot ?? 'general', text }); this.record('statements')
+      if (part && !isBareAgreement(text)) {
+        if (this.mode === 'P' && this.slot && part.planSlots.includes(this.slot)) { const slots = this.acceptedPlanSlots.get(part.id) ?? new Set<string>(); slots.add(this.slot); this.acceptedPlanSlots.set(part.id, slots) }
+        else this.untaggedPlanParts.add(part.id)
+      }
+    }
     this.afterFact = false
     return this.deliver(text)
   }
@@ -272,6 +292,7 @@ export class SpokenAnswerStream {
           this.mode = mode[1]; this.slot = mode[1] === 'P' ? mode[2] : undefined
           const slots = this.currentPart()?.planSlots ?? this.policy.slots
           if (mode[1] === 'P' && slots.length && !slots.includes(mode[2] ?? '')) this.mode = 'blocked'
+          if (this.mode === 'P' && this.currentPart() && this.slot && slots.includes(this.slot)) this.seenPlanParts.add(this.currentPart()!.id)
           if (this.currentPart()?.firstStepOnly && this.mode === 'P' && this.slot === 'action') this.selectedParts.add(this.currentPart()!.id)
         }
         else this.reject(token, '未识别的格式标记；没有把标记显示成答案。')

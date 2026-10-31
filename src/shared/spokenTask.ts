@@ -74,9 +74,10 @@ export function buildSpokenTaskContract(request: Request, policy: NaturalAnswerC
 export function spokenTaskText(contract: SpokenTaskContract): string {
   if (contract.introduction) return spokenIntroductionText(contract.introduction)
   if (contract.firstStepOnly) return '当前只要求第一步。它优先于表达档位与详尽度。只输出一个<<<P:action>>>段落并换行，说明第一个动作及必要的判断。不要输出第二步、后续执行方案、无关经历或G扩展段。最后照常输出独立辅助信息。'
-  return ['本轮有多个明确要求。按顺序回应，不能用其中一部分代替其他部分。',
+  return [contract.parts.length === 1 ? '本轮只有一个问题，按本轮任务与档位组织自然回答。' : '本轮有多个明确要求。按顺序回应，不能用其中一部分代替其他部分。',
     '每部分先写<<<T:q编号>>>，再用已允许的F事实片段或自然口述回答。T标记只用于关联，不显示给用户。每部分只用下列允许的事实编号；不能把其他事件的职责移入本题。个人经过缺少依据时，用独立补充区说明，不改成假设方案。',
     ...contract.parts.map(part => `${part.id}｜${part.label}：${part.question}\n${part.firstStepOnly ? '这一部分只输出一个P:action段落，给第一步及必要判断，不扩展后续动作。' : `本档表达方式：${part.deliveryRule}`}\n${part.decisionReferencePartId ? `本部分只承接${part.decisionReferencePartId}已核验的唯一项目与决策者；先输出前一部分的决定F，再用同项目的本人行动和该决策者F。无唯一依据时用C澄清，不选择其他项目或团队成果。\n` : ''}可用F编号：${part.factIds.join('、') || '无'}。${part.firstStepOnly ? '不要在这部分重复经历或用G扩展。' : part.allowGeneral ? `可使用当前观点、专业知识或明确的未来方法。${part.planSlots.length ? `可用P段落：${part.planSlots.join('、')}。` : ''}` : ['experience', 'personal-fact'].includes(part.kind) ? '本人过去事实只用以上F；不以通用方法代替过去经过。' : '当前未开启通用知识与方法，仅使用以上资料；知识资料缺少时另列资料与权限提示，不索取本人经历。'}`),
+    '选择P段落时，逐项覆盖本轮列出的段落要求。标记后必须有可直接说的具体内容，不用认同句或简历片段代替。也可用允许的G自然回答；此时软件不会仅凭缺少P标记判定漏答。',
     '一个部分写完再进入下一个部分。不重复整份简历。最后照常输出独立辅助信息。'].join('\n')
 }
 

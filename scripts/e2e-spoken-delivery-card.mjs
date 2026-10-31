@@ -12,7 +12,7 @@ const profile = await mkdtemp(path.join(tmpdir(), 'sparkcue-delivery-card-'))
 await writeFile(path.join(profile, 'interview-state.json'), JSON.stringify({ settings: { asr: { mode: 'demo', localAutoStart: false } }, sessions: [], documents: [] }))
 await writeFile(path.join(profile, 'window-privacy.json'), JSON.stringify({ shortcut: 'Control+Alt+Shift+F12' }))
 const compiled = await build({ stdin: { contents: `import {createElement} from 'react'; import {renderToStaticMarkup} from 'react-dom/server'; import {SpeechSupportCard} from './src/renderer/src/components/SpeechSupportCard'; import {CHAT_ACKNOWLEDGEMENT_MESSAGE,CHAT_FACTS_ONLY_MESSAGE} from './src/shared/spokenDelivery';
-export const html = [CHAT_ACKNOWLEDGEMENT_MESSAGE,CHAT_FACTS_ONLY_MESSAGE].map((message,index) => renderToStaticMarkup(createElement(SpeechSupportCard,{support:{version:3,status:'partial',citations:[],supplements:[],warnings:[],sourceCheck:{used:[],rejected:[],missingSlots:[],deliveryIssues:[{code:index?'chat-facts-only':'chat-acknowledgement-only',message}]}}}))).join('<hr/>');`, resolveDir: root, loader: 'ts' }, bundle: true, write: false, platform: 'node', format: 'cjs' })
+export const html = [CHAT_ACKNOWLEDGEMENT_MESSAGE,CHAT_FACTS_ONLY_MESSAGE].map((message,index) => renderToStaticMarkup(createElement(SpeechSupportCard,{support:{version:3,status:'partial',citations:[],supplements:[],warnings:[],sourceCheck:{used:[],rejected:[],missingSlots:[],deliveryIssues:[{code:index?'chat-facts-only':'chat-acknowledgement-only',message}]}}}))).join('<hr/>') + renderToStaticMarkup(createElement(SpeechSupportCard,{support:{version:3,status:'partial',citations:[],supplements:[],warnings:[],sourceCheck:{used:[],rejected:[],missingSlots:[],planCoverage:[{partId:'q1',slots:[{id:'path',description:'主处理路径',status:'received'},{id:'completion',description:'完成标准',status:'missing'},{id:'test',description:'验证办法',status:'unverified'}]}]}}}));`, resolveDir: root, loader: 'ts' }, bundle: true, write: false, platform: 'node', format: 'cjs' })
 const compiledPath = path.join(directory, 'compiled-card.cjs')
 await writeFile(compiledPath, compiled.outputFiles[0].text)
 const { html } = createRequire(import.meta.url)(compiledPath)
@@ -35,6 +35,14 @@ try {
   }
   report.checks.push('both-specific-causes-visible', 'not-hidden-in-collapsed-details', 'production-css-applied')
   await page.screenshot({ path: path.join(directory, 'delivery-notices.png') })
+  await page.locator('.speech-support-card').evaluateAll(nodes => nodes.slice(0, 2).forEach(node => node.remove()))
+  await page.locator('hr').evaluateAll(nodes => nodes.forEach(node => node.remove()))
+  const coverage = page.getByTestId('spoken-plan-coverage')
+  await coverage.locator('summary').click()
+  for (const text of ['主处理路径：已收到对应正文', '完成标准：未收到有效的对应段落', '验证办法：未标记，暂不能自动核对']) assert.ok((await coverage.innerText()).includes(text))
+  assert.ok(await coverage.isVisible())
+  await page.screenshot({ path: path.join(directory, 'plan-coverage.png') })
+  report.checks.push('plan-received-missing-unverified-displayed-separately', 'plan-check-does-not-claim-semantic-acceptance')
   report.passed = true
 } catch (error) { report.error = error.stack; process.exitCode = 1 }
 finally { if (app) await app.close(); await writeFile(path.join(directory, 'report.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify(report)) }

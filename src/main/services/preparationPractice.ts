@@ -1,3 +1,4 @@
+import { hasSpokenPlanGaps } from '../../shared/spokenPlanCoverage'
 import type { BrowserWindow } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { parsePreparationPracticeEvaluation, PREPARATION_SCORE_DIMENSIONS, unverifiedLegacyPracticeClaims } from '../../shared/preparationPractice'
@@ -95,13 +96,13 @@ async function reference(window: BrowserWindow, attempt: PreparationPracticeAtte
       await generatePromptTest(window, { request, source: 'published' })
       unverified = !safeToStream && generated ? unverifiedLegacyPracticeClaims(generated, request) : []
       const check = (final as StreamChunk | undefined)?.speechSupport?.sourceCheck
-      if (unverified.length || check?.deliveryIssues?.length || check?.rejected.length || check?.missingSlots.length || !generated.trim()) markAiTaskFailure('参考回答存在未确认的个人细节或尚未完整生成。')
+      if (unverified.length || hasSpokenPlanGaps(check?.planCoverage) || check?.deliveryIssues?.length || check?.rejected.length || check?.missingSlots.length || !generated.trim()) markAiTaskFailure('参考回答存在未确认的个人细节或尚未完整生成。')
     }, requestId, attempt.runId)
     const outcome = final as StreamChunk | undefined
     if (!safeToStream && !unverified.length) text = generated || text
     const sourceCheck = outcome?.speechSupport?.sourceCheck
     const rejected = [...unverified, ...(sourceCheck?.rejected.map((row) => `${row.reason} ${row.text}`) ?? [])].slice(0, 12).map((row) => redactCredentialText(row).slice(0, 600))
-    const incomplete = Boolean(sourceCheck?.deliveryIssues?.length || sourceCheck?.missingSlots.length || rejected.length || !text.trim())
+    const incomplete = Boolean(hasSpokenPlanGaps(sourceCheck?.planCoverage) || sourceCheck?.deliveryIssues?.length || sourceCheck?.missingSlots.length || rejected.length || !text.trim())
     const phase = controller.signal.aborted ? 'cancelled' : outcome?.error || !outcome?.done || incomplete ? 'failed' : 'complete'
     const updated = await updatePreparationPracticeAttempt(attempt.id, (row) => {
       if (row.reference.phase !== 'pending') return

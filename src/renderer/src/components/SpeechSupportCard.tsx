@@ -2,6 +2,7 @@ import type { SpeechAnswerSupport } from '../../../shared/types'
 import { useEffect, useRef, useState } from 'react'
 import { DIALOGUE_ACT_LABELS } from '../services/dialogueState'
 import { incompleteSpokenTask } from '../../../shared/spokenTask'
+import { hasSpokenPlanGaps } from '../../../shared/spokenPlanCoverage'
 
 export function SpeechSupportCard({ support, onConfirmFact }: { support?: SpeechAnswerSupport; onConfirmFact?: (text: string) => Promise<void> }): JSX.Element {
   const [retrying, setRetrying] = useState(false), [error, setError] = useState('')
@@ -11,6 +12,8 @@ export function SpeechSupportCard({ support, onConfirmFact }: { support?: Speech
   const introduction = support?.sourceCheck?.introduction
   const introductionIncomplete = Boolean(introduction?.missing.length)
   const deliveryIssues = support?.sourceCheck?.deliveryIssues ?? []
+  const planCoverage = support?.sourceCheck?.planCoverage ?? []
+  const planGaps = hasSpokenPlanGaps(planCoverage)
   const hasSourceRejection = support?.sourceCheck?.rejected.some(item => item.category !== 'scope')
   const hasScopeRejection = support?.sourceCheck?.rejected.some(item => item.category === 'scope')
   const target = useRef(support?.repair?.requestId)
@@ -29,6 +32,7 @@ export function SpeechSupportCard({ support, onConfirmFact }: { support?: Speech
   }
   return <aside className="speech-support-card" data-testid="speech-support-card" aria-label="口述候选稿核实说明">
     <strong>本轮依据与补充</strong>
+    {planCoverage.length > 0 && <details data-testid="spoken-plan-coverage"><summary>档位段落核对{planGaps ? '：尚有缺项' : ''}</summary><p>按最终保留正文核对标记。“已收到”表示有对应段落，段落是否充分回应问题仍需核对。</p>{planCoverage.map((part, index) => <section key={part.partId}><strong>第{index + 1}部分</strong>{part.slots.map(slot => <p key={slot.id}>{slot.description}：{slot.status === 'received' ? '已收到对应正文' : slot.status === 'blocked' ? '该段落有内容未通过校验，请核对保留正文' : slot.status === 'missing' ? '未收到有效的对应段落' : '未标记，暂不能自动核对；请对照自然正文查看'}</p>)}</section>)}</details>}
     {deliveryIssues.map(issue => <p key={issue.code} role="status" data-testid="spoken-delivery-issue">{issue.message}</p>)}
     {support?.effectiveAnswerPolicy && <p data-testid="effective-answer-policy">这条回答使用：{support.effectiveAnswerPolicy.label} · 表达档位{support.effectiveAnswerPolicy.level}/10 · {support.effectiveAnswerPolicy.allowKnowledge ? '允许通用知识与方法' : '仅使用已确认事实'}。个人经历须有来源。{support.effectiveAnswerPolicy.inheritedQuestion ? `承接的问题：${support.effectiveAnswerPolicy.question}` : ''}</p>}
     {support?.verifiedBody && <p role="status">模型未给出可用正文。本题数量已从唯一对应的已核验片段恢复。可展开“本地来源核验”查看原文。</p>}
@@ -49,7 +53,7 @@ export function SpeechSupportCard({ support, onConfirmFact }: { support?: Speech
     {support?.needsInput?.length ? <section className="speech-needs-input" aria-label={support.gapType === 'permission' ? '回答权限与资料' : '需要补充'} data-testid="speech-needs-input"><strong>{support.gapType === 'permission' ? '回答权限与资料' : '需要补充'}</strong>{support.needsInput.map((item, index) => <p key={index}>{item}</p>)}</section> : null}
     {support?.needsInput?.length && support.gapType !== 'permission' && onConfirmFact ? <div className="speech-fact-editor"><label className="field"><span>补充本场已确认的信息</span><textarea aria-label="补充本场已确认的信息" value={fact} maxLength={2000} onChange={(event) => setFact(event.target.value)} placeholder="例如：我目前的月薪是……，期望范围是……。只填写你的真实情况。" /><small>仅供本场回答使用，不写成语音转写，也不修改原简历。</small></label><button className="secondary-button" disabled={savingFact || !fact.trim()} onClick={() => void confirm()}>{savingFact ? '正在保存…' : '补充并重写'}</button></div> : null}
     {error && <p role="status">{error}</p>}
-    <p>{!support || support.status === 'pending' ? '正在整理辅助信息。' : deliveryIssues.length ? '正文仍需补充，具体原因见上方提示。' : hasSourceRejection ? '部分候选内容未通过来源核验。有效原文已保留。' : hasScopeRejection ? '部分候选内容超出本轮要求，已保留范围内回答。' : support.sourceCheck?.missingSlots.length ? '本轮方案段落未完整，可按当前设置重写。' : introductionIncomplete ? '自我介绍的组成尚未完整，请展开核对。有效正文已保留。' : taskIncomplete ? '本轮问题尚未逐项关联到回答。请展开回应情况，核对是否漏答；可按当前设置重写。' : support.status === 'invalid' || support.status === 'partial' ? '部分辅助信息尚未完成，已保留有效内容。' : support.supplements.length ? '下列方法建议与已知事实分开显示。' : '方法建议清单为空。'}</p>
+    <p>{!support || support.status === 'pending' ? '正在整理辅助信息。' : deliveryIssues.length ? '正文仍需补充，具体原因见上方提示。' : hasSourceRejection ? '部分候选内容未通过来源核验。有效原文已保留。' : hasScopeRejection ? '部分候选内容超出本轮要求，已保留范围内回答。' : planGaps ? '本轮方案段落尚有缺项，详情见档位段落核对。' : support.sourceCheck?.missingSlots.length ? '本轮方案段落未完整，可按当前设置重写。' : introductionIncomplete ? '自我介绍的组成尚未完整，请展开核对。有效正文已保留。' : taskIncomplete ? '本轮问题尚未逐项关联到回答。请展开回应情况，核对是否漏答；可按当前设置重写。' : support.status === 'invalid' || support.status === 'partial' ? '部分辅助信息尚未完成，已保留有效内容。' : support.supplements.length ? '下列方法建议与已知事实分开显示。' : '方法建议清单为空。'}</p>
     {support?.repair && <div className="speech-support-repair" role="status"><span>{support.repair.state === 'running' ? '正在后台补齐辅助信息' : support.repair.state === 'complete' ? '辅助信息已补齐' : support.repair.message || '辅助信息尚未补齐'}</span>{['failed', 'cancelled'].includes(support.repair.state) && support.repair.requestId && <button className="secondary-button" disabled={retrying} onClick={() => void retry()}>{retrying ? '提交重试中…' : '重试补齐'}</button>}{error && <p>{error}</p>}{support.repair.trace && <details><summary>查看补齐请求</summary><pre>{JSON.stringify(support.repair.trace, null, 2)}</pre></details>}</div>}
     {support?.intent && <details><summary>本轮意图理解（可纠正的模型判断）</summary><p>{DIALOGUE_ACT_LABELS[support.intent.act]}：{support.intent.focus}</p><blockquote>当前发言依据：{support.intent.questionQuote}</blockquote><small>只依据文字与实际对话，不代表识别了未提供的音频语气。</small></details>}
     {support && (support.supplements.length > 0 || support.warnings.length > 0) && <details><summary>查看补充与核实清单（{support.supplements.length}）</summary>

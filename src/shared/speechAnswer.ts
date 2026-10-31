@@ -10,6 +10,7 @@ import { sourceQuotePolicy } from './sourceQuoteProtocol'
 import { SourceQuoteStream, type SourceQuotePolicy } from './sourceQuoteStream'
 import { speechGaps } from './speechGaps'
 import { buildSpokenTaskContract, incompleteSpokenTask } from './spokenTask'
+import { hasSpokenPlanGaps, PLAN_GAP_MESSAGE } from './spokenPlanCoverage'
 
 const TOKEN = SPEECH_SUPPORT_DELIMITER.trim()
 export const NEEDS_INPUT_TOKEN = '<<<SPARKCUE_NEEDS_INPUT_V1>>>'
@@ -228,6 +229,7 @@ export class SpeechStreamDecoder {
       if (this.protocol === 4) Object.assign(support, speechGaps(prompt, support.effectiveAnswerPolicy!, support.sourceCheck.used.length))
       support.warnings = support.warnings.filter((warning) => !/^(?:资料引用|方法建议|需要补充)(?:未返回|校验未通过)/u.test(warning))
       support.status = support.parts.intent === 'valid' ? 'complete' : 'partial'
+      if (hasSpokenPlanGaps(support.sourceCheck.planCoverage)) { support.status = 'partial'; support.warnings.push(PLAN_GAP_MESSAGE) }
       if (support.sourceCheck.deliveryIssues?.length) {
         support.status = 'partial'
         support.warnings.push(...support.sourceCheck.deliveryIssues.map(issue => issue.message))

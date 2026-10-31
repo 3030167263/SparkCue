@@ -1,0 +1,33 @@
+
+> interview-copilot-mvp@0.5.21 build
+> npm run typecheck && electron-vite build
+
+
+> interview-copilot-mvp@0.5.21 typecheck
+> tsc --noEmit -p tsconfig.json
+
+vite v6.4.3 building SSR bundle for production...
+transforming...
+✓ 151 modules transformed.
+[plugin vite:reporter] 
+(!) C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/storage.ts is dynamically imported by C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/realtimeAsr.ts but also statically imported by C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/index.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/aiTasks.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/asr.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/capabilityExtraction.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/dataManagement.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/intentReview.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/jobAnalysis.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/llm.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/materialPreparation.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/modelCatalog.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/naturalPreparation.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/practiceCoach.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/preparationPractice.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/preparationWorkbench.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/promptDesign.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/promptStorage.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/questionBankIpc.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/questionGenerationStorage.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/simulationEvaluation.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/speechAnalysis.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/speechStyle.ts, C:/Users/ccq/Documents/Codex/2026-08-29/github/work/interview-copilot-mvp/src/main/services/speechSupportRepair.ts, dynamic import will not move module into another chunk.
+
+rendering chunks...
+out/main/index.js  1,017.28 kB
+✓ built in 1.29s
+vite v6.4.3 building SSR bundle for production...
+transforming...
+✓ 8 modules transformed.
+rendering chunks...
+out/preload/index.cjs  16.68 kB
+✓ built in 48ms
+vite v6.4.3 building for production...
+transforming...
+✓ 1725 modules transformed.
+rendering chunks...
+../../out/renderer/index.html                                   0.64 kB
+../../out/renderer/assets/theme-dark-preview-CxvWtlq_.png     149.20 kB
+../../out/renderer/assets/theme-clear-preview-CDyBh0X6.png    155.16 kB
+../../out/renderer/assets/index-DphXecG-.css                  496.64 kB
+../../out/renderer/assets/index-BYEy5m6m.js                 1,362.85 kB
+✓ built in 3.58s

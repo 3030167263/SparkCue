@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "scope": "Native component fixture with production CSS; synthetic content, no model or complete interview test.",
+  "paidCalls": 0,
+  "searchCalls": 0,
+  "checks": [
+    "both-specific-causes-visible",
+    "not-hidden-in-collapsed-details",
+    "production-css-applied",
+    "plan-received-missing-unverified-displayed-separately",
+    "plan-check-does-not-claim-semantic-acceptance"
+  ]
+}
